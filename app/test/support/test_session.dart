@@ -5,8 +5,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:traceagro_app/core/auth/auth_session.dart';
 import 'package:traceagro_app/core/services.dart';
-import 'package:traceagro_app/core/theme/theme.dart';
 import 'package:traceagro_app/core/ui_profile/ui_profile_scope.dart';
+import 'package:traceagro_app/core/ui_profile/ui_style_host.dart';
 
 /// Permissões que o catálogo da API (`policy.service.ts`) dá a cada papel.
 const rolePermissions = <String, List<String>>{
@@ -74,15 +74,19 @@ Widget appWith(AppServices services, Widget home, {TextScaler? textScaler}) =>
       services: services,
       child: UiProfileScope(
         preferences: services.ui,
-        child: MaterialApp(
-          theme: buildTaTheme(),
-          builder: textScaler == null
-              ? null
-              : (context, child) => MediaQuery(
-                  data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-                  child: child!,
-                ),
-          home: home,
+        child: UiStyleHost(
+          preferences: services.ui,
+          builder: (context, theme) => MaterialApp(
+            theme: theme,
+            themeAnimationDuration: Duration.zero,
+            builder: textScaler == null
+                ? null
+                : (context, child) => MediaQuery(
+                    data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+                    child: child!,
+                  ),
+            home: home,
+          ),
         ),
       ),
     );
