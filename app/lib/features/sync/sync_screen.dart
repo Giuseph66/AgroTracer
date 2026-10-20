@@ -56,7 +56,7 @@ class SyncScreen extends StatelessWidget {
               if (queue.isEmpty)
                 TaCard(
                   child: Row(children: [
-                    const Icon(Icons.check_circle_outline,
+                    Icon(Icons.check_circle_outline,
                         color: TaColors.sage),
                     const SizedBox(width: TaSpace.sm),
                     Expanded(
@@ -186,7 +186,7 @@ class _ConflictCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: TaSpace.sm),
       padding: const EdgeInsets.all(TaSpace.md),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: TaColors.clayBg,
         borderRadius: BorderRadius.all(TaRadius.rLg),
         border: Border.fromBorderSide(BorderSide(color: TaColors.clay)),
@@ -213,17 +213,17 @@ class _ConflictCard extends StatelessWidget {
             children: [
               FilledButton(
                 style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 44),
+                    minimumSize: Size(0, TaMetrics.tap < 60 ? 44 : TaMetrics.tap),
                     backgroundColor: TaColors.clay,
-                    foregroundColor: Colors.white),
+                    foregroundColor: TaColors.onClay),
                 onPressed: () => _openResolve(context, entry),
                 child: Text(rejected ? 'Refazer' : 'Resolver'),
               ),
               const SizedBox(width: TaSpace.sm),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 44),
-                    side: const BorderSide(color: TaColors.clay),
+                    minimumSize: Size(0, TaMetrics.tap < 60 ? 44 : TaMetrics.tap),
+                    side: BorderSide(color: TaColors.clay),
                     foregroundColor: TaColors.clay),
                 onPressed: () => _openDetails(context, entry),
                 child: const Text('Ver detalhes'),
@@ -344,7 +344,7 @@ Future<void> _openResolve(BuildContext context, OutboxEntry entry) async {
               const SizedBox(height: TaSpace.md),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: TaColors.clay),
+                  side: BorderSide(color: TaColors.clay),
                   foregroundColor: TaColors.clay,
                 ),
                 onPressed: () => Navigator.of(sheetContext).pop('discard'),

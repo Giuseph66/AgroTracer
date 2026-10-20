@@ -199,7 +199,7 @@ class _AnimalChoice extends StatelessWidget {
             ),
           ),
           if (animal.withdrawalUntil != null)
-            const Icon(Icons.warning_amber_rounded, color: TaColors.clay),
+            Icon(Icons.warning_amber_rounded, color: TaColors.clay),
         ],
       ),
     ),
@@ -248,7 +248,7 @@ class _ShipmentCard extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
-          const Icon(Icons.chevron_right, color: TaColors.inkSoft),
+          Icon(Icons.chevron_right, color: TaColors.inkSoft),
         ],
       ),
     ),

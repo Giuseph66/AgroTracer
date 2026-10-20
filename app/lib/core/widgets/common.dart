@@ -23,8 +23,8 @@ class SyncBadge extends StatelessWidget {
             icon: Icons.edit_outlined
           ),
         SyncState.pendingSync => (
-            fg: TaColors.tagYellowDeep,
-            bg: Color(0xFFFBF0CE),
+            fg: TaColors.amber,
+            bg: TaColors.amberBg,
             icon: Icons.schedule
           ),
         SyncState.syncing => (
@@ -58,11 +58,18 @@ class SyncBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: s.bg,
         borderRadius: BorderRadius.circular(999),
+        // Estilos acessíveis: contorno na cor do estado, para o selo não
+        // sumir quando o fundo claro do estado encosta no papel.
+        border: TaMetrics.cardBorder > 1
+            ? Border.all(color: s.fg, width: 1.5)
+            : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(s.icon, size: compact ? 12 : 14, color: s.fg),
+          Icon(s.icon,
+              size: compact ? TaMetrics.badgeIcon - 2 : TaMetrics.badgeIcon,
+              color: s.fg),
           if (!compact) ...[
             const SizedBox(width: 4),
             Text(
@@ -107,10 +114,17 @@ class TaCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final card = Container(
       padding: padding ?? const EdgeInsets.all(TaSpace.md),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: TaColors.paper,
-        borderRadius: BorderRadius.all(TaRadius.rLg),
-        border: Border.fromBorderSide(BorderSide(color: TaColors.line)),
+        borderRadius: const BorderRadius.all(TaRadius.rLg),
+        border: Border.fromBorderSide(BorderSide(
+          // Cartão tocável ganha borda de controle nos estilos acessíveis:
+          // quem enxerga pouco precisa ver onde termina o alvo.
+          color: onTap != null && TaMetrics.cardBorder > 1
+              ? TaColors.edge
+              : TaColors.line,
+          width: TaMetrics.cardBorder,
+        )),
       ),
       child: child,
     );
@@ -147,7 +161,7 @@ class ConnectivityPill extends StatelessWidget {
             height: 8,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: online ? const Color(0xFF8FD14F) : TaColors.tagYellow,
+              color: online ? TaColors.online : TaColors.tagYellow,
             ),
           ),
           const SizedBox(width: 6),

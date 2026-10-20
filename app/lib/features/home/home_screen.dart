@@ -8,6 +8,7 @@ import '../../core/ui_profile/ui_action.dart';
 import '../../core/ui_profile/ui_profile.dart';
 import '../../core/ui_profile/ui_profile_config.dart';
 import '../../core/ui_profile/ui_profile_scope.dart';
+import '../../core/ui_profile/ui_style.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/equal_height_grid.dart';
 import '../../core/widgets/profile_action_tile.dart';
@@ -34,6 +35,8 @@ class HomeScreen extends StatelessWidget {
     final services = Services.of(context);
     final profile = UiProfileScope.profileOf(context);
     final config = profile.config;
+    // Cartões grandes: o mesmo Início, com blocos mais altos e rótulo maior.
+    final big = UiProfileScope.styleOf(context) == UiStyle.cards;
 
     return StreamBuilder<void>(
       stream: services.outbox.changes,
@@ -82,9 +85,9 @@ class HomeScreen extends StatelessWidget {
                               icon: action.icon,
                               label: action.labelFor(profile),
                               primary: action.primaryIn.contains(profile),
-                              minHeight: config.tileMinHeight,
-                              iconSize: config.tileIconSize,
-                              largeLabel: config.largeTileLabels,
+                              minHeight: config.tileMinHeight + (big ? 28 : 0),
+                              iconSize: config.tileIconSize + (big ? 10 : 0),
+                              largeLabel: config.largeTileLabels || big,
                               badgeCount: action.tab == ShellTab.pending
                                   ? conflicts
                                   : 0,
@@ -248,13 +251,13 @@ class _TodayCard extends StatelessWidget {
               width: 64,
               child: Text(
                 value,
-                style: t.headlineMedium!.copyWith(color: TaColors.pasture),
+                style: t.headlineMedium!.copyWith(color: TaColors.pastureInk),
               ),
             ),
             const SizedBox(width: TaSpace.sm),
             Expanded(child: Text(label, style: t.bodyMedium)),
             if (onTap != null)
-              const Icon(
+              Icon(
                 Icons.chevron_right,
                 size: 20,
                 color: TaColors.inkSoft,

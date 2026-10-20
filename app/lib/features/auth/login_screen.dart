@@ -417,7 +417,7 @@ class _AccessForm extends StatelessWidget {
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
                   autofillHints: const [AutofillHints.username],
-                  style: const TextStyle(color: TaColors.ink),
+                  style: TextStyle(color: TaColors.ink),
                   decoration: _fieldDecoration(icon: Icons.badge_outlined),
                 ),
               ),
@@ -434,7 +434,7 @@ class _AccessForm extends StatelessWidget {
                   obscureText: obscure,
                   textInputAction: TextInputAction.done,
                   autofillHints: const [AutofillHints.password],
-                  style: const TextStyle(color: TaColors.ink),
+                  style: TextStyle(color: TaColors.ink),
                   onSubmitted: (_) {
                     if (!auth.busy) onLogin();
                   },
@@ -474,7 +474,7 @@ class _AccessForm extends StatelessWidget {
               child: FilledButton.icon(
                 onPressed: auth.busy ? null : onLogin,
                 icon: auth.busy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(
@@ -503,15 +503,15 @@ class _AccessForm extends StatelessWidget {
         horizontal: TaSpace.md,
         vertical: 18,
       ),
-      border: const OutlineInputBorder(
+      border: OutlineInputBorder(
         borderRadius: BorderRadius.all(TaRadius.rSm),
         borderSide: BorderSide(color: TaColors.line),
       ),
-      enabledBorder: const OutlineInputBorder(
+      enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.all(TaRadius.rSm),
         borderSide: BorderSide(color: TaColors.line),
       ),
-      focusedBorder: const OutlineInputBorder(
+      focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.all(TaRadius.rSm),
         borderSide: BorderSide(color: TaColors.tagYellowDeep, width: 2),
       ),
@@ -585,12 +585,12 @@ class _StatusLine extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 16, color: TaColors.clay),
+        Icon(icon, size: 16, color: TaColors.clayOnDark),
         const SizedBox(width: TaSpace.sm),
         Expanded(
           child: Text(
             message!,
-            style: t.bodySmall!.copyWith(color: TaColors.clay),
+            style: t.bodySmall!.copyWith(color: TaColors.clayOnDark),
           ),
         ),
         if (onRetry != null)
@@ -602,7 +602,7 @@ class _StatusLine extends StatelessWidget {
               child: Icon(
                 Icons.refresh_rounded,
                 size: 16,
-                color: TaColors.clay.withValues(alpha: busy ? .4 : 1),
+                color: TaColors.clayOnDark.withValues(alpha: busy ? .4 : 1),
               ),
             ),
           ),

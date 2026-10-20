@@ -65,7 +65,8 @@ class TaskStatusCard extends StatelessWidget {
         ? FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: TaColors.clay,
-              foregroundColor: Colors.white,
+              foregroundColor: TaColors.onClay,
+              side: BorderSide.none,
             ),
             onPressed: onResolve,
             child: const Text('Resolver'),
@@ -79,14 +80,17 @@ class TaskStatusCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: const BorderRadius.all(TaRadius.rLg),
-        border: Border.all(color: conflicts > 0 ? TaColors.clay : TaColors.line),
+        border: Border.all(
+          color: conflicts > 0 ? TaColors.clay : TaColors.line,
+          width: TaMetrics.cardBorder,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Icon(icon, size: 30, color: fg),
+              Icon(icon, size: TaMetrics.icon + 6, color: fg),
               const SizedBox(width: TaSpace.md),
               Expanded(
                 child: Column(

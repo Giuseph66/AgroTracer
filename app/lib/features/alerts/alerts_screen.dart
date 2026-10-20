@@ -205,7 +205,7 @@ class _AlertRow extends StatelessWidget {
               ),
             ),
             if (onTap != null)
-              const Icon(Icons.chevron_right, color: TaColors.inkSoft),
+              Icon(Icons.chevron_right, color: TaColors.inkSoft),
           ],
         ),
       ),

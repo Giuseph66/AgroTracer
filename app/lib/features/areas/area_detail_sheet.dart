@@ -73,7 +73,7 @@ class _AreaDetailSheetState extends State<AreaDetailSheet> {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * (expanded ? 0.85 : 0.6),
       ),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: TaColors.paper,
         borderRadius: BorderRadius.vertical(top: TaRadius.rLg),
         border: Border(top: BorderSide(color: TaColors.line)),
@@ -156,7 +156,7 @@ class _AreaDetailSheetState extends State<AreaDetailSheet> {
         if (widget.onClose != null)
           IconButton(
             onPressed: widget.onClose,
-            icon: const Icon(Icons.close, color: TaColors.inkSoft),
+            icon: Icon(Icons.close, color: TaColors.inkSoft),
             tooltip: 'Fechar',
           ),
       ],
@@ -172,7 +172,7 @@ class _AreaDetailSheetState extends State<AreaDetailSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(value,
-                  style: t.headlineMedium!.copyWith(color: TaColors.pasture)),
+                  style: t.headlineMedium!.copyWith(color: TaColors.pastureInk)),
               Text(label, style: t.bodySmall),
             ],
           ),
@@ -208,7 +208,7 @@ class _AreaDetailSheetState extends State<AreaDetailSheet> {
           return TaCard(
             child: Row(
               children: [
-                const Icon(Icons.cloud_off_outlined, color: TaColors.inkSoft),
+                Icon(Icons.cloud_off_outlined, color: TaColors.inkSoft),
                 const SizedBox(width: TaSpace.sm),
                 Expanded(
                   child: Text(
@@ -227,7 +227,7 @@ class _AreaDetailSheetState extends State<AreaDetailSheet> {
           return TaCard(
             child: Row(
               children: [
-                const Icon(Icons.grass, color: TaColors.inkSoft),
+                Icon(Icons.grass, color: TaColors.inkSoft),
                 const SizedBox(width: TaSpace.sm),
                 Expanded(
                   child: Text(

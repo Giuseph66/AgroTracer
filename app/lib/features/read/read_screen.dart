@@ -146,8 +146,8 @@ class _ReadScreenState extends State<ReadScreen> with RfidHardwareCapture {
               customBorder: const CircleBorder(),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 300),
-                width: 220,
-                height: 220,
+                width: TaMetrics.orb,
+                height: TaMetrics.orb,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: reading
@@ -159,14 +159,14 @@ class _ReadScreenState extends State<ReadScreen> with RfidHardwareCapture {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     reading
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 44,
                             height: 44,
                             child: CircularProgressIndicator(
                                 color: TaColors.tagYellow, strokeWidth: 5),
                           )
-                        : const Icon(Icons.sensors,
-                            size: 64, color: TaColors.stamp),
+                        : Icon(Icons.sensors,
+                            size: TaMetrics.orb * .29, color: TaColors.stamp),
                     const SizedBox(height: TaSpace.sm),
                     Text(
                       reading ? 'Lendo…' : 'Aproximar\ndo brinco',
@@ -238,7 +238,7 @@ class _ReadScreenState extends State<ReadScreen> with RfidHardwareCapture {
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: TaColors.paperInk,
-                        side: const BorderSide(
+                        side: BorderSide(
                             color: TaColors.paperInkSoft, width: 1.5),
                       ),
                       onPressed: () => _resetToIdle(),
@@ -256,7 +256,7 @@ class _ReadScreenState extends State<ReadScreen> with RfidHardwareCapture {
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.help_outline, size: 56, color: TaColors.tagYellow),
+            Icon(Icons.help_outline, size: 56, color: TaColors.tagYellow),
             const SizedBox(height: TaSpace.md),
             Text('Brinco não identificado',
                 style: Theme.of(context)

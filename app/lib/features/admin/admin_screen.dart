@@ -298,7 +298,7 @@ class _AdminHeader extends StatelessWidget {
                         color: TaColors.paperInkSoft.withValues(alpha: .35),
                       ),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
@@ -417,7 +417,7 @@ class _AccessToolbar extends StatelessWidget {
         final compact = constraints.maxWidth < 640;
         final search = TextField(
           controller: controller,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Buscar pessoa ou perfil',
             prefixIcon: Icon(Icons.search),
             filled: true,
@@ -520,7 +520,7 @@ class _UserAccessCard extends StatelessWidget {
               ),
               _StatusPill(active: user.active),
               const SizedBox(width: TaSpace.xs),
-              const Icon(Icons.chevron_right, color: TaColors.inkSoft),
+              Icon(Icons.chevron_right, color: TaColors.inkSoft),
             ],
           ),
           const SizedBox(height: TaSpace.md),
@@ -534,14 +534,14 @@ class _UserAccessCard extends StatelessWidget {
                     horizontal: TaSpace.sm,
                     vertical: 6,
                   ),
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     color: TaColors.sageBg,
                     borderRadius: BorderRadius.all(TaRadius.rSm),
                   ),
                   child: Text(
                     roleName(role),
                     style: t.labelSmall!.copyWith(
-                      color: TaColors.pasture,
+                      color: TaColors.pastureInk,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -636,7 +636,7 @@ class _UserAccessSheetState extends State<_UserAccessSheet> {
         TaSpace.lg,
         MediaQuery.viewInsetsOf(context).bottom + TaSpace.lg,
       ),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: TaColors.paper,
         borderRadius: BorderRadius.vertical(top: TaRadius.rLg),
       ),
@@ -808,7 +808,7 @@ class _AccessError extends StatelessWidget {
     return TaCard(
       child: Row(
         children: [
-          const Icon(Icons.cloud_off_outlined, color: TaColors.clay),
+          Icon(Icons.cloud_off_outlined, color: TaColors.clay),
           const SizedBox(width: TaSpace.md),
           Expanded(child: Text(message)),
           TextButton(onPressed: onRetry, child: const Text('Tentar novamente')),
@@ -829,7 +829,7 @@ class _EmptyAccess extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: TaSpace.xl),
         child: Column(
           children: [
-            const Icon(Icons.group_outlined, size: 44, color: TaColors.inkSoft),
+            Icon(Icons.group_outlined, size: 44, color: TaColors.inkSoft),
             const SizedBox(height: TaSpace.sm),
             Text(
               hasSearch ? 'Nenhuma pessoa encontrada' : 'Equipe ainda vazia',
@@ -853,7 +853,7 @@ class _AccessDenied extends StatelessWidget {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
-          child: const TaCard(
+          child: TaCard(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

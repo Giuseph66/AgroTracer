@@ -21,7 +21,7 @@ class EarTag extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = size._spec;
     return CustomPaint(
-      painter: _EarTagPainter(),
+      painter: _EarTagPainter(TaColors.palette),
       child: SizedBox(
         width: s.width,
         height: s.height,
@@ -73,6 +73,11 @@ class _TagSpec {
 }
 
 class _EarTagPainter extends CustomPainter {
+  _EarTagPainter(this.palette);
+
+  /// Paleta do estilo em uso: trocar de estilo repinta o brinco.
+  final TaPalette palette;
+
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
@@ -99,29 +104,30 @@ class _EarTagPainter extends CustomPainter {
       ..quadraticBezierTo(0, neckH, (w - neckW) / 2, neckH)
       ..close();
 
-    canvas.drawShadow(plate, TaColors.stamp, 3, false);
-    canvas.drawPath(plate, Paint()..color = TaColors.tagYellow);
+    canvas.drawShadow(plate, palette.stamp, 3, false);
+    canvas.drawPath(plate, Paint()..color = palette.tagYellow);
     canvas.drawPath(
       plate,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
-        ..color = TaColors.tagYellowDeep,
+        ..color = palette.tagYellowDeep,
     );
 
     // Furo do pino.
     final hole = Offset(w / 2, neckH * .62);
-    canvas.drawCircle(hole, w * .045, Paint()..color = TaColors.paperDim);
+    canvas.drawCircle(hole, w * .045, Paint()..color = palette.paperDim);
     canvas.drawCircle(
       hole,
       w * .045,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5
-        ..color = TaColors.tagYellowDeep,
+        ..color = palette.tagYellowDeep,
     );
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(_EarTagPainter oldDelegate) =>
+      oldDelegate.palette != palette;
 }

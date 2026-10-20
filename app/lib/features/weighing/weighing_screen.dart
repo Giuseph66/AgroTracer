@@ -152,7 +152,10 @@ class _WeighingScreenState extends State<WeighingScreen>
         title: Text('Pesagem no brete',
             style: t.titleLarge!.copyWith(color: TaColors.paperInk)),
         actions: [
-          Padding(
+          // Nos estilos de letra grande o título vale mais que o código da
+          // balança, que não cabe junto na barra.
+          if (TaMetrics.tap < 60)
+            Padding(
             padding: const EdgeInsets.only(right: TaSpace.md),
             child: Center(
               child: Text('Balança AT-2',
@@ -190,24 +193,22 @@ class _WeighingScreenState extends State<WeighingScreen>
               onTap: _readTag,
               customBorder: const CircleBorder(),
               child: Container(
-                width: 200,
-                height: 200,
+                width: TaMetrics.orb - 20,
+                height: TaMetrics.orb - 20,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: TaColors.tagYellow,
                   border:
                       Border.all(color: TaColors.tagYellowDeep, width: 3),
                 ),
-                child: const Column(
+                child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.sensors, size: 56, color: TaColors.stamp),
-                    SizedBox(height: 6),
+                    Icon(Icons.sensors,
+                        size: TaMetrics.orb / 4, color: TaColors.stamp),
+                    const SizedBox(height: 6),
                     Text('Passar animal',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 16,
-                            color: TaColors.stamp)),
+                        style: t.titleMedium!.copyWith(color: TaColors.stamp)),
                   ],
                 ),
               ),
@@ -285,7 +286,7 @@ class _WeighingScreenState extends State<WeighingScreen>
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline, color: TaColors.clay, size: 18),
+          Icon(Icons.error_outline, color: TaColors.clay, size: 18),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
@@ -309,11 +310,11 @@ class _WeighingScreenState extends State<WeighingScreen>
           child: TextField(
             controller: _manualController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            style: const TextStyle(color: TaColors.paperInk),
+            style: TextStyle(color: TaColors.paperInk),
             decoration: InputDecoration(
               isDense: true,
               hintText: 'Digitar peso (kg)',
-              hintStyle: const TextStyle(color: TaColors.paperInkSoft),
+              hintStyle: TextStyle(color: TaColors.paperInkSoft),
               filled: true,
               fillColor: Colors.white.withValues(alpha: .08),
               border: OutlineInputBorder(
@@ -326,9 +327,9 @@ class _WeighingScreenState extends State<WeighingScreen>
         const SizedBox(width: TaSpace.sm),
         OutlinedButton(
           style: OutlinedButton.styleFrom(
-            minimumSize: const Size(0, 48),
+            minimumSize: Size(0, TaMetrics.tap < 60 ? 48 : TaMetrics.tap),
             foregroundColor: TaColors.paperInk,
-            side: const BorderSide(color: TaColors.paperInkSoft),
+            side: BorderSide(color: TaColors.paperInkSoft),
           ),
           onPressed: _useManualWeight,
           child: const Text('Usar'),
@@ -368,7 +369,7 @@ class _WeightDisplay extends StatelessWidget {
       child: Column(
         children: [
           if (waiting) ...[
-            const SizedBox(
+            SizedBox(
               width: 28,
               height: 28,
               child: CircularProgressIndicator(
@@ -386,7 +387,9 @@ class _WeightDisplay extends StatelessWidget {
                 Text(
                   weightKg!.toStringAsFixed(1).replaceAll('.', ','),
                   style: t.displayLarge!
-                      .copyWith(color: TaColors.tagYellow, fontSize: 64),
+                      .copyWith(
+                          color: TaColors.tagYellow,
+                          fontSize: TaMetrics.tap < 60 ? 64 : 76),
                 ),
                 const SizedBox(width: 6),
                 Text('kg',

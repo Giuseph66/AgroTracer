@@ -5,6 +5,7 @@ import '../../core/sync/sync_service.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/ui_profile_selector.dart';
+import '../../core/widgets/ui_style_selector.dart';
 import '../admin/admin_screen.dart';
 
 /// Ajustes: quem está operando, se a fila está subindo, e o essencial deste
@@ -68,6 +69,8 @@ class SettingsScreen extends StatelessWidget {
               // Logo abaixo de quem está usando: num aparelho compartilhado,
               // é a segunda coisa que a pessoa ajusta ao pegar o celular.
               const SizedBox(height: TaSpace.lg),
+              const UiStyleSelector(),
+              const SizedBox(height: TaSpace.lg),
               const UiProfileSelector(),
               const SizedBox(height: TaSpace.md),
 
@@ -82,11 +85,11 @@ class SettingsScreen extends StatelessWidget {
                       Container(
                         width: 44,
                         height: 44,
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           color: TaColors.pasture,
                           borderRadius: BorderRadius.all(TaRadius.rSm),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.admin_panel_settings_outlined,
                           color: TaColors.tagYellow,
                         ),
@@ -104,7 +107,7 @@ class SettingsScreen extends StatelessWidget {
                           ],
                         ),
                       ),
-                      const Icon(Icons.chevron_right, color: TaColors.inkSoft),
+                      Icon(Icons.chevron_right, color: TaColors.inkSoft),
                     ],
                   ),
                 ),
@@ -142,7 +145,7 @@ class SettingsScreen extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const Icon(Icons.sync, color: TaColors.inkSoft, size: 20),
+                    Icon(Icons.sync, color: TaColors.inkSoft, size: 20),
                   ],
                 ),
               ),
@@ -157,7 +160,7 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.error_outline,
+                      Icon(Icons.error_outline,
                           size: 16, color: TaColors.clay),
                       const SizedBox(width: TaSpace.xs),
                       Expanded(
@@ -227,7 +230,7 @@ class SettingsScreen extends StatelessWidget {
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: TaColors.clay,
-              foregroundColor: Colors.white,
+              foregroundColor: TaColors.onClay,
             ),
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text('Sair'),
@@ -283,14 +286,14 @@ class _Avatar extends StatelessWidget {
     return Container(
       width: 44,
       height: 44,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: TaColors.tagYellow,
         shape: BoxShape.circle,
       ),
       alignment: Alignment.center,
       child: Text(
         initial,
-        style: const TextStyle(
+        style: TextStyle(
           fontWeight: FontWeight.w900,
           fontSize: 18,
           color: TaColors.stamp,

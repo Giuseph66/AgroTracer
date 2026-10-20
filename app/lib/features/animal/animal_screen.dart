@@ -146,7 +146,7 @@ class _AnimalScreenState extends State<AnimalScreen> {
                   TaCard(
                     child: Row(
                       children: [
-                        const Icon(Icons.map_outlined, color: TaColors.pasture),
+                        Icon(Icons.map_outlined, color: TaColors.pastureInk),
                         const SizedBox(width: TaSpace.sm),
                         Text(
                           'Piquete ${animal.paddockId}',
@@ -232,7 +232,7 @@ class _AnimalScreenState extends State<AnimalScreen> {
                       return TaCard(
                         child: Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.cloud_off_outlined,
                               color: TaColors.inkSoft,
                             ),
@@ -370,7 +370,7 @@ class _RelationsCard extends StatelessWidget {
                     relation.relation == 'DAM'
                         ? Icons.female
                         : Icons.child_friendly_outlined,
-                    color: TaColors.pasture,
+                    color: TaColors.pastureInk,
                   ),
                   const SizedBox(width: TaSpace.sm),
                   Expanded(
@@ -400,15 +400,15 @@ class _DerivedStats extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
+          // Wrap: com letra grande a unidade desce de linha em vez de cortar.
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: 3,
             children: [
               Text(
                 value,
-                style: t.headlineMedium!.copyWith(color: TaColors.pasture),
+                style: t.headlineMedium!.copyWith(color: TaColors.pastureInk),
               ),
-              const SizedBox(width: 3),
               Text(unit, style: t.bodySmall),
             ],
           ),
@@ -443,14 +443,14 @@ class _WithdrawalBanner extends StatelessWidget {
     final days = until.difference(DateTime.now()).inDays;
     return Container(
       padding: const EdgeInsets.all(TaSpace.md),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: TaColors.clayBg,
         borderRadius: BorderRadius.all(TaRadius.rLg),
         border: Border.fromBorderSide(BorderSide(color: TaColors.clay)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.timer_outlined, color: TaColors.clay),
+          Icon(Icons.timer_outlined, color: TaColors.clay),
           const SizedBox(width: TaSpace.sm),
           Expanded(
             child: Text(
@@ -494,7 +494,7 @@ class _TimelineTile extends StatelessWidget {
                     color: event.syncState == SyncState.confirmedOnBlockchain
                         ? TaColors.sage
                         : TaColors.tagYellow,
-                    border: Border.all(color: TaColors.pasture, width: 1.5),
+                    border: Border.all(color: TaColors.pastureInk, width: 1.5),
                   ),
                 ),
                 if (!last)

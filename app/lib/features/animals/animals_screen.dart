@@ -113,11 +113,11 @@ class _AnimalsScreenState extends State<AnimalsScreen> {
                     prefixIcon: const Icon(Icons.search),
                     filled: true,
                     fillColor: TaColors.paper,
-                    border: const OutlineInputBorder(
+                    border: OutlineInputBorder(
                       borderRadius: BorderRadius.all(TaRadius.rMd),
                       borderSide: BorderSide(color: TaColors.line),
                     ),
-                    enabledBorder: const OutlineInputBorder(
+                    enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.all(TaRadius.rMd),
                       borderSide: BorderSide(color: TaColors.line),
                     ),
@@ -559,7 +559,7 @@ class _EmptyState extends StatelessWidget {
     if (searching) {
       return Column(
         children: [
-          const Icon(Icons.search_off, size: 40, color: TaColors.inkSoft),
+          Icon(Icons.search_off, size: 40, color: TaColors.inkSoft),
           const SizedBox(height: TaSpace.sm),
           Text(
             'Nenhum animal com esse identificador aqui.',
@@ -576,7 +576,7 @@ class _EmptyState extends StatelessWidget {
     if (unreachable) {
       return Column(
         children: [
-          const Icon(
+          Icon(
             Icons.cloud_off_outlined,
             size: 40,
             color: TaColors.inkSoft,
@@ -604,7 +604,7 @@ class _EmptyState extends StatelessWidget {
 
     return Column(
       children: [
-        const Icon(Icons.inbox_outlined, size: 40, color: TaColors.inkSoft),
+        Icon(Icons.inbox_outlined, size: 40, color: TaColors.inkSoft),
         const SizedBox(height: TaSpace.sm),
         Text(
           'Nenhum animal cadastrado nesta propriedade.',
@@ -639,7 +639,7 @@ class _AnimalRow extends StatelessWidget {
             Container(
               width: 56,
               height: 56,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: TaColors.tagYellow,
                 borderRadius: BorderRadius.all(TaRadius.rSm),
                 border: Border.fromBorderSide(
@@ -681,7 +681,7 @@ class _AnimalRow extends StatelessWidget {
                 ),
               )
             else
-              const Icon(Icons.chevron_right, color: TaColors.inkSoft),
+              Icon(Icons.chevron_right, color: TaColors.inkSoft),
           ],
         ),
       ),

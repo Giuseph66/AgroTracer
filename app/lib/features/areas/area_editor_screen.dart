@@ -124,7 +124,7 @@ class _AreaEditorScreenState extends State<AreaEditorScreen> {
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: TaColors.clay,
-              foregroundColor: Colors.white,
+              foregroundColor: TaColors.onClay,
             ),
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text('Descartar'),

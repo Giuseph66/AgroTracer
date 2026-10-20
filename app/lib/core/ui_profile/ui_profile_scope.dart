@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import 'ui_preferences.dart';
 import 'ui_profile.dart';
+import 'ui_style.dart';
 
 /// Disponibiliza o perfil de interface para toda a árvore. Fica acima do
 /// MaterialApp: trocar o modo em Ajustes reconstrói inclusive as rotas já
@@ -21,4 +22,13 @@ class UiProfileScope extends InheritedNotifier<UiPreferences> {
 
   /// Perfil em uso, já resolvido (Automático vira o perfil dos papéis).
   static UiProfile profileOf(BuildContext context) => of(context).effective;
+
+  /// Estilo visual em uso (Padrão, Cartões grandes, Passo a passo). Tela
+  /// montada fora do app (teste isolado) fica no Padrão.
+  static UiStyle styleOf(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<UiProfileScope>()
+          ?.notifier
+          ?.style ??
+      UiStyle.standard;
 }

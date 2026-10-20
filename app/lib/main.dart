@@ -2,15 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/services.dart';
-import 'core/theme/theme.dart';
 import 'core/theme/tokens.dart';
 import 'core/ui_profile/shell_tabs.dart';
 import 'core/ui_profile/ui_action.dart';
 import 'core/ui_profile/ui_profile_config.dart';
 import 'core/ui_profile/ui_profile_scope.dart';
+import 'core/ui_profile/ui_style_host.dart';
+import 'core/widgets/guided.dart';
 import 'features/auth/login_screen.dart';
 import 'features/animals/animals_screen.dart';
 import 'features/home/home_actions.dart';
+import 'features/home/guided_home_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/read/read_screen.dart';
 import 'features/settings/settings_screen.dart';
@@ -50,11 +52,17 @@ class _SoberanoAppState extends State<SoberanoApp> {
       services: services,
       child: UiProfileScope(
         preferences: services.ui,
-        child: MaterialApp(
-          title: 'Soberano',
-          debugShowCheckedModeBanner: false,
-          theme: buildTaTheme(),
-          home: const AuthGate(),
+        child: UiStyleHost(
+          preferences: services.ui,
+          builder: (context, theme) => MaterialApp(
+            title: 'Soberano',
+            debugShowCheckedModeBanner: false,
+            theme: theme,
+            // A troca de estilo é instantânea: cor e tamanho mudam juntos, sem
+            // meio-termo animado entre duas paletas.
+            themeAnimationDuration: Duration.zero,
+            home: const AuthGate(),
+          ),
         ),
       ),
     );
@@ -71,7 +79,7 @@ class AuthGate extends StatelessWidget {
       listenable: auth,
       builder: (context, _) {
         if (!auth.initialized) {
-          return const Scaffold(
+          return Scaffold(
             backgroundColor: TaColors.pasture,
             body: Center(
               child: Column(
@@ -110,6 +118,9 @@ class AuthGate extends StatelessWidget {
 ///
 /// A estrutura é a mesma em todo perfil (Doc 20 §9); mudam os rótulos e o
 /// botão central só aparece para quem pode ler brinco.
+///
+/// No estilo Passo a passo não há barra inferior: tudo parte do Início, e
+/// fora dele o botão "Início" fica sempre no alto, no mesmo lugar.
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
@@ -127,14 +138,23 @@ class _AppShellState extends State<AppShell> {
     SettingsScreen(),
   ];
 
+  static const _guidedScreens = [
+    GuidedHomeScreen(),
+    AnimalsScreen(),
+    SyncScreen(),
+    SettingsScreen(),
+  ];
+
   void _select(ShellTab tab) => setState(() => index = tab.index);
 
   @override
   Widget build(BuildContext context) {
+    if (UiProfileScope.styleOf(context).isGuided) return _buildGuided(context);
     final services = Services.of(context);
     final outbox = services.outbox;
     final config = UiProfileScope.profileOf(context).config;
     final canRead = readAction.access.allows(services.auth);
+    final fab = TaMetrics.fab;
 
     return ShellTabs(
       select: _select,
@@ -149,24 +169,24 @@ class _AppShellState extends State<AppShell> {
                 excludeSemantics: true,
                 onTap: _openRead,
                 child: SizedBox(
-                  width: 76,
-                  height: 76,
+                  width: fab,
+                  height: fab,
                   child: FloatingActionButton(
                     backgroundColor: TaColors.tagYellow,
                     foregroundColor: TaColors.stamp,
-                    shape: const CircleBorder(
+                    shape: CircleBorder(
                       side: BorderSide(color: TaColors.tagYellowDeep, width: 2),
                     ),
                     onPressed: _openRead,
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.sensors, size: 28),
+                        Icon(Icons.sensors, size: TaMetrics.navIcon + 4),
                         Text(
                           config.readFabLabel,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 11,
+                          style: TextStyle(
+                            fontSize: TaMetrics.navLabel,
                             height: 1.1,
                             fontWeight: FontWeight.w700,
                           ),
@@ -182,7 +202,7 @@ class _AppShellState extends State<AppShell> {
             color: TaColors.pasture,
             shape: canRead ? const CircularNotchedRectangle() : null,
             notchMargin: 8,
-            height: 68,
+            height: TaMetrics.navHeight,
             padding: EdgeInsets.zero,
             child: Row(
               children: [
@@ -193,7 +213,7 @@ class _AppShellState extends State<AppShell> {
                   Icons.badge,
                   'Animais',
                 ),
-                if (canRead) const SizedBox(width: 76), // vão do FAB
+                if (canRead) SizedBox(width: fab), // vão do FAB
                 _navItem(
                   ShellTab.pending,
                   Icons.pending_actions_outlined,
@@ -209,6 +229,34 @@ class _AppShellState extends State<AppShell> {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGuided(BuildContext context) {
+    final home = index == ShellTab.home.index;
+    return ShellTabs(
+      select: _select,
+      child: PopScope(
+        // Voltar do aparelho fora do Início leva ao Início, não fecha o app.
+        canPop: home,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _select(ShellTab.home);
+        },
+        child: Scaffold(
+          body: Column(
+            children: [
+              if (!home) GuidedTopBar(onHome: () => _select(ShellTab.home)),
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: !home,
+                  child: IndexedStack(index: index, children: _guidedScreens),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -242,14 +290,17 @@ class _AppShellState extends State<AppShell> {
                 label: Text('$badgeCount'),
                 child: Icon(
                   selected ? active : icon,
+                  size: TaMetrics.navIcon,
                   color: selected ? TaColors.tagYellow : TaColors.paperInkSoft,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: TaMetrics.navLabel,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   color: selected ? TaColors.tagYellow : TaColors.paperInkSoft,
                 ),

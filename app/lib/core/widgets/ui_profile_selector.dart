@@ -57,7 +57,7 @@ class UiProfileSelector extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.lock_outline, size: 16, color: TaColors.inkSoft),
+            Icon(Icons.lock_outline, size: 16, color: TaColors.inkSoft),
             const SizedBox(width: TaSpace.xs),
             Expanded(
               child: Text(
@@ -133,7 +133,7 @@ class _ModeCard extends StatelessWidget {
                     child: Icon(
                       icon,
                       size: 26,
-                      color: selected ? TaColors.stamp : TaColors.pasture,
+                      color: selected ? TaColors.stamp : TaColors.pastureInk,
                     ),
                   ),
                   const SizedBox(width: TaSpace.md),
@@ -159,18 +159,18 @@ class _ModeCard extends StatelessWidget {
                     Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.check_circle, color: TaColors.pasture),
+                        Icon(Icons.check_circle, color: TaColors.pastureInk),
                         Text(
                           'Em uso',
                           style: t.bodySmall!.copyWith(
-                            color: TaColors.pasture,
+                            color: TaColors.pastureInk,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
                     )
                   else
-                    const Icon(
+                    Icon(
                       Icons.radio_button_unchecked,
                       color: TaColors.inkSoft,
                     ),

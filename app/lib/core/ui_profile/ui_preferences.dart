@@ -4,12 +4,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../auth/auth_session.dart';
 import 'ui_profile.dart';
 import 'ui_profile_resolver.dart';
+import 'ui_style.dart';
 
-/// Preferência de perfil de interface de quem está usando o aparelho.
+/// Preferências de interface de quem está usando o aparelho: perfil (quais
+/// blocos e em que ordem) e estilo visual (cor e tamanho).
 ///
-/// Gravada por `actorId`, não por aparelho: o mesmo celular passa de mão em
-/// mão no curral, e cada trabalhador encontra a tela como deixou. Acompanha a
-/// sessão sozinha — trocar de conta troca a preferência sem reiniciar.
+/// Gravadas por `actorId`, não por aparelho: o mesmo celular passa de mão em
+/// mão no curral, e cada trabalhador encontra a tela como deixou. Acompanham
+/// a sessão sozinhas — trocar de conta troca as preferências sem reiniciar.
 class UiPreferences extends ChangeNotifier {
   UiPreferences(this._auth) {
     _auth.addListener(_followSession);
@@ -19,11 +21,22 @@ class UiPreferences extends ChangeNotifier {
   static const storagePrefix = 'traceagro.ui.profile.';
   static String storageKey(String actorId) => '$storagePrefix$actorId';
 
+  static const styleStoragePrefix = 'traceagro.ui.style.';
+  static String styleStorageKey(String actorId) =>
+      '$styleStoragePrefix$actorId';
+
+  /// Estilo que estava na tela quando a última sessão terminou. Só serve à
+  /// tela de entrada, que não sabe ainda quem vai usar: quem pegou o aparelho
+  /// com letra grande não pode reencontrar a letra pequena ao sair e voltar.
+  static const lastStyleKey = 'traceagro.ui.style.last';
+
   final AuthSession _auth;
   SharedPreferences? _prefs;
   String? _actorId;
   List<String> _roles = const [];
   UiProfile? _preference;
+  UiStyle? _stylePreference;
+  UiStyle? _lastStyle;
 
   /// Usuário cuja preferência está carregada; nulo sem sessão.
   String? get actorId => _actorId;
@@ -38,15 +51,42 @@ class UiPreferences extends ChangeNotifier {
   /// Perfil em uso: a escolha manual vence; sem ela, decide pelos papéis.
   UiProfile get effective => _preference ?? automatic;
 
+  /// Estilo escolhido por quem está na sessão; nulo = nunca escolheu.
+  UiStyle? get stylePreference => _stylePreference;
+
+  /// Estilo em uso. Sem sessão, o da última pessoa (tela de entrada); com
+  /// sessão e sem escolha, o Padrão — a escolha de um não passa para outro.
+  UiStyle get style => _actorId == null
+      ? (_lastStyle ?? UiStyle.standard)
+      : (_stylePreference ?? UiStyle.standard);
+
   /// Abre o armazenamento antes da primeira tela, para a preferência já estar
   /// aplicada quando o shell aparece (sem piscar o perfil automático).
   Future<void> init() async {
     _prefs ??= await SharedPreferences.getInstance();
     final stored = _read(_actorId);
-    if (stored != _preference) {
+    final storedStyle = _readStyle(_actorId);
+    final last = UiStyle.fromStorage(_prefs!.getString(lastStyleKey));
+    if (stored != _preference ||
+        storedStyle != _stylePreference ||
+        last != _lastStyle) {
       _preference = stored;
+      _stylePreference = storedStyle;
+      _lastStyle = last;
       notifyListeners();
     }
+  }
+
+  /// Vale na hora para o app inteiro e fica gravado para quem está na sessão.
+  Future<void> setStyle(UiStyle style) async {
+    final actor = _actorId;
+    if (actor == null || style == _stylePreference) return;
+    _stylePreference = style;
+    _lastStyle = style;
+    notifyListeners();
+    final prefs = _prefs ??= await SharedPreferences.getInstance();
+    await prefs.setString(styleStorageKey(actor), style.storageValue);
+    await prefs.setString(lastStyleKey, style.storageValue);
   }
 
   /// [profile] nulo volta ao Automático e apaga a escolha gravada.
@@ -73,9 +113,23 @@ class UiPreferences extends ChangeNotifier {
     if (!actorChanged && listEquals(roles, _roles)) return;
     _actorId = actor;
     _roles = roles;
-    if (actorChanged) _preference = _read(actor);
+    if (actorChanged) {
+      _preference = _read(actor);
+      _stylePreference = _readStyle(actor);
+      if (actor != null) _rememberLastStyle(style);
+    }
     notifyListeners();
   }
+
+  void _rememberLastStyle(UiStyle value) {
+    if (_lastStyle == value) return;
+    _lastStyle = value;
+    _prefs?.setString(lastStyleKey, value.storageValue);
+  }
+
+  UiStyle? _readStyle(String? actor) => actor == null
+      ? null
+      : UiStyle.fromStorage(_prefs?.getString(styleStorageKey(actor)));
 
   UiProfile? _read(String? actor) => actor == null
       ? null

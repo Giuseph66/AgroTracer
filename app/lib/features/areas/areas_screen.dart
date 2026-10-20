@@ -346,7 +346,7 @@ class _Header extends StatelessWidget {
             children: [
               IconButton(
                 onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(Icons.arrow_back, color: TaColors.paperInk),
+                icon: Icon(Icons.arrow_back, color: TaColors.paperInk),
                 tooltip: 'Voltar',
               ),
               Expanded(
@@ -373,7 +373,7 @@ class _Header extends StatelessWidget {
               if (onToggleTiles != null)
                 IconButton(
                   onPressed: onToggleTiles,
-                  icon: const Icon(Icons.layers_outlined,
+                  icon: Icon(Icons.layers_outlined,
                       color: TaColors.paperInk),
                   tooltip: tiles == TileSource.satellite
                       ? 'Ver mapa de ruas'
@@ -382,7 +382,7 @@ class _Header extends StatelessWidget {
               if (onFit != null)
                 IconButton(
                   onPressed: onFit,
-                  icon: const Icon(Icons.fit_screen_outlined,
+                  icon: Icon(Icons.fit_screen_outlined,
                       color: TaColors.paperInk),
                   tooltip: 'Enquadrar tudo',
                 ),
@@ -390,7 +390,7 @@ class _Header extends StatelessWidget {
                 IconButton(
                   onPressed: onLocate,
                   icon: locating
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(
@@ -398,13 +398,13 @@ class _Header extends StatelessWidget {
                             color: TaColors.tagYellow,
                           ),
                         )
-                      : const Icon(Icons.my_location,
+                      : Icon(Icons.my_location,
                           color: TaColors.paperInk),
                   tooltip: 'Ir para minha localização',
                 ),
               IconButton(
                 onPressed: onCreate,
-                icon: const Icon(Icons.add_location_alt_outlined,
+                icon: Icon(Icons.add_location_alt_outlined,
                     color: TaColors.tagYellow),
                 tooltip: 'Desenhar piquete',
               ),
@@ -415,7 +415,7 @@ class _Header extends StatelessWidget {
               padding: const EdgeInsets.only(left: TaSpace.md),
               child: Row(
                 children: [
-                  const Icon(Icons.warning_amber_rounded,
+                  Icon(Icons.warning_amber_rounded,
                       size: 15, color: TaColors.tagYellow),
                   const SizedBox(width: 5),
                   Text(
@@ -497,7 +497,7 @@ class _PaddockCard extends StatelessWidget {
               const Divider(height: TaSpace.lg),
               Row(
                 children: [
-                  const Icon(Icons.map_outlined,
+                  Icon(Icons.map_outlined,
                       size: 18, color: TaColors.inkSoft),
                   const SizedBox(width: TaSpace.sm),
                   Expanded(
@@ -530,7 +530,7 @@ class _MissingBoundaryBanner extends StatelessWidget {
     return TaCard(
       child: Row(
         children: [
-          const Icon(Icons.info_outline, color: TaColors.inkSoft),
+          Icon(Icons.info_outline, color: TaColors.inkSoft),
           const SizedBox(width: TaSpace.sm),
           Expanded(
             child: Text(
@@ -564,7 +564,7 @@ class _NoBoundaries extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.map_outlined, size: 48, color: TaColors.inkSoft),
+          Icon(Icons.map_outlined, size: 48, color: TaColors.inkSoft),
           const SizedBox(height: TaSpace.md),
           Text('Nenhum piquete tem contorno desenhado',
               style: t.titleLarge, textAlign: TextAlign.center),
@@ -604,7 +604,7 @@ class _EmptyAreas extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.map_outlined, size: 52, color: TaColors.inkSoft),
+              Icon(Icons.map_outlined, size: 52, color: TaColors.inkSoft),
               const SizedBox(height: TaSpace.md),
               Text('Nenhum piquete cadastrado', style: t.titleLarge),
               const SizedBox(height: TaSpace.sm),

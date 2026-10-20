@@ -50,8 +50,10 @@ class ProfileActionTile extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: radius,
           side: BorderSide(
-            color: primary ? TaColors.tagYellowDeep : TaColors.line,
-            width: primary ? 1.5 : 1,
+            color: primary
+                ? TaColors.tagYellowDeep
+                : (TaMetrics.cardBorder > 1 ? TaColors.edge : TaColors.line),
+            width: primary ? TaMetrics.cardBorder + .5 : TaMetrics.cardBorder,
           ),
         ),
         child: InkWell(
@@ -74,7 +76,7 @@ class ProfileActionTile extends StatelessWidget {
                     child: Icon(
                       icon,
                       size: iconSize,
-                      color: primary ? TaColors.stamp : TaColors.pasture,
+                      color: primary ? TaColors.stamp : TaColors.pastureInk,
                     ),
                   ),
                   const SizedBox(height: TaSpace.sm),
