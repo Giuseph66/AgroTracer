@@ -221,7 +221,9 @@ governança e políticas definitivas da Fase 4.
 **Estado: em andamento.** Entregas 1 (auditoria), 2 (fundação: perfil por
 usuário, perfil automático por papel, seletor em Ajustes) e 3 (Início por
 perfil, filtro de ações por permissão, shell, Alertas) concluídas — ver
-`docs/20-PERFIS-DE-INTERFACE.md` §15. Próxima: Entrega 4 (fluxos de campo:
+`docs/20-PERFIS-DE-INTERFACE.md` §15. **Estilos visuais** (Padrão, Cartões
+grandes, Passo a passo, a partir de `novo-design/`) concluídos em 2026-10-20 —
+Doc 20 §16. Próxima: Entrega 4 (fluxos de campo:
 Leitura, Vacinação, Nascimento, Troca de brinco).
 
 - **Pedido**: apresentar as mesmas funções de formas diferentes por perfil

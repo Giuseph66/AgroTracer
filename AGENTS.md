@@ -24,7 +24,12 @@ parecer equipamento de campo, não dashboard corporativo.
 
 ### 2.2 Tokens (fonte única: `app/lib/core/theme/tokens.dart`)
 
-Nunca use hex solto em tela; sempre `TaColors.*`, `TaSpace.*`, `TaRadius.*`.
+Nunca use hex solto em tela; sempre `TaColors.*`, `TaSpace.*`, `TaRadius.*`,
+`TaMetrics.*`. Cores e medidas vêm do **estilo visual** em uso (Padrão, Cartões
+grandes, Passo a passo — Doc 20 §16): cor nova = campo novo em `TaPalette`
+preenchido nas três paletas, nunca uma cor fixa que só funciona no tema claro.
+Cor de marca como texto sobre cartão é `pastureInk`, não `pasture`. A tabela
+abaixo é a paleta Padrão.
 
 | Token | Valor | Uso |
 |-------|-------|-----|
@@ -91,6 +96,11 @@ Espaço: 4/8/16/24/32/48 (`TaSpace.xs..xxl`). Raios: 10/16/24 (`TaRadius`).
   do Doc 7, mais `legacyRoles` explícitos — nunca copiar `roles`). Teste de
   matriz papel × perfil em `test/home_profiles_test.dart` deve ser atualizado
   junto.
+- **Estilo visual** (`UiStyle`, Doc 20 §16) é por usuário e vale para o app
+  inteiro; lê-se com `UiProfileScope.styleOf(context)`. Tela nova funciona nos
+  três estilos; no Passo a passo, formulário de várias perguntas usa
+  `GuidedSteps` com o mesmo construtor de evento, e confirmação é
+  `GuidedDoneScreen`, não SnackBar.
 - **Proibida rolagem horizontal para função principal.** Grades usam
   `EqualHeightGrid` (altura acompanha o texto ampliado) e blocos usam
   `ProfileActionTile` (ícone + palavra, `Semantics` com toque).

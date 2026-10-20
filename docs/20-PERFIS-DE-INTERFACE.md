@@ -405,6 +405,7 @@ certo").
 | 2 | Fundação | Concluída (2026-10-06) — abaixo |
 | 3 | Início + navegação | Concluída (2026-10-06) — §15.2 |
 | 4–7 | Fluxos de campo, consulta, operações, revisão | Pendentes |
+| — | Estilos visuais (Padrão, Cartões grandes, Passo a passo) | Concluída (2026-10-20) — §16 |
 
 ### 15.1 Entrega 2 — o que existe
 
@@ -490,3 +491,83 @@ Nascimento, Troca de brinco, Animais, Ficha, Piquetes por dentro, Embarques e
 Pendências por dentro. Critério "mover animais sem editor de mapas": Operador
 chega à lista de piquetes direto, mas mover ainda passa pela folha do piquete
 — a tela "Escolher piquete" (D6) é da Entrega 5.
+
+## 16. Estilos visuais
+
+Pedido do responsável (2026-10-20), depois de aprovar as telas de
+`novo-design/`: o app passa a ter **três estilos**, escolhidos por usuário e
+aplicados ao app inteiro na hora.
+
+| Estilo | Origem | O que muda |
+|--------|--------|-----------|
+| **Padrão** | App atual | Nada: paleta, fontes e medidas originais |
+| **Cartões grandes** | Direção A do Novo Design | Mesma estrutura de telas; Atkinson Hyperlegible Next no corpo (texto ≥ 16px, corpo 18–20px), botões de 72px, barra inferior de 88px e botão "Ler brinco" de 92px, cores de texto escurecidas até 7:1, contorno escuro no amarelo, âmbar próprio para "esperando envio", cartões tocáveis com borda de controle |
+| **Passo a passo** | Direção B do Novo Design | Verde-pasto escuro em todas as telas, texto ainda maior, botões de 88px. **Sem barra inferior**: o Início mostra o estado de envio, até 3 botões gigantes (as 3 primeiras ações do perfil) e "Mais coisas" (resto das ações, Pendências e Ajustes); fora do Início um botão "Início" fica sempre no alto. Vacinação e Nascimento viram perguntas, uma por tela, com "Voltar"/"Próximo" fixos e conferência no fim; ao registrar, confirmação em tela fixa ("Pronto! Guardado no aparelho") com "Vacinar outro"/"Registrar outro" |
+
+Regras:
+
+- **Estilo ≠ perfil ≠ permissão.** Perfil decide quais ações e em que ordem;
+  estilo decide cor, tamanho e quantas aparecem de uma vez; permissão decide
+  o que existe. O Passo a passo usa `homeActionsFor` do perfil — nunca mostra
+  ação que a sessão não pode (teste "estilo nunca concede ação").
+- **Mesmo construtor de evento.** Os formulários em passos usam o mesmo estado
+  e o mesmo `_enqueue` da tela normal (teste compara o payload da vacinação).
+- **Gravado por usuário**: `traceagro.ui.style.<actorId>`. Sem escolha =
+  Padrão (a escolha de um não passa para outro). A tela de entrada usa
+  `traceagro.ui.style.last`, o estilo da última sessão: quem pegou o aparelho
+  com letra grande não reencontra letra pequena ao sair e voltar.
+- Troca em Ajustes → "Estilo da tela", três cartões com miniatura desenhada na
+  paleta de cada estilo, seleção por borda + visto + "Em uso".
+
+Arquitetura:
+
+- `core/theme/tokens.dart`: `TaPalette` (três paletas) e `TaMetricSet`
+  (alvo de toque, barra, botão central, bordas, círculo de leitura). `TaColors`
+  e `TaMetrics` continuam sendo o único jeito de ler cor/medida nas telas;
+  viraram getters da paleta em uso (por isso perderam `const` onde usados).
+  Tokens novos: `onClay`, `clayOnDark`, `amber`/`amberBg`, `edge`, `online`,
+  `pastureInk` (verde como texto, que clareia no tema escuro).
+- `core/ui_profile/ui_style.dart` (`UiStyle`), `ui_style_host.dart`
+  (`UiStyleHost`: aplica a paleta, refaz o `ThemeData` e reconstrói a árvore
+  inteira no mesmo quadro — rotas abertas e abas mantêm estado). Tema sem
+  animação de troca (`themeAnimationDuration: Duration.zero`): interpolar
+  estilos de texto de famílias diferentes falha no Flutter.
+- `core/widgets/guided.dart`: `GuidedTopBar`, `GuidedBigButton`, `GuidedRow`,
+  `GuidedChoice`, `GuidedSteps`, `GuidedDoneScreen`, `GuidedFootButton`.
+- `features/home/guided_home_screen.dart`: Início e "Mais coisas" do Passo a
+  passo.
+
+Correções feitas junto (valem para todos os estilos): contador "12 lidos ·
+Lote Recria 12" inventado na Leitura (Doc 18 §5, bug 5). Nos estilos de letra
+grande o código da balança some da barra da Pesagem para o título caber.
+
+Testes: `test/ui_style_test.dart` (12) — Padrão sem escolha, gravação por
+`actorId` e reabertura, isolamento entre usuários, estilo da tela de entrada
+após sair, alvos ≥ 56/72px, troca ao vivo repintando widget que lê `TaColors`
+sem perder estado, shell guiado sem barra inferior e com ≤ 3 botões, "Mais
+coisas" → Ajustes → "Início", VETE sem Ler brinco, vacinação em passos gerando
+o mesmo evento e a tela "Pronto", Início sem estouro em 360×640 e 412×915 com
+texto 1,0 e 1,6 em todo estilo × perfil.
+
+Validação visual: build web com sessão e rebanho de teste só no navegador
+(API desligada = modo offline), 412×915, nos três estilos — Início, Vacinação
+(4 passos + Pronto), Nascimento, Pesagem, Leitura, Animais, Ficha, Pendências,
+Piquetes, Alertas, Embarques, Ajustes e entrada. Achados corrigidos antes do
+commit: "Voltar" quebrando em duas linhas, números da Ficha invisíveis no tema
+escuro (`pastureInk`), erro da entrada sem contraste (`clayOnDark`), "filhoa".
+
+Em aberto (decisão do responsável):
+
+- Telas ainda **não** guiadas no Passo a passo (só ganham cor e tamanho):
+  Pesagem, Leitura, Troca de brinco, Piquetes, Embarques, Ficha, Animais,
+  Central de acesso. As telas do Novo Design para elas existem como
+  referência.
+- Dose "5 ml" e raça "NELORE" continuam pré-preenchidas em todos os estilos
+  (comportamento original). O Novo Design propõe começar vazio — muda o que o
+  operador confirma, por isso ficou para decisão.
+- Estilo gravado só no aparelho (por `actorId`), como o perfil. Acompanhar o
+  usuário entre aparelhos exige contrato de preferências na API.
+- Fontes vêm do google_fonts (download na primeira abertura com internet, como
+  já acontecia com Archivo); sem internet na primeira vez, cai na fonte do
+  sistema até baixar.
+

@@ -1,6 +1,11 @@
 # Novo design acessível — protótipos HTML
 
 Só visual. **Nenhuma linha do app, da API, dos eventos ou das permissões foi alterada.**
+
+> **Atualização (2026-10-20):** as duas direções viraram estilos do app Flutter —
+> Ajustes → "Estilo da tela": Padrão, Cartões grandes (Direção A) e Passo a passo
+> (Direção B), gravados por usuário. O que foi implementado e o que ficou de fora
+> está em `docs/20-PERFIS-DE-INTERFACE.md` §16. Estes HTMLs seguem como referência.
 Objetivo: mostrar como o Soberano/TraceAgro ficaria para usuários leigos, idosos, com
 pouca visão, tremor, luva e sol forte.
 

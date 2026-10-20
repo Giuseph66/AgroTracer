@@ -26,7 +26,7 @@ Resultados de teste na data de referência:
 |-------|-----------|
 | `api npm test` (canonicalização) | 5/5 |
 | `api npm run test:e2e` (ingestão, autenticação, RBAC, administração e fluxo de campo contra Postgres real) | 17/17 |
-| `app flutter test` (canonical, outbox, sessão, perfis de interface, Início por perfil, widgets e cobertura de módulos) | 97/97 (2026-10-06) |
+| `app flutter test` (canonical, outbox, sessão, perfis de interface, estilos visuais, Início por perfil, widgets e cobertura de módulos) | 110/110 (2026-10-20) |
 | `flutter analyze` | limpo |
 | Playwright visível ponta a ponta | login obrigatório, logout, central de acesso desktop e mobile 412×915 verificados em `output/playwright/` |
 
@@ -107,8 +107,8 @@ Estrutura em `app/lib/`:
 
 | Caminho | Responsabilidade |
 |---------|------------------|
-| `core/theme/tokens.dart` | Tokens de design (cores, espaçamento, raios) — fonte única, ver AGENTS.md |
-| `core/theme/theme.dart` | ThemeData Material 3 a partir dos tokens (Archivo/Archivo Black/Spline Sans Mono via google_fonts) |
+| `core/theme/tokens.dart` | Tokens de design — fonte única, ver AGENTS.md. Cores e medidas vêm da paleta/medidas do estilo visual em uso (`TaPalette`/`TaMetricSet`: Padrão, Cartões grandes, Passo a passo); espaços e raios são fixos |
+| `core/theme/theme.dart` | `buildTaTheme(style)`: ThemeData Material 3 por estilo. Padrão = Archivo/Archivo Black/Spline Sans Mono; estilos acessíveis = Atkinson Hyperlegible Next no corpo, texto ≥ 16px, botões de 72/88px (google_fonts) |
 | `core/widgets/ear_tag.dart` | Componente-assinatura: brinco desenhado em CustomPainter (3 tamanhos) |
 | `core/widgets/common.dart` | SyncBadge (estados Doc 8 §5), SectionLabel, TaCard, ConnectivityPill, formatadores de data |
 | `core/sync/canonical.dart` | Canonicalização + SHA-256 em Dart — **gêmea byte a byte** de `api/src/events/canonical.ts` |
@@ -117,11 +117,11 @@ Estrutura em `app/lib/`:
 | `core/sync/sync_service.dart` | Push em lote (500), backoff 5s→15min, ping de conectividade, adoção de sequência no boot, repescagem de provas de âncora a cada 8s, clock skew via header Date |
 | `core/auth/auth_session.dart` | Login obrigatório, validação `/auth/me`, expiração local do JWT, roles/permissões persistidas e logout |
 | `core/services.dart` | `AppServices` + InheritedWidget `Services`; sessão, identidade, sync e `apiBaseUrl` via `--dart-define=TRACEAGRO_API` |
-| `core/ui_profile/` | Perfis de interface (Doc 20): `UiProfile`, perfil automático por papel, `UiPreferences` por `actorId` (`traceagro.ui.profile.<actorId>`), `UiProfileScope` acima do `MaterialApp`, `UiProfileConfig`, `UiAction`/`UiAccess` (filtro de ação). Só organiza telas — **nunca concede permissão** |
+| `core/ui_profile/` | Perfis de interface (Doc 20): `UiProfile`, perfil automático por papel, `UiPreferences` por `actorId` (`traceagro.ui.profile.<actorId>` e `traceagro.ui.style.<actorId>`), `UiProfileScope` acima do `MaterialApp`, `UiProfileConfig`, `UiAction`/`UiAccess` (filtro de ação). `UiStyle` + `UiStyleHost`: estilo visual do app inteiro, troca ao vivo (Doc 20 §16). Só organiza telas — **nunca concede permissão** |
 | `data/api_client.dart` | Leitura: animais, timeline, catálogo, áreas, embarques, genealogia, inventário CSV e dossiê; conversão wire→domínio |
 | `data/herd_repository.dart` | Rebanho/cache local persistido via SharedPreferences e atualizado pela API; `TimelineResult` distingue vazio de inacessível; **zero dados de exemplo** |
 | `domain/models.dart` | Animal, TraceEvent, SyncState (Doc 8), LifecycleStatus, EventKind com `wireName` |
-| `features/home/` | Início único para os 4 perfis de interface: cartão de envio, grade de blocos montada de `home_actions.dart` (filtrada por permissão ∩ Doc 7, Doc 20 §8), "Hoje na <propriedade>" em Gestão/Técnico |
+| `features/home/` | Início único para os 4 perfis de interface: cartão de envio, grade de blocos montada de `home_actions.dart` (filtrada por permissão ∩ Doc 7, Doc 20 §8), "Hoje na <propriedade>" em Gestão/Técnico. `guided_home_screen.dart`: Início do estilo Passo a passo (até 3 botões gigantes + "Mais coisas") |
 | `features/alerts/` | Alertas só com dados reais: carência ativa, registros recusados, embarques esperando recebimento |
 | `features/read/` | Leitura RFID **simulada** (3 estados: aguardando/identificado/desconhecido) |
 | `features/weighing/` | UC-02 pesagem no brete: lê→estabiliza→confirma→libera; alerta de variação >30%; entrada manual com flag; fita da sessão com estado de sync por animal |
@@ -130,12 +130,14 @@ Estrutura em `app/lib/`:
 | `features/areas/` | Piquetes, prévia de polígono, consulta sanitária por área e evento PADDOCK_CHANGE |
 | `features/shipment/` | Expedição, conferência de chegada, divergência e GTA manual |
 | `features/sync/` | Central: card de conexão, conflitos ("precisam de você"), fila de envio com prova |
-| `features/settings/` | Quem está usando, **Modo da interface** (`core/widgets/ui_profile_selector.dart`, troca imediata), central de acesso, conexão, aparelho, trocar de conta |
+| `features/settings/` | Quem está usando, **Estilo da tela** (`core/widgets/ui_style_selector.dart`), **Modo da interface** (`core/widgets/ui_profile_selector.dart`), ambos com troca imediata; central de acesso, conexão, aparelho, trocar de conta |
 | `features/admin/` | Central web responsiva para pessoas, perfis vigentes e suspensão de acesso; visível somente com `users.manage` |
 
 Testes: `test/canonical_test.dart` (lê `api/test/vectors.json` — paridade),
 `test/outbox_test.dart` (sequência, estados, R24, R27), `test/ui_profile_test.dart`
-(perfil por papel, preferência por usuário, seletor), `test/widget_test.dart`.
+(perfil por papel, preferência por usuário, seletor), `test/ui_style_test.dart`
+(estilo por usuário, troca ao vivo, Início guiado, vacinação em passos, layout),
+`test/widget_test.dart`.
 
 ### 2.4 Paridade de hash (crítico)
 
@@ -179,6 +181,7 @@ produção.
 | 2 | GMD estourava numeric(5,3) | Pesagens no mesmo dia ⇒ denominador fração de dia ⇒ valor absurdo | Regra de domínio: GMD só com ≥1 dia de intervalo (senão mantém anterior); coluna alargada como defesa | e2e "projeção de peso" |
 | 3 | ORDER_VIOLATION em série após reabrir o app | Fila em memória zerava a sequência; servidor rejeitava colisões (comportamento correto do servidor) | `GET /v1/devices/:id/sync-state` + `Outbox.adoptServerSequence()` no boot (nunca retrocede) | outbox_test "adota a sequência do servidor" |
 | 4 | Histórico fabricado na ficha | Fallback para dados de exemplo quando a API falhava | Mock deletado; `TimelineResult.unreachable`; estados vazios honestos em todas as telas | widget tests + revisão visual |
+| 5 | Leitura abria com "12 lidos agora · Lote Recria 12" | Contador iniciado em 12 e lote escritos no código, mais um selo de envio sem evento por trás (viola AGENTS §2.5.4) | Contador da sessão começa em 0, sem lote nem selo | `widget_test.dart` "leitura começa do zero, sem lote inventado" |
 
 Nenhum bug conhecido em aberto na data de referência.
 
