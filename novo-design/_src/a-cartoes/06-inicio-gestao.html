@@ -1,0 +1,52 @@
+title: Início (Gestão)
+group: Início
+desc: Quem decide vê números primeiro, depois os atalhos. Mesmo tamanho de letra e de botão.
+before: ../../design-review/profiled-ui/11-home-management-prod-412.png
+---
+<main class="screen">
+  <header class="head">
+    <div class="head-top">
+      {{NET:on}}
+      <a class="chip" href="#" data-speak style="min-height:3.5rem"><i class="ic" data-i="speaker"></i>Ouvir</a>
+    </div>
+    <div class="stack-s">
+      <h1>Bom dia, Ana</h1>
+      <p class="sub">Fazenda Santa Rita</p>
+    </div>
+  </header>
+
+  <div class="content" style="gap:1.25rem;padding-top:1rem">
+    <div class="card" style="padding:0">
+      <div class="eyebrow" style="padding:1rem 1.25rem .25rem">Hoje na Santa Rita</div>
+      <div class="list" style="border:0;border-radius:0 0 var(--r) var(--r)">
+        <div class="item"><span class="num" style="font-size:2.25rem;min-width:3.6rem">50</span><b>animais no rebanho</b></div>
+        <div class="item"><span class="num" style="font-size:2.25rem;min-width:3.6rem">0</span><b>pesagens hoje</b></div>
+        <a class="item" href="61-alertas.html" style="text-decoration:none;color:inherit"><span class="num" style="font-size:2.25rem;min-width:3.6rem;color:var(--clay)">1</span><b>em carência<br><span style="font:500 1.0625rem var(--font)">brinco 3950 · até 11/08</span></b><i class="ic go" data-i="chev" style="margin-left:auto"></i></a>
+      </div>
+    </div>
+
+    <div class="tiles">
+      <a class="tile is-primary" href="18-animais-lista.html" style="min-height:calc(var(--tap)*1.5)"><i class="ic" data-i="cow"></i>Animais</a>
+      <a class="tile is-primary" href="61-alertas.html" style="min-height:calc(var(--tap)*1.5)"><i class="ic" data-i="bell"></i>Alertas<span class="badge">1</span></a>
+      <a class="tile" href="08-ler-aguardando.html"><i class="ic" data-i="read" style="width:2.6rem;height:2.6rem"></i>Ler brinco</a>
+      <a class="tile" href="29-vacinar-1-produto.html"><i class="ic" data-i="syringe" style="width:2.6rem;height:2.6rem"></i>Vacinar</a>
+      <a class="tile" href="43-piquetes-lista.html"><i class="ic" data-i="fence" style="width:2.6rem;height:2.6rem"></i>Piquetes</a>
+      <a class="tile" href="49-embarques-lista.html"><i class="ic" data-i="truck" style="width:2.6rem;height:2.6rem"></i>Embarques</a>
+      <a class="tile wide" href="67-acesso-lista.html" style="min-height:calc(var(--tap)*1.1)"><i class="ic" data-i="users" style="width:2.6rem;height:2.6rem"></i>Central de acesso</a>
+    </div>
+  </div>
+
+  {{NAV:home}}
+</main>
+<template id="notes">
+<div class="tagrow"><span class="tg">Perfil Gestão</span><span class="tg b">Permissões continuam mandando</span></div>
+<h3>O que mudou</h3>
+<ul>
+<li>O cartão "Hoje" virou <b>lista de números grandes</b> (36px) com a palavra ao lado — dá para ler de longe.</li>
+<li>Carência mostra <b>qual brinco e até quando</b>, e é toque direto (alvo de 72px).</li>
+<li>O vermelho do "1" tem <b>ícone e texto ao lado</b>; quem não vê cor entende pelo "em carência".</li>
+<li>Mesmo sistema de blocos dos outros perfis: quem troca de perfil não reaprende nada.</li>
+</ul>
+<h3>Regra preservada</h3>
+<p>Perfil só decide <i>como</i> mostrar. "Central de acesso" só aparece com permissão <code>users.manage</code>; "Pesar" não aparece para PROD (Doc 20 §8).</p>
+</template>

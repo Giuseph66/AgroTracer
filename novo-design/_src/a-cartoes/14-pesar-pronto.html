@@ -1,0 +1,47 @@
+title: Pesagem — pronto para confirmar
+group: Pesagem
+desc: Peso em 84px e um único botão enorme. O que vem depois é secundário.
+before: ../../design-review/e2e-03-weighing-ready.png
+---
+<main class="screen immersive" data-speak-text="Brinco 4201. Peso 198 vírgula 6 quilos. Balança estável. Toque em Confirmar e liberar.">
+  <header class="head" style="padding-bottom:.25rem">
+    <div class="head-top">
+      <a class="back" href="12-pesar-passar.html"><i class="ic" data-i="back"></i>Cancelar</a>
+      {{NET:on}}
+    </div>
+  </header>
+  <div class="content" style="gap:.9rem;justify-content:flex-start">
+    <div class="flex" style="gap:1rem">
+      <div class="eartag sm" style="margin:0"><span class="neck"></span><span class="hole"></span><div class="body"><b>4201</b></div></div>
+      <div>
+        <p class="big" style="font-size:1.5rem">Macho · Nelore</p>
+        <p class="muted small">9 meses · Recria 12</p>
+        <p class="muted small">Última pesagem: 198,0 kg</p>
+      </div>
+    </div>
+    <div class="weight">
+      <div class="v">198,6<small>kg</small></div>
+      <p class="st"><i class="ic" data-i="checkc" style="color:var(--sage)"></i> Balança estável</p>
+    </div>
+<div class="mt-auto stack">
+    <a class="btn btn-primary btn-xl" href="17-pesar-registrado.html"><i class="ic" data-i="check"></i>Confirmar e liberar</a>
+    <div class="btn-row">
+      <a class="btn" href="16-pesar-digitar.html"><i class="ic" data-i="edit"></i>Digitar o peso</a>
+      <a class="btn btn-quiet" href="12-pesar-passar.html"><i class="ic" data-i="x"></i>Cancelar</a>
+    </div>
+    </div>
+  </div>
+</main>
+<template id="notes">
+<div class="tagrow"><span class="tg">Peso 84px</span><span class="tg">Botão 104px</span></div>
+<h3>O que mudou</h3>
+<ul>
+<li><b>Peso gigante</b>: 84px (antes 64px). A leitura mais importante da tela é a que se lê de longe.</li>
+<li>"Confirmar e liberar" com <b>sombra estampada</b>, 104px de altura, amarelo cheio.</li>
+<li><b>Digitar o peso</b> deixou de ser um campo de texto pequeno ao lado de "Usar": virou botão que abre um <b>teclado numérico enorme</b> (próxima tela).</li>
+<li>"Descartar animal" (texto minúsculo e arriscado) virou <b>"Cancelar"</b>, também botão de 72px — com espaço para não tocar sem querer em "Confirmar".</li>
+<li>Brinco menor no topo para dar espaço ao peso; descrição em 3 linhas curtas.</li>
+</ul>
+<h3>Regra mantida</h3>
+<p>Confirmar prepara imediatamente o próximo animal (AGENTS 2.5.5).</p>
+</template>

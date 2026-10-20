@@ -1,0 +1,44 @@
+title: Cadastrar animal — 2 de 4 · Sexo e raça
+group: Cadastro
+desc: Escolhas visíveis, nada pré-preenchido.
+---
+<main class="screen">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="22-cadastro-1-brinco.html"><i class="ic" data-i="back"></i>Voltar</a>
+      {{NET:on}}
+    </div>
+    <h1>Sobre o animal</h1>
+    <div class="steps"><div class="bar"><i class="done"></i><i class="now"></i><i></i><i></i></div><div class="txt">Passo 2 de 4 <span>· Sexo e raça</span></div></div>
+  </header>
+  <div class="content loose">
+    <div class="stack-s"><h2 class="sec">É macho ou fêmea?</h2>
+      <div class="seg">
+        <button class="choice is-on" data-group="sexo"><span class="mark"><i class="ic" data-i="check"></i></span>Fêmea</button>
+        <button class="choice" data-group="sexo"><span class="mark"><i class="ic" data-i="check"></i></span>Macho</button>
+      </div>
+    </div>
+    <div class="stack-s"><h2 class="sec">Qual a raça?</h2>
+      <div class="grid2">
+        <button class="choice" data-group="raca"><span class="mark"><i class="ic" data-i="check"></i></span>Nelore</button>
+        <button class="choice" data-group="raca"><span class="mark"><i class="ic" data-i="check"></i></span>Angus</button>
+        <button class="choice" data-group="raca"><span class="mark"><i class="ic" data-i="check"></i></span>Aberdeen</button>
+        <button class="choice" data-group="raca"><span class="mark"><i class="ic" data-i="check"></i></span>Outra</button>
+      </div>
+      <p class="helper"><i class="ic" data-i="info"></i>As mais usadas nesta fazenda aparecem primeiro.</p>
+    </div>
+  </div>
+  <div class="actionbar">
+    <span class="btn btn-xl is-off"><i class="ic" data-i="next"></i>Continuar</span>
+    <p class="helper" style="justify-content:center"><i class="ic" data-i="info"></i>Escolha a raça para continuar.</p>
+  </div>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>Raça <b>sem pré-preenchimento</b>: o código de hoje põe "NELORE" por padrão (dado que a pessoa não escolheu — Doc 20 §4.6).</li>
+<li>Raça deixou de ser texto livre: <b>4 botões</b> (as mais usadas da fazenda, vindas dos dados reais) + "Outra" que abre digitação.</li>
+<li>Botão cinza <b>explica por que está apagado</b>, com borda tracejada: "Escolha a raça para continuar". Toque em uma raça (protótipo) e o botão continua o mesmo — no app ele acende.</li>
+<li>Sexo: dois botões lado a lado, grandes, com marca de escolhido.</li>
+</ul>
+</template>

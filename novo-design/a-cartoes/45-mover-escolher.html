@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="auto" data-scale="md" data-glove="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mover animais — escolher · Direção A · Cartões grandes</title>
+<link rel="stylesheet" href="../assets/ds.css">
+<link rel="stylesheet" href="../assets/stage.css">
+</head>
+<body data-id="a-cartoes/45-mover-escolher">
+<main class="screen">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="44-piquete-detalhe.html"><i class="ic" data-i="back"></i>Voltar</a>
+      <span class="net on"><i class="ic" data-i="wifi"></i>Conectado</span>
+    </div>
+    <h1>Mover para Engorda 03</h1>
+    <p class="sub">Marque os animais que vão para este piquete.</p>
+  </header>
+  <div class="content" style="gap:.8rem">
+    <div class="input search"><i class="ic" data-i="search"></i><span class="ph">Número do brinco</span><i class="ic end" data-i="mic"></i></div>
+    <div class="btn-row">
+      <a class="btn" href="#"><i class="ic" data-i="check"></i>Marcar todos</a>
+      <a class="btn btn-quiet" href="#"><i class="ic" data-i="x"></i>Limpar</a>
+    </div>
+    <button class="choice check is-on" data-group="mv"><span class="mark"><i class="ic" data-i="check"></i></span><span class="tagsq">4088</span><span class="grow">Fêmea · Nelore<small>Está em Recria 12</small></span></button>
+    <button class="choice check is-on" data-group="mv"><span class="mark"><i class="ic" data-i="check"></i></span><span class="tagsq">4127</span><span class="grow">Macho · Nelore<small>Está em Recria 12</small></span></button>
+    <button class="choice check is-on" data-group="mv"><span class="mark"><i class="ic" data-i="check"></i></span><span class="tagsq">4201</span><span class="grow">Macho · Nelore<small>Está em Recria 12</small></span></button>
+    <button class="choice check" data-group="mv"><span class="mark"><i class="ic" data-i="check"></i></span><span class="tagsq">4310</span><span class="grow">Fêmea · Nelore<small>Está na Maternidade</small></span></button>
+  </div>
+  <div class="actionbar">
+    <a class="btn btn-primary btn-xl" href="46-mover-conferir.html"><i class="ic" data-i="next"></i>Mover <span data-count="mv" style="display:contents">3</span> animais</a>
+  </div>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>Mantida a lógica do app: <b>seleção múltipla</b>, um evento por animal com o mesmo lote de manejo (Doc 5 §4.4).</li>
+<li>"Marcar 12" (texto de link) virou <b>dois botões grandes</b>: "Marcar todos" e "Limpar".</li>
+<li>Cada linha diz <b>de onde o animal vem</b> ("Está em Recria 12") — evita mover o animal errado.</li>
+<li>Botão final mostra <b>o número</b>: "Mover 3 animais" (toque nas linhas no protótipo).</li>
+<li>Sem animal selecionado, o botão fica apagado e diz "Marque ao menos um animal".</li>
+</ul>
+</template>
+<script src="../assets/icons.js"></script>
+<script src="../assets/manifest.js"></script>
+<script src="../assets/stage.js"></script>
+</body>
+</html>

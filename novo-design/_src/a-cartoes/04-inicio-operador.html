@@ -1,0 +1,49 @@
+title: Início (Operador)
+group: Início
+desc: Duas ações enormes em amarelo, o resto em blocos com ícone + palavra. Tudo cabe sem rolar.
+before: ../../design-review/profiled-ui/10-home-operator-412.png
+---
+<main class="screen" data-speak-text="Bom dia, João. Tudo enviado. O que vai fazer agora? Ler brinco. Pesar. Ver animal. Vacinar. Registrar nascimento. Mover animais. Embarques.">
+  <header class="head">
+    <div class="head-top">
+      {{NET:on}}
+      <a class="chip" href="#" data-speak style="min-height:3.5rem"><i class="ic" data-i="speaker"></i>Ouvir</a>
+    </div>
+    <h1>Bom dia, João</h1>
+  </header>
+
+  <div class="content" style="gap:.875rem;padding-top:.875rem">
+    <div class="status tone-ok" style="padding:.6rem 1rem;align-items:center">
+      <div class="medal" style="width:2.75rem;height:2.75rem"><i class="ic" data-i="check" style="width:1.6rem;height:1.6rem"></i></div>
+      <div><h3 style="font-size:1.375rem">Tudo enviado</h3></div>
+    </div>
+
+    <div class="tiles">
+      <a class="tile is-primary" href="08-ler-aguardando.html" style="min-height:calc(var(--tap)*1.55)"><i class="ic" data-i="read"></i>Ler brinco</a>
+      <a class="tile is-primary" href="12-pesar-passar.html" style="min-height:calc(var(--tap)*1.55)"><i class="ic" data-i="scale"></i>Pesar</a>
+      <a class="tile" href="18-animais-lista.html" style="min-height:calc(var(--tap)*1.15)"><i class="ic" data-i="cow" style="width:2.5rem;height:2.5rem"></i>Ver animal</a>
+      <a class="tile" href="29-vacinar-1-produto.html" style="min-height:calc(var(--tap)*1.15)"><i class="ic" data-i="syringe" style="width:2.5rem;height:2.5rem"></i>Vacinar</a>
+      <a class="tile" href="34-nascimento-1-mae.html" style="min-height:calc(var(--tap)*1.15)"><i class="ic" data-i="heart" style="width:2.5rem;height:2.5rem"></i>Registrar nascimento</a>
+      <a class="tile" href="43-piquetes-lista.html" style="min-height:calc(var(--tap)*1.15)"><i class="ic" data-i="fence" style="width:2.5rem;height:2.5rem"></i>Mover animais</a>
+      <a class="tile wide" href="49-embarques-lista.html" style="min-height:calc(var(--tap)*.95)"><i class="ic" data-i="truck" style="width:2.5rem;height:2.5rem"></i>Embarques</a>
+    </div>
+  </div>
+
+  {{NAV:home}}
+</main>
+<template id="notes">
+<div class="tagrow"><span class="tg">Alvo 119px nos 2 principais</span><span class="tg">Mínimo 16px</span><span class="tg b">Sem rolagem</span></div>
+<h3>O que mudou</h3>
+<ul>
+<li><b>Ler brinco e Pesar</b> são os dois gestos de todo dia: amarelos, ícone de 52px, 119px de altura; os demais 86px (o app de hoje usa 124px para todos, ícones de 46px).</li>
+<li>O resto fica em blocos de <b>ícone + palavra</b> (nunca só ícone).</li>
+<li><b>Fim do botão flutuante central</b>: ele tapava o recorte da barra e dois botões diziam "Ler brinco". Agora só existe um caminho.</li>
+<li>Barra inferior com <b>rótulo de 17px</b>; aba atual com <b>fundo amarelo + borda</b> — não depende da cor do ícone.</li>
+<li><b>Ouvir</b> lê a tela em voz alta com a voz do aparelho.</li>
+<li>"Conectado" fica sempre no cabeçalho, em palavras.</li>
+<li><b>Sombra "estampada"</b> nos botões: parecem botões de verdade, afundam ao toque (feedback visual além da vibração).</li>
+<li>Aba <b>Pendências</b> some o número quando está tudo enviado — menos ruído.</li>
+</ul>
+<h3>Mantido</h3>
+<p>Perfil Operador (Doc 20), ordem das ações, filtro por permissão, "Tudo enviado" como cartão fixo, nada de rolagem horizontal.</p>
+</template>

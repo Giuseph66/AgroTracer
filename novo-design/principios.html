@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Princípios e antes/depois · Novo design</title><link rel="stylesheet" href="assets/site.css"></head>
+<body>
+<header class="top"><div class="wrap"><b>SOBERANO · NOVO DESIGN</b><nav><a href="index.html">← Início</a><a href="design-system.html">Design system</a></nav></div></header>
+<div class="wrap">
+<section class="hero"><h1>Princípios de acessibilidade</h1>
+<p>O que mudou, o quanto mudou e por quê — medido no código atual (<code>tokens.dart</code>, <code>theme.dart</code>, telas em <code>app/lib/features</code>).</p></section>
+
+<h2>1. Para quem desenhamos</h2>
+<table>
+<tr><th>Situação</th><th>O que atrapalha hoje</th><th>O que o novo design faz</th></tr>
+<tr><td><b>Dedos grandes, luva, tremor</b></td><td>Botões de 56px; ícones de 24px (cadastrar, exportar, trocar de conta); campo de UF de 78px; folhas com "alça" de 4px para arrastar.</td><td>Alvo mínimo 72px (92px no modo luva), 16px entre alvos, sem gesto de arrastar, teclado numérico próprio, "Mais/Menos" nas doses.</td></tr>
+<tr><td><b>Vista cansada, baixa visão</b></td><td>Texto de 14px no corpo, 12px nos apoios, 11px nos códigos; cinza sobre cinza em vários pontos.</td><td>Fonte hiperlegível, 20px de base, mínimo 16px, 3 tamanhos de texto + modo alto contraste.</td></tr>
+<tr><td><b>Daltonismo e sol forte</b></td><td>Carência/alerta dependem de vermelho ×verde; contraste de alguns estados 2,5–4:1.</td><td>Ícone + palavra + forma em todo estado; mapa com listras; todos os pares de cor ≥ 7:1.</td></tr>
+<tr><td><b>Pouca familiaridade digital</b></td><td>"Sincronizar", "RFID", "GMD", "Colocar na fila", "Carimbar nova identificação", SC/IM/IV, UUID na tela.</td><td>Vocabulário de trabalho: "Pendências", "Ler brinco", "Ganho por dia", "Salvar animal", "Debaixo da pele", nome do piquete.</td></tr>
+<tr><td><b>Leitura lenta, atenção curta</b></td><td>Toasts de 4s; formulários longos; explicações em parágrafo.</td><td>Confirmações que ficam; passos de uma pergunta; frases com ≤ 12 palavras; botão Ouvir.</td></tr>
+<tr><td><b>Medo de errar</b></td><td>"Descartar" pequeno ao lado de "Confirmar"; botão desativado sem explicação.</td><td>Passo "Está certo?" antes de gravar; ação segura em amarelo e a destrutiva separada; botão apagado sempre diz o motivo.</td></tr>
+</table>
+
+<h2>2. As regras</h2>
+<table>
+<tr><th>#</th><th>Regra</th><th>Valor</th></tr>
+<tr><td>1</td><td>Tamanho de texto</td><td>base 20px · mínimo 16px · títulos 32–36px · números 64–136px</td></tr>
+<tr><td>2</td><td>Alvo de toque</td><td>≥ 72px · modo luva ≥ 92px · ação principal 96–128px</td></tr>
+<tr><td>3</td><td>Espaço entre alvos</td><td>≥ 16px (modo luva 20px)</td></tr>
+<tr><td>4</td><td>Contraste de texto</td><td>≥ 7:1 (AAA) · alto contraste 16–21:1</td></tr>
+<tr><td>5</td><td>Contraste de bordas de controle</td><td>≥ 3:1 (bordas 3px escuras; 4px no alto contraste)</td></tr>
+<tr><td>6</td><td>Cor nunca sozinha</td><td>ícone + palavra + forma</td></tr>
+<tr><td>7</td><td>Ícone nunca sozinho</td><td>sempre com palavra (exceção: "Ouvir" na Direção B)</td></tr>
+<tr><td>8</td><td>Um assunto por tela</td><td>formulários em passos com "Passo 2 de 4" e resumo final</td></tr>
+<tr><td>9</td><td>Botão = verbo + objeto</td><td>"Registrar 2 aplicações", "Mover 3 animais" (número no botão)</td></tr>
+<tr><td>10</td><td>Confirmações ficam</td><td>tela fixa, nunca toast que some</td></tr>
+<tr><td>11</td><td>Offline não é erro</td><td>âmbar neutro, "Pode continuar trabalhando"</td></tr>
+<tr><td>12</td><td>Nada fabricado / pré-preenchido</td><td>dose, raça, data, contador de leitura, "Balança AT-2" removidos</td></tr>
+<tr><td>13</td><td>Sem gesto escondido</td><td>nada de arrastar, segurar, deslizar para agir</td></tr>
+<tr><td>14</td><td>Movimento reduzível</td><td>respeita "reduzir movimento"; opção própria nos Ajustes</td></tr>
+</table>
+
+<h2>3. Antes × depois (medido)</h2>
+<table>
+<tr><th>Item</th><th>App atual</th><th>Novo design</th></tr>
+<tr><td>Texto do corpo</td><td class="bad">14px (bodyMedium) · apoio 12px · código 11px</td><td class="good">20px · apoio 17px · código 17px</td></tr>
+<tr><td>Botão primário</td><td class="bad">56px de altura</td><td class="good">72px (principal 96–128px)</td></tr>
+<tr><td>Bloco do Início (Operador)</td><td class="bad">124px · ícone 46px</td><td class="good">119px/86px ·  ícone 52/40px — e <b>todas as 8 ações sem rolar</b></td></tr>
+<tr><td>Círculo de leitura</td><td class="bad">220px (pesagem 200px)</td><td class="good">248px nos dois</td></tr>
+<tr><td>Peso na balança</td><td class="bad">64px</td><td class="good">84px (B: 99px)</td></tr>
+<tr><td>Menu inferior</td><td class="bad">ícones + 12px; botão central flutuante</td><td class="good">17px, aba ativa com fundo e borda; sem botão flutuante</td></tr>
+<tr><td>Filtros de Animais</td><td class="bad">5 listas suspensas abertas</td><td class="good">1 botão → 4 perguntas com botões</td></tr>
+<tr><td>Cadastro de animal</td><td class="bad">1 folha, 7 campos, data AAAA-MM-DD</td><td class="good">4 passos; contador de dia/mês/ano</td></tr>
+<tr><td>Vacinação</td><td class="bad">1 formulário + lista plana do rebanho; dose "5 ml" pré-preenchida</td><td class="good">4 passos; sem dose pré-preenchida; carência dita antes</td></tr>
+<tr><td>Destino do embarque</td><td class="bad">campo de UUID</td><td class="good">lista por nome (exige contrato de API)</td></tr>
+<tr><td>Estado de envio</td><td class="bad">"Aguardando envio", "prova 019e8c…"</td><td class="good">"Guardado", "Enviado", "Comprovado"</td></tr>
+<tr><td>Confirmação de gravação</td><td class="bad">toast ~4s</td><td class="good">tela fixa com selo</td></tr>
+</table>
+
+<h2>4. Contraste: cores atuais × novas</h2>
+<table>
+<tr><th>Par (texto sobre fundo)</th><th>Hoje</th><th>Novo</th></tr>
+<tr><td>Texto secundário sobre papel</td><td class="bad">5,4 : 1</td><td class="good">9,7 : 1</td></tr>
+<tr><td>Alerta / carência (clay)</td><td class="bad">3,9 : 1 — reprova AA</td><td class="good">7,9 : 1</td></tr>
+<tr><td>OK / sincronizado (sage)</td><td class="bad">3,9 : 1 — reprova AA</td><td class="good">7,8 : 1</td></tr>
+<tr><td>Informação (sky)</td><td class="bad">4,6 : 1</td><td class="good">8,1 : 1</td></tr>
+<tr><td>"Aguardando envio" (amarelo escuro sobre creme)</td><td class="bad">2,5 : 1 — reprova</td><td class="good">7,2 : 1 (âmbar)</td></tr>
+<tr><td>Botão vermelho com texto branco</td><td class="bad">4,9 : 1</td><td class="good">7,3 : 1</td></tr>
+<tr><td>Divisor/borda de cartão (line)</td><td class="bad">1,2 : 1 — quase invisível</td><td class="good">borda de controle 7,6 : 1 (divisor decorativo mantido suave)</td></tr>
+</table>
+<p class="note">A paleta (verde-pasto, amarelo-brinco, papel quente) <b>foi mantida</b>: só escureci os textos coloridos e acrescentei borda escura ao amarelo para ele ser visível sobre o papel (1,6:1 sozinho).</p>
+
+<h2>5. Checklist para você revisar cada tela</h2>
+<ol>
+<li>Aperte "Texto: Enorme". Nada corta, nada sai da tela? (Pode rolar; não pode sumir.)</li>
+<li>Aperte "Cores: Alto contraste". Tudo ainda se distingue?</li>
+<li>Aperte "Modo luva". Os botões estão confortáveis para a ponta de um dedo grosso?</li>
+<li>Aperte "Alvos: Medir toque". Algum alvo aparece em vermelho (&lt; 48px) ou âmbar (&lt; 64px)?</li>
+<li>Em 3 segundos, dá para dizer qual é <b>a ação principal</b> da tela?</li>
+<li>O botão diz o que vai acontecer? Há palavra difícil que um boiadeiro não usaria?</li>
+<li>Se a internet cair agora, a tela explica sem assustar?</li>
+</ol>
+
+<h2>6. O que NÃO mudou</h2>
+<ul>
+<li>Eventos imutáveis, hash canônico, <code>deviceSequence</code>, Outbox, API, projeções, regras R1–R42, permissões e perfis (Doc 7, Doc 20 §8): <b>nada disso é tocado</b>. Perfil continua só decidindo <i>como</i> mostrar.</li>
+<li>Identificadores nunca se misturam: número do brinco, chip (RFID), SISBOV, animalId — cada um com seu rótulo.</li>
+<li>Dados sensíveis (CPF, coordenadas precisas, preços) continuam fora de tela pública e de log.</li>
+<li>Alerta de peso ±30% continua avisando sem bloquear.</li>
+</ul>
+
+<h2>7. Se for implementar no Flutter (roteiro)</h2>
+<ol>
+<li><b>tokens.dart</b>: escurecer <code>clay</code>, <code>sage</code>, <code>sky</code>, adicionar <code>amber/amberBg</code>, <code>edge</code> (borda de controle) e <code>dangerBg</code>; criar <code>TaTheme.highContrast</code>. Atualizar AGENTS §2.2.</li>
+<li><b>theme.dart</b>: trocar o corpo para Atkinson Hyperlegible (google_fonts), subir <code>bodyMedium</code> 14→20, <code>bodySmall</code> 12→17, <code>labelSmall</code> 11→17; <code>minimumSize</code> 56→72.</li>
+<li><b>Novos widgets em core/widgets</b>: <code>TaChoice</code> (radio/caixa grande), <code>TaStepper</code> (passos), <code>TaNumberPad</code> (teclado), <code>TaStatus</code> (aviso com tom), <code>TaPill</code> (SyncBadge acessível), <code>TaListenButton</code> (TTS via <code>flutter_tts</code>), <code>TaConfirmScreen</code>.</li>
+<li><b>Preferências</b>: <code>UiPreferences</code> ganha <code>textScale</code>, <code>contrast</code>, <code>glove</code> (por <code>actorId</code>). <code>MediaQuery</code> + <code>TextScaler</code> no <code>MaterialApp.builder</code>.</li>
+<li><b>Telas</b>: seguir a ordem do Doc 20 (Entregas 4–6): leitura/vacinação/nascimento/troca → animais/ficha/piquetes → embarques/pendências/ajustes. Os fragmentos desta pasta são a referência visual de cada uma.</li>
+<li><b>Testes</b>: <code>flutter test</code> com <code>textScaler</code> 2,0 e <code>tester.getSize</code> ≥ 72 em botões; verificar contraste dos tokens em teste unitário.</li>
+</ol>
+</div>
+<footer><div class="wrap">Valores de "Hoje" extraídos de <code>app/lib/core/theme/theme.dart</code> e das telas em 19/10/2026.</div></footer>
+</body></html>

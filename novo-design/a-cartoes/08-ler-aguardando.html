@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="auto" data-scale="md" data-glove="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ler brinco — aguardando · Direção A · Cartões grandes</title>
+<link rel="stylesheet" href="../assets/ds.css">
+<link rel="stylesheet" href="../assets/stage.css">
+</head>
+<body data-id="a-cartoes/08-ler-aguardando" data-before="../assets/before/02-read-idle.png">
+<main class="screen immersive" data-speak-text="Ler brinco. Aproxime o leitor do brinco do animal.">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="04-inicio-operador.html"><i class="ic" data-i="back"></i>Voltar</a>
+      <span class="net on"><i class="ic" data-i="wifi"></i>Conectado</span>
+    </div>
+    <h1>Ler brinco</h1>
+  </header>
+  <div class="content" style="justify-content:space-evenly;text-align:center">
+    <a class="orb" href="09-ler-lendo.html"><i class="ic" data-i="read"></i>Aproximar<br>do brinco</a>
+    <p class="muted" style="font-size:1.25rem">Chegue o leitor perto do brinco do animal.<br>A leitura é automática.</p>
+    <div class="stack">
+      <a class="btn" href="18-animais-lista.html"><i class="ic" data-i="search"></i>Digitar o número do brinco</a>
+      <p class="helper" style="justify-content:center"><i class="ic" data-i="info"></i>Nenhum brinco lido ainda.</p>
+    </div>
+  </div>
+</main>
+<template id="notes">
+<div class="tagrow"><span class="tg">Círculo 248px</span><span class="tg b">Tela imersiva</span></div>
+<h3>O que mudou</h3>
+<ul>
+<li>Título <b>"Ler brinco"</b> (antes: "Leitura RFID" — sigla que ninguém usa no curral).</li>
+<li>O botão-círculo ficou <b>maior</b> (248px, antes 220px) e com borda grossa para destacar no sol.</li>
+<li><b>Removido</b>: contador "12 lidos" e "Lote Recria 12" — eram dados inventados (Doc 20 §4.6). Agora a tela só diz o que é verdade: "Nenhum brinco lido ainda".</li>
+<li><b>Removido</b>: "Simular brinco desconhecido".</li>
+<li><b>Novo caminho de socorro</b>: "Digitar o número do brinco" — quando o leitor falha ou a bateria acaba, a pessoa não fica travada. (Sugestão — hoje o app não tem este atalho; leva à busca por número visual.)</li>
+<li>Foco único: sem menu inferior nem outras ações concorrentes (AGENTS 2.5.2).</li>
+</ul>
+</template>
+<script src="../assets/icons.js"></script>
+<script src="../assets/manifest.js"></script>
+<script src="../assets/stage.js"></script>
+</body>
+</html>

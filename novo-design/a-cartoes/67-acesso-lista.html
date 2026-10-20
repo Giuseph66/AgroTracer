@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="auto" data-scale="md" data-glove="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Central de acesso — pessoas · Direção A · Cartões grandes</title>
+<link rel="stylesheet" href="../assets/ds.css">
+<link rel="stylesheet" href="../assets/stage.css">
+</head>
+<body data-id="a-cartoes/67-acesso-lista">
+<main class="screen">
+  <header class="head">
+    <div class="head-top"><a class="back" href="06-inicio-gestao.html"><i class="ic" data-i="back"></i>Voltar</a><span class="net on"><i class="ic" data-i="wifi"></i>Conectado</span></div>
+    <h1>Central de acesso</h1>
+    <p class="sub">Quem pode entrar na Fazenda Santa Rita</p>
+  </header>
+  <div class="content" style="gap:.8rem">
+    <div class="grid2" style="gap:.5rem"><div class="stat"><div class="n">5</div><div class="l">pessoas ativas</div></div><div class="stat"><div class="n">1</div><div class="l">administrador</div></div></div>
+    <a class="btn btn-primary btn-xl" href="68-acesso-pessoa.html"><i class="ic" data-i="plus"></i>Adicionar pessoa</a>
+    <div class="input search"><i class="ic" data-i="search"></i><span class="ph">Buscar pessoa ou função</span></div>
+    <a class="row" href="68-acesso-pessoa.html"><span class="avatar">J</span><div><b>João Pereira</b><span class="s">Operador de curral</span><span class="pill tone-ok" style="margin-top:.3rem"><i class="ic" data-i="check"></i>Ativo</span></div><i class="ic go" data-i="chev"></i></a>
+    <a class="row" href="68-acesso-pessoa.html"><span class="avatar">C</span><div><b>Dra. Carla Martins</b><span class="s">Veterinário</span><span class="pill tone-ok" style="margin-top:.3rem"><i class="ic" data-i="check"></i>Ativo</span></div><i class="ic go" data-i="chev"></i></a>
+    <a class="row" href="68-acesso-pessoa.html"><span class="avatar" style="background:var(--surface2);color:var(--ink2);border-color:var(--ink2)">M</span><div><b>Marcos Lima</b><span class="s">Operador de curral</span><span class="pill tone-bad" style="margin-top:.3rem"><i class="ic" data-i="lock"></i>Acesso suspenso</span></div><i class="ic go" data-i="chev"></i></a>
+  </div>
+  <nav class="nav" aria-label="Menu principal">
+  <a href="04-inicio-operador.html"><i class="ic" data-i="home"></i>Início</a>
+  <a href="18-animais-lista.html"><i class="ic" data-i="cow"></i>Animais</a>
+  <a href="56-pendencias-enviado.html"><i class="ic" data-i="queue"></i>Pendências</a>
+  <a class="on" aria-current="page" href="63-ajustes.html"><i class="ic" data-i="sliders"></i>Ajustes</a>
+</nav>
+</main>
+<template id="notes">
+<div class="tagrow"><span class="tg">Só com permissão users.manage</span></div>
+<h3>O que mudou</h3>
+<ul>
+<li>O Doc 20 manda <b>não simplificar</b> a Central de acesso (é ferramenta de gestão, web responsiva). Aqui só entra a <b>versão de celular</b>: mesma informação, em linhas grandes.</li>
+<li>Selo "RBAC ATIVO" (10px, jargão) saiu da cabeça da tela. "Quem pode entrar na operação" virou subtítulo normal.</li>
+<li>Estado da pessoa com <b>ícone + palavra</b>: "Ativo" ou "Acesso suspenso" (cadeado).</li>
+<li>Nomes de pessoas são dados pessoais: só aparecem para quem administra (AGENTS 3.6).</li>
+</ul>
+</template>
+<script src="../assets/icons.js"></script>
+<script src="../assets/manifest.js"></script>
+<script src="../assets/stage.js"></script>
+</body>
+</html>

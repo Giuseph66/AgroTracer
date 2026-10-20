@@ -1,0 +1,42 @@
+title: Entrar — senha errada
+group: Entrada
+desc: Erro diz o que houve e o que fazer, sem culpar a pessoa. Código técnico pequeno, em mono.
+---
+<main class="screen immersive" data-speak-text="A senha não confere. Confira se digitou certo. Toque em Mostrar para ver o que digitou.">
+  <div class="content" style="justify-content:flex-start;padding-top:2.6rem">
+    <div class="flex between" style="flex-wrap:wrap">
+      <a class="chip" href="#"><span style="font:800 1.4rem/1 var(--font)">A+</span>Texto maior</a>
+      <a class="chip" href="#" data-speak><i class="ic" data-i="speaker"></i>Ouvir</a>
+    </div>
+    <div class="center"><img src="../assets/emblem.png" alt="Soberano" style="width:6rem;height:auto"></div>
+    <div class="status tone-bad">
+      <div class="medal"><i class="ic" data-i="key"></i></div>
+      <div>
+        <h3>A senha não confere</h3>
+        <p>Confira o que digitou. Toque em <b>Mostrar</b> para ver as letras.</p>
+        <p class="mono" style="margin-top:.5rem;color:var(--ink2)">AUTH-401</p>
+      </div>
+    </div>
+    <div class="field">
+      <label>Seu e-mail</label>
+      <div class="input"><i class="ic" data-i="user"></i><span>joao@santarita.com.br</span></div>
+    </div>
+    <div class="field">
+      <label>Sua senha</label>
+      <div class="input err focus"><i class="ic" data-i="lock"></i><span>rita2024</span>
+        <span class="end"><a class="chip" style="min-height:3.5rem;border-color:var(--edge);color:var(--ink)" href="#"><i class="ic" data-i="eyeoff"></i>Esconder</a></span></div>
+    </div>
+    <a class="btn btn-primary btn-xl" href="04-inicio-operador.html"><i class="ic" data-i="next"></i>Entrar de novo</a>
+    <a class="btn btn-quiet" href="#"><i class="ic" data-i="help"></i>Esqueci minha senha</a>
+  </div>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>O erro tem <b>3 sinais</b>: cor, ícone de chave e frase. Sem depender de ver vermelho.</li>
+<li>A frase diz <b>o que fazer</b> ("Toque em Mostrar").</li>
+<li>O campo errado fica com fundo avermelhado <b>e</b> borda mais forte; mostra a senha digitada para a pessoa conferir.</li>
+<li>Código técnico (<span class="mono">AUTH-401</span>) pequeno, em mono, só como referência (AGENTS 2.5.7).</li>
+<li>Botão volta a dizer "Entrar de novo" — verbo + objeto.</li>
+</ul>
+</template>

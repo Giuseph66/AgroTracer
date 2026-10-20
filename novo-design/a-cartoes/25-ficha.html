@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="auto" data-scale="md" data-glove="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ficha do animal · Direção A · Cartões grandes</title>
+<link rel="stylesheet" href="../assets/ds.css">
+<link rel="stylesheet" href="../assets/stage.css">
+</head>
+<body data-id="a-cartoes/25-ficha" data-before="../assets/before/final-03-animal.png">
+<main class="screen" data-speak-text="Brinco 3950. Fêmea, Aberdeen, 22 meses. Piquete Engorda 03. Atenção: em carência, não pode ir para abate até 11 de novembro. Último peso 401 quilos.">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="18-animais-lista.html"><i class="ic" data-i="back"></i>Voltar</a>
+      <a class="chip" href="#" data-speak style="min-height:3.5rem"><i class="ic" data-i="speaker"></i>Ouvir</a>
+    </div>
+    <div class="eartag" style="--w:8.5rem"><span class="neck"></span><span class="hole"></span><div class="body"><b>3950</b></div></div>
+    <div class="center stack-s">
+      <h1 style="font-size:1.875rem">Fêmea · Aberdeen</h1>
+      <p class="sub">22 meses · <i class="ic" data-i="pin" style="width:1.3rem;height:1.3rem"></i> Piquete Engorda 03</p>
+    </div>
+  </header>
+  <div class="content">
+    <div class="status tone-bad">
+      <div class="medal"><i class="ic" data-i="timer"></i></div>
+      <div><h3>Em carência</h3><p><b>Não pode ir para abate</b> até 11/11. Faltam 23 dias.</p></div>
+    </div>
+    <div class="grid2" style="gap:.75rem">
+      <div class="stat"><div class="n">401<small>kg</small></div><div class="l">Último peso<br>em 12/10</div></div>
+      <div class="stat"><div class="n">0,48<small>kg</small></div><div class="l">Ganho por dia<br>nos últimos 30 dias</div></div>
+    </div>
+    <a class="btn btn-primary btn-xl" href="12-pesar-passar.html"><i class="ic" data-i="scale"></i>Pesar este animal</a>
+    <div class="btn-row">
+      <a class="btn" href="29-vacinar-1-produto.html"><i class="ic" data-i="syringe"></i>Vacinar</a>
+      <a class="btn" href="45-mover-escolher.html"><i class="ic" data-i="fence"></i>Mover</a>
+    </div>
+    <div class="divider-label">Mais sobre este animal</div>
+    <div class="rows">
+      <a class="row" href="26-ficha-historico.html"><span class="lead"><i class="ic" data-i="hist"></i></span><div><b>Ver o histórico</b><span class="s">12 registros</span></div><i class="ic go" data-i="chev"></i></a>
+      <a class="row" href="27-ficha-mais.html"><span class="lead"><i class="ic" data-i="paper"></i></span><div><b>Mais dados</b><span class="s">Brincos, SISBOV, mãe e cria</span></div><i class="ic go" data-i="chev"></i></a>
+      <a class="row" href="39-troca-1-qual.html"><span class="lead"><i class="ic" data-i="swap"></i></span><div><b>Trocar o brinco</b><span class="s">Perdeu ou estragou</span></div><i class="ic go" data-i="chev"></i></a>
+      <a class="row" href="28-ficha-dossie.html"><span class="lead"><i class="ic" data-i="file"></i></span><div><b>Gerar dossiê</b><span class="s">Documento com a história completa</span></div><i class="ic go" data-i="chev"></i></a>
+    </div>
+  </div>
+</main>
+<template id="notes">
+<div class="tagrow"><span class="tg">Carência primeiro</span><span class="tg b">Ações: 3 + 4 linhas</span></div>
+<h3>O que mudou</h3>
+<ul>
+<li>Antes: <b>4 botões de peso igual</b> (Vacinar, "Novo registro" — que abria vacinação <i>sem</i> o animal —, Trocar brinco, Exportar dossiê). Agora: <b>1 principal</b> (Pesar), 2 secundários (Vacinar, Mover) e o resto em linhas de "Mais sobre este animal".</li>
+<li><b>Carência no topo</b>, com ícone, título, frase e dias que faltam. É a informação que muda decisão (Doc 20 §13).</li>
+<li>Sigla "GMD 30d" virou <b>"Ganho por dia nos últimos 30 dias"</b>.</li>
+<li>"Piquete 019e…" (UUID na tela!) virou <b>"Piquete Engorda 03"</b> (nome).</li>
+<li>Identificadores técnicos (RFID, SISBOV) <b>saíram do cabeçalho</b> — estão em "Mais dados".</li>
+<li><b>Ouvir</b> lê a ficha inteira, começando pela carência.</li>
+<li>"Mover" abre a escolha de piquete (D6) — hoje só existe pela folha do piquete.</li>
+</ul>
+</template>
+<script src="../assets/icons.js"></script>
+<script src="../assets/manifest.js"></script>
+<script src="../assets/stage.js"></script>
+</body>
+</html>

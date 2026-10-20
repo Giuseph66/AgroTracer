@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="auto" data-scale="md" data-glove="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pesagem — registrada · Direção A · Cartões grandes</title>
+<link rel="stylesheet" href="../assets/ds.css">
+<link rel="stylesheet" href="../assets/stage.css">
+</head>
+<body data-id="a-cartoes/17-pesar-registrado">
+<main class="screen immersive" data-speak-text="Pesagem salva. Brinco 4201, 198 vírgula 6 quilos. Guardado no aparelho. Sobe quando tiver internet.">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="04-inicio-operador.html"><i class="ic" data-i="back"></i>Início</a>
+      <span class="net on"><i class="ic" data-i="wifi"></i>Conectado</span>
+    </div>
+  </header>
+  <div class="content" style="gap:1rem;justify-content:flex-start">
+    <div class="done">
+      <div class="seal" style="width:7rem;height:7rem"><i class="ic" data-i="check" style="width:4.5rem;height:4.5rem"></i></div>
+      <h1 style="font-size:2rem">Pesagem salva</h1>
+      <p class="big" style="font-size:1.5rem">Brinco 4201 · <span class="hl">198,6 kg</span></p>
+      <span class="pill tone-wait"><i class="ic" data-i="clock"></i>Guardado no aparelho</span>
+    </div>
+    <a class="btn btn-primary btn-xl" href="12-pesar-passar.html"><i class="ic" data-i="scale"></i>Passar o próximo animal</a>
+    <div class="divider-label">Hoje nesta sessão · 3</div>
+    <div class="list">
+      <div class="item"><span class="tagsq">4201</span><b class="grow">198,6 kg</b><span class="pill tone-wait"><i class="ic" data-i="clock"></i>Guardado</span></div>
+      <div class="item"><span class="tagsq">4088</span><b class="grow">412,0 kg</b><span class="pill tone-ok"><i class="ic" data-i="check"></i>Enviado</span></div>
+      <div class="item"><span class="tagsq">3950</span><b class="grow">401,0 kg</b><span class="pill tone-ok"><i class="ic" data-i="check"></i>Enviado</span></div>
+    </div>
+  </div>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>Antes a confirmação era uma <b>fita horizontal</b> de chips de 34px (rolagem lateral, texto de 12px). Agora é <b>lista vertical</b> com brinco, peso e estado em palavras.</li>
+<li>Em vez de "toast" que some em 4 segundos (e quem lê devagar perde), <b>a confirmação fica na tela</b> até a pessoa tocar.</li>
+<li>Estado de cada pesagem com ícone <i>e</i> palavra: "Guardado" (esperando internet) ou "Enviado". Sem "PENDING_SYNC", sem "ancorado".</li>
+<li>O botão amarelo já é o próximo passo: <b>"Passar o próximo animal"</b> (fila de brete — AGENTS 2.5.5).</li>
+</ul>
+</template>
+<script src="../assets/icons.js"></script>
+<script src="../assets/manifest.js"></script>
+<script src="../assets/stage.js"></script>
+</body>
+</html>

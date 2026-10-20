@@ -1,0 +1,39 @@
+title: Entrar — sem internet
+group: Entrada
+desc: Sem internet não impede quem já entrou antes. Explica e oferece "Tentar de novo".
+---
+<main class="screen immersive" data-speak-text="Sem internet agora. Para entrar pela primeira vez neste aparelho, precisa de internet.">
+  <div class="content" style="justify-content:flex-start;padding-top:2.6rem">
+    <div class="flex between" style="flex-wrap:wrap">
+      <a class="chip" href="#"><span style="font:800 1.4rem/1 var(--font)">A+</span>Texto maior</a>
+      <a class="chip" href="#" data-speak><i class="ic" data-i="speaker"></i>Ouvir</a>
+    </div>
+    <div class="center"><img src="../assets/emblem.png" alt="Soberano" style="width:6rem;height:auto"></div>
+    <div class="status tone-wait">
+      <div class="medal"><i class="ic" data-i="cloudoff"></i></div>
+      <div>
+        <h3>Sem internet agora</h3>
+        <p>Para entrar pela primeira vez neste aparelho precisa de internet. Quem já entrou antes pode seguir normalmente.</p>
+        <a class="btn" href="01-login.html" style="margin-top:.75rem"><i class="ic" data-i="refresh"></i>Tentar de novo</a>
+      </div>
+    </div>
+    <div class="field">
+      <label>Seu e-mail</label>
+      <div class="input"><i class="ic" data-i="user"></i><span class="ph">nome@fazenda.com.br</span></div>
+    </div>
+    <div class="field">
+      <label>Sua senha</label>
+      <div class="input"><i class="ic" data-i="lock"></i><span class="ph">Digite sua senha</span></div>
+    </div>
+    <span class="btn btn-primary btn-xl is-off"><i class="ic" data-i="next"></i>Entrar</span>
+    <p class="helper"><i class="ic" data-i="info"></i>O botão acende quando a internet voltar.</p>
+  </div>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>Tom <b>neutro</b> (amarelo-âmbar), não vermelho: ficar sem sinal é normal no campo.</li>
+<li>Botão desativado tem <b>borda tracejada e texto legível</b>, e uma frase explica por que está apagado — botão cinza sem motivo é uma das maiores frustrações de quem não domina o celular.</li>
+<li>Campos vazios usam <b>exemplo legível</b> (contraste 9:1), não cinza claro.</li>
+</ul>
+</template>

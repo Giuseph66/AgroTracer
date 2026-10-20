@@ -1,0 +1,35 @@
+title: Pendências — precisa da sua atenção
+group: Pendências
+desc: Conflito explicado em frase de trabalho. Código técnico pequeno, só de referência.
+---
+<main class="screen" data-speak-text="Pendências. 1 registro precisa da sua atenção. A troca de brinco do animal 3950 não foi aceita. O brinco 4411 já pertence a outro animal.">
+  <header class="head">
+    <div class="head-top">{{NET:on}}<a class="chip" href="#" data-speak style="min-height:3.5rem"><i class="ic" data-i="speaker"></i>Ouvir</a></div>
+    <h1>Pendências</h1>
+  </header>
+  <div class="content">
+    <div class="divider-label">Precisam de você · 1</div>
+    <div class="status tone-bad">
+      <div class="medal"><i class="ic" data-i="prio"></i></div>
+      <div>
+        <h3>Troca de brinco · 3950</h3>
+        <p>O servidor <b>não aceitou</b>: o brinco 4411 já pertence a outro animal.</p>
+        <p class="mono" style="margin-top:.4rem;color:var(--ink2);font-size:1rem">IDENTIFIER_TAKEN</p>
+        <a class="btn btn-danger" href="59-pendencia-resolver.html"><i class="ic" data-i="edit"></i>Resolver</a>
+        <a class="btn btn-quiet" href="60-pendencia-tecnico.html"><i class="ic" data-i="info"></i>Detalhes técnicos</a>
+      </div>
+    </div>
+    <div class="divider-label">Esperando · 1</div>
+    <div class="list"><div class="item"><span class="tagsq">4201</span><div class="grow"><b>Pesagem</b><div class="small muted">198,6 kg · 14:05</div><div style="margin-top:.35rem"><span class="pill tone-wait"><i class="ic" data-i="clock"></i>Guardado</span></div></div></div></div>
+  </div>
+  {{NAV:pend:1}}
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>Cartão de conflito com <b>ícone, título e frase</b> que diz <i>o que aconteceu</i> ("o brinco 4411 já pertence a outro animal") — a mensagem vem do detalhe do servidor.</li>
+<li>Código (<span class="mono">IDENTIFIER_TAKEN</span>) <b>pequeno e em mono</b>, como referência (AGENTS 2.5.7).</li>
+<li>Botão "Resolver" (vermelho sólido) e <b>"Detalhes técnicos"</b> (discreto) — vocabulário técnico só aqui, atrás de um botão (Doc 20).</li>
+<li>"Ver detalhes" antigo despejava eventId, hash, sequência e JSON. Aqui isso vai para outra tela, pensada para suporte.</li>
+</ul>
+</template>

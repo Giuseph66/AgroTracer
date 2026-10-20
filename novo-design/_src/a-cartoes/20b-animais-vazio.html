@@ -1,0 +1,27 @@
+title: Animais — nenhum cadastrado
+group: Animais
+desc: Realmente vazio: ainda não há animais nesta fazenda.
+---
+<main class="screen">
+  <header class="head">
+    <div class="head-top">{{NET:on}}</div>
+    <h1>Animais</h1>
+  </header>
+  <div class="content" style="gap:1rem;justify-content:center">
+    <div class="center stack" style="align-items:center">
+      <div style="width:7rem;height:7rem;border-radius:50%;background:var(--surface2);border:var(--bw) dashed var(--edge);display:grid;place-items:center"><i class="ic" data-i="cow" style="width:3.75rem;height:3.75rem"></i></div>
+      <h2 class="sec" style="font-size:1.75rem">Nenhum animal cadastrado ainda</h2>
+      <p class="muted">Cadastre o primeiro lendo o brinco dele.</p>
+    </div>
+    <a class="btn btn-primary btn-xl" href="08-ler-aguardando.html"><i class="ic" data-i="read"></i>Ler o primeiro brinco</a>
+    <a class="btn" href="22-cadastro-1-brinco.html"><i class="ic" data-i="plus"></i>Cadastrar sem ler</a>
+  </div>
+  {{NAV:animais}}
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>Este é o <b>vazio de verdade</b>: o aparelho tem o rebanho e ele está vazio. Contorno tracejado e animal "fantasma" mostram "ainda não tem nada".</li>
+<li>Em nenhum estado há <b>animal de exemplo</b> (proibido — AGENTS 2.5.4).</li>
+</ul>
+</template>

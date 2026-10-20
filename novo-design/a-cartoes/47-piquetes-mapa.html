@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="auto" data-scale="md" data-glove="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Piquetes — mapa · Direção A · Cartões grandes</title>
+<link rel="stylesheet" href="../assets/ds.css">
+<link rel="stylesheet" href="../assets/stage.css">
+</head>
+<body data-id="a-cartoes/47-piquetes-mapa" data-before="../assets/before/map-03-property.png">
+<main class="screen">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="43-piquetes-lista.html"><i class="ic" data-i="back"></i>Voltar</a>
+      <span class="net on"><i class="ic" data-i="wifi"></i>Conectado</span>
+    </div>
+    <h1>Piquetes</h1>
+    <div class="seg" style="gap:.5rem">
+      <a class="btn" style="background:transparent;color:var(--on-pasture);border-color:var(--on-pasture2);box-shadow:none" href="43-piquetes-lista.html"><i class="ic" data-i="queue"></i>Lista</a>
+      <a class="btn btn-primary" href="47-piquetes-mapa.html" aria-current="page"><i class="ic" data-i="check"></i>Mapa</a>
+    </div>
+  </header>
+  <div class="content" style="gap:.8rem">
+    <div class="map">
+      <svg viewBox="0 0 400 330" role="img" aria-label="Mapa dos piquetes da fazenda">
+        <defs>
+          <pattern id="h" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#F6E3D9"/><rect width="4" height="10" fill="#B4552D"/></pattern>
+          <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#46663d"/><stop offset="1" stop-color="#2f4a2c"/></linearGradient>
+        </defs>
+        <rect width="400" height="330" fill="url(#g)"/>
+        <path d="M0 250 C90 225 170 270 260 238 S380 190 400 205" stroke="#cdbb8e" stroke-width="9" fill="none" opacity=".8"/>
+        <polygon points="30,30 190,20 205,130 40,150" fill="#E4EADB" fill-opacity=".92" stroke="#25511A" stroke-width="5"/>
+        <polygon points="215,30 372,45 360,160 220,145" fill="url(#h)" stroke="#7D2908" stroke-width="6"/>
+        <polygon points="40,170 150,165 165,240 50,250" fill="#E4EADB" fill-opacity=".92" stroke="#25511A" stroke-width="5"/>
+        <polygon points="180,175 330,185 320,290 190,285" fill="#EFE8D6" fill-opacity=".85" stroke="#3A3F31" stroke-width="4" stroke-dasharray="10 7"/>
+        <g font-family="Atkinson,system-ui,sans-serif" font-weight="800" font-size="19">
+          <rect x="48" y="62" width="126" height="34" rx="9" fill="#14170F"/><text x="111" y="86" fill="#fff" text-anchor="middle">Recria 12</text>
+          <rect x="228" y="75" width="128" height="34" rx="9" fill="#14170F"/><text x="292" y="99" fill="#fff" text-anchor="middle">Engorda 03</text>
+          <rect x="44" y="192" width="112" height="34" rx="9" fill="#14170F"/><text x="100" y="216" fill="#fff" text-anchor="middle">Maternid.</text>
+          <rect x="200" y="215" width="112" height="34" rx="9" fill="#14170F"/><text x="256" y="239" fill="#fff" text-anchor="middle">Pasto Sede</text>
+        </g>
+      </svg>
+    </div>
+    <div class="legend"><span><i class="ok"></i>Liberado</span><span><i class="carencia"></i>Com carência</span><span><i class="vazio"></i>Sem desenho</span></div>
+    <div class="btn-row"><a class="btn" href="#"><i class="ic" data-i="locate"></i>Onde estou</a><a class="btn" href="#"><i class="ic" data-i="layers"></i>Satélite</a></div>
+  </div>
+  <nav class="nav" aria-label="Menu principal">
+  <a class="on" aria-current="page" href="04-inicio-operador.html"><i class="ic" data-i="home"></i>Início</a>
+  <a href="18-animais-lista.html"><i class="ic" data-i="cow"></i>Animais</a>
+  <a href="56-pendencias-enviado.html"><i class="ic" data-i="queue"></i>Pendências</a>
+  <a href="63-ajustes.html"><i class="ic" data-i="sliders"></i>Ajustes</a>
+</nav>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>Carência é <b>listrada</b> (padrão diagonal) e tem borda mais grossa; "Liberado" é liso; "Sem desenho" é tracejado. Quem não distingue vermelho e verde entende pela forma (<i>daltonismo</i>).</li>
+<li>Rótulos <b>com fundo preto e texto branco de 19px</b>, sempre legíveis sobre satélite — antes, o texto ficava solto no mapa.</li>
+<li>Botões do cabeçalho (ícones de 24px sem rótulo: camadas, enquadrar, localização, desenhar) viraram <b>"Onde estou" e "Satélite"</b>, com palavra.</li>
+<li>O mapa fica em segundo plano para Operador/Campo (D6): é <b>consulta</b>; quem move animais usa a lista.</li>
+<li>Toque no polígono continua abrindo o piquete. O mapa abaixo é ilustração estática.</li>
+</ul>
+</template>
+<script src="../assets/icons.js"></script>
+<script src="../assets/manifest.js"></script>
+<script src="../assets/stage.js"></script>
+</body>
+</html>

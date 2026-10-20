@@ -1,0 +1,44 @@
+title: Pesagem — variação grande
+group: Pesagem
+desc: Variação suspeita avisa, não bloqueia: a fila do brete não espera.
+---
+<main class="screen immersive" data-speak-text="Atenção. O peso é 62 por cento maior que a última pesagem. Confira o animal. Se estiver certo, confirme. O registro fica marcado para revisão.">
+  <header class="head" style="padding-bottom:.25rem">
+    <div class="head-top">
+      <a class="back" href="12-pesar-passar.html"><i class="ic" data-i="back"></i>Cancelar</a>
+      {{NET:on}}
+    </div>
+  </header>
+  <div class="content" style="gap:.8rem;justify-content:flex-start">
+    <div class="flex" style="gap:1rem">
+      <div class="eartag sm" style="margin:0"><span class="neck"></span><span class="hole"></span><div class="body"><b>4201</b></div></div>
+      <div>
+        <p class="big" style="font-size:1.5rem">Macho · Nelore</p>
+        <p class="muted small">Última pesagem: 198,0 kg</p>
+      </div>
+    </div>
+    <div class="weight">
+      <div class="v">321,4<small>kg</small></div>
+      <p class="st">Balança estável</p>
+    </div>
+    <div class="status tone-bad" style="padding:.9rem 1rem">
+      <div class="medal" style="width:3rem;height:3rem"><i class="ic" data-i="alert"></i></div>
+      <div><h3 style="font-size:1.3125rem">62% a mais que da última vez</h3><p style="font-size:1.0625rem">Confira se é o animal certo. Se estiver certo, confirme: o registro fica marcado para revisão.</p></div>
+    </div>
+<div class="mt-auto stack">
+    <a class="btn btn-primary btn-xl" href="17-pesar-registrado.html"><i class="ic" data-i="check"></i>Confirmar e liberar</a>
+    <div class="btn-row">
+      <a class="btn" href="16-pesar-digitar.html"><i class="ic" data-i="edit"></i>Digitar o peso</a>
+      <a class="btn btn-quiet" href="12-pesar-passar.html"><i class="ic" data-i="x"></i>Cancelar</a>
+    </div>
+    </div>
+  </div>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>A regra do app (alerta a partir de ±30%, sem bloquear — Doc 5 §4.3) continua. O que muda é <b>como se diz</b>: "62% a mais que da última vez" e o que fazer.</li>
+<li>Ícone de triângulo + título + frase: <b>três sinais</b>, não só o fundo avermelhado.</li>
+<li>O botão principal <b>continua ativo</b>: peso é fato observado, o animal já está na balança.</li>
+</ul>
+</template>

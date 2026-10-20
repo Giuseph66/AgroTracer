@@ -1,0 +1,25 @@
+title: Receber — divergência
+group: Embarques
+desc: Faltam animais: a tela diz quais, e o que acontece se fechar assim.
+---
+<main class="screen">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="53-receber-conferir.html"><i class="ic" data-i="back"></i>Voltar</a>
+      {{NET:on}}
+    </div>
+    <h1>Faltam animais</h1>
+  </header>
+  <div class="content">
+    <div class="status tone-bad">
+      <div class="medal"><i class="ic" data-i="alert"></i></div>
+      <div><h3>3 animais não foram conferidos</h3><p>Se fechar agora, a chegada fica registrada <b>com divergência</b>, e os 3 aparecem como "não chegaram".</p></div>
+    </div>
+    <div class="flex" style="flex-wrap:wrap"><span class="tagsq">4012</span><span class="tagsq">4023</span><span class="tagsq">4031</span></div>
+  </div>
+  <div class="actionbar">
+    <a class="btn btn-primary btn-xl" href="53-receber-conferir.html"><i class="ic" data-i="read"></i>Continuar conferindo</a>
+    <a class="btn btn-danger" href="49-embarques-lista.html"><i class="ic" data-i="alert"></i>Fechar com 3 faltando</a>
+  </div>
+</main>
+<template id="notes"><h3>O que mudou</h3><ul><li>O caminho <b>seguro</b> (continuar conferindo) é o amarelo e o <b>de risco</b> (fechar com divergência) é o botão vermelho, separado e com o número escrito.</li><li>Antes de fechar, a tela explica a consequência em linguagem de trabalho.</li></ul></template>

@@ -1,0 +1,37 @@
+title: Ajustes
+group: Ajustes
+desc: Quem está usando em primeiro lugar. "Letra e cores" é a primeira configuração — sempre fácil de achar.
+before: ../../design-review/e2e-16-settings.png
+---
+<main class="screen">
+  <header class="head">
+    <div class="head-top">{{NET:on}}</div>
+    <h1>Ajustes</h1>
+  </header>
+  <div class="content">
+    <div class="card flex" style="gap:1rem">
+      <span class="avatar">J</span>
+      <div class="grow"><b class="big" style="font-size:1.5rem">João</b><div class="small muted">Fazenda Santa Rita</div></div>
+    </div>
+    <a class="set" href="64-ajustes-acessibilidade.html" style="background:var(--yellow-soft);border-color:var(--ink)"><span class="lead" style="background:var(--yellow);color:var(--yellow-ink)"><span style="font:800 1.5rem/1 var(--font)">Aa</span></span><div><b>Letra e cores</b><span class="s">Tamanho do texto, contraste, modo luva, voz</span></div><i class="ic" data-i="chev" style="margin-left:auto"></i></a>
+    <a class="set" href="65-ajustes-modo.html"><span class="lead"><i class="ic" data-i="hand"></i></span><div><b>Modo de tela</b><span class="s">Operador · automático</span></div><i class="ic" data-i="chev" style="margin-left:auto"></i></a>
+    <div class="set"><span class="lead" style="background:var(--sage-bg);color:var(--sage)"><i class="ic" data-i="cloudok"></i></span><div><b>Internet: conectado</b><span class="s">Último envio às 14:32</span></div></div>
+    <div class="divider-label">Este aparelho</div>
+    <div class="card flat" style="padding:.4rem 1.125rem"><dl>
+      <div class="kv"><dt>Aparelho</dt><dd>Terminal A1</dd></div>
+      <div class="kv"><dt>Versão do app</dt><dd>1.0</dd></div>
+    </dl></div>
+    <a class="btn btn-danger" href="66-ajustes-trocar-conta.html"><i class="ic" data-i="swap"></i>Sair e trocar de conta</a>
+  </div>
+  {{NAV:ajustes}}
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li><b>Novo:</b> "Letra e cores" é a primeira configuração, em amarelo-claro — quem precisa ajustar acha na hora, em qualquer perfil.</li>
+<li>"Modo da interface" virou <b>"Modo de tela"</b> e abre uma tela só (5 cartões grandes), em vez de 5 cartões empilhados ocupando a página.</li>
+<li>Dispositivo mostra <b>nome</b> ("Terminal A1"), não "019e…" truncado. Servidor (<span class="mono">host</span>) só aparece para Gestão/Técnico.</li>
+<li>"Sair e trocar de conta" é botão com palavra, vermelho sólido, no fim da página — antes era um ícone de 24px no topo.</li>
+<li>Central de acesso aparece aqui só com permissão <code>users.manage</code> (ver 67).</li>
+</ul>
+</template>

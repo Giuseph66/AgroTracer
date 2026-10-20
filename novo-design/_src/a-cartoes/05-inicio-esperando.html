@@ -1,0 +1,45 @@
+title: Início sem internet
+group: Início
+desc: Offline não é erro. O aviso explica em palavras de trabalho e oferece "Tentar enviar".
+before: ../../design-review/profiled-ui/19-pending-field-412.png
+---
+<main class="screen" data-speak-text="Sem internet. Três registros esperando internet. Ficam salvos neste aparelho e sobem sozinhos quando a internet voltar.">
+  <header class="head">
+    <div class="head-top">
+      {{NET:off}}
+    </div>
+    <h1>Boa tarde, João</h1>
+  </header>
+
+  <div class="content" style="gap:1rem;padding-top:1rem">
+    <div class="status tone-wait" style="padding:.9rem 1rem">
+      <div class="medal" style="width:3rem;height:3rem"><i class="ic" data-i="cloudoff"></i></div>
+      <div>
+        <h3>3 registros esperando internet</h3>
+        <p style="font-size:1.0625rem">Estão salvos neste aparelho. Sobem sozinhos quando a internet voltar. <b>Pode continuar trabalhando.</b></p>
+      </div>
+    </div>
+
+    <div class="tiles">
+      <a class="tile is-primary" href="08-ler-aguardando.html" style="min-height:calc(var(--tap)*1.6)"><i class="ic" data-i="read"></i>Ler brinco</a>
+      <a class="tile is-primary" href="12-pesar-passar.html" style="min-height:calc(var(--tap)*1.6)"><i class="ic" data-i="scale"></i>Pesar</a>
+      <a class="tile" href="18-animais-lista.html" style="min-height:calc(var(--tap)*1.3)"><i class="ic" data-i="cow" style="width:2.5rem;height:2.5rem"></i>Ver animal</a>
+      <a class="tile" href="29-vacinar-1-produto.html" style="min-height:calc(var(--tap)*1.3)"><i class="ic" data-i="syringe" style="width:2.5rem;height:2.5rem"></i>Vacinar</a>
+      <a class="tile" href="34-nascimento-1-mae.html" style="min-height:calc(var(--tap)*1.3)"><i class="ic" data-i="heart" style="width:2.5rem;height:2.5rem"></i>Registrar nascimento</a>
+      <a class="tile" href="43-piquetes-lista.html" style="min-height:calc(var(--tap)*1.3)"><i class="ic" data-i="fence" style="width:2.5rem;height:2.5rem"></i>Mover animais</a>
+    </div>
+    <a class="btn" href="57-pendencias-esperando.html"><i class="ic" data-i="refresh"></i>Tentar enviar agora</a>
+  </div>
+
+  {{NAV:home:3}}
+</main>
+<template id="notes">
+<div class="tagrow"><span class="tg">Tom neutro</span><span class="tg b">Sem vermelho</span></div>
+<h3>O que mudou</h3>
+<ul>
+<li>O cartão é <b>amarelo-claro com ícone de nuvem cortada</b> — informação, não erro (AGENTS 2.5). Nada de vermelho.</li>
+<li>A frase diz o que acontece e o que fazer: <b>"Pode continuar trabalhando."</b></li>
+<li>"Tentar enviar agora" é um botão de verdade (72px), em vez de link pequeno.</li>
+<li>Selo "3" na aba Pendências para quem prefere ver o número lá.</li>
+</ul>
+</template>

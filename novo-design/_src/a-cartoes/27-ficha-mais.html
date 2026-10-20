@@ -1,0 +1,39 @@
+title: Ficha — mais dados
+group: Ficha do animal
+desc: Identificadores técnicos separados e rotulados, cada um com sua palavra.
+---
+<main class="screen">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="25-ficha.html"><i class="ic" data-i="back"></i>Voltar</a>
+      <span class="tagsq">3950</span>
+    </div>
+    <h1>Mais dados</h1>
+  </header>
+  <div class="content">
+    <h2 class="sec">Brincos e documentos</h2>
+    <div class="card" style="padding:.25rem 1.25rem">
+      <dl>
+        <div class="kv" style="flex-direction:column;align-items:flex-start;gap:.2rem"><dt>Número do brinco (o que está escrito)</dt><dd class="mono" style="font-size:1.375rem">3950</dd></div>
+        <div class="kv" style="flex-direction:column;align-items:flex-start;gap:.2rem"><dt>Chip do brinco (leitura eletrônica)</dt><dd class="mono" style="text-align:left">982 000123456655</dd></div>
+        <div class="kv" style="flex-direction:column;align-items:flex-start;gap:.2rem"><dt>SISBOV (documento oficial)</dt><dd class="mono" style="text-align:left">076 000123456655</dd></div>
+      </dl>
+    </div>
+    <h2 class="sec">Família</h2>
+    <div class="list">
+      <div class="item"><i class="ic" data-i="cow"></i><div><b>Mãe</b><div class="small muted">brinco 3101 · Fêmea · Aberdeen</div></div></div>
+      <div class="item"><i class="ic" data-i="heart"></i><div><b>Cria</b><div class="small muted">brinco 4310 · Fêmea · Nelore</div></div></div>
+    </div>
+    <h2 class="sec">Brincos antigos</h2>
+    <div class="list"><div class="item"><i class="ic" data-i="swap"></i><div><b>Brinco 3949 · trocado</b><div class="small muted">Perdeu o brinco · desde 10/05</div></div></div></div>
+  </div>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>Antes: "<span class="mono">RFID · 982 000…</span>" e "<span class="mono">SISBOV 076…</span>" no cabeçalho, sem explicação. Agora cada identificador tem um <b>nome em português</b>: "Chip do brinco", "SISBOV (documento oficial)".</li>
+<li>Os identificadores <b>nunca se misturam</b> (Regra Fundamental, AGENTS 3.5): cada um em seu campo, em fonte mono.</li>
+<li>Motivo de troca em português ("Perdeu o brinco"), não <span class="mono">LOST</span>.</li>
+<li>Vive atrás de "Mais dados": quem não precisa, não vê.</li>
+</ul>
+</template>

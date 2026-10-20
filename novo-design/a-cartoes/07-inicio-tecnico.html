@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="auto" data-scale="md" data-glove="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Início (Técnico) · Direção A · Cartões grandes</title>
+<link rel="stylesheet" href="../assets/ds.css">
+<link rel="stylesheet" href="../assets/stage.css">
+</head>
+<body data-id="a-cartoes/07-inicio-tecnico" data-before="../assets/before/12-home-technical-vete-412.png">
+<main class="screen">
+  <header class="head">
+    <div class="head-top">
+      <span class="net on"><i class="ic" data-i="wifi"></i>Conectado</span>
+      <a class="chip" href="#" data-speak style="min-height:3.5rem"><i class="ic" data-i="speaker"></i>Ouvir</a>
+    </div>
+    <div class="stack-s">
+      <h1>Bom dia, Dra. Carla</h1>
+      <p class="sub">Sanidade e campo</p>
+    </div>
+  </header>
+
+  <div class="content" style="gap:1.25rem;padding-top:1rem">
+    <a class="status tone-bad" href="61-alertas.html" style="text-decoration:none;align-items:center">
+      <div class="medal"><i class="ic" data-i="timer"></i></div>
+      <div><h3>1 animal em carência</h3><p style="margin:0">Brinco 3950 · não pode ir para abate até 11/08.</p></div>
+    </a>
+
+    <div class="tiles">
+      <a class="tile is-primary" href="29-vacinar-1-produto.html" style="min-height:calc(var(--tap)*1.7)"><i class="ic" data-i="syringe"></i>Vacinar</a>
+      <a class="tile is-primary" href="61-alertas.html" style="min-height:calc(var(--tap)*1.7)"><i class="ic" data-i="bell"></i>Alertas</a>
+      <a class="tile" href="18-animais-lista.html"><i class="ic" data-i="cow" style="width:2.6rem;height:2.6rem"></i>Animais</a>
+      <a class="tile" href="43-piquetes-lista.html"><i class="ic" data-i="fence" style="width:2.6rem;height:2.6rem"></i>Piquetes<small>sanidade por área</small></a>
+    </div>
+
+    <div class="card flat">
+      <div class="eyebrow">Hoje</div>
+      <dl style="margin-top:.4rem">
+        <div class="kv"><dt>Animais no rebanho</dt><dd>50</dd></div>
+        <div class="kv"><dt>Vacinas registradas hoje</dt><dd>0</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <nav class="nav" aria-label="Menu principal">
+  <a class="on" aria-current="page" href="04-inicio-operador.html"><i class="ic" data-i="home"></i>Início</a>
+  <a href="18-animais-lista.html"><i class="ic" data-i="cow"></i>Animais</a>
+  <a href="56-pendencias-enviado.html"><i class="ic" data-i="queue"></i>Pendências</a>
+  <a href="63-ajustes.html"><i class="ic" data-i="sliders"></i>Ajustes</a>
+</nav>
+</main>
+<template id="notes">
+<div class="tagrow"><span class="tg">Perfil Técnico</span></div>
+<h3>O que mudou</h3>
+<ul>
+<li>A <b>carência</b> abre a tela: faixa grande com ícone de cronômetro, brinco e data — a informação que muda decisão.</li>
+<li>Sem "GMD", sem sigla: "sanidade por área" explica o que o bloco Piquetes faz para este perfil.</li>
+<li>"Ler brinco" só aparece se a pessoa tiver permissão de leitura (Doc 20 §8). Veterinária não tem <code>field.operate</code>, então não aparece — mantido.</li>
+</ul>
+</template>
+<script src="../assets/icons.js"></script>
+<script src="../assets/manifest.js"></script>
+<script src="../assets/stage.js"></script>
+</body>
+</html>

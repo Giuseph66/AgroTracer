@@ -1,0 +1,31 @@
+title: Trocar brinco — 3 de 4 · Motivo
+group: Troca de brinco
+desc: Motivos em português, em vez de LOST / DAMAGED / RECALL.
+---
+<main class="screen">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="40-troca-2-novo.html"><i class="ic" data-i="back"></i>Voltar</a>
+      {{NET:on}}
+    </div>
+    <h1>Por que trocou?</h1>
+    <div class="steps"><div class="bar"><i class="done"></i><i class="done"></i><i class="now"></i><i></i></div><div class="txt">Passo 3 de 4 <span>· O motivo</span></div></div>
+  </header>
+  <div class="content">
+    <button class="choice" data-group="mot"><span class="mark"><i class="ic" data-i="check"></i></span>Perdeu o brinco</button>
+    <button class="choice is-on" data-group="mot"><span class="mark"><i class="ic" data-i="check"></i></span>Brinco estragado</button>
+    <button class="choice" data-group="mot"><span class="mark"><i class="ic" data-i="check"></i></span><span class="grow">Brinco recolhido<small>Fabricante pediu a troca</small></span></button>
+    <button class="choice" data-group="mot"><span class="mark"><i class="ic" data-i="check"></i></span><span class="grow">Quis trocar por um melhor</span></button>
+    <button class="choice" data-group="mot"><span class="mark"><i class="ic" data-i="check"></i></span><span class="grow">Estava cadastrado errado</span></button>
+  </div>
+  <div class="actionbar">
+    <a class="btn btn-primary btn-xl" href="42-troca-4-conferir.html"><i class="ic" data-i="next"></i>Continuar</a>
+  </div>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>Motivo é obrigatório e fica gravado no histórico. Antes eram <span class="mono">LOST · DAMAGED · RECALL · UPGRADE · ERROR</span> numa lista suspensa; agora são <b>5 frases</b> em botões. O código do evento continua o mesmo por baixo.</li>
+<li>"DAMAGED" já vinha escolhido no código atual; aqui o protótipo mostra uma escolha só para ilustrar — no app, nada vem escolhido (a pessoa precisa decidir).</li>
+</ul>
+</template>

@@ -1,0 +1,41 @@
+title: Cadastrar animal — 3 de 4 · Nascimento
+group: Cadastro
+desc: Data sem digitar "AAAA-MM-DD": três contadores grandes (dia, mês, ano).
+---
+<main class="screen">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="23-cadastro-2-sexo-raca.html"><i class="ic" data-i="back"></i>Voltar</a>
+      {{NET:on}}
+    </div>
+    <h1>Quando nasceu?</h1>
+    <div class="steps"><div class="bar"><i class="done"></i><i class="done"></i><i class="now"></i><i></i></div><div class="txt">Passo 3 de 4 <span>· Nascimento</span></div></div>
+  </header>
+  <div class="content loose">
+    <style>.dt{display:grid;grid-template-columns:1fr 1.1fr 1.4fr;gap:.6rem}.dt .c{display:flex;flex-direction:column;gap:.5rem;align-items:stretch}.dt .c .btn{min-height:3.5rem;padding:.25rem}.dt .c .v{border:var(--bw) solid var(--edge);border-radius:var(--r-sm);background:var(--surface);text-align:center;font:800 1.875rem/1 var(--font);padding:.9rem .2rem}.dt .c small{display:block;text-align:center;font:700 1.0625rem var(--font);color:var(--ink2)}</style>
+    <div class="stack-s"><h2 class="sec">Data de nascimento</h2>
+      <div class="dt">
+        <div class="c"><small>Dia</small><button class="btn"><i class="ic" data-i="up"></i></button><div class="v">12</div><button class="btn"><i class="ic" data-i="down"></i></button></div>
+        <div class="c"><small>Mês</small><button class="btn"><i class="ic" data-i="up"></i></button><div class="v">março</div><button class="btn"><i class="ic" data-i="down"></i></button></div>
+        <div class="c"><small>Ano</small><button class="btn"><i class="ic" data-i="up"></i></button><div class="v">2024</div><button class="btn"><i class="ic" data-i="down"></i></button></div>
+      </div>
+    </div>
+    <p class="big center" style="font-size:1.5rem">O animal tem <span class="hl">1 ano e 7 meses</span></p>
+    <div class="field">
+      <label>Lote <span class="opt">(se tiver)</span></label>
+      <div class="input"><span class="ph">Ex.: Recria 12</span></div>
+    </div>
+  </div>
+  <div class="actionbar">
+    <a class="btn btn-primary btn-xl" href="24-cadastro-4-conferir.html"><i class="ic" data-i="next"></i>Continuar</a>
+  </div>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>Antes: texto <b>"2024-01-01"</b> já preenchido, formato de computador e data inventada. Agora: <b>contadores de dia, mês e ano</b> com setas de 60px — o mês aparece por extenso.</li>
+<li>Embaixo, a conta feita para a pessoa: <b>"O animal tem 1 ano e 7 meses"</b>. Confere sozinho se digitou errado.</li>
+<li>Só aqui o teclado do celular é necessário (lote). Lote é opcional e diz "se tiver".</li>
+</ul>
+<p>O seletor de data do sistema (calendário) é muito pequeno para dedos grandes; se preferir, ele pode abrir por cima como alternativa.</p>
+</template>

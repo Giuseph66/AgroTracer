@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="auto" data-scale="md" data-glove="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vacinar — 3 de 4 · Dose e via · Direção A · Cartões grandes</title>
+<link rel="stylesheet" href="../assets/ds.css">
+<link rel="stylesheet" href="../assets/stage.css">
+</head>
+<body data-id="a-cartoes/31-vacinar-3-dose">
+<main class="screen">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="30-vacinar-2-animais.html"><i class="ic" data-i="back"></i>Voltar</a>
+      <span class="net on"><i class="ic" data-i="wifi"></i>Conectado</span>
+    </div>
+    <h1>Como foi aplicado?</h1>
+    <div class="steps"><div class="bar"><i class="done"></i><i class="done"></i><i class="now"></i><i></i></div><div class="txt">Passo 3 de 4 <span>· Dose e via</span></div></div>
+  </header>
+  <div class="content loose">
+    <div class="stack-s"><h2 class="sec">Quanto de cada vez?</h2>
+      <div class="flex" style="gap:.6rem">
+        <button class="btn" style="width:5rem;flex:none"><i class="ic" data-i="minus"></i></button>
+        <div class="display" style="flex:1"><span class="num" style="font-size:3rem">5</span><span class="u">ml</span></div>
+        <button class="btn" style="width:5rem;flex:none"><i class="ic" data-i="plus"></i></button>
+      </div>
+      <p class="helper"><i class="ic" data-i="info"></i>Dose escolhida por você. O app não vem com dose preenchida.</p>
+    </div>
+    <div class="stack-s"><h2 class="sec">Onde foi aplicado?</h2>
+      <button class="choice is-on" data-group="via"><span class="mark"><i class="ic" data-i="check"></i></span><span class="grow">Debaixo da pele<small>SC</small></span></button>
+      <button class="choice" data-group="via"><span class="mark"><i class="ic" data-i="check"></i></span><span class="grow">No músculo<small>IM</small></span></button>
+      <button class="choice" data-group="via"><span class="mark"><i class="ic" data-i="check"></i></span><span class="grow">Na boca<small>Oral</small></span></button>
+      <button class="choice" data-group="via"><span class="mark"><i class="ic" data-i="check"></i></span><span class="grow">Nas costas<small>Pour-on</small></span></button>
+      <button class="choice" data-group="via"><span class="mark"><i class="ic" data-i="check"></i></span><span class="grow">Na veia<small>IV · só com veterinário</small></span></button>
+    </div>
+  </div>
+  <div class="actionbar">
+    <a class="btn btn-primary btn-xl" href="32-vacinar-4-conferir.html"><i class="ic" data-i="next"></i>Continuar</a>
+  </div>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li><b>Dose "5 ml" não vem mais preenchida</b>: o código de hoje põe esse valor por padrão e quem passa rápido confirma sem ver (dado sanitário preenchido sem pedido — Doc 20 §4.6). Aqui o valor inicial seria <b>vazio</b> e o botão ficaria apagado até escolher; no protótipo o "5" aparece só para mostrar o tamanho.</li>
+<li>Dose com <b>− / +</b> de 80px em vez de campo de texto. O teclado numérico (igual ao da pesagem) abre ao tocar no número.</li>
+<li><b>Via</b>: SC/IM/IV/POUR_ON cruas viraram <b>frase em português com a sigla pequena abaixo</b> (o veterinário reconhece a sigla; o peão, a frase).</li>
+<li>"Na veia" avisa que é só com veterinário — mas a regra continua sendo da API (R17).</li>
+</ul>
+</template>
+<script src="../assets/icons.js"></script>
+<script src="../assets/manifest.js"></script>
+<script src="../assets/stage.js"></script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="auto" data-scale="md" data-glove="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cadastrar animal — 1 de 4 · Brinco · Direção A · Cartões grandes</title>
+<link rel="stylesheet" href="../assets/ds.css">
+<link rel="stylesheet" href="../assets/stage.css">
+</head>
+<body data-id="a-cartoes/22-cadastro-1-brinco" data-before="../assets/before/06-animals.png">
+<main class="screen">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="18-animais-lista.html"><i class="ic" data-i="back"></i>Cancelar</a>
+      <span class="net on"><i class="ic" data-i="wifi"></i>Conectado</span>
+    </div>
+    <h1>Cadastrar animal</h1>
+    <div class="steps"><div class="bar"><i class="now"></i><i></i><i></i><i></i></div><div class="txt">Passo 1 de 4 <span>· O brinco</span></div></div>
+  </header>
+  <div class="content loose">
+    <div class="field">
+      <label>Número do brinco</label>
+      <div class="input focus"><i class="ic" data-i="tag"></i><span class="ph">Ex.: 4201</span></div>
+      <p class="helper"><i class="ic" data-i="info"></i>O número que está escrito no brinco amarelo.</p>
+    </div>
+    <div class="status tone-ok">
+      <div class="medal"><i class="ic" data-i="checkc"></i></div>
+      <div><h3>Chip do brinco já lido</h3><p>Ficou ligado a este animal.</p><p class="mono" style="margin-top:.4rem">982 000999888777</p></div>
+    </div>
+    <p class="helper"><i class="ic" data-i="info"></i>Sem chip? Tudo bem: o brinco pode ser ligado depois.</p>
+  </div>
+  <div class="actionbar">
+    <a class="btn btn-primary btn-xl" href="23-cadastro-2-sexo-raca.html"><i class="ic" data-i="next"></i>Continuar</a>
+  </div>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>O cadastro era <b>uma folha com 7 campos</b> em duas colunas. Agora são <b>4 passos curtos</b>, cada um com uma pergunta (barra de progresso + "Passo 1 de 4").</li>
+<li>O RFID não é mais um campo para digitar 15 números: quando veio da leitura, aparece como <b>confirmação</b> ("Chip já lido"). Sem leitura, o passo simplesmente não o pede.</li>
+<li>O botão diz "Continuar" porque aqui o próximo passo é claro; o último passo diz o que acontece ("Salvar animal").</li>
+<li>Exceção à regra "nunca Continuar" do Doc 20: em passos de assistente, o botão leva ao passo seguinte e o título do passo já diz o assunto. <b>Pode ser trocado por "Seguir para o sexo e a raça"</b> se preferir.</li>
+</ul>
+</template>
+<script src="../assets/icons.js"></script>
+<script src="../assets/manifest.js"></script>
+<script src="../assets/stage.js"></script>
+</body>
+</html>

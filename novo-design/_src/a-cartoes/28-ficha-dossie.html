@@ -1,0 +1,37 @@
+title: Ficha — dossiê
+group: Ficha do animal
+desc: Em vez de despejar JSON, explica o que é e entrega o PDF.
+---
+<main class="screen">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="25-ficha.html"><i class="ic" data-i="back"></i>Voltar</a>
+      {{NET:on}}
+    </div>
+    <h1>Dossiê do animal</h1>
+    <p class="sub">Brinco 3950</p>
+  </header>
+  <div class="content">
+    <div class="card flat">
+      <h2>O que é?</h2>
+      <p style="margin-top:.4rem">Um documento com <b>toda a história</b> deste animal: pesos, vacinas, mudanças de piquete e carências. Quem receber consegue conferir que é verdadeiro.</p>
+    </div>
+    <div class="status tone-ok">
+      <div class="medal"><i class="ic" data-i="shield"></i></div>
+      <div><h3>Pronto para gerar</h3><p>12 registros · 10 comprovados · 1 guardado no aparelho.</p></div>
+    </div>
+    <div class="mt-auto stack">
+      <a class="btn btn-primary btn-xl" href="#"><i class="ic" data-i="download"></i>Baixar o PDF</a>
+      <a class="btn" href="#"><i class="ic" data-i="next"></i>Enviar por mensagem</a>
+      <p class="helper"><i class="ic" data-i="info"></i>Precisa de internet para gerar o documento.</p>
+    </div>
+  </div>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>Hoje: o botão abre um <b>diálogo com JSON</b> "bonito" e só depois oferece o PDF; erro mostra <span class="mono">$err</span> cru. Aqui: <b>explicação em 2 linhas</b>, resumo e dois botões.</li>
+<li><b>"Enviar por mensagem"</b> (WhatsApp etc.) é sugestão: o compartilhamento nativo já está no backlog B9 (Doc 18 §6.9).</li>
+<li>Erro de rede teria tom neutro e botão "Tentar de novo".</li>
+</ul>
+</template>

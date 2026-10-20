@@ -1,0 +1,42 @@
+title: Animais — lista
+group: Animais
+desc: Busca grande em cima; só duas ações; sem 5 filtros abertos; sem RFID cru na linha.
+before: ../../design-review/e2e-14-animals.png
+---
+<main class="screen" data-speak-text="Animais. 50 animais neste aparelho. Busque pelo número do brinco.">
+  <header class="head">
+    <div class="head-top">
+      {{NET:on}}
+      <a class="chip" href="#" data-speak style="min-height:3.5rem"><i class="ic" data-i="speaker"></i>Ouvir</a>
+    </div>
+    <h1>Animais</h1>
+    <p class="sub">50 animais salvos neste aparelho</p>
+  </header>
+  <div class="content" style="gap:.9rem">
+    <div class="input search"><i class="ic" data-i="search"></i><span class="ph">Número do brinco</span><i class="ic end" data-i="mic"></i></div>
+    <div class="btn-row">
+      <a class="btn" href="21-animais-filtrar.html"><i class="ic" data-i="filter"></i>Filtrar</a>
+      <a class="btn" href="22-cadastro-1-brinco.html"><i class="ic" data-i="plus"></i>Cadastrar</a>
+    </div>
+    <div class="divider-label">50 animais</div>
+    <a class="row tone-bad" href="25-ficha.html"><span class="tagsq lg">3950</span><div><b>Fêmea · Aberdeen</b><span class="s">22 meses · Engorda 03</span><span class="pill tone-bad" style="margin-top:.3rem;background:transparent"><i class="ic" data-i="timer"></i>Em carência</span></div><i class="ic go" data-i="chev"></i></a>
+    <a class="row" href="25-ficha.html"><span class="tagsq lg">4088</span><div><b>Fêmea · Nelore</b><span class="s">14 meses · Recria 12</span></div><i class="ic go" data-i="chev"></i></a>
+    <a class="row" href="25-ficha.html"><span class="tagsq lg">4127</span><div><b>Macho · Nelore</b><span class="s">12 meses · Recria 12</span></div><i class="ic go" data-i="chev"></i></a>
+    <a class="row" href="25-ficha.html"><span class="tagsq lg">4201</span><div><b>Macho · Nelore</b><span class="s">9 meses · Recria 12</span></div><i class="ic go" data-i="chev"></i></a>
+  </div>
+  {{NAV:animais}}
+</main>
+<template id="notes">
+<div class="tagrow"><span class="tg">Busca 80px</span><span class="tg">Linha 88px</span><span class="tg b">Sem 5 dropdowns</span></div>
+<h3>O que mudou</h3>
+<ul>
+<li>Antes: <b>5 caixas de seleção</b> (Status, Ordenar, Sexo, Idade, Piquete) sempre abertas, ocupando metade da tela. Agora: <b>um botão "Filtrar"</b> que abre uma tela só para isso (próxima).</li>
+<li>Busca com texto de ajuda <b>simples</b>: "Número do brinco" (antes: "Brinco, RFID, SISBOV ou lote" — quatro siglas). Continua aceitando todos por baixo.</li>
+<li><b>Microfone</b> na busca: ditar "quarenta e dois zero um" é mais fácil que digitar com luva (sugestão; usa o ditado do aparelho).</li>
+<li>Ícones sem rótulo (+ e seta) viraram <b>botões com palavra</b>: "Filtrar", "Cadastrar".</li>
+<li>Linha: brinco amarelo de 68px + 2 linhas. <b>RFID cru sumiu</b> da lista (fica em "Mais dados").</li>
+<li>Carência tem <b>ícone, palavra e borda</b>; a linha toda muda de fundo.</li>
+<li>Rebanho "salvo neste aparelho" no lugar de "sincronizado com o servidor".</li>
+<li>Exportar planilha (CSV) saiu da barra: fica em Gestão como linha "Baixar planilha do rebanho" (permissão <code>reports.export</code>).</li>
+</ul>
+</template>

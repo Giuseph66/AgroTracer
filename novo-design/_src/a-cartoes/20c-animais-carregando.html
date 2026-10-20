@@ -1,0 +1,26 @@
+title: Animais — carregando
+group: Animais
+desc: Carregando tem forma própria: esqueleto das linhas e a palavra "Buscando".
+---
+<main class="screen">
+  <header class="head">
+    <div class="head-top">{{NET:on}}</div>
+    <h1>Animais</h1>
+    <p class="sub">Buscando o rebanho…</p>
+  </header>
+  <div class="content" style="gap:1rem">
+    <style>.sk{background:linear-gradient(90deg,var(--surface2),var(--line),var(--surface2));background-size:200% 100%;animation:sk 1.4s linear infinite;border-radius:.6rem}@keyframes sk{to{background-position:-200% 0}}</style>
+    <div class="row" style="box-shadow:none"><span class="sk" style="width:5rem;height:5rem"></span><div class="stack-s"><span class="sk" style="display:block;height:1.4rem;width:11rem"></span><span class="sk" style="display:block;height:1.1rem;width:8rem"></span></div><span></span></div>
+    <div class="row" style="box-shadow:none"><span class="sk" style="width:5rem;height:5rem"></span><div class="stack-s"><span class="sk" style="display:block;height:1.4rem;width:10rem"></span><span class="sk" style="display:block;height:1.1rem;width:7rem"></span></div><span></span></div>
+    <div class="row" style="box-shadow:none"><span class="sk" style="width:5rem;height:5rem"></span><div class="stack-s"><span class="sk" style="display:block;height:1.4rem;width:12rem"></span><span class="sk" style="display:block;height:1.1rem;width:9rem"></span></div><span></span></div>
+    <p class="helper" style="justify-content:center"><i class="ic" data-i="clock"></i>Pode levar alguns segundos.</p>
+  </div>
+  {{NAV:animais}}
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li><b>Esqueleto das linhas</b> (formato da lista que vem) + a palavra "Buscando o rebanho…" — mostra que está trabalhando sem parecer travado.</li>
+<li>Nunca preenche com animal de exemplo enquanto carrega.</li>
+</ul>
+</template>

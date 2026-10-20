@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="auto" data-scale="md" data-glove="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GTA — registrar guia · Direção A · Cartões grandes</title>
+<link rel="stylesheet" href="../assets/ds.css">
+<link rel="stylesheet" href="../assets/stage.css">
+</head>
+<body data-id="a-cartoes/55-gta">
+<main class="screen">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="49-embarques-lista.html"><i class="ic" data-i="back"></i>Voltar</a>
+      <span class="net on"><i class="ic" data-i="wifi"></i>Conectado</span>
+    </div>
+    <h1>Guia de trânsito</h1>
+    <p class="sub">Embarque · Venda · Faz. Boa Vista</p>
+  </header>
+  <div class="content loose">
+    <div class="field"><label>Número da GTA</label><div class="input focus"><i class="ic" data-i="paper"></i><span class="ph">Número que está na guia</span></div></div>
+    <div class="stack-s"><h2 class="sec">Estado da guia</h2>
+      <div class="grid2">
+        <button class="choice is-on" data-group="uf"><span class="mark"><i class="ic" data-i="check"></i></span>GO</button>
+        <button class="choice" data-group="uf"><span class="mark"><i class="ic" data-i="check"></i></span>MT</button>
+        <button class="choice" data-group="uf"><span class="mark"><i class="ic" data-i="check"></i></span>MS</button>
+        <button class="choice" data-group="uf"><span class="mark"><i class="ic" data-i="check"></i></span>Outro</button>
+      </div>
+    </div>
+  </div>
+  <div class="actionbar"><span class="btn btn-xl is-off"><i class="ic" data-i="paper"></i>Registrar guia</span><p class="helper" style="justify-content:center"><i class="ic" data-i="info"></i>Digite o número da guia para continuar.</p></div>
+</main>
+<template id="notes"><h3>O que mudou</h3><ul><li>UF não é mais um campo de 2 letras de 78px: são <b>botões de estado</b> (os da região primeiro; "Outro" abre a lista completa).</li><li>"Registrar GTA" vs "Atualizar GTA": o nome do botão muda conforme já exista guia.</li></ul></template>
+<script src="../assets/icons.js"></script>
+<script src="../assets/manifest.js"></script>
+<script src="../assets/stage.js"></script>
+</body>
+</html>

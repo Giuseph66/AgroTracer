@@ -1,0 +1,35 @@
+title: Ficha — histórico
+group: Ficha do animal
+desc: Linha do tempo vertical com a palavra do estado em cada registro.
+before: ../../design-review/final-04-animal-4127.png
+---
+<main class="screen">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="25-ficha.html"><i class="ic" data-i="back"></i>Voltar</a>
+      <span class="tagsq">3950</span>
+    </div>
+    <h1>Histórico</h1>
+    <p class="sub">12 registros · do mais novo ao mais antigo</p>
+  </header>
+  <div class="content">
+    <div class="card"><div class="tl">
+      <div class="ev"><span class="dot"><i class="ic" data-i="syringe"></i></span><div><h3>Vacinação</h3><p>Aftosa · 5 ml</p><p class="when">Hoje, 08:40 · João</p><span class="pill tone-wait"><i class="ic" data-i="clock"></i>Guardado no aparelho</span></div></div>
+      <div class="ev"><span class="dot"><i class="ic" data-i="scale"></i></span><div><h3>Pesagem</h3><p>401,0 kg</p><p class="when">12/10, 14:05 · João</p><span class="pill tone-ok"><i class="ic" data-i="shield"></i>Comprovado</span></div></div>
+      <div class="ev"><span class="dot"><i class="ic" data-i="fence"></i></span><div><h3>Mudou de piquete</h3><p>Recria 12 → Engorda 03</p><p class="when">02/10, 07:20 · João</p><span class="pill tone-ok"><i class="ic" data-i="check"></i>Enviado</span></div></div>
+      <div class="ev"><span class="dot"><i class="ic" data-i="scale"></i></span><div><h3>Pesagem</h3><p>372,5 kg</p><p class="when">12/09, 13:50 · João</p><span class="pill tone-ok"><i class="ic" data-i="shield"></i>Comprovado</span></div></div>
+    </div></div>
+    <a class="btn" href="#"><i class="ic" data-i="down"></i>Ver os 8 mais antigos</a>
+    <p class="helper"><i class="ic" data-i="shield"></i><span><b>Comprovado</b> quer dizer que o registro foi confirmado no cadastro oficial e não pode ser alterado.</span></p>
+  </div>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>Cada registro tem <b>ícone grande do tipo</b>, título, detalhe, data e <b>estado em palavra</b>.</li>
+<li><b>Estados em português de campo</b>: "Guardado no aparelho" · "Enviado" · "Comprovado". Nada de "Ancorando", "Aceito", "PENDING".</li>
+<li>"Comprovado" ganha uma frase de explicação no fim, sem jargão de blockchain.</li>
+<li>Mostra os 4 mais novos e um botão "Ver os 8 mais antigos" — a pessoa decide se quer ler mais.</li>
+<li>Quem cadastrou aparece como primeiro nome. (Nome completo/CPF nunca — AGENTS 3.6.)</li>
+</ul>
+</template>

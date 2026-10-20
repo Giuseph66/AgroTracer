@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="auto" data-scale="md" data-glove="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Alertas · Direção A · Cartões grandes</title>
+<link rel="stylesheet" href="../assets/ds.css">
+<link rel="stylesheet" href="../assets/stage.css">
+</head>
+<body data-id="a-cartoes/61-alertas" data-before="../assets/before/20-alerts-412.png">
+<main class="screen" data-speak-text="Alertas. 1 registro precisa de você. 1 animal em carência: brinco 3950, até 11 de novembro. 1 embarque esperando recebimento.">
+  <header class="head">
+    <div class="head-top"><a class="back" href="06-inicio-gestao.html"><i class="ic" data-i="back"></i>Voltar</a><a class="chip" href="#" data-speak style="min-height:3.5rem"><i class="ic" data-i="speaker"></i>Ouvir</a></div>
+    <h1>Alertas</h1>
+  </header>
+  <div class="content">
+    <div class="divider-label">Precisam de você</div>
+    <a class="row tone-bad" href="58-pendencias-atencao.html"><span class="lead"><i class="ic" data-i="prio"></i></span><div><b>1 registro não foi aceito</b><span class="s">Abra as pendências para resolver.</span></div><i class="ic go" data-i="chev"></i></a>
+    <div class="divider-label">Carência · 1</div>
+    <a class="row tone-bad" href="25-ficha.html"><span class="lead"><i class="ic" data-i="timer"></i></span><div><b>Brinco 3950</b><span class="s">Não pode ir para abate até 11/11 · faltam 23 dias</span></div><i class="ic go" data-i="chev"></i></a>
+    <div class="divider-label">Embarques · 1</div>
+    <a class="row" href="49-embarques-lista.html"><span class="lead" style="background:var(--sky-bg);color:var(--sky)"><i class="ic" data-i="truck"></i></span><div><b>1 embarque esperando chegada</b><span class="s">Confira os animais na chegada.</span></div><i class="ic go" data-i="chev"></i></a>
+  </div>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>Mesma lógica (só dados reais, D3 do Doc 20); o que muda é a <b>apresentação</b>: título de seção grande, ícone de 32px dentro de quadrado, linha de 88px.</li>
+<li>Cada alerta tem <b>forma própria</b>: ponto de exclamação (precisa de você), cronômetro (carência), caminhão (embarque).</li>
+<li>Embarque tem cor <b>azul de informação</b>, não de problema — ainda não aconteceu nada de errado.</li>
+<li>"Ouvir" lê todos os alertas em ordem de importância.</li>
+</ul>
+</template>
+<script src="../assets/icons.js"></script>
+<script src="../assets/manifest.js"></script>
+<script src="../assets/stage.js"></script>
+</body>
+</html>

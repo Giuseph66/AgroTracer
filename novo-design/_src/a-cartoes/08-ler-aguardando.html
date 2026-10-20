@@ -1,0 +1,34 @@
+title: Ler brinco — aguardando
+group: Ler brinco
+desc: Um círculo gigante no meio. Se o leitor falhar, há um caminho sem leitor.
+before: ../../design-review/02-read-idle.png
+---
+<main class="screen immersive" data-speak-text="Ler brinco. Aproxime o leitor do brinco do animal.">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="04-inicio-operador.html"><i class="ic" data-i="back"></i>Voltar</a>
+      {{NET:on}}
+    </div>
+    <h1>Ler brinco</h1>
+  </header>
+  <div class="content" style="justify-content:space-evenly;text-align:center">
+    <a class="orb" href="09-ler-lendo.html"><i class="ic" data-i="read"></i>Aproximar<br>do brinco</a>
+    <p class="muted" style="font-size:1.25rem">Chegue o leitor perto do brinco do animal.<br>A leitura é automática.</p>
+    <div class="stack">
+      <a class="btn" href="18-animais-lista.html"><i class="ic" data-i="search"></i>Digitar o número do brinco</a>
+      <p class="helper" style="justify-content:center"><i class="ic" data-i="info"></i>Nenhum brinco lido ainda.</p>
+    </div>
+  </div>
+</main>
+<template id="notes">
+<div class="tagrow"><span class="tg">Círculo 248px</span><span class="tg b">Tela imersiva</span></div>
+<h3>O que mudou</h3>
+<ul>
+<li>Título <b>"Ler brinco"</b> (antes: "Leitura RFID" — sigla que ninguém usa no curral).</li>
+<li>O botão-círculo ficou <b>maior</b> (248px, antes 220px) e com borda grossa para destacar no sol.</li>
+<li><b>Removido</b>: contador "12 lidos" e "Lote Recria 12" — eram dados inventados (Doc 20 §4.6). Agora a tela só diz o que é verdade: "Nenhum brinco lido ainda".</li>
+<li><b>Removido</b>: "Simular brinco desconhecido".</li>
+<li><b>Novo caminho de socorro</b>: "Digitar o número do brinco" — quando o leitor falha ou a bateria acaba, a pessoa não fica travada. (Sugestão — hoje o app não tem este atalho; leva à busca por número visual.)</li>
+<li>Foco único: sem menu inferior nem outras ações concorrentes (AGENTS 2.5.2).</li>
+</ul>
+</template>

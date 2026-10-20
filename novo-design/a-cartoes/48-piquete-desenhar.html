@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="auto" data-scale="md" data-glove="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Piquete — desenhar contorno · Direção A · Cartões grandes</title>
+<link rel="stylesheet" href="../assets/ds.css">
+<link rel="stylesheet" href="../assets/stage.css">
+</head>
+<body data-id="a-cartoes/48-piquete-desenhar" data-before="../assets/before/map-05-draw-two.png">
+<main class="screen">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="43-piquetes-lista.html"><i class="ic" data-i="back"></i>Cancelar</a>
+      <span class="net on"><i class="ic" data-i="wifi"></i>Conectado</span>
+    </div>
+    <h1>Desenhar piquete</h1>
+    <p class="sub">Toque nos cantos da cerca, um por um.</p>
+  </header>
+  <div class="content" style="gap:.8rem">
+    <div class="map">
+      <svg viewBox="0 0 400 300">
+        <rect width="400" height="300" fill="#3a5a33"/>
+        <path d="M0 230 C90 205 170 250 260 218 S380 170 400 185" stroke="#cdbb8e" stroke-width="9" fill="none" opacity=".8"/>
+        <polygon points="70,60 220,40 300,120 250,230 90,200" fill="#F2B90D" fill-opacity=".35" stroke="#F2B90D" stroke-width="5" stroke-dasharray="14 8"/>
+        <g fill="#17190F" stroke="#F2B90D" stroke-width="5">
+          <circle cx="70" cy="60" r="14"/><circle cx="220" cy="40" r="14"/><circle cx="300" cy="120" r="14"/><circle cx="250" cy="230" r="14"/><circle cx="90" cy="200" r="14"/>
+        </g>
+        <g font-family="Atkinson,system-ui,sans-serif" font-weight="800" font-size="16" fill="#fff" text-anchor="middle">
+          <text x="70" y="65">1</text><text x="220" y="45">2</text><text x="300" y="125">3</text><text x="250" y="235">4</text><text x="90" y="205">5</text>
+        </g>
+      </svg>
+    </div>
+    <div class="card flat flex between"><div><div class="eyebrow">Área medida</div><p class="num" style="font-size:2rem">12,4 ha</p></div><div class="small muted" style="text-align:right">5 pontos</div></div>
+    <div class="btn-row"><a class="btn" href="#"><i class="ic" data-i="back"></i>Desfazer</a><a class="btn" href="#"><i class="ic" data-i="trash"></i>Limpar</a></div>
+  </div>
+  <div class="actionbar"><a class="btn btn-primary btn-xl" href="43-piquetes-lista.html"><i class="ic" data-i="check"></i>Salvar o piquete</a></div>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>Ferramenta de <b>Gestão</b>: não aparece para Operador. Substitui digitar latitude e longitude (já é assim hoje) — aqui só deixa os controles mais legíveis.</li>
+<li>Pontos <b>numerados</b> (14px de raio + número) e linha tracejada amarela: forma + cor.</li>
+<li>"Desfazer" e "Limpar" com palavra e ícone de 56px+. Área medida em <b>32px</b>.</li>
+<li>Nome do piquete só é pedido no fim (como hoje), em passo próprio.</li>
+</ul>
+</template>
+<script src="../assets/icons.js"></script>
+<script src="../assets/manifest.js"></script>
+<script src="../assets/stage.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+title: Ler brinco — lendo
+group: Ler brinco
+desc: O círculo pisca com "Lendo…" e pede para segurar parado.
+---
+<main class="screen immersive" data-speak-text="Lendo. Segure o leitor parado.">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="08-ler-aguardando.html"><i class="ic" data-i="back"></i>Voltar</a>
+      {{NET:on}}
+    </div>
+    <h1>Ler brinco</h1>
+  </header>
+  <div class="content" style="justify-content:space-evenly;text-align:center">
+    <a class="orb busy" href="10-ler-encontrado.html"><span class="ring"></span>Lendo…</a>
+    <p style="font:800 1.5rem/1.3 var(--font)">Segure o leitor parado.</p>
+    <p class="muted">Quando ler, a tela muda sozinha.</p>
+  </div>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>Estado de espera <b>explica o que fazer</b> ("Segure o leitor parado"), não só gira.</li>
+<li>O círculo muda de <b>cheio para tracejado</b> — mudança de forma, não só de cor.</li>
+<li>Com "reduzir movimento" ligado no aparelho, o giro para (CSS <code>prefers-reduced-motion</code>).</li>
+</ul>
+</template>

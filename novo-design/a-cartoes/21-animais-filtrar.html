@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="auto" data-scale="md" data-glove="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Animais — filtrar · Direção A · Cartões grandes</title>
+<link rel="stylesheet" href="../assets/ds.css">
+<link rel="stylesheet" href="../assets/stage.css">
+</head>
+<body data-id="a-cartoes/21-animais-filtrar">
+<main class="screen">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="18-animais-lista.html"><i class="ic" data-i="back"></i>Voltar</a>
+    </div>
+    <h1>Filtrar animais</h1>
+  </header>
+  <div class="content loose">
+    <div class="stack-s"><h2 class="sec">Situação</h2>
+      <div class="grid2">
+        <button class="choice is-on" data-group="sit"><span class="mark"><i class="ic" data-i="check"></i></span>Todos</button>
+        <button class="choice" data-group="sit"><span class="mark"><i class="ic" data-i="check"></i></span>Em carência</button>
+        <button class="choice" data-group="sit"><span class="mark"><i class="ic" data-i="check"></i></span>Em trânsito</button>
+        <button class="choice" data-group="sit"><span class="mark"><i class="ic" data-i="check"></i></span>Quarentena</button>
+      </div>
+    </div>
+    <div class="stack-s"><h2 class="sec">Sexo</h2>
+      <div class="seg">
+        <button class="choice" data-group="sexo"><span class="mark"><i class="ic" data-i="check"></i></span>Fêmeas</button>
+        <button class="choice" data-group="sexo"><span class="mark"><i class="ic" data-i="check"></i></span>Machos</button>
+      </div>
+    </div>
+    <div class="stack-s"><h2 class="sec">Idade</h2>
+      <div class="grid2">
+        <button class="choice is-on" data-group="idade"><span class="mark"><i class="ic" data-i="check"></i></span>Todas</button>
+        <button class="choice" data-group="idade"><span class="mark"><i class="ic" data-i="check"></i></span>Até 12 meses</button>
+        <button class="choice" data-group="idade"><span class="mark"><i class="ic" data-i="check"></i></span>13 a 24 meses</button>
+        <button class="choice" data-group="idade"><span class="mark"><i class="ic" data-i="check"></i></span>Mais de 24</button>
+      </div>
+    </div>
+    <div class="stack-s"><h2 class="sec">Piquete</h2>
+      <button class="choice is-on" data-group="pq"><span class="mark"><i class="ic" data-i="check"></i></span>Todos os piquetes</button>
+      <button class="choice" data-group="pq"><span class="mark"><i class="ic" data-i="check"></i></span>Recria 12</button>
+      <button class="choice" data-group="pq"><span class="mark"><i class="ic" data-i="check"></i></span>Engorda 03</button>
+      <button class="choice" data-group="pq"><span class="mark"><i class="ic" data-i="check"></i></span>Maternidade</button>
+    </div>
+  </div>
+  <div class="actionbar">
+    <a class="btn btn-primary btn-xl" href="18-animais-lista.html"><i class="ic" data-i="check"></i>Mostrar 50 animais</a>
+    <a class="btn btn-quiet" href="18-animais-lista.html"><i class="ic" data-i="x"></i>Limpar filtros</a>
+  </div>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>Lista suspensa (dropdown) é difícil: abre um menu pequeno por cima, exige precisão e some a escolha atual. Aqui <b>toda opção está visível</b>, cada uma em botão de 72px com marca "✓" quando escolhida.</li>
+<li>"Ordenar" saiu: ordenar por peso/ganho é função de Gestão e fica em "Mais opções" (a lista abre ordenada por brinco).</li>
+<li>A escolha marcada tem <b>fundo amarelo-claro + borda dupla + marca</b> — 3 sinais.</li>
+<li>O botão final <b>já diz o resultado</b>: "Mostrar 50 animais". Muda conforme se escolhe (protótipo: toque nas opções).</li>
+<li>"Limpar filtros" em botão separado, sem competir com o principal.</li>
+</ul>
+</template>
+<script src="../assets/icons.js"></script>
+<script src="../assets/manifest.js"></script>
+<script src="../assets/stage.js"></script>
+</body>
+</html>

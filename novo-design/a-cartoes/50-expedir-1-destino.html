@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="auto" data-scale="md" data-glove="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Expedir — 1 de 4 · Destino · Direção A · Cartões grandes</title>
+<link rel="stylesheet" href="../assets/ds.css">
+<link rel="stylesheet" href="../assets/stage.css">
+</head>
+<body data-id="a-cartoes/50-expedir-1-destino">
+<main class="screen">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="49-embarques-lista.html"><i class="ic" data-i="back"></i>Cancelar</a>
+      <span class="net on"><i class="ic" data-i="wifi"></i>Conectado</span>
+    </div>
+    <h1>Novo embarque</h1>
+    <div class="steps"><div class="bar"><i class="now"></i><i></i><i></i><i></i></div><div class="txt">Passo 1 de 4 <span>· Para onde</span></div></div>
+  </header>
+  <div class="content">
+    <h2 class="sec">Para qual fazenda?</h2>
+    <div class="input search"><i class="ic" data-i="search"></i><span class="ph">Nome da fazenda</span></div>
+    <button class="choice is-on" data-group="dest"><span class="mark"><i class="ic" data-i="check"></i></span><span class="grow">Faz. Boa Vista<small>Goiânia · GO</small></span></button>
+    <button class="choice" data-group="dest"><span class="mark"><i class="ic" data-i="check"></i></span><span class="grow">Sítio Esperança<small>Anápolis · GO</small></span></button>
+    <button class="choice" data-group="dest"><span class="mark"><i class="ic" data-i="check"></i></span><span class="grow">Faz. Santa Luzia<small>Rio Verde · GO</small></span></button>
+    <div class="status tone-wait" style="padding:.8rem 1rem">
+      <div class="medal" style="width:2.75rem;height:2.75rem"><i class="ic" data-i="info"></i></div>
+      <div><h3 style="font-size:1.1875rem">Falta um combinado com o servidor</h3><p style="font-size:1.0625rem">Hoje o app pede o código da fazenda destino. Mostrar o nome exige um cadastro de fazendas parceiras (Doc 20 · D7).</p></div>
+    </div>
+  </div>
+  <div class="actionbar"><a class="btn btn-primary btn-xl" href="51-expedir-2-finalidade.html"><i class="ic" data-i="next"></i>Continuar</a></div>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>Antes: campo <b>"ID da propriedade destino — UUID da propriedade"</b>. Impossível para quem não é técnico.</li>
+<li>Agora: lista por <b>nome e cidade</b>, com busca.</li>
+<li>⚠️ <b>Pendência de backend</b>: precisa de um contrato que devolva as fazendas parceiras. O Doc 20 D7 manda documentar antes de mexer — o aviso âmbar no mockup só existe para você ver isso; <b>não iria para o app</b>.</li>
+</ul>
+</template>
+<script src="../assets/icons.js"></script>
+<script src="../assets/manifest.js"></script>
+<script src="../assets/stage.js"></script>
+</body>
+</html>

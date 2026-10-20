@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="auto" data-scale="md" data-glove="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vacinar — 1 de 4 · Produto · Direção A · Cartões grandes</title>
+<link rel="stylesheet" href="../assets/ds.css">
+<link rel="stylesheet" href="../assets/stage.css">
+</head>
+<body data-id="a-cartoes/29-vacinar-1-produto">
+<main class="screen">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="04-inicio-operador.html"><i class="ic" data-i="back"></i>Cancelar</a>
+      <span class="net on"><i class="ic" data-i="wifi"></i>Conectado</span>
+    </div>
+    <h1>Vacinar</h1>
+    <div class="steps"><div class="bar"><i class="now"></i><i></i><i></i><i></i></div><div class="txt">Passo 1 de 4 <span>· O produto</span></div></div>
+  </header>
+  <div class="content">
+    <h2 class="sec">Qual vacina ou remédio?</h2>
+    <button class="choice" data-group="prod"><span class="mark"><i class="ic" data-i="check"></i></span><span class="grow">Vacina contra Aftosa<small>Sem carência de abate</small></span></button>
+    <button class="choice" data-group="prod"><span class="mark"><i class="ic" data-i="check"></i></span><span class="grow">Vacina contra Brucelose<small>Sem carência de abate</small></span></button>
+    <button class="choice" data-group="prod"><span class="mark"><i class="ic" data-i="check"></i></span><span class="grow">Ivermectina 1%<small><b>28 dias de carência</b> de abate</small></span><i class="ic" data-i="timer" style="color:var(--clay)"></i></button>
+    <button class="choice" data-group="prod"><span class="mark"><i class="ic" data-i="check"></i></span><span class="grow">Oxitetraciclina<small><b>28 dias de carência</b> de abate</small></span><i class="ic" data-i="timer" style="color:var(--clay)"></i></button>
+    <p class="helper"><i class="ic" data-i="timer"></i>O cronômetro marca produtos que deixam o animal em carência.</p>
+  </div>
+  <div class="actionbar">
+    <span class="btn btn-xl is-off"><i class="ic" data-i="next"></i>Continuar</span>
+    <p class="helper" style="justify-content:center"><i class="ic" data-i="info"></i>Escolha o produto para continuar.</p>
+  </div>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>O formulário único (produto, dose, via, lote e lista de <b>todos</b> os animais) virou <b>4 passos</b>. Em um passo só, uma decisão.</li>
+<li>A lista suspensa virou <b>botões com o nome e a carência escritos</b> — o efeito sanitário do produto aparece <i>antes</i> de escolher, com ícone de cronômetro.</li>
+<li>Nomes dos produtos vêm do catálogo da API (aqui são exemplos). Sem internet e sem catálogo local: mensagem "Catálogo indisponível" com botão "Tentar de novo".</li>
+<li>Botão apagado <b>explica por quê</b>.</li>
+</ul>
+</template>
+<script src="../assets/icons.js"></script>
+<script src="../assets/manifest.js"></script>
+<script src="../assets/stage.js"></script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Novo design acessível · Soberano</title>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="top"><div class="wrap"><b>SOBERANO · NOVO DESIGN</b>
+<nav><a href="#direcoes">Direções</a><a href="#perguntas">Perguntas para você</a><a href="principios.html">Princípios e antes/depois</a><a href="design-system.html">Design system</a><a href="#galeria">Todas as telas</a></nav></div></header>
+
+<section class="hero"><div class="wrap">
+<h1>O app, redesenhado para quem<br>tem dedos grandes e vista cansada.</h1>
+<p>Protótipos de <b>só o visual</b> (HTML), uma tela para cada tela do app Flutter — sem mudar eventos, regras, permissões ou API. Feito para usuários leigos, idosos, com pouca visão, tremor, luva e sol forte.</p>
+<p>Cada tela tem uma <b>barra de testes</b> no topo: troque na hora o <b>tema</b> (claro, escuro, alto contraste), o <b>tamanho do texto</b> (normal, grande, enorme), o <b>modo luva</b> e veja a <b>medição dos alvos de toque</b>. À direita, notas de <b>o que mudou e por quê</b>, com a captura do app atual quando existe.</p>
+<div class="pillrow"><span class="pill" id="count-a">–</span><span class="pill d" id="count-b">–</span><span class="pill d">3 temas × 3 tamanhos × modo luva</span><span class="pill d">Funciona offline, sem servidor</span></div>
+</div></section>
+
+<section class="wrap" id="direcoes">
+<h2>Duas direções</h2>
+<p>Pode misturar: a ficha da Direção A com o fluxo guiado da Direção B, por exemplo. Eu preferi mostrar as duas pontas para você sentir qual combina com o seu usuário real.</p>
+<div class="dirs">
+ <div class="dir"><h3>A · Cartões grandes</h3><p>Evolução do app que existe: mesmas abas, mesmos perfis do Doc 20, mesmas telas — tudo maior, mais claro, sem jargão. Telas de consulta claras; ler e pesar escuras (brete). <b>Todas as telas do app</b>, com estados vazios, erros e confirmações.</p><a class="go" href="a-cartoes/04-inicio-operador.html">Abrir Direção A →</a></div>
+ <div class="dir"><h3>B · Passo a passo</h3><p>Para quem nunca usou aplicativo. Uma pergunta por tela, no máximo 3 botões gigantes, sem abas, rodapé fixo "Voltar / Próximo", voz em todo lugar. Cobre os fluxos do dia a dia do Operador.</p><a class="go" href="b-guiado/b01-inicio.html">Abrir Direção B →</a></div>
+</div>
+</section>
+
+<section class="wrap">
+<h2>O que está de novo em relação ao app</h2>
+<div class="grid">
+<div class="card"><h3>Letra legível</h3><p>Fonte <b>Atkinson Hyperlegible</b>, criada para baixa visão. Nada abaixo de 16px (hoje há textos de 11 e 12px). Base 20px.</p></div>
+<div class="card"><h3>Alvos de 72–92px</h3><p>Hoje o mínimo é 56px e há ícones soltos de 24px. Aqui todo toque é ≥72px; com "modo luva", 92px.</p></div>
+<div class="card"><h3>Contraste AAA</h3><p>Texto ≥ 7:1 (hoje alguns pares ficam em 2,5–4:1). Há tema de alto contraste (preto e amarelo, 16:1).</p></div>
+<div class="card"><h3>Cor nunca sozinha</h3><p>Todo estado tem ícone, palavra e forma (mapa listrado, cronômetro, cadeado). Seguro para daltonismo e sol.</p></div>
+<div class="card"><h3>Um assunto por tela</h3><p>Formulários viram passos numerados com resumo no fim. Listas suspensas viram botões visíveis.</p></div>
+<div class="card"><h3>Ouvir</h3><p>Botão que lê a tela em voz alta. Tela nova de "Letra e cores" com texto maior, contraste, luva, vibração e som.</p></div>
+</div>
+</section>
+
+<section class="wrap" id="perguntas">
+<h2>Decisões que ficam para você</h2>
+<p>Como você estava dormindo, escolhi o padrão mais seguro em cada ponto e deixei anotado.</p>
+<div class="q"><b>1. A ou B (ou mistura) para o perfil Operador?</b>Minha aposta: A como padrão, B como "Modo guiado" opcional em Ajustes para quem não consegue usar A.</div>
+<div class="q"><b>2. Telas de campo escuras e consulta clara, ou tudo igual?</b>Mantive a regra do AGENTS (ler/pesar em pasture). A barra de testes deixa ver tudo claro ou tudo escuro.</div>
+<div class="q"><b>3. Botão "Continuar" nos passos.</b>O Doc 20 pede verbo + objeto. Nos assistentes usei "Continuar" porque o título do passo já diz o assunto; é fácil trocar por "Seguir para…".</div>
+<div class="q"><b>4. Funções novas (sugestões, não existem no app hoje).</b>Ouvir (voz), busca por voz, "Digitar o número do brinco" na leitura, Modo luva, "Enviar dossiê por mensagem", "Copiar detalhes técnicos". Todas marcadas como sugestão nas notas.</div>
+<div class="q"><b>5. Destino de embarque por nome.</b>Hoje é UUID. O mockup mostra nomes, mas isso exige um contrato de API (Doc 20 · D7) — não inventei nada no app.</div>
+<div class="q"><b>6. Fonte.</b>Troquei Archivo por Atkinson Hyperlegible no texto corrido (Archivo Black continua nos números e no brinco; Spline Sans Mono nos códigos). Está em <code>google_fonts</code>.</div>
+</section>
+
+<section class="wrap" id="galeria">
+<h2>Todas as telas</h2>
+</section>
+<div class="ctl"><div class="wrap">
+ <div class="grp">Miniaturas em:
+  <button data-k="theme" data-v="auto" aria-pressed="true">Como projetado</button><button data-k="theme" data-v="light">Claro</button><button data-k="theme" data-v="dark">Escuro</button><button data-k="theme" data-v="hc">Alto contraste</button></div>
+ <div class="grp">Texto:
+  <button data-k="scale" data-v="md" aria-pressed="true">Normal</button><button data-k="scale" data-v="lg">Grande</button><button data-k="scale" data-v="xl">Enorme</button></div>
+</div></div>
+<div class="wrap" id="gal"></div>
+<footer><div class="wrap">Protótipo estático — só visual. Nenhum dado é real; nomes, brincos e pesos são exemplos. Para regenerar: <code>python3 novo-design/build.py</code> (fragmentos em <code>_src/</code>).</div></footer>
+
+<script src="assets/manifest.js"></script>
+<script>
+(function(){
+  var S=window.TA_SCREENS||[], D=window.TA_DIRS||{}, st={theme:'auto',scale:'md'};
+  var gal=document.getElementById('gal');
+  function q(){var p=['bare=1'];if(st.theme!=='auto')p.push('theme='+st.theme);if(st.scale!=='md')p.push('scale='+st.scale);return '?'+p.join('&');}
+  function render(){
+    gal.innerHTML='';
+    Object.keys(D).forEach(function(d){
+      var list=S.filter(function(s){return s.dir===d});
+      var h=document.createElement('div');h.className='sec-h';h.innerHTML='<h2 style="margin:0">'+D[d].title+'</h2><small>'+list.length+' telas</small>';gal.appendChild(h);
+      var p=document.createElement('p');p.textContent=D[d].blurb;p.style.maxWidth='780px';p.style.color='#3A3F31';gal.appendChild(p);
+      var last=null,box=null;
+      list.forEach(function(s){
+        if(s.group!==last){var g=document.createElement('div');g.className='grp-h';g.textContent=s.group;gal.appendChild(g);box=document.createElement('div');box.className='shots';gal.appendChild(box);last=s.group;}
+        var a=document.createElement('a');a.className='shot';a.href=s.dir+'/'+s.file;
+        a.innerHTML='<div class="f"><iframe loading="lazy" tabindex="-1" title="'+s.title+'" src="'+s.dir+'/'+s.file+q()+'"></iframe></div><b>'+s.title+'</b><span>'+s.desc+'</span>';
+        box.appendChild(a);
+      });
+    });
+    document.querySelectorAll('.shot .f').forEach(function(f){var w=f.clientWidth;f.firstChild.style.transform='scale('+(w/412)+')';});
+  }
+  function counts(){document.getElementById('count-a').textContent=S.filter(function(s){return s.dir==='a-cartoes'}).length+' telas · Direção A';document.getElementById('count-b').textContent=S.filter(function(s){return s.dir==='b-guiado'}).length+' telas · Direção B';}
+  document.querySelector('.ctl').addEventListener('click',function(e){var b=e.target.closest('button[data-k]');if(!b)return;st[b.dataset.k]=b.dataset.v;document.querySelectorAll('.ctl button[data-k="'+b.dataset.k+'"]').forEach(function(x){x.setAttribute('aria-pressed',String(x===b))});document.querySelectorAll('.shot iframe').forEach(function(f){var base=f.getAttribute('src').split('?')[0];f.setAttribute('src',base+q());});});
+  window.addEventListener('resize',function(){document.querySelectorAll('.shot .f').forEach(function(f){f.firstChild.style.transform='scale('+(f.clientWidth/412)+')';});});
+  counts();render();
+})();
+</script>
+</body>
+</html>

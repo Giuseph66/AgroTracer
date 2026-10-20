@@ -1,0 +1,31 @@
+title: Pesagem — passar animal
+group: Pesagem
+desc: A melhor tela do app, preservada e ampliada. Foco único e fita da sessão no pé.
+before: ../../design-review/e2e-02-weighing-idle.png
+---
+<main class="screen immersive" data-speak-text="Pesagem no brete. Passe o animal. O brinco entra e o peso vem sozinho.">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="04-inicio-operador.html"><i class="ic" data-i="back"></i>Voltar</a>
+      {{NET:on}}
+    </div>
+    <h1>Pesagem</h1>
+  </header>
+  <div class="content" style="justify-content:space-evenly;text-align:center">
+    <a class="orb" href="13-pesar-estabilizando.html"><i class="ic" data-i="scale"></i>Passar<br>animal</a>
+    <p class="muted">O brinco entra e o peso vem sozinho.</p>
+  </div>
+  <div class="actionbar" style="background:var(--surface);border-top:var(--bw) solid var(--edge)">
+    <div class="flex"><span class="num" style="font-size:2.75rem;color:var(--yellow)">0</span><b style="font:800 1.25rem/1.2 var(--font)">pesagens nesta sessão</b></div>
+  </div>
+</main>
+<template id="notes">
+<div class="tagrow"><span class="tg">Mantida do app atual</span></div>
+<h3>O que mudou</h3>
+<ul>
+<li>O Doc 20 já define esta tela como referência (fila de brete). Só mudou o que dificultava: <b>texto 20px</b>, círculo 248px e título simples.</li>
+<li><b>Removido "Balança AT-2"</b> do título (valor fixo no código, dado fabricado).</li>
+<li>Contador de sessão em <b>números de 44px</b> numa barra fixa.</li>
+<li>Em Gestão/Técnico a tela é a mesma — só muda o vocabulário em "detalhes".</li>
+</ul>
+</template>

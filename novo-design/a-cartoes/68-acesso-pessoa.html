@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="auto" data-scale="md" data-glove="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Central de acesso — pessoa · Direção A · Cartões grandes</title>
+<link rel="stylesheet" href="../assets/ds.css">
+<link rel="stylesheet" href="../assets/stage.css">
+</head>
+<body data-id="a-cartoes/68-acesso-pessoa">
+<main class="screen">
+  <header class="head">
+    <div class="head-top"><a class="back" href="67-acesso-lista.html"><i class="ic" data-i="back"></i>Voltar</a></div>
+    <h1>Marcos Lima</h1>
+    <p class="sub">Revisar acesso</p>
+  </header>
+  <div class="content loose">
+    <div class="field"><label>Nome completo</label><div class="input"><i class="ic" data-i="user"></i><span>Marcos Lima</span></div></div>
+    <div class="field"><label>E-mail de trabalho</label><div class="input"><i class="ic" data-i="paper"></i><span>marcos@santarita.com.br</span></div></div>
+    <div class="field"><label>Nova senha <span class="opt">(se quiser trocar)</span></label><div class="input"><i class="ic" data-i="lock"></i><span class="ph">Deixe vazio para manter</span></div></div>
+    <div class="stack-s"><h2 class="sec">O que essa pessoa faz?</h2>
+      <button class="choice check is-on" data-group="fn"><span class="mark"><i class="ic" data-i="check"></i></span><span class="grow">Operador de curral<small>Rotina de campo, leitura, pesagem e manejo.</small></span></button>
+      <button class="choice check" data-group="fn"><span class="mark"><i class="ic" data-i="check"></i></span><span class="grow">Veterinário<small>Atos sanitários privativos e acompanhamento clínico.</small></span></button>
+      <button class="choice check" data-group="fn"><span class="mark"><i class="ic" data-i="check"></i></span><span class="grow">Produtor / gestor<small>Visão da propriedade, relatórios e aprovações.</small></span></button>
+    </div>
+    <div class="set"><span class="lead"><i class="ic" data-i="lock"></i></span><div><b>Acesso suspenso</b><span class="s">A próxima validação encerra o acesso.</span></div><span class="switch on" data-toggle role="switch" aria-checked="true"><span class="trk"></span><span class="w">Sim</span></span></div>
+  </div>
+  <div class="actionbar"><a class="btn btn-primary btn-xl" href="67-acesso-lista.html"><i class="ic" data-i="shield"></i>Salvar acesso</a></div>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>A folha deslizante com "alça" de 4px virou <b>tela inteira</b>.</li>
+<li>Nomes das funções vêm do catálogo da API (ex.: "Operador de curral"). As descrições já existentes ficam <b>embaixo de cada opção</b>, de graça.</li>
+<li>Caixas de marcar (CheckboxListTile de 40px) viraram <b>botões de 80px</b> com a marca ✓.</li>
+<li>Interruptor "Acesso suspenso" com <b>"Sim/Não"</b> escrito — o texto do app atual muda entre "ativo" e "suspenso" e confunde a lógica.</li>
+</ul>
+</template>
+<script src="../assets/icons.js"></script>
+<script src="../assets/manifest.js"></script>
+<script src="../assets/stage.js"></script>
+</body>
+</html>

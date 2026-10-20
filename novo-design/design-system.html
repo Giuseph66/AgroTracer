@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Design system · Novo design</title>
+<link rel="stylesheet" href="assets/ds.css"><link rel="stylesheet" href="assets/site.css">
+<style>.spec{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:24px}.screen{height:auto!important;overflow:visible!important;padding:22px;border:3px solid var(--ink);border-radius:22px;gap:1rem}.screen h4{margin:0;font:800 .9375rem/1 var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}.t{display:flex;gap:1rem;align-items:baseline;border-bottom:1px solid var(--line);padding:.4rem 0}.t code{min-width:7rem}</style></head>
+<body style="background:#F7F2E6;color:#14170F">
+<header class="top"><div class="wrap"><b>SOBERANO · NOVO DESIGN</b><nav><a href="index.html">← Início</a><a href="principios.html">Princípios</a></nav></div></header>
+<div class="wrap">
+<section class="hero"><h1>Design system "Brinco Acessível"</h1><p>Os mesmos componentes usados em todas as telas, nos três temas. Tudo em <code>assets/ds.css</code>.</p></section>
+
+<h2>Temas</h2>
+<div class="spec">
+<main class="screen"><h4>Claro</h4>
+ <div class="sw"><div><i style="background:#F7F2E6"></i><span>fundo<br>#F7F2E6</span></div><div><i style="background:#14170F"></i><span>texto 16:1</span></div><div><i style="background:#3A3F31"></i><span>apoio 9,7:1</span></div><div><i style="background:#F2B90D"></i><span>amarelo-brinco<br>+ borda #17190F</span></div><div><i style="background:#1A2E1D"></i><span>pasture</span></div><div><i style="background:#7D2908"></i><span>carência 7,9:1</span></div><div><i style="background:#25511A"></i><span>ok 7,8:1</span></div><div><i style="background:#16466B"></i><span>info 8,1:1</span></div><div><i style="background:#6B4A00"></i><span>espera 7,2:1</span></div></div></main>
+<main class="screen is-dark"><h4>Escuro</h4>
+ <div class="sw"><div><i style="background:#0E1A10"></i><span>fundo</span></div><div><i style="background:#fff"></i><span>texto 17,9:1</span></div><div><i style="background:#D8E0CE"></i><span>apoio 13:1</span></div><div><i style="background:#FFC933"></i><span>amarelo 11,6:1</span></div><div><i style="background:#FFB59A"></i><span>carência 9,2:1</span></div><div><i style="background:#B8E3A0"></i><span>ok 8,7:1</span></div><div><i style="background:#A9D4F5"></i><span>info 8,7:1</span></div><div><i style="background:#FFE08A"></i><span>espera 10,2:1</span></div></div></main>
+<main class="screen is-hc"><h4>Alto contraste</h4>
+ <div class="sw"><div><i style="background:#000"></i><span>fundo</span></div><div><i style="background:#fff"></i><span>texto 21:1</span></div><div><i style="background:#FFE600"></i><span>amarelo 16,6:1</span></div><div><i style="background:#FFB199"></i><span>carência 12:1</span></div><div><i style="background:#A8F08A"></i><span>ok 15,5:1</span></div><div><i style="background:#9AD1FF"></i><span>info 12,9:1</span></div></div></main>
+</div>
+
+<h2>Tipografia</h2>
+<main class="screen"><div class="t"><code>Número</code><span class="num" style="font-size:4rem;color:var(--ink)">198,6</span><small>Archivo Black · peso, contadores, brinco</small></div>
+<div class="t"><code>Título 36</code><b style="font:800 2.25rem/1.1 var(--font)">Está certo?</b></div>
+<div class="t"><code>Seção 24</code><b style="font:800 1.5rem/1.2 var(--font)">Qual vacina ou remédio?</b></div>
+<div class="t"><code>Botão 22</code><b style="font:800 1.375rem/1.2 var(--font)">Confirmar e liberar</b></div>
+<div class="t"><code>Corpo 20</code><span>Macho · Nelore · 9 meses · Recria 12</span></div>
+<div class="t"><code>Apoio 17</code><span style="font-size:1.0625rem;color:var(--ink2)">Última pesagem: 198,0 kg em 12/10</span></div>
+<div class="t"><code>Código 17</code><span class="mono">982 000123456655</span><small>Spline Sans Mono · só identificadores técnicos</small></div>
+<p class="helper"><i class="ic" data-i="info"></i>Corpo em <b>Atkinson Hyperlegible Next</b> — cada letra é desenhada para não ser confundida com outra (1, l, I; 0, O).</p></main>
+
+<h2>Componentes</h2>
+<div class="spec">
+<main class="screen"><h4>Botões</h4>
+ <a class="btn btn-primary btn-xl" href="#"><i class="ic" data-i="check"></i>Confirmar e liberar</a>
+ <a class="btn btn-primary" href="#"><i class="ic" data-i="next"></i>Continuar</a>
+ <a class="btn" href="#"><i class="ic" data-i="filter"></i>Filtrar</a>
+ <a class="btn btn-dark" href="#"><i class="ic" data-i="check"></i>Lista (escolhida)</a>
+ <a class="btn btn-danger" href="#"><i class="ic" data-i="trash"></i>Descartar este registro</a>
+ <a class="btn btn-quiet" href="#"><i class="ic" data-i="x"></i>Cancelar</a>
+ <span class="btn is-off"><i class="ic" data-i="next"></i>Continuar (apagado)</span><p class="helper"><i class="ic" data-i="info"></i>Botão apagado sempre diz por quê.</p></main>
+<main class="screen"><h4>Escolhas</h4>
+ <button class="choice is-on" data-group="a"><span class="mark"><i class="ic" data-i="check"></i></span>Escolhida</button>
+ <button class="choice" data-group="a"><span class="mark"><i class="ic" data-i="check"></i></span><span class="grow">Outra opção<small>com explicação embaixo</small></span></button>
+ <button class="choice check is-on" data-group="b"><span class="mark"><i class="ic" data-i="check"></i></span><span class="tagsq">4088</span><span class="grow">Fêmea · Nelore<small>Recria 12</small></span></button>
+ <button class="choice check" data-group="b"><span class="mark"><i class="ic" data-i="check"></i></span><span class="tagsq">4127</span><span class="grow">Macho · Nelore<small>Recria 12</small></span></button>
+ <p class="helper"><i class="ic" data-i="info"></i>Escolhida = fundo + borda dupla + marca. Redonda: uma só. Quadrada: várias.</p></main>
+<main class="screen"><h4>Avisos e selos</h4>
+ <div class="status tone-ok"><div class="medal"><i class="ic" data-i="check"></i></div><div><h3>Tudo enviado</h3><p>Nada esperando.</p></div></div>
+ <div class="status tone-wait"><div class="medal"><i class="ic" data-i="cloudoff"></i></div><div><h3>3 esperando internet</h3><p>Sobem sozinhos.</p></div></div>
+ <div class="status tone-bad"><div class="medal"><i class="ic" data-i="timer"></i></div><div><h3>Em carência</h3><p>Até 11/11.</p></div></div>
+ <div class="status tone-info"><div class="medal"><i class="ic" data-i="info"></i></div><div><h3>Informação</h3><p>Sem alarme.</p></div></div>
+ <div class="flex" style="flex-wrap:wrap"><span class="pill tone-wait"><i class="ic" data-i="clock"></i>Guardado</span><span class="pill tone-info"><i class="ic" data-i="cloudup"></i>Enviando</span><span class="pill tone-ok"><i class="ic" data-i="check"></i>Enviado</span><span class="pill tone-ok"><i class="ic" data-i="shield"></i>Comprovado</span><span class="pill tone-bad"><i class="ic" data-i="prio"></i>Precisa de você</span></div></main>
+<main class="screen"><h4>Brinco (assinatura)</h4>
+ <div class="flex" style="justify-content:space-around;align-items:flex-end"><div class="eartag lg" style="margin:0"><span class="neck"></span><span class="hole"></span><div class="body"><b>4201</b><span class="rf">982 0001…</span></div></div><div class="eartag" style="margin:0"><span class="neck"></span><span class="hole"></span><div class="body"><b>4201</b></div></div><div class="eartag sm" style="margin:0"><span class="neck"></span><span class="hole"></span><div class="body"><b>4201</b></div></div></div>
+ <div class="flex"><span class="tagsq">4201</span><span class="tagsq lg">4201</span><span class="muted small">miniatura de lista</span></div></main>
+<main class="screen"><h4>Campos e passos</h4>
+ <div class="field"><label>Número do brinco</label><div class="input focus"><i class="ic" data-i="tag"></i><span class="ph">Ex.: 4201</span></div></div>
+ <div class="field"><label>Senha</label><div class="input err"><i class="ic" data-i="lock"></i><span>••••</span></div><p class="err-msg"><i class="ic" data-i="key"></i>A senha não confere.</p></div>
+ <div class="steps" style="background:var(--pasture);padding:1rem;border-radius:1rem"><div class="bar"><i class="done"></i><i class="now"></i><i></i><i></i></div><div class="txt">Passo 2 de 4 <span>· Sexo e raça</span></div></div>
+ <div class="set"><span class="lead"><i class="ic" data-i="hand"></i></span><div><b>Modo luva</b><span class="s">Botões ainda maiores</span></div><span class="switch on" data-toggle><span class="trk"></span><span class="w">Sim</span></span></div></main>
+<main class="screen"><h4>Teclado numérico</h4>
+ <div class="display"><span class="num" data-display>198,6</span><span class="u">kg</span></div>
+ <div class="keypad"><button class="key" data-key="1">1</button><button class="key" data-key="2">2</button><button class="key" data-key="3">3</button><button class="key" data-key="4">4</button><button class="key" data-key="5">5</button><button class="key" data-key="6">6</button><button class="key" data-key="7">7</button><button class="key" data-key="8">8</button><button class="key" data-key="9">9</button><button class="key fn" data-key=",">vírgula</button><button class="key" data-key="0">0</button><button class="key fn" data-key="bk"><i class="ic" data-i="back"></i></button></div></main>
+</div>
+<footer><div class="wrap">Todos os ícones são desenhados à mão (grade 24px, traço 2,4px) em <code>assets/icons.js</code> — sem dependência externa.</div></footer>
+</div>
+<script src="assets/icons.js"></script>
+<script>taRenderIcons(document);
+document.addEventListener('click',function(e){var c=e.target.closest('.choice[data-group]');if(c){var g=c.getAttribute('data-group'),m=c.classList.contains('check'),s=c.closest('.screen');if(m)c.classList.toggle('is-on');else{s.querySelectorAll('.choice[data-group="'+g+'"]').forEach(function(o){o.classList.remove('is-on')});c.classList.add('is-on')}}var sw=e.target.closest('.switch[data-toggle]');if(sw){sw.classList.toggle('on');sw.querySelector('.w').textContent=sw.classList.contains('on')?'Sim':'Não'}var k=e.target.closest('[data-key]');if(k){var d=document.querySelector('[data-display]'),kk=k.getAttribute('data-key'),v=d.textContent.trim();if(kk==='bk')v=v.slice(0,-1);else if(kk===','){if(v.indexOf(',')<0)v=(v||'0')+','}else if(v.length<6)v+=kk;d.textContent=v||'0'}});
+</script>
+</body></html>

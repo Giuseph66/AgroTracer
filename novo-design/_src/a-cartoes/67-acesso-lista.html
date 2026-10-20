@@ -1,0 +1,30 @@
+title: Central de acesso — pessoas
+group: Central de acesso
+desc: Ferramenta de Gestão (web responsiva hoje). Versão de celular: lista simples e um botão.
+---
+<main class="screen">
+  <header class="head">
+    <div class="head-top"><a class="back" href="06-inicio-gestao.html"><i class="ic" data-i="back"></i>Voltar</a>{{NET:on}}</div>
+    <h1>Central de acesso</h1>
+    <p class="sub">Quem pode entrar na Fazenda Santa Rita</p>
+  </header>
+  <div class="content" style="gap:.8rem">
+    <div class="grid2" style="gap:.5rem"><div class="stat"><div class="n">5</div><div class="l">pessoas ativas</div></div><div class="stat"><div class="n">1</div><div class="l">administrador</div></div></div>
+    <a class="btn btn-primary btn-xl" href="68-acesso-pessoa.html"><i class="ic" data-i="plus"></i>Adicionar pessoa</a>
+    <div class="input search"><i class="ic" data-i="search"></i><span class="ph">Buscar pessoa ou função</span></div>
+    <a class="row" href="68-acesso-pessoa.html"><span class="avatar">J</span><div><b>João Pereira</b><span class="s">Operador de curral</span><span class="pill tone-ok" style="margin-top:.3rem"><i class="ic" data-i="check"></i>Ativo</span></div><i class="ic go" data-i="chev"></i></a>
+    <a class="row" href="68-acesso-pessoa.html"><span class="avatar">C</span><div><b>Dra. Carla Martins</b><span class="s">Veterinário</span><span class="pill tone-ok" style="margin-top:.3rem"><i class="ic" data-i="check"></i>Ativo</span></div><i class="ic go" data-i="chev"></i></a>
+    <a class="row" href="68-acesso-pessoa.html"><span class="avatar" style="background:var(--surface2);color:var(--ink2);border-color:var(--ink2)">M</span><div><b>Marcos Lima</b><span class="s">Operador de curral</span><span class="pill tone-bad" style="margin-top:.3rem"><i class="ic" data-i="lock"></i>Acesso suspenso</span></div><i class="ic go" data-i="chev"></i></a>
+  </div>
+  {{NAV:ajustes}}
+</main>
+<template id="notes">
+<div class="tagrow"><span class="tg">Só com permissão users.manage</span></div>
+<h3>O que mudou</h3>
+<ul>
+<li>O Doc 20 manda <b>não simplificar</b> a Central de acesso (é ferramenta de gestão, web responsiva). Aqui só entra a <b>versão de celular</b>: mesma informação, em linhas grandes.</li>
+<li>Selo "RBAC ATIVO" (10px, jargão) saiu da cabeça da tela. "Quem pode entrar na operação" virou subtítulo normal.</li>
+<li>Estado da pessoa com <b>ícone + palavra</b>: "Ativo" ou "Acesso suspenso" (cadeado).</li>
+<li>Nomes de pessoas são dados pessoais: só aparecem para quem administra (AGENTS 3.6).</li>
+</ul>
+</template>

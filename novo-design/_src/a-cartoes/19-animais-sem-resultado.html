@@ -1,0 +1,31 @@
+title: Animais — busca sem resultado
+group: Animais
+desc: "Não achei" não é o mesmo que "não sei". Aqui o aparelho tem o rebanho, e o número não existe.
+---
+<main class="screen">
+  <header class="head">
+    <div class="head-top">{{NET:on}}</div>
+    <h1>Animais</h1>
+  </header>
+  <div class="content" style="gap:1rem">
+    <div class="input search focus"><i class="ic" data-i="search"></i><span>9999</span><i class="ic end" data-i="x" aria-label="Limpar"></i></div>
+    <div class="center stack" style="margin-top:1.5rem;align-items:center">
+      <div style="width:7rem;height:7rem;border-radius:50%;background:var(--surface2);border:var(--bw) solid var(--edge);display:grid;place-items:center"><i class="ic" data-i="search" style="width:3.5rem;height:3.5rem"></i></div>
+      <h2 class="sec" style="font-size:1.75rem">Nenhum animal com o número 9999</h2>
+      <p class="muted">Confira o número ou leia o brinco no curral.</p>
+    </div>
+    <div class="mt-auto stack">
+      <a class="btn btn-primary btn-xl" href="08-ler-aguardando.html"><i class="ic" data-i="read"></i>Ler brinco</a>
+      <a class="btn" href="18-animais-lista.html"><i class="ic" data-i="x"></i>Limpar a busca</a>
+    </div>
+  </div>
+  {{NAV:animais}}
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>O app atual já distinguia os 4 vazios (AGENTS 2.5.4). Aqui cada um ganha <b>um desenho próprio e uma saída clara</b>, para a pessoa entender sem ler tudo.</li>
+<li>Este: <b>busca sem resultado</b> → lupa. O texto repete o que foi digitado ("9999").</li>
+<li>Saída óbvia: <b>Ler brinco</b> (amarelo) ou limpar a busca.</li>
+</ul>
+</template>

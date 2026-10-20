@@ -1,0 +1,33 @@
+title: Pendências — resolver
+group: Pendências
+desc: Duas saídas explicadas antes de escolher. A destrutiva é separada e diz o que se perde.
+---
+<main class="screen">
+  <header class="head">
+    <div class="head-top">{{NET:on}}</div>
+    <h1>Pendências</h1>
+  </header>
+  <div class="content" style="opacity:.55">
+    <div class="status tone-bad"><div class="medal"><i class="ic" data-i="prio"></i></div><div><h3>Troca de brinco · 3950</h3><p>O servidor não aceitou: o brinco 4411 já pertence a outro animal.</p></div></div>
+  </div>
+  <div class="scrim">
+    <div class="sheet">
+      <h2>O que fazer com este registro?</h2>
+      <p class="muted">Troca de brinco · 3950<br>O brinco 4411 já pertence a outro animal.</p>
+      <a class="btn btn-primary" href="57-pendencias-esperando.html"><i class="ic" data-i="cloudup"></i>Tentar enviar de novo</a>
+      <p class="helper"><i class="ic" data-i="info"></i>Serve se você já resolveu o problema. Enviar de novo é seguro: o sistema reconhece e não duplica.</p>
+      <a class="btn btn-danger" href="56-pendencias-enviado.html"><i class="ic" data-i="trash"></i>Descartar este registro</a>
+      <p class="helper"><i class="ic" data-i="alert"></i>Tira da fila deste aparelho. O que foi digitado se perde.</p>
+      <a class="btn btn-quiet" href="58-pendencias-atencao.html"><i class="ic" data-i="back"></i>Deixar como está</a>
+    </div>
+  </div>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>O app de hoje oferece mesmo duas saídas reais (reenviar ou descartar) mas o cartão dizia <b>"manter, corrigir ou descartar"</b> — três palavras para duas opções (Doc 20 §2). Aqui só as que existem.</li>
+<li>Cada botão tem <b>sua explicação abaixo</b>, antes do toque.</li>
+<li>Descartar usa vermelho sólido <b>e</b> ícone de lixeira <b>e</b> a frase "O que foi digitado se perde".</li>
+<li>"Deixar como está" fica por último, como saída sem consequência.</li>
+</ul>
+</template>

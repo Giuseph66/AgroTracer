@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="auto" data-scale="md" data-glove="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ajustes — letra e cores · Direção A · Cartões grandes</title>
+<link rel="stylesheet" href="../assets/ds.css">
+<link rel="stylesheet" href="../assets/stage.css">
+</head>
+<body data-id="a-cartoes/64-ajustes-acessibilidade">
+<main class="screen">
+  <header class="head">
+    <div class="head-top"><a class="back" href="63-ajustes.html"><i class="ic" data-i="back"></i>Voltar</a></div>
+    <h1>Letra e cores</h1>
+    <p class="sub">A mudança vale na hora, em todas as telas.</p>
+  </header>
+  <div class="content loose">
+    <div class="stack-s"><h2 class="sec">Tamanho da letra</h2>
+      <div class="grid2" style="grid-template-columns:repeat(3,1fr);gap:.5rem">
+        <button class="choice is-on" data-group="tam" style="flex-direction:column;gap:.3rem;padding:.8rem .3rem;justify-content:center;text-align:center;font-size:1rem"><span style="font:800 1.25rem/1 var(--font)">Aa</span>Normal</button>
+        <button class="choice" data-group="tam" style="flex-direction:column;gap:.3rem;padding:.8rem .3rem;justify-content:center;text-align:center;font-size:1rem"><span style="font:800 1.6rem/1 var(--font)">Aa</span>Grande</button>
+        <button class="choice" data-group="tam" style="flex-direction:column;gap:.3rem;padding:.8rem .3rem;justify-content:center;text-align:center;font-size:1rem"><span style="font:800 2rem/1 var(--font)">Aa</span>Enorme</button>
+      </div>
+      <div class="sample"><b>Brinco 4201</b><br>Macho · Nelore · 198,6 kg<br><span class="muted small">Assim fica o texto das telas.</span></div>
+    </div>
+    <div class="stack-s"><h2 class="sec">Cores</h2>
+      <button class="choice is-on" data-group="cor"><span class="mark"><i class="ic" data-i="check"></i></span><span class="grow">Claro<small>Telas de consulta claras; ler e pesar escuras</small></span><i class="ic" data-i="sun"></i></button>
+      <button class="choice" data-group="cor"><span class="mark"><i class="ic" data-i="check"></i></span><span class="grow">Escuro<small>Tudo em verde-escuro</small></span><i class="ic" data-i="contrast"></i></button>
+      <button class="choice" data-group="cor"><span class="mark"><i class="ic" data-i="check"></i></span><span class="grow">Alto contraste<small>Preto e amarelo, bordas brancas</small></span><i class="ic" data-i="contrast"></i></button>
+    </div>
+    <div class="stack-s"><h2 class="sec">Ajudas</h2>
+      <div class="set"><span class="lead"><i class="ic" data-i="hand"></i></span><div><b>Modo luva</b><span class="s">Botões ainda maiores e mais afastados</span></div><span class="switch" data-toggle role="switch" aria-checked="false"><span class="trk"></span><span class="w">Não</span></span></div>
+      <div class="set"><span class="lead"><i class="ic" data-i="speaker"></i></span><div><b>Botão Ouvir</b><span class="s">Lê a tela em voz alta</span></div><span class="switch on" data-toggle role="switch" aria-checked="true"><span class="trk"></span><span class="w">Sim</span></span></div>
+      <div class="set"><span class="lead"><i class="ic" data-i="phone"></i></span><div><b>Vibrar ao confirmar</b><span class="s">Sentir que gravou, sem olhar</span></div><span class="switch on" data-toggle role="switch" aria-checked="true"><span class="trk"></span><span class="w">Sim</span></span></div>
+      <div class="set"><span class="lead"><i class="ic" data-i="bell"></i></span><div><b>Som ao confirmar</b><span class="s">Um "plim" quando grava</span></div><span class="switch" data-toggle role="switch" aria-checked="false"><span class="trk"></span><span class="w">Não</span></span></div>
+      <div class="set"><span class="lead"><i class="ic" data-i="refresh"></i></span><div><b>Menos movimento</b><span class="s">Sem giros nem animações</span></div><span class="switch" data-toggle role="switch" aria-checked="false"><span class="trk"></span><span class="w">Não</span></span></div>
+    </div>
+  </div>
+</main>
+<template id="notes">
+<div class="tagrow"><span class="tg">Tela nova</span><span class="tg b">Prévia ao vivo</span></div>
+<h3>Por que existe</h3>
+<ul>
+<li>O app hoje <b>obedece ao tamanho de fonte do sistema</b> (e foi testado a 1,6×), mas a pessoa leiga não sabe que isso existe. Esta tela traz as opções para dentro do app, na linguagem dela.</li>
+<li><b>Tamanho da letra</b>: três opções com "Aa" no tamanho real. Prévia logo abaixo.</li>
+<li><b>Cores</b>: Claro (padrão), Escuro e Alto contraste (preto e amarelo, AAA 16:1). Cada um com ícone e frase.</li>
+<li><b>Modo luva</b>: alvos de 92px, espaços maiores. Para quem trabalha de luva ou tem tremor.</li>
+<li><b>Ouvir</b>: o botão aparece nas telas só quando ligado. <b>Vibrar</b> e <b>som</b> confirmam sem olhar. <b>Menos movimento</b> para quem enjoa com animação.</li>
+<li>Interruptores com <b>palavra "Sim/Não"</b> ao lado — o desenho do botão sozinho confunde.</li>
+</ul>
+<h3>Para testar agora</h3>
+<p>Use a barra preta no topo desta página para simular os 3 tamanhos, os 3 temas e o modo luva em <b>qualquer</b> tela.</p>
+<h3>Observação de implementação</h3>
+<p>Preferência por usuário, igual ao perfil de interface (<code>traceagro.ui.profile.&lt;actorId&gt;</code>). Não muda permissão nenhuma.</p>
+</template>
+<script src="../assets/icons.js"></script>
+<script src="../assets/manifest.js"></script>
+<script src="../assets/stage.js"></script>
+</body>
+</html>

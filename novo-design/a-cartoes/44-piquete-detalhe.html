@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="auto" data-scale="md" data-glove="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Piquete — detalhe · Direção A · Cartões grandes</title>
+<link rel="stylesheet" href="../assets/ds.css">
+<link rel="stylesheet" href="../assets/stage.css">
+</head>
+<body data-id="a-cartoes/44-piquete-detalhe">
+<main class="screen">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="43-piquetes-lista.html"><i class="ic" data-i="back"></i>Voltar</a>
+      <span class="net on"><i class="ic" data-i="wifi"></i>Conectado</span>
+    </div>
+    <h1>Engorda 03</h1>
+    <span class="pill tone-bad" style="align-self:flex-start;background:var(--clay-bg)"><i class="ic" data-i="timer"></i>Tem animal em carência</span>
+  </header>
+  <div class="content">
+    <div class="stats" style="grid-template-columns:repeat(3,1fr)">
+      <div class="stat"><div class="n">18,5</div><div class="l">hectares</div></div>
+      <div class="stat"><div class="n">15</div><div class="l">animais</div></div>
+      <div class="stat"><div class="n">0,8</div><div class="l">animais por hectare</div></div>
+    </div>
+    <a class="btn btn-primary btn-xl" href="45-mover-escolher.html"><i class="ic" data-i="fence"></i>Mover animais para cá</a>
+    <div class="divider-label">Animais neste piquete</div>
+    <a class="row tone-bad" href="25-ficha.html"><span class="tagsq lg">3950</span><div><b>Fêmea · Aberdeen</b><span class="s">Carência por mais 23 dias</span></div><i class="ic go" data-i="chev"></i></a>
+    <a class="row" href="25-ficha.html"><span class="tagsq lg">4012</span><div><b>Macho · Nelore</b><span class="s">401 kg</span></div><i class="ic go" data-i="chev"></i></a>
+    <a class="row" href="25-ficha.html"><span class="tagsq lg">4023</span><div><b>Macho · Nelore</b><span class="s">388 kg</span></div><i class="ic go" data-i="chev"></i></a>
+    <a class="btn" href="#"><i class="ic" data-i="down"></i>Ver os outros 12</a>
+    <div class="btn-row"><a class="btn" href="47-piquetes-mapa.html"><i class="ic" data-i="map"></i>Ver no mapa</a><a class="btn" href="48-piquete-desenhar.html"><i class="ic" data-i="draw"></i>Editar contorno</a></div>
+  </div>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>O que era uma folha que sobe do pé da tela (com "alça" de 4px para arrastar) virou <b>tela inteira</b>: sem gesto de arrastar, sem alvo minúsculo.</li>
+<li><b>"cab/ha"</b> virou "animais por hectare". Peso sem "kg" solto e sem "0 kg" inventado: sem pesagem diz <b>"sem pesagem"</b>.</li>
+<li>O botão do que o boiadeiro faz ("Mover animais para cá") é o principal; "Editar contorno" fica no fim, só para quem tem permissão (Gestão).</li>
+<li>Animais com carência <b>vêm primeiro</b> (como hoje) e agora com borda, ícone e frase.</li>
+</ul>
+</template>
+<script src="../assets/icons.js"></script>
+<script src="../assets/manifest.js"></script>
+<script src="../assets/stage.js"></script>
+</body>
+</html>

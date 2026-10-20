@@ -1,0 +1,10 @@
+{
+ "a-cartoes": {
+  "title": "Direção A · Cartões grandes",
+  "blurb": "Evolução do app atual: mesma estrutura (abas + blocos), tudo maior, mais claro e sem jargão. Telas de consulta claras, telas de campo (ler, pesar) escuras."
+ },
+ "b-guiado": {
+  "title": "Direção B · Passo a passo",
+  "blurb": "Para quem tem mais dificuldade: uma pergunta por tela, botões gigantes, sem abas. O app conduz — a pessoa só toca no que está na frente."
+ }
+}

@@ -1,0 +1,41 @@
+title: Nascimento — 3 de 4 · Data e brinco
+group: Nascimento
+desc: "Hoje", "Ontem" ou outro dia. Brinco opcional, com a frase "pode colocar depois" em destaque.
+---
+<main class="screen">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="35-nascimento-2-cria.html"><i class="ic" data-i="back"></i>Voltar</a>
+      {{NET:on}}
+    </div>
+    <h1>Quando nasceu?</h1>
+    <div class="steps"><div class="bar"><i class="done"></i><i class="done"></i><i class="now"></i><i></i></div><div class="txt">Passo 3 de 4 <span>· Data e brinco</span></div></div>
+  </header>
+  <div class="content loose">
+    <div class="stack-s"><h2 class="sec">Que dia?</h2>
+      <div class="grid2">
+        <button class="choice is-on" data-group="dia"><span class="mark"><i class="ic" data-i="check"></i></span>Hoje</button>
+        <button class="choice" data-group="dia"><span class="mark"><i class="ic" data-i="check"></i></span>Ontem</button>
+      </div>
+      <button class="choice" data-group="dia"><span class="mark"><i class="ic" data-i="check"></i></span><span class="grow">Outro dia</span><i class="ic" data-i="cal"></i></button>
+    </div>
+    <div class="stack-s">
+      <h2 class="sec">Número do brinco da cria <span class="opt" style="font-weight:500">(se já colocou)</span></h2>
+      <div class="input"><i class="ic" data-i="tag"></i><span class="ph">Ex.: 4400</span></div>
+      <div class="status tone-info" style="padding:.8rem 1rem">
+        <div class="medal" style="width:2.75rem;height:2.75rem"><i class="ic" data-i="info"></i></div>
+        <div><h3 style="font-size:1.25rem">Pode colocar o brinco depois</h3><p style="font-size:1.0625rem">A cria fica registrada sem número e você liga o brinco quando colocar.</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="actionbar">
+    <a class="btn btn-primary btn-xl" href="37-nascimento-4-conferir.html"><i class="ic" data-i="next"></i>Continuar</a>
+  </div>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>Data com <b>"Hoje / Ontem / Outro dia"</b>: no parto quase sempre é hoje ou ontem. "Outro dia" abre os contadores de dia, mês e ano (mesmos da tela de cadastro).</li>
+<li>"Brinco poderá ser vinculado depois" era hint cinza dentro do campo. Agora é <b>caixa de informação</b> (Doc 20 §7.1: "brinco pode ser colocado depois em destaque").</li>
+</ul>
+</template>

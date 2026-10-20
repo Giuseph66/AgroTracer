@@ -1,0 +1,26 @@
+title: Expedir — 4 de 4 · Conferir
+group: Embarques
+desc: Resumo com destino, motivo e brincos. Botão com verbo + número.
+---
+<main class="screen">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="51b-expedir-3-animais.html"><i class="ic" data-i="back"></i>Voltar</a>
+      {{NET:on}}
+    </div>
+    <h1>Está certo?</h1>
+    <div class="steps"><div class="bar"><i class="done"></i><i class="done"></i><i class="done"></i><i class="now"></i></div><div class="txt">Passo 4 de 4 <span>· Conferir</span></div></div>
+  </header>
+  <div class="content">
+    <div class="card" style="padding:.25rem 1.25rem"><dl>
+      <div class="kv"><dt>Destino</dt><dd>Faz. Boa Vista</dd></div>
+      <div class="kv"><dt>Finalidade</dt><dd>Venda</dd></div>
+      <div class="kv"><dt>Caminhão</dt><dd>ABC-1D23</dd></div>
+      <div class="kv"><dt>Animais</dt><dd>2</dd></div>
+    </dl></div>
+    <div class="flex" style="flex-wrap:wrap"><span class="tagsq">4012</span><span class="tagsq">4023</span></div>
+    <div class="status tone-info"><div class="medal"><i class="ic" data-i="info"></i></div><div><h3>Depois de expedir</h3><p>Os animais ficam <b>em trânsito</b> e só voltam ao normal quando a fazenda de destino conferir a chegada.</p></div></div>
+  </div>
+  <div class="actionbar"><a class="btn btn-primary btn-xl" href="52b-expedir-pronto.html"><i class="ic" data-i="truck"></i>Expedir 2 animais</a></div>
+</main>
+<template id="notes"><h3>O que mudou</h3><ul><li><b>"Expedir embarque"</b> (redundante) → <b>"Expedir 2 animais"</b>.</li><li>A consequência — animais ficam "em trânsito" e rejeitam outros eventos (R14) — está dita em frase, antes de gravar.</li></ul></template>

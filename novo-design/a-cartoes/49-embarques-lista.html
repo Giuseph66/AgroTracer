@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="auto" data-scale="md" data-glove="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Embarques — lista · Direção A · Cartões grandes</title>
+<link rel="stylesheet" href="../assets/ds.css">
+<link rel="stylesheet" href="../assets/stage.css">
+</head>
+<body data-id="a-cartoes/49-embarques-lista">
+<main class="screen">
+  <header class="head">
+    <div class="head-top">
+      <a class="back" href="04-inicio-operador.html"><i class="ic" data-i="back"></i>Voltar</a>
+      <span class="net on"><i class="ic" data-i="wifi"></i>Conectado</span>
+    </div>
+    <h1>Embarques</h1>
+  </header>
+  <div class="content">
+    <a class="btn btn-primary btn-xl" href="50-expedir-1-destino.html"><i class="ic" data-i="truck"></i>Novo embarque</a>
+    <div class="divider-label">Esperando chegada · 1</div>
+    <a class="row" href="53-receber-conferir.html"><span class="lead" style="background:var(--sky-bg);color:var(--sky)"><i class="ic" data-i="truck"></i></span><div><b>Venda · Faz. Boa Vista</b><span class="s">12 animais · saiu 17/10</span><span class="pill tone-info" style="margin-top:.3rem"><i class="ic" data-i="truck"></i>A caminho</span></div><i class="ic go" data-i="chev"></i></a>
+    <div class="divider-label">Recentes</div>
+    <a class="row tone-bad" href="54-receber-divergencia.html"><span class="lead"><i class="ic" data-i="alert"></i></span><div><b>Manejo · Sítio Esperança</b><span class="s">10 de 12 conferidos</span><span class="pill tone-bad" style="margin-top:.3rem;background:transparent"><i class="ic" data-i="alert"></i>2 faltando</span></div><i class="ic go" data-i="chev"></i></a>
+    <a class="row" href="49-embarques-lista.html"><span class="lead" style="background:var(--sage-bg);color:var(--sage)"><i class="ic" data-i="box"></i></span><div><b>Transferência · Faz. Santa Luzia</b><span class="s">8 de 8 conferidos</span><span class="pill tone-ok" style="margin-top:.3rem"><i class="ic" data-i="check"></i>Recebido</span></div><i class="ic go" data-i="chev"></i></a>
+  </div>
+  <nav class="nav" aria-label="Menu principal">
+  <a class="on" aria-current="page" href="04-inicio-operador.html"><i class="ic" data-i="home"></i>Início</a>
+  <a href="18-animais-lista.html"><i class="ic" data-i="cow"></i>Animais</a>
+  <a href="56-pendencias-enviado.html"><i class="ic" data-i="queue"></i>Pendências</a>
+  <a href="63-ajustes.html"><i class="ic" data-i="sliders"></i>Ajustes</a>
+</nav>
+</main>
+<template id="notes">
+<h3>O que mudou</h3>
+<ul>
+<li>A tela de hoje mistura <b>consultar, criar e conferir</b> (Doc 20 §2). Aqui cada tarefa tem sua tela; a lista só consulta e leva ao que fazer.</li>
+<li><b>Status</b> em português com ícone: "A caminho", "Recebido", "2 faltando". Antes: <span class="mono">DISPATCHED</span> / <span class="mono">RECEIVED</span> em texto cru.</li>
+<li>Finalidade escrita normal ("Venda", "Manejo") e não em caixa alta.</li>
+<li><b>Nome do destino</b> (ex.: "Faz. Boa Vista"): hoje o app pede um <b>UUID da propriedade</b> destino. Para mostrar nome é preciso um contrato da API (D7 do Doc 20) — marcado como pendência, <b>não inventado no app</b>.</li>
+</ul>
+</template>
+<script src="../assets/icons.js"></script>
+<script src="../assets/manifest.js"></script>
+<script src="../assets/stage.js"></script>
+</body>
+</html>

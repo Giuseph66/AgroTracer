@@ -1,0 +1,30 @@
+/* Direção B — "Passo a passo": uma pergunta por tela, sem abas, botões de 112px+ */
+.screen.guided{font-size:1.4rem}
+.guided .gtop{display:flex;align-items:center;gap:.75rem;padding:34px 1rem .25rem}
+.guided .gtop .btn{min-height:4.25rem;width:auto;flex:1;font-size:1.25rem;box-shadow:none}
+.guided .gtop .btn.sq{flex:none;width:4.25rem;padding:0}
+.guided .q{font:800 2.25rem/1.12 var(--font);padding:.25rem 1.25rem .5rem;letter-spacing:-.01em}
+.guided .q small{display:block;margin-top:.5rem;font:500 1.25rem/1.35 var(--font);color:var(--ink2)}
+.guided .dots{display:flex;gap:.5rem;justify-content:center;padding:.25rem 0 0}
+.guided .dots i{width:1rem;height:1rem;border-radius:50%;border:3px solid var(--edge)}
+.guided .dots i.on{background:var(--yellow);border-color:var(--yellow)}
+.guided .dots i.done{background:var(--ink2);border-color:var(--ink2)}
+.guided .content{padding:1rem 1rem 1rem}
+.guided .foot{display:grid;grid-template-columns:1fr 2fr;gap:1rem;padding:1rem 1rem 1.25rem;background:var(--bg);border-top:var(--bw) solid var(--line)}
+.guided .foot.one{grid-template-columns:1fr}
+.guided .foot .btn{min-height:6rem;font-size:1.5rem}
+.guided .foot .btn.back2{min-height:6rem;font-size:1.25rem;flex-direction:column;gap:.25rem;box-shadow:none}
+.guided .choice{min-height:6.25rem;font-size:1.625rem;border-radius:1.5rem;padding:1rem 1.25rem}
+.guided .choice small{font-size:1.1875rem}
+.guided .choice .mark{width:2.75rem;height:2.75rem}
+.guided .btn{font-size:1.5rem;border-radius:1.5rem}
+.guided .btn-xl{min-height:8rem;font-size:1.875rem}
+.guided .btn-xl .ic{width:3.25rem;height:3.25rem}
+.guided .bigbtn{min-height:9rem;flex-direction:column;gap:.5rem;font-size:2rem}
+.guided .bigbtn .ic{width:3.75rem;height:3.75rem}
+.guided .stack{gap:1rem}
+.guided .status h3{font-size:1.625rem}
+.guided .status p{font-size:1.3125rem}
+.guided .mic{display:flex;align-items:center;gap:1rem;min-height:6rem;padding:1rem 1.25rem;border:var(--bw) dashed var(--edge);border-radius:1.5rem;font:800 1.5rem/1.2 var(--font)}
+.guided .mic .ic{width:3rem;height:3rem}
+.guided .mic small{display:block;font:500 1.125rem/1.3 var(--font);color:var(--ink2)}
