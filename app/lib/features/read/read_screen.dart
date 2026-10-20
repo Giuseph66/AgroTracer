@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../../core/hardware/rfid_hardware_capture.dart';
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
-import '../../core/widgets/common.dart';
 import '../../core/widgets/ear_tag.dart';
 import '../../domain/models.dart';
 import '../animal/animal_screen.dart';
@@ -27,7 +26,9 @@ class _ReadScreenState extends State<ReadScreen> with RfidHardwareCapture {
   Animal? animal;
   String? rawRfid;
   Timer? _timer;
-  int _readCount = 12;
+  // Só o que foi lido nesta tela. Começa em zero: contador e lote fixos no
+  // código pareciam dado real (AGENTS §2.5.4 — nunca dado fabricado).
+  int _readCount = 0;
   bool _readerSeen = false;
 
   @override
@@ -327,10 +328,13 @@ class _ReadScreenState extends State<ReadScreen> with RfidHardwareCapture {
               style: t.headlineMedium!.copyWith(color: TaColors.tagYellow)),
           const SizedBox(width: TaSpace.sm),
           Expanded(
-            child: Text('lidos agora · Lote Recria 12',
+            child: Text(
+                _readCount == 1
+                    ? 'brinco lido agora'
+                    : 'brincos lidos agora',
+                key: const ValueKey('read-session-count'),
                 style: t.bodyMedium!.copyWith(color: TaColors.paperInkSoft)),
           ),
-          const SyncBadge(SyncState.pendingSync, compact: true),
         ],
       ),
     );

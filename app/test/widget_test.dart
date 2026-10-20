@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:traceagro_app/core/services.dart';
 import 'package:traceagro_app/features/home/home_screen.dart';
+import 'package:traceagro_app/features/read/read_screen.dart';
 import 'package:traceagro_app/features/sync/sync_screen.dart';
 import 'package:traceagro_app/domain/models.dart';
 
@@ -59,5 +60,16 @@ void main() {
     expect(find.text('Pesagem'), findsOneWidget);
     expect(find.text('Brinco 4127'), findsOneWidget);
     expect(find.text('Aguardando envio'), findsOneWidget);
+  });
+
+  // Regressão: a leitura abria com "12 lidos agora · Lote Recria 12" fixos no
+  // código, parecendo dado real (AGENTS §2.5.4).
+  testWidgets('leitura começa do zero, sem lote inventado', (tester) async {
+    await tester.pumpWidget(appWith(services, const ReadScreen()));
+    await tester.pump();
+
+    expect(find.text('0'), findsOneWidget);
+    expect(find.text('brincos lidos agora'), findsOneWidget);
+    expect(find.textContaining('Recria'), findsNothing);
   });
 }
