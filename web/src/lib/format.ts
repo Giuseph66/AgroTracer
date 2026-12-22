@@ -4,6 +4,7 @@ let zone = '';
 let dateFormat: Intl.DateTimeFormat;
 let dateTimeFormat: Intl.DateTimeFormat;
 let isoDay: Intl.DateTimeFormat;
+let timeFormat: Intl.DateTimeFormat;
 
 /** O site mostra o relógio da fazenda em foco, não o do computador. */
 export function setFarmClock(timeZone: string): void {
@@ -13,6 +14,7 @@ export function setFarmClock(timeZone: string): void {
   dateFormat = new Intl.DateTimeFormat('pt-BR', day);
   dateTimeFormat = new Intl.DateTimeFormat('pt-BR', { ...day, hour: '2-digit', minute: '2-digit' });
   isoDay = new Intl.DateTimeFormat('en-CA', { timeZone });
+  timeFormat = new Intl.DateTimeFormat('pt-BR', { timeZone, hour: '2-digit', minute: '2-digit' });
 }
 setFarmClock('America/Sao_Paulo');
 
@@ -41,6 +43,11 @@ export function date(value: string | null | undefined): string {
 
 export function dateTime(value: string | null | undefined): string {
   return value ? dateTimeFormat.format(new Date(value)).replace(',', ' às') : NONE;
+}
+
+/** Só a hora, no relógio da fazenda. */
+export function time(value: string): string {
+  return timeFormat.format(new Date(value));
 }
 
 /** Dia de hoje no fuso da fazenda, para campos de data. */

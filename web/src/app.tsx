@@ -6,7 +6,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentTyp
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 
 import { AuthGate, useAuth } from './lib/auth';
-import { kg } from './lib/format';
+import { kg, time } from './lib/format';
 import { useAnimals, useConflicts, useProperties } from './lib/queries';
 import { LoginPage } from './pages/login';
 import { useAppearanceOwner } from './lib/appearance';
@@ -232,10 +232,9 @@ function SupportBar() {
   const { user, exitSupport } = useAuth();
   const [busy, setBusy] = useState(false);
   const support = user.support!;
-  const until = new Date(support.expiresAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   return (
     <div className="support-bar" role="region" aria-label="Modo suporte">
-      <p>Suporte em <strong>{support.organizationName}</strong> · até {until} · tudo fica registrado no seu nome</p>
+      <p>Suporte em <strong>{support.organizationName}</strong> · até {time(support.expiresAt)} · tudo fica registrado no seu nome</p>
       <Button small busy={busy} onClick={() => { setBusy(true); void exitSupport().finally(() => setBusy(false)); }}>Sair do suporte</Button>
     </div>
   );
