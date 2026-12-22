@@ -1,0 +1,10 @@
+
+/* No celular cada linha vira um bloco: nada fica escondido para o lado. */
+@media (max-width: 640px) {
+  .reproduction-list table, .reproduction-list tbody { display: block; }
+  .reproduction-list thead { display: none; }
+  .reproduction-list tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; padding: 12px 16px; border-top: 1px solid var(--line); }
+  .reproduction-list td { display: block; grid-column: 2; border: 0; padding: 0 !important; text-align: left; white-space: normal; }
+  .reproduction-list td:first-child { grid-column: 1; grid-row: 1 / span 3; }
+  .reproduction-list td:nth-child(3)::before { content: 'Parto previsto: '; color: var(--ink-soft); }
+}

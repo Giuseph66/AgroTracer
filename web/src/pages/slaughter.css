@@ -1,0 +1,30 @@
+/* Etiqueta do lote: preto no branco, para qualquer impressora. */
+.slaughter-label { display: grid; justify-items: center; gap: 6px; padding: 16px; text-align: center; background: white; color: black; border: 1px solid black; border-radius: 8px; max-width: 300px; margin: 0 auto; }
+.slaughter-label strong { font: 400 20px/1.2 var(--display); }
+.slaughter-label .mono { font-size: 12px; }
+.slaughter-print { display: none; }
+.slaughter-pick { max-height: 250px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--field); }
+.slaughter-pick label { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.slaughter-pick small { display: block; color: var(--ink-soft); }
+@media print {
+  body:has(> .slaughter-print) > #root { display: none; }
+  .slaughter-print { display: block; }
+}
+
+/* No celular cada linha vira um bloco: nada fica escondido para o lado. */
+@media (max-width: 640px) {
+  .slaughter-list table, .slaughter-list tbody { display: block; }
+  .slaughter-list thead { display: none; }
+  .slaughter-list tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; padding: 12px 16px; border-top: 1px solid var(--line); }
+  .slaughter-list td { display: block; grid-column: 2; border: 0; padding: 0 !important; text-align: left; white-space: normal; }
+  .slaughter-list td:first-child { grid-column: 1; grid-row: 1 / span 3; }
+  .slaughter-waiting td:nth-child(3)::before { content: 'Chegou em: '; color: var(--ink-soft); }
+  .slaughter-done td:nth-child(2)::before { content: 'Abate: '; color: var(--ink-soft); }
+  .slaughter-done td:nth-child(3)::before { content: 'Carcaça: '; color: var(--ink-soft); }
+  .slaughter-done td:nth-child(4)::before { content: 'Rendimento: '; color: var(--ink-soft); }
+  .slaughter-lots td:nth-child(2)::before { content: 'Peso: '; color: var(--ink-soft); }
+  .slaughter-lots td:nth-child(3)::before { content: 'Embalado em: '; color: var(--ink-soft); }
+  /* A lista de lotes não tem brinco: tudo numa coluna. */
+  .slaughter-lots tr { grid-template-columns: minmax(0, 1fr); }
+  .slaughter-lots td, .slaughter-lots td:first-child { grid-column: 1; grid-row: auto; }
+}

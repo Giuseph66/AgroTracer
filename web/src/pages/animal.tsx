@@ -1,4 +1,4 @@
-import { ArrowLeft, Download, Pencil, RefreshCw, Scale, ShieldAlert, ShieldCheck, Skull, Tag } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, ClipboardPen, Download, Pencil, RefreshCw, Ruler, Scale, ShieldAlert, ShieldCheck, Skull, Tag, Wheat } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
@@ -12,13 +12,16 @@ import { useAnimals, useList, usePaddocks, useProducts } from '../lib/queries';
 import { useRecord, type Fact } from '../lib/record';
 import type { Animal, Identifier, Numeric, Relation, TimelineEvent, WeightRecord } from '../lib/types';
 import { WeightLine } from '../ui/charts';
+import { AttachedDocuments } from '../ui/documents';
 import { Badge, Button, Card, Choice, Code, Dialog, EarTag, Empty, Field, Loaded, messageOf, Notice, useToast } from '../ui/kit';
 import { DataTable } from '../ui/table';
+
+import './animal.css';
 
 const MIN_KG = 15;
 const MAX_KG = 1500;
 
-const ID_TYPES: Record<string, string> = { VISUAL: 'Brinco', RFID: 'Chip', OFFICIAL: 'Número oficial', SISBOV: 'Número oficial' };
+const ID_TYPES: Record<string, string> = { VISUAL: 'Brinco', RFID: 'Chip', RFID_SECONDARY: 'Segundo chip', OFFICIAL: 'Número oficial', SISBOV: 'Número oficial' };
 
 const weight = (value: Numeric) => kg(value, Number(value) % 1 ? 1 : 0);
 const sexName = (sex: string) => sex === 'F' ? 'Fêmea' : 'Macho';
@@ -50,7 +53,7 @@ export function AnimalPage() {
 }
 
 type Open =
-  | { kind: 'weigh' | 'tag' | 'link' | 'quarantine' | 'release' | 'death' }
+  | { kind: 'weigh' | 'tag' | 'link' | 'quarantine' | 'release' | 'death' | 'registration' | 'diet' | 'score' }
   | { kind: 'correct'; record: WeightRecord };
 
 function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
@@ -76,6 +79,35 @@ function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
   const paddockName = (paddockId: string) => paddocks.data?.find((item) => item.id === paddockId)?.name;
   const productName = (code: string) => products.data?.find((item) => item.code === code)?.name;
   const close = () => setOpen(null);
+  const [more, setMore] = useState(false);
+
+  // O que é menos usado fica atrás de "Mais ações", separado por assunto.
+  const groups = [
+    {
+      title: 'Cadastro e identificação',
+      actions: [
+        { kind: 'registration', text: 'Corrigir cadastro', icon: ClipboardPen, show: herd && canRecord('CORRECT_REGISTRATION') },
+        { kind: 'link', text: linkTitle(animal), icon: Tag, show: herd && missingIds(animal).length > 0 && canRecord('LINK_IDENTIFIER') },
+        { kind: 'tag', text: 'Trocar brinco', icon: RefreshCw, show: herd && canRecord('REIDENTIFICATION') },
+      ],
+    },
+    {
+      title: 'Manejo',
+      actions: [
+        { kind: 'diet', text: 'Trocar dieta', icon: Wheat, show: onFarm(animal) && canRecord('DIET_CHANGE') },
+        { kind: 'score', text: 'Anotar escore corporal', icon: Ruler, show: onFarm(animal) && canRecord('BODY_SCORE') },
+      ],
+    },
+    {
+      title: 'Saúde e baixa',
+      actions: [
+        { kind: 'quarantine', text: 'Pôr em quarentena', icon: ShieldAlert, show: herd && !animal.quarantined && canRecord('QUARANTINE') },
+        { kind: 'release', text: 'Liberar da quarentena', icon: ShieldCheck, show: herd && !!animal.quarantined && canRecord('RELEASE') },
+        { kind: 'death', text: 'Registrar morte', icon: Skull, show: herd && canRecord('DEATH') },
+      ],
+    },
+  ].map((group) => ({ ...group, actions: group.actions.filter((action) => action.show) }))
+    .filter((group) => group.actions.length > 0);
 
   const dossier = async () => {
     setDownloading(true);
@@ -101,30 +133,38 @@ function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
                 .filter(Boolean).join(', ')}
             </p>
             <StatusBadges animal={animal} />
+            {(animal.diet || animal.bodyScore !== null) && (
+              <p className="break">
+                {[
+                  animal.diet && `Dieta: ${animal.diet}`,
+                  animal.bodyScore !== null && `Escore corporal ${number(animal.bodyScore, 1)}${animal.bodyScoreAt ? ` em ${date(animal.bodyScoreAt)}` : ''}`,
+                ].filter(Boolean).join('. ')}
+              </p>
+            )}
           </div>
           <div className="actions" style={{ flexBasis: '100%' }}>
             {onFarm(animal) && canRecord('WEIGHING') && (
               <Button variant="primary" icon={Scale} onClick={() => setOpen({ kind: 'weigh' })}>Registrar peso</Button>
             )}
-            {herd && missingIds(animal).length > 0 && canRecord('LINK_IDENTIFIER') && (
-              <Button icon={Tag} onClick={() => setOpen({ kind: 'link' })}>{linkTitle(animal)}</Button>
-            )}
-            {herd && canRecord('REIDENTIFICATION') && (
-              <Button icon={RefreshCw} onClick={() => setOpen({ kind: 'tag' })}>Trocar brinco</Button>
-            )}
-            {herd && !animal.quarantined && canRecord('QUARANTINE') && (
-              <Button icon={ShieldAlert} onClick={() => setOpen({ kind: 'quarantine' })}>Pôr em quarentena</Button>
-            )}
-            {herd && animal.quarantined && canRecord('RELEASE') && (
-              <Button icon={ShieldCheck} onClick={() => setOpen({ kind: 'release' })}>Liberar da quarentena</Button>
-            )}
-            {herd && canRecord('DEATH') && (
-              <Button icon={Skull} onClick={() => setOpen({ kind: 'death' })}>Registrar morte</Button>
-            )}
             {can('reports.export') && (
               <Button icon={Download} busy={downloading} onClick={dossier}>Baixar dossiê</Button>
             )}
+            {groups.length > 0 && (
+              <Button icon={more ? ChevronUp : ChevronDown} aria-expanded={more} onClick={() => setMore(!more)}>Mais ações</Button>
+            )}
           </div>
+          {more && (
+            <div className="actions animal-more">
+              {groups.map((group) => (
+                <div key={group.title}>
+                  <h3>{group.title}</h3>
+                  {group.actions.map((action) => (
+                    <Button key={action.kind} icon={action.icon} onClick={() => setOpen({ kind: action.kind as Exclude<Open['kind'], 'correct'> })}>{action.text}</Button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
           {downloadError !== null && <Notice tone="warn">{messageOf(downloadError)}</Notice>}
         </div>
       </section>
@@ -172,6 +212,8 @@ function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
         </div>
       </div>
 
+      <AttachedDocuments subjectType="ANIMAL" subjectId={id} />
+
       <Card title="Tudo que aconteceu" flush>
         <Loaded query={timeline}>
           {(events) => events.length === 0
@@ -211,6 +253,9 @@ function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
         <QuarantineDialog animal={animal} title={title} release={open.kind === 'release'} onClose={close} />
       )}
       {open?.kind === 'death' && <DeathDialog animal={animal} onClose={close} />}
+      {open?.kind === 'registration' && <RegistrationDialog animal={animal} onClose={close} />}
+      {open?.kind === 'diet' && <DietDialog animal={animal} title={title} onClose={close} />}
+      {open?.kind === 'score' && <ScoreDialog animal={animal} title={title} onClose={close} />}
     </>
   );
 }
@@ -410,35 +455,46 @@ function CorrectDialog({ animal, record: wrong, onClose }: { animal: Animal; rec
 }
 
 // R4: um ativo por tipo. O que já existe se troca (R5), não se põe de novo.
+// O segundo chip só se oferece a quem já tem o primeiro.
 const missingIds = (animal: Animal) => [
   ...(animal.visualTagNumber ? [] : (['VISUAL'] as const)),
-  ...(animal.rfidCode ? [] : (['RFID'] as const)),
+  ...(!animal.rfidCode ? (['RFID'] as const) : animal.secondaryRfidCode ? [] : (['RFID_SECONDARY'] as const)),
 ];
 
-const linkTitle = (animal: Animal) => `Pôr ${missingIds(animal).map((type) => (type === 'RFID' ? 'chip' : 'brinco')).join(' ou ')}`;
+const ID_WORDS = { VISUAL: 'brinco', RFID: 'chip', RFID_SECONDARY: 'segundo chip' };
 
-/** Primeiro brinco ou primeiro chip de um animal que já está no cadastro. */
+const linkTitle = (animal: Animal) => `Pôr ${missingIds(animal).map((type) => ID_WORDS[type]).join(' ou ')}`;
+
+const isChip = (type: string | undefined) => type === 'RFID' || type === 'RFID_SECONDARY';
+const chipValue = (value: string) => value.replace(/\s/g, '').toUpperCase();
+// O chip do PNIB tem 15 números; o segundo pode ser UHF, com letras.
+const validChip = (type: string | undefined, value: string) =>
+  type === 'RFID' ? /^\d{15}$/.test(value) : /^[0-9A-Z]{8,24}$/.test(value);
+const chipHint = (type: string | undefined) => type === 'RFID' ? '15 números' : 'De 8 a 24 letras e números';
+
+/** Primeiro brinco ou chip de um animal que já está no cadastro. */
 function LinkDialog({ animal, animals, onClose }: { animal: Animal; animals: Animal[]; onClose: () => void }) {
   const [missing] = useState(() => missingIds(animal));
   const [title] = useState(() => linkTitle(animal));
   const [picked, setPicked] = useState('');
   const [value, setValue] = useState('');
-  const type = missing.length === 1 ? missing[0] : picked;
-  const chip = type === 'RFID';
-  const next = chip ? value.replace(/\s/g, '') : value.trim();
+  const type = missing.length === 1 ? missing[0] : missing.find((item) => item === picked);
+  const chip = isChip(type);
+  const next = chip ? chipValue(value) : value.trim();
   const taken = isTaken(animals, animal, chip, next);
+  const word = type ? ID_WORDS[type] : '';
   const record = useFact(chip ? 'Chip registrado' : 'Brinco registrado', onClose);
   return (
     <FactDialog
       title={title}
-      action={type ? `Pôr ${chip ? 'chip' : 'brinco'}` : title}
-      ready={!!type && (chip ? /^\d{15}$/.test(next) : !!next)}
+      action={type ? `Pôr ${word}` : title}
+      ready={!!type && (chip ? validChip(type, next) && !ownChip(animal, next) : !!next)}
       record={record}
       onClose={onClose}
       fact={() => ({
         eventType: 'LINK_IDENTIFIER',
         animalId: animal.animalId,
-        payload: chip ? { rfidCode: next } : { visualTagNumber: next },
+        payload: type === 'RFID_SECONDARY' ? { secondaryRfidCode: next } : chip ? { rfidCode: next } : { visualTagNumber: next },
       })}
     >
       {missing.length > 1 && (
@@ -453,19 +509,22 @@ function LinkDialog({ animal, animals, onClose }: { animal: Animal; animals: Ani
         />
       )}
       {type && (
-        <Field label={chip ? 'Número do chip' : 'Número do brinco'} hint={chip ? '15 números' : undefined}>
-          <input className={chip ? 'mono' : ''} inputMode={chip ? 'numeric' : undefined} required value={value} onChange={(event) => setValue(event.target.value)} />
+        <Field label={`Número do ${word}`} hint={chip ? chipHint(type) : undefined}>
+          <input className={chip ? 'mono' : ''} inputMode={type === 'RFID' ? 'numeric' : undefined} required value={value} onChange={(event) => setValue(event.target.value)} />
         </Field>
       )}
       {taken && <Notice tone="warn">O {chip ? 'chip' : 'brinco'} {next} já está em outro animal. Confira antes de registrar.</Notice>}
+      {chip && !!next && ownChip(animal, next) && <Notice tone="warn">Este animal já usa esse número de chip.</Notice>}
     </FactDialog>
   );
 }
 
 // Chip é único mesmo fora do rebanho (R3); brinco só se repete entre quem já saiu.
+const ownChip = (animal: Animal, value: string) => value === animal.rfidCode || value === animal.secondaryRfidCode;
+
 const isTaken = (animals: Animal[], animal: Animal, chip: boolean, next: string) =>
   !!next && animals.some((other) => other.animalId !== animal.animalId && (chip
-    ? other.rfidCode === next
+    ? other.rfidCode === next || other.secondaryRfidCode === next
     : inHerd(other) && other.visualTagNumber?.trim().toLowerCase() === next.toLowerCase()));
 
 function TagDialog({ animal, animals, identifiers, onClose }: {
@@ -478,10 +537,10 @@ function TagDialog({ animal, animals, identifiers, onClose }: {
   const [reason, setReason] = useState('');
   const [value, setValue] = useState('');
   const record = useFact('Troca registrada', onClose);
-  const active = (identifiers.data ?? []).filter((item) => item.active && (item.type === 'VISUAL' || item.type === 'RFID'));
+  const active = (identifiers.data ?? []).filter((item) => item.active && (item.type === 'VISUAL' || isChip(item.type)));
   const old = active.find((item) => item.id === oldId) ?? (active.length === 1 ? active[0] : undefined);
-  const chip = old?.type === 'RFID';
-  const next = chip ? value.replace(/\s/g, '') : value.trim();
+  const chip = isChip(old?.type);
+  const next = chip ? chipValue(value) : value.trim();
   const taken = isTaken(animals, animal, chip, next);
 
   if (!identifiers.data || active.length === 0) {
@@ -498,7 +557,7 @@ function TagDialog({ animal, animals, identifiers, onClose }: {
     <FactDialog
       title="Trocar brinco"
       action="Trocar brinco"
-      ready={!!old && !!reason && (chip ? /^\d{15}$/.test(next) : !!next)}
+      ready={!!old && !!reason && (chip ? validChip(old.type, next) && !ownChip(animal, next) : !!next)}
       record={record}
       onClose={onClose}
       fact={() => ({
@@ -507,7 +566,7 @@ function TagDialog({ animal, animals, identifiers, onClose }: {
         payload: {
           oldIdentifierId: old!.id,
           reason,
-          newIdentifier: chip ? { type: 'RFID', rfidCode: next } : { type: 'VISUAL', visualTagNumber: next },
+          newIdentifier: chip ? { type: old!.type, rfidCode: next } : { type: 'VISUAL', visualTagNumber: next },
         },
       })}
     >
@@ -522,11 +581,12 @@ function TagDialog({ animal, animals, identifiers, onClose }: {
       />
       <Choice label="Motivo" value={reason} options={Object.entries(TAG_REASONS).map(([key, text]) => ({ value: key, label: text }))} onChange={setReason} />
       {old && (
-        <Field label={chip ? 'Número do chip novo' : 'Número do brinco novo'} hint={chip ? '15 números' : undefined}>
-          <input className={chip ? 'mono' : ''} inputMode={chip ? 'numeric' : undefined} required value={value} onChange={(event) => setValue(event.target.value)} />
+        <Field label={chip ? 'Número do chip novo' : 'Número do brinco novo'} hint={chip ? chipHint(old.type) : undefined}>
+          <input className={chip ? 'mono' : ''} inputMode={old.type === 'RFID' ? 'numeric' : undefined} required value={value} onChange={(event) => setValue(event.target.value)} />
         </Field>
       )}
       {taken && <Notice tone="warn">O {chip ? 'chip' : 'brinco'} {next} já está em outro animal. Confira antes de trocar.</Notice>}
+      {chip && !!next && ownChip(animal, next) && <Notice tone="warn">Este animal já usa esse número de chip.</Notice>}
     </FactDialog>
   );
 }
@@ -584,6 +644,104 @@ function DeathDialog({ animal, onClose }: { animal: Animal; onClose: () => void 
         <input value={detail} onChange={(event) => setDetail(event.target.value)} />
       </Field>
       <DayInput value={day} onChange={setDay} />
+    </FactDialog>
+  );
+}
+
+function RegistrationDialog({ animal, onClose }: { animal: Animal; onClose: () => void }) {
+  const born = animal.birthDate?.slice(0, 10) ?? '';
+  const [sex, setSex] = useState(animal.sex);
+  const [breed, setBreed] = useState(animal.breedCode ?? '');
+  const [birth, setBirth] = useState(born);
+  const [official, setOfficial] = useState('');
+  const [reason, setReason] = useState('');
+  const record = useFact('Cadastro corrigido', onClose);
+  const number = official.replace(/\s/g, '');
+  // Vai só o que mudou.
+  const fields = {
+    ...(sex !== animal.sex && { sex }),
+    ...(breed && breed !== (animal.breedCode ?? '') && { breedCode: breed }),
+    ...(birth && birth !== born && { birthDate: birth }),
+    ...(number && { officialAnimalId: number }),
+  };
+  const badNumber = !!number && !/^076\d{12}$/.test(number);
+  return (
+    <FactDialog
+      title="Corrigir cadastro"
+      action="Corrigir cadastro"
+      ready={Object.keys(fields).length > 0 && !!reason.trim() && !badNumber && birth <= today()}
+      record={record}
+      onClose={onClose}
+      fact={() => ({
+        eventType: 'CORRECT_REGISTRATION',
+        animalId: animal.animalId,
+        payload: { correctedFields: fields, reason: reason.trim() },
+      })}
+    >
+      <Choice label="Sexo" value={sex} onChange={setSex} options={[{ value: 'F', label: 'Fêmea' }, { value: 'M', label: 'Macho' }]} />
+      <Field label="Raça">
+        <select value={breed} onChange={(event) => setBreed(event.target.value)}>
+          {!animal.breedCode && <option value="">Não informada</option>}
+          {animal.breedCode && !BREEDS[animal.breedCode] && <option value={animal.breedCode}>{animal.breedCode}</option>}
+          {Object.entries(BREEDS).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+        </select>
+      </Field>
+      <Field label="Data de nascimento">
+        <input type="date" max={today()} value={birth} onChange={(event) => setBirth(event.target.value)} />
+      </Field>
+      {!animal.officialAnimalId && (
+        <Field label="Número oficial" hint="Começa com 076, 15 números no total">
+          <input className="mono" inputMode="numeric" value={official} onChange={(event) => setOfficial(event.target.value)} />
+        </Field>
+      )}
+      <Field label="Motivo da correção">
+        <input required maxLength={200} value={reason} onChange={(event) => setReason(event.target.value)} />
+      </Field>
+      {badNumber && <Notice tone="warn">O número oficial começa com 076 e tem 15 números.</Notice>}
+    </FactDialog>
+  );
+}
+
+function DietDialog({ animal, title, onClose }: { animal: Animal; title: string; onClose: () => void }) {
+  const [diet, setDiet] = useState('');
+  const record = useFact('Dieta registrada', onClose);
+  return (
+    <FactDialog
+      title={`Trocar dieta: ${title}`}
+      action="Trocar dieta"
+      ready={!!diet.trim()}
+      record={record}
+      onClose={onClose}
+      fact={() => ({ eventType: 'DIET_CHANGE', animalId: animal.animalId, payload: { diet: diet.trim() } })}
+    >
+      {animal.diet && <Notice>Dieta de agora: {animal.diet}</Notice>}
+      <Field label="Dieta nova" hint="Por exemplo: pasto e sal mineral">
+        <input required maxLength={120} value={diet} onChange={(event) => setDiet(event.target.value)} />
+      </Field>
+    </FactDialog>
+  );
+}
+
+const SCORES = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
+
+function ScoreDialog({ animal, title, onClose }: { animal: Animal; title: string; onClose: () => void }) {
+  const [score, setScore] = useState('');
+  const record = useFact('Escore anotado', onClose);
+  return (
+    <FactDialog
+      title={`Escore corporal: ${title}`}
+      action="Anotar escore"
+      ready={!!score}
+      record={record}
+      onClose={onClose}
+      fact={() => ({ eventType: 'BODY_SCORE', animalId: animal.animalId, payload: { score: Number(score) } })}
+    >
+      <Field label="Escore" hint="1 é muito magro, 5 é muito gordo">
+        <select required value={score} onChange={(event) => setScore(event.target.value)}>
+          <option value="">Escolha a nota</option>
+          {SCORES.map((value) => <option key={value} value={value}>{number(value, value % 1 ? 1 : 0)}</option>)}
+        </select>
+      </Field>
     </FactDialog>
   );
 }

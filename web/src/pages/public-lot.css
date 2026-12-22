@@ -1,0 +1,14 @@
+/* Página de quem compra a carne: feita para o celular. */
+.public-lot { min-height: 100vh; display: grid; align-content: start; justify-items: center; gap: 16px; padding: 20px 16px 48px; }
+.public-lot > * { width: 100%; max-width: 480px; }
+.public-lot-brand { display: flex; align-items: center; gap: 10px; }
+.public-lot-brand img { width: 34px; height: 34px; }
+.public-lot-brand strong { font: 400 calc(20px * var(--fs))/1 var(--display); }
+.public-lot-head { background: var(--pasture); color: var(--paper-ink); border-radius: var(--radius); padding: 24px 20px; }
+.public-lot-head h1 { font-size: calc(32px * var(--fs)); overflow-wrap: anywhere; }
+.public-lot-head p { margin-top: 8px; color: var(--paper-ink-soft); }
+.public-lot dl { margin: 0; }
+.public-lot dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 14px 20px; border-top: 1px solid var(--line); }
+.public-lot dl > div:first-child { border-top: 0; }
+.public-lot dt { color: var(--ink-soft); }
+.public-lot dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }

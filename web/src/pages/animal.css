@@ -1,0 +1,3 @@
+/* "Mais ações" da ficha: um grupo por assunto, um embaixo do outro no celular. */
+.animal-more { flex-basis: 100%; align-items: start; gap: 16px 28px; border-top: 1px solid var(--line); padding-top: 14px; }
+.animal-more > div { display: grid; gap: 8px; align-content: start; flex: 1 1 220px; }
