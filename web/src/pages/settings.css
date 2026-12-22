@@ -1,0 +1,5 @@
+/* Uma coluna estreita: cada parte é uma conversa só. */
+.settings { max-width: 640px; }
+.two-step-qr { justify-self: center; line-height: 0; }
+.two-step-qr svg { max-width: 100%; height: auto; }
+.two-step-secret { display: block; padding: 10px 12px; border: 1px dashed var(--field-line); border-radius: var(--radius-s); overflow-wrap: anywhere; font-size: calc(17px * var(--fs)); user-select: all; }
