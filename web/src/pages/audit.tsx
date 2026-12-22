@@ -1,10 +1,10 @@
 import { useState } from 'react';
 
-import { dateTime } from '../lib/format';
+import { dateTime, plural } from '../lib/format';
 import { AUDIT, label, PROBLEMS, ROLES } from '../lib/labels';
 import { useList } from '../lib/queries';
 import type { AuditEntry } from '../lib/types';
-import { Card, Empty, Field, Loaded, PageHead } from '../ui/kit';
+import { Badge, Card, Empty, Field, Loaded, PageHead } from '../ui/kit';
 import { DataTable } from '../ui/table';
 
 const ACTIONS: Record<string, string> = {
@@ -27,7 +27,26 @@ const ACTIONS: Record<string, string> = {
   DEVICE_UPDATED: 'Mudança em aparelho',
   PROPERTY_CREATED: 'Cadastro de propriedade',
   CONFLICT_RESOLVED: 'Pendência resolvida',
+  DOCUMENT_READ: 'Documento aberto',
+  CLIENT_CREATED: 'Cadastro de cliente',
+  CLIENT_UPDATED: 'Mudança em cliente',
+  CLIENT_SUSPENDED: 'Cliente suspenso',
+  CLIENT_REACTIVATED: 'Cliente reativado',
+  SUPPORT_STARTED: 'Entrada do suporte',
+  SUPPORT_ENDED: 'Saída do suporte',
+  SUPPORT_ALLOWED: 'Suporte liberado',
+  SUPPORT_BLOCKED: 'Suporte fechado',
+  API_KEY_CREATED: 'Criação de chave',
+  API_KEY_REVOKED: 'Chave cancelada',
+  PROFILE_UPDATED: 'Mudança nos próprios dados',
+  SESSIONS_ENDED: 'Saída dos outros computadores',
+  TWO_STEP_ENABLED: 'Duas etapas ligada',
+  TWO_STEP_DISABLED: 'Duas etapas desligada',
+  PLATFORM_ADMIN_SET: 'Administrador da plataforma',
 };
+
+/** A pessoa fez em si mesma: repetir o nome depois da frase não diz nada. */
+const OWN = ['PASSWORD_CHANGED', 'PROFILE_UPDATED', 'SESSIONS_ENDED', 'TWO_STEP_ENABLED', 'TWO_STEP_DISABLED', 'PLATFORM_ADMIN_SET'];
 
 const FIELDS: Record<string, string> = {
   kind: 'tipo', name: 'nome', cnpj: 'CNPJ', municipality: 'município', uf: 'UF', phone: 'telefone',
@@ -37,8 +56,11 @@ const FIELDS: Record<string, string> = {
   licenseValidUntil: 'validade do documento', licenseCategory: 'categoria da CNH', autonomous: 'autônomo',
   tradeName: 'nome fantasia', legalName: 'nome', email: 'e-mail', stateRegistration: 'inscrição estadual',
   officialPropertyCode: 'código oficial', productCode: 'produto', sex: 'sexo', minAgeMonths: 'idade mínima',
-  maxAgeMonths: 'idade máxima', repeatDays: 'repetição', propertyId: 'fazenda',
+  maxAgeMonths: 'idade máxima', repeatDays: 'repetição', propertyId: 'fazenda', userId: 'entrada no sistema',
+  note: 'anotação',
 };
+
+type Entry = AuditEntry & { bySupport: boolean };
 
 const text = (value: unknown) => typeof value === 'string' ? value : '';
 
@@ -53,10 +75,14 @@ function sentence(entry: AuditEntry): string {
     VEHICLE: text(detail.plate),
     DOCUMENT: text(detail.name),
     HEALTH_PROTOCOL: text(detail.name),
+    ORGANIZATION: text(detail.name),
+    API_KEY: text(detail.name),
     CONFLICT: PROBLEMS[text(detail.type)]?.title.toLowerCase() ?? '',
   }[entry.targetType ?? ''] ?? entry.targetName ?? '';
   const separator = entry.targetType === 'CONFLICT' && target ? ': ' : ' ';
-  return `${entry.actorName ?? 'Alguém'} ${label(AUDIT, entry.action)}${target && separator + target}`;
+  // Ação que a tela ainda não conhece vira frase genérica, nunca o código.
+  const what = AUDIT[entry.action] ?? 'fez uma mudança';
+  return `${entry.actorName ?? 'Alguém'} ${what}${target && !OWN.includes(entry.action) ? separator + target : ''}`;
 }
 
 function details(entry: AuditEntry): string[] {
@@ -66,12 +92,21 @@ function details(entry: AuditEntry): string[] {
     ? { ACTIVE: 'Aparelho liberado', BLOCKED: 'Aparelho bloqueado' }
     : { ACTIVE: 'Acesso liberado', SUSPENDED: 'Acesso suspenso' };
   const name = text(detail.name) || text(detail.label);
+  // Cadastros mandam `changed`; organização, fazenda, cliente e conta mandam `fields`.
+  const changed = [detail.changed, detail.fields].flatMap((list) => Array.isArray(list) ? list : []);
   return [
     ['USER', 'DEVICE'].includes(entry.targetType ?? '') && name && `Nome: ${name}`,
-    Array.isArray(detail.changed) &&
-      `Mudou: ${[...new Set(detail.changed.map((field) => FIELDS[String(field)] ?? String(field)))].join(', ')}`,
+    changed.length > 0 &&
+      `Mudou: ${[...new Set(changed.map((field) => FIELDS[String(field)] ?? 'outro dado'))].join(', ')}`,
     text(detail.email) && `E-mail: ${text(detail.email)}`,
     detail.passwordChanged === true && 'Trocou a senha',
+    detail.emailChanged === true && 'Trocou o e-mail',
+    detail.phoneChanged === true && 'Trocou o telefone',
+    detail.twoStepReset === true && 'Tirou a verificação em duas etapas',
+    // Zero quer dizer todas: não pode sumir.
+    typeof detail.properties === 'number' &&
+      `Fazendas: ${detail.properties === 0 ? 'todas' : plural(detail.properties, 'marcada', 'marcadas')}`,
+    text(detail.reason) && `Motivo: ${text(detail.reason)}`,
     Array.isArray(detail.roles) && `Papéis: ${detail.roles.map((code) => label(ROLES, String(code))).join(', ')}`,
     status[text(detail.status)],
     detail.outcome === 'RESOLVED' && 'Marcada como resolvida',
@@ -83,10 +118,10 @@ function details(entry: AuditEntry): string[] {
 const plain = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export function AuditPage() {
-  const query = useList<AuditEntry[]>(['audit'], '/audit');
+  const query = useList<Entry[]>(['audit'], '/audit');
   return (
     <>
-      <PageHead title="Quem mexeu">Mudanças em pessoas, aparelhos, cadastros e pendências.</PageHead>
+      <PageHead title="Quem mexeu">Mudanças em pessoas, aparelhos, cadastros, acessos e pendências.</PageHead>
       <Card flush>
         <Loaded query={query}>{(entries) => entries.length === 0
           ? <Empty title="Nenhuma mudança registrada">Cadastros, códigos gerados e bloqueios aparecem aqui.</Empty>
@@ -97,12 +132,14 @@ export function AuditPage() {
   );
 }
 
-function Entries({ entries }: { entries: AuditEntry[] }) {
+function Entries({ entries }: { entries: Entry[] }) {
   const [search, setSearch] = useState('');
   const [action, setAction] = useState('');
+  const [support, setSupport] = useState(false);
   const term = plain(search.trim());
   const rows = entries.filter((entry) =>
     (!action || entry.action === action) &&
+    (!support || entry.bySupport) &&
     (!term || plain([sentence(entry), ...details(entry)].join(' ')).includes(term)));
   const actions = [...new Set(entries.map((entry) => entry.action))];
 
@@ -115,12 +152,16 @@ function Entries({ entries }: { entries: AuditEntry[] }) {
         <Field label="O que foi feito">
           <select value={action} onChange={(event) => setAction(event.target.value)}>
             <option value="">Tudo</option>
-            {actions.map((code) => <option key={code} value={code}>{ACTIONS[code] ?? code}</option>)}
+            {actions.map((code) => <option key={code} value={code}>{ACTIONS[code] ?? 'Outra mudança'}</option>)}
           </select>
         </Field>
+        <label className="check">
+          <input type="checkbox" checked={support} onChange={(event) => setSupport(event.target.checked)} />
+          Só o que o suporte fez
+        </label>
       </div>
       {rows.length === 0
-        ? <Empty title="Nada com esse filtro">Mude a busca ou escolha Tudo.</Empty>
+        ? <Empty title="Nada com esse filtro">{support && !entries.some((entry) => entry.bySupport) ? 'O suporte não mexeu em nada.' : 'Mude a busca ou escolha Tudo.'}</Empty>
         : (
           <DataTable
             rows={rows}
@@ -128,7 +169,11 @@ function Entries({ entries }: { entries: AuditEntry[] }) {
             noun={['mudança', 'mudanças']}
             columns={[
               { id: 'at', label: 'Quando', sort: (entry) => entry.at, render: (entry) => <span style={{ whiteSpace: 'nowrap' }}>{dateTime(entry.at)}</span> },
-              { id: 'what', label: 'O que aconteceu', render: sentence },
+              {
+                id: 'what',
+                label: 'O que aconteceu',
+                render: (entry) => <>{sentence(entry)} {entry.bySupport && <Badge tone="tag">Suporte</Badge>}</>,
+              },
               {
                 id: 'detail',
                 label: 'Detalhes',

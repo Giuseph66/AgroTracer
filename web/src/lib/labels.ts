@@ -321,6 +321,22 @@ export const AUDIT: Record<string, string> = {
   ORGANIZATION_UPDATED: 'alterou os dados da organização',
   PASSWORD_CHANGED: 'trocou a própria senha',
   BACKUP_EXPORTED: 'baixou a cópia dos dados',
+  DOCUMENT_READ: 'abriu o documento',
+  CLIENT_CREATED: 'cadastrou o cliente',
+  CLIENT_UPDATED: 'alterou o cadastro do cliente',
+  CLIENT_SUSPENDED: 'suspendeu o cliente',
+  CLIENT_REACTIVATED: 'reativou o cliente',
+  SUPPORT_STARTED: 'entrou como suporte',
+  SUPPORT_ENDED: 'saiu do suporte',
+  SUPPORT_ALLOWED: 'liberou o acesso do suporte',
+  SUPPORT_BLOCKED: 'fechou o acesso do suporte',
+  API_KEY_CREATED: 'criou a chave de integração',
+  API_KEY_REVOKED: 'cancelou a chave de integração',
+  PROFILE_UPDATED: 'mudou os próprios dados',
+  SESSIONS_ENDED: 'saiu da conta nos outros computadores',
+  TWO_STEP_ENABLED: 'ligou a verificação em duas etapas',
+  TWO_STEP_DISABLED: 'desligou a própria verificação em duas etapas',
+  PLATFORM_ADMIN_SET: 'recebeu o acesso de administrador da plataforma pelo terminal',
 };
 
 export function label(map: Record<string, string>, code: string | null | undefined): string {
