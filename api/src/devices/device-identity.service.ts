@@ -18,7 +18,7 @@ export const PAIRING_TTL_MINUTES = 60 * 24;
 
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILURES_PER_IP = 10;
-const MAX_FAILURES_TOTAL = 100;
+const MAX_FAILURES_TOTAL = 300;
 
 /**
  * Identidade de cada aparelho (R25) e código de entrada do celular.
@@ -29,7 +29,7 @@ const MAX_FAILURES_TOTAL = 100;
  */
 @Injectable()
 export class DeviceIdentityService {
-  private failures: { ip: string; at: number }[] = [];
+  private attempts: { ip: string; at: number }[] = [];
 
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
@@ -106,7 +106,8 @@ export class DeviceIdentityService {
 
   /** Consome o código: vale uma vez, na mesma transação que cria o aparelho. */
   async redeem(code: string, info: DeviceInfo, ip: string) {
-    this.assertNotLocked(ip);
+    // Conta antes de consultar: uma rajada em paralelo não fura o limite.
+    const attempt = this.countAttempt(ip);
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
@@ -121,7 +122,6 @@ export class DeviceIdentityService {
       );
       const found = rows[0];
       if (!found) {
-        this.failures.push({ ip, at: Date.now() });
         throw new UnauthorizedException({
           code: 'ERR-AUTH-CODE',
           message: 'código não confere ou já venceu',
@@ -135,6 +135,7 @@ export class DeviceIdentityService {
         [found.id, deviceId ?? null],
       );
       await client.query('COMMIT');
+      this.attempts = this.attempts.filter((item) => item !== attempt);
       return { userId: found.userId as string, deviceId };
     } catch (error) {
       await client.query('ROLLBACK');
@@ -162,16 +163,19 @@ export class DeviceIdentityService {
     return { deviceId: rows[0].id as string, sequence: Number(rows[0].last_sequence) };
   }
 
-  private assertNotLocked(ip: string) {
+  private countAttempt(ip: string) {
     const since = Date.now() - WINDOW_MS;
-    this.failures = this.failures.filter((f) => f.at > since);
-    const mine = this.failures.filter((f) => f.ip === ip).length;
-    if (mine >= MAX_FAILURES_PER_IP || this.failures.length >= MAX_FAILURES_TOTAL) {
+    this.attempts = this.attempts.filter((item) => item.at > since);
+    const mine = this.attempts.filter((item) => item.ip === ip).length;
+    if (mine >= MAX_FAILURES_PER_IP || this.attempts.length >= MAX_FAILURES_TOTAL) {
       throw new HttpException(
         { code: 'ERR-AUTH-LOCKED', message: 'muitas tentativas; espere 15 minutos' },
         429,
       );
     }
+    const attempt = { ip, at: Date.now() };
+    this.attempts.push(attempt);
+    return attempt;
   }
 }
 

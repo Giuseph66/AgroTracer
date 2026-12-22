@@ -20,8 +20,12 @@ type JwtClaims = Record<string, unknown> & {
   iat?: number;
 };
 
-const DEV_DEVICE_ID = '44444444-4444-4444-8444-444444444444';
 const DEV_PROPERTY_ID = '66666666-6666-4666-8666-666666666666';
+
+/** Renovar vale para quem usa; depois disto, entra-se de novo. */
+const SESSION_MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000;
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** Organização sem propriedade: id que não casa com nenhuma linha. */
 const NO_PROPERTY = '00000000-0000-4000-8000-000000000000';
@@ -53,7 +57,7 @@ export class AuthService {
       principal.organizationId, principal.actorId, device,
     );
     // Sessão do site não é aparelho: bloquear um celular não pode derrubá-la.
-    return this.session(principal, device.web ? null : deviceId ?? principal.deviceId);
+    return this.session(principal, device.web ? null : deviceId ?? null);
   }
 
   /** Entrada do peão: código numérico gerado no site, vale uma vez. */
@@ -62,7 +66,7 @@ export class AuthService {
     const { userId, deviceId } = await this.devices.redeem(code, device, ip);
     const principal = await this.findPrincipal(userId);
     if (!principal) throw new UnauthorizedException('usuário não cadastrado');
-    return this.session(principal, deviceId ?? principal.deviceId);
+    return this.session(principal, deviceId ?? null);
   }
 
   /** Renova o prazo de quem está usando, sem pedir senha de novo. */
@@ -70,12 +74,16 @@ export class AuthService {
     this.assertLocalLogin();
     const principal = await this.verifyToken(token);
     const claims = this.verifyDevToken(token);
-    return this.session(principal, stringValue(claims.device_id) ?? null);
+    const enteredAt = Number(claims.entered_at ?? claims.iat);
+    if (!(enteredAt * 1000 > Date.now() - SESSION_MAX_AGE_MS)) {
+      throw new UnauthorizedException('sessão antiga demais; entre de novo');
+    }
+    return this.session(principal, stringValue(claims.device_id) ?? null, enteredAt);
   }
 
   /** Troca a propriedade em foco no site, só entre as da própria organização. */
   async withProperty(principal: AuthPrincipal, propertyId: string): Promise<AuthPrincipal> {
-    const { rows } = /^[0-9a-f-]{36}$/i.test(propertyId)
+    const { rows } = UUID.test(propertyId)
       ? await this.pool.query(
         `SELECT id, name FROM core.property WHERE id = $1 AND organization_id = $2`,
         [propertyId, principal.organizationId],
@@ -96,10 +104,10 @@ export class AuthService {
     }
   }
 
-  private session(principal: AuthPrincipal, deviceId: string | null) {
-    const scoped = deviceId ? { ...principal, deviceId } : principal;
+  private session(principal: AuthPrincipal, deviceId: string | null, enteredAt?: number) {
+    const scoped = { ...principal, deviceId: deviceId ?? principal.deviceId };
     return {
-      accessToken: this.signDevToken(scoped, deviceId),
+      accessToken: this.signDevToken(scoped, deviceId, enteredAt),
       tokenType: 'Bearer',
       expiresIn: this.tokenTtlSeconds(),
       principal: scoped,
@@ -171,7 +179,8 @@ export class AuthService {
       organizationId: row.organizationId,
       propertyId: row.ownPropertyId ?? NO_PROPERTY,
       propertyName: row.propertyName ?? 'Sem propriedade cadastrada',
-      deviceId: process.env.AUTH_DEVICE_ID ?? DEV_DEVICE_ID,
+      // Sem aparelho identificado não há fila para receber registro (R25).
+      deviceId: process.env.AUTH_DEVICE_ID ?? null,
       subject: row.subject ?? row.actorId,
       name: row.name,
       email: row.email,
@@ -182,7 +191,9 @@ export class AuthService {
     };
   }
 
-  private signDevToken(principal: AuthPrincipal, deviceId: string | null): string {
+  private signDevToken(
+    principal: AuthPrincipal, deviceId: string | null, enteredAt?: number,
+  ): string {
     const now = Math.floor(Date.now() / 1000);
     const header = encode({ alg: 'HS256', typ: 'JWT' });
     const payload = encode({
@@ -196,6 +207,7 @@ export class AuthService {
       email: principal.email,
       roles: principal.roles,
       iat: now,
+      entered_at: enteredAt ?? now,
       exp: now + this.tokenTtlSeconds(),
     });
     const input = `${header}.${payload}`;

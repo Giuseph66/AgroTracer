@@ -3,7 +3,7 @@ import { createPublicKey, verify as verifySignature } from 'node:crypto';
 
 import { payloadHash as computeHash } from './canonical';
 import { EventEnvelopeDto, EventType, EventVerdict } from './event.dto';
-import { EventsRepository, StoredVerdict } from './events.repository';
+import { CorrectionRace, EventsRepository, StoredVerdict } from './events.repository';
 
 /** Tolerância de relógio adiantado antes de marcar TIME_SUSPECT (Doc 8 §9). */
 const CLOCK_FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
@@ -17,6 +17,54 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 /** Causas de óbito do Doc 5 §4.8. */
 const DEATH_CAUSES = new Set([
   'DISEASE', 'ACCIDENT', 'PREDATION', 'UNKNOWN', 'EUTHANASIA',
+]);
+
+/** Situações em que o ciclo do animal terminou (R14). */
+const CLOSED_STATUS = ['SLAUGHTERED', 'DEAD', 'CLOSED'];
+
+const FIELD_ROLES = ['OPER', 'PROD', 'TECN'];
+const HERD_ROLES = [...FIELD_ROLES, 'VETE'];
+
+/**
+ * Quem cria cada fato (Doc 7 §3), em qualquer canal: a tela que esconde o botão
+ * não é barreira. Óbito e atos privativos têm regra e código próprios abaixo.
+ * Tipo ausente daqui não tem tela nem integração e é recusado.
+ */
+const EVENT_ROLES: Partial<Record<EventType, string[]>> = {
+  REGISTER_ANIMAL: HERD_ROLES,
+  LINK_IDENTIFIER: HERD_ROLES,
+  CORRECT_REGISTRATION: ['PROD', 'TECN'],
+  REIDENTIFICATION: FIELD_ROLES,
+  WEIGHING: ['OPER', 'TECN'],
+  LOT_CHANGE: HERD_ROLES,
+  PADDOCK_CHANGE: HERD_ROLES,
+  DIET_CHANGE: HERD_ROLES,
+  VACCINATION: ['OPER', 'TECN', 'VETE'],
+  EXAM: ['TECN', 'VETE'],
+  WITHDRAWAL_PERIOD: ['TECN', 'VETE'],
+  BREEDING: HERD_ROLES,
+  INSEMINATION: HERD_ROLES,
+  PREGNANCY_CHECK: HERD_ROLES,
+  CALVING: HERD_ROLES,
+  OFFSPRING_LINK: HERD_ROLES,
+  PROPERTY_ENTRY: FIELD_ROLES,
+  PROPERTY_EXIT: FIELD_ROLES,
+  SHIPMENT_DISPATCHED: FIELD_ROLES,
+  SHIPMENT_RECEIVED: [...FIELD_ROLES, 'FRIG'],
+  GTA_REGISTERED: FIELD_ROLES,
+  SLAUGHTER: ['FRIG'],
+  CARCASS_CREATED: ['FRIG'],
+  DOCUMENT_ATTACHED: HERD_ROLES,
+  CORRECTED: FIELD_ROLES,
+};
+
+/** Fatos que não são de um animal só; todos os outros exigem `animalId`. */
+const WITHOUT_ANIMAL = new Set<EventType>([
+  EventType.REGISTER_ANIMAL, // identidade vem no subjectId
+  EventType.SHIPMENT_DISPATCHED,
+  EventType.SHIPMENT_RECEIVED,
+  EventType.GTA_REGISTERED,
+  EventType.DOCUMENT_ATTACHED,
 ]);
 
 /** Eventos aceitos mesmo com o ciclo do animal encerrado (R14). */
@@ -70,7 +118,7 @@ export class EventsService {
 
   /**
    * Pipeline de ingestão (Doc 9 §4.4), na ordem: dedup → dispositivo →
-   * assinatura → hash → sujeito → regras de negócio → persistência.
+   * sequência → assinatura → hash → sujeito → regras de negócio → persistência.
    * Cada etapa que reprova devolve veredicto persistido, para que o reenvio
    * do mesmo eventId responda idêntico (R23).
    */
@@ -82,22 +130,31 @@ export class EventsService {
     const seen = await this.repo.findVerdict(e.eventId);
     if (seen) return { ...stripInternal(seen), duplicate: true };
 
-    // 2. Dedup secundário por (deviceId, deviceSequence).
-    const seqOwner = await this.repo.findEventIdBySequence(
-      e.deviceId,
-      e.deviceSequence,
-    );
-    if (seqOwner && seqOwner !== e.eventId) {
-      return this.reject(e, ctx, {
-        status: 'CONFLICT',
-        code: 'ORDER_VIOLATION',
-        detail: `deviceSequence ${e.deviceSequence} já usado pelo evento ${seqOwner}`,
-      });
+    try {
+      return await this.process(e, ctx);
+    } catch (error) {
+      if (error instanceof CorrectionRace) {
+        return this.reject(e, ctx, {
+          status: 'CONFLICT',
+          code: 'ERR-COR-002',
+          detail: 'evento já corrigido; corrija a correção mais recente',
+        });
+      }
+      const failure = dataFailure(error);
+      // Dado que o banco recusa recusaria sempre: sem veredicto, o lote inteiro
+      // cairia em 500 e a fila do aparelho repetiria para sempre.
+      if (!failure) throw error;
+      return this.reject(e, ctx, failure);
     }
+  }
 
-    // 3. Dispositivo registrado e ativo (R25, R40).
+  private async process(
+    e: EventEnvelopeDto,
+    ctx: { syncJobId?: string; clockSkewMs?: number; serverSigned?: boolean },
+  ): Promise<EventVerdict> {
+    // 2. Dispositivo registrado e ativo (R25, R40).
     const device = await this.repo.findDevice(e.deviceId);
-    if (!device) {
+    if (!device || device.organization_id !== e.organizationId) {
       return this.reject(e, ctx, {
         status: 'REJECTED',
         code: 'ERR-DEV-001',
@@ -109,6 +166,19 @@ export class EventsService {
         status: 'REJECTED',
         code: 'ERR-DEV-001',
         detail: `dispositivo ${device.status.toLowerCase()}`,
+      });
+    }
+
+    // 3. Dedup secundário por (deviceId, deviceSequence).
+    const seqOwner = await this.repo.findEventIdBySequence(
+      e.deviceId,
+      e.deviceSequence,
+    );
+    if (seqOwner && seqOwner !== e.eventId) {
+      return this.reject(e, ctx, {
+        status: 'CONFLICT',
+        code: 'ORDER_VIOLATION',
+        detail: `deviceSequence ${e.deviceSequence} já usado pelo evento ${seqOwner}`,
       });
     }
 
@@ -138,6 +208,13 @@ export class EventsService {
     }
 
     // 6. Sujeito precisa existir (exceto quando o próprio evento o cria).
+    if (!e.animalId && !WITHOUT_ANIMAL.has(e.eventType)) {
+      return this.reject(e, ctx, {
+        status: 'REJECTED',
+        code: 'ERR-EVT-DATA',
+        detail: `${e.eventType} exige animalId`,
+      });
+    }
     if (e.animalId && e.eventType !== EventType.REGISTER_ANIMAL) {
       const exists = await this.repo.animalWritable(e.animalId, e.organizationId);
       if (!exists) {
@@ -151,8 +228,7 @@ export class EventsService {
       // R14: ciclo encerrado só aceita tipos compatíveis.
       const state = await this.repo.animalState(e.animalId);
       const closed =
-        state &&
-        ['SLAUGHTERED', 'DEAD', 'CLOSED'].includes(state.lifecycle_status);
+        state && CLOSED_STATUS.includes(state.lifecycle_status);
       if (closed && !ALLOWED_AFTER_CLOSE.has(e.eventType)) {
         return this.reject(e, ctx, {
           status: 'CONFLICT',
@@ -193,7 +269,9 @@ export class EventsService {
       // único resolve, e a resposta idempotente é a do vencedor.
       const existing = await this.repo.findVerdict(e.eventId);
       if (existing) return { ...stripInternal(existing), duplicate: true };
-      this.log.error(`falha ao persistir evento ${e.eventId}`, err as Error);
+      if (!(err instanceof CorrectionRace) && !dataFailure(err)) {
+        this.log.error(`falha ao persistir evento ${e.eventId}`, err as Error);
+      }
       throw err;
     }
 
@@ -335,6 +413,17 @@ export class EventsService {
         return undefined;
       }
 
+      case EventType.PROPERTY_ENTRY:
+        // Ninguém põe animal na propriedade alheia: transferência é embarque.
+        if ((str(e.payload['propertyId']) ?? e.propertyId) !== e.propertyId) {
+          return {
+            status: 'REJECTED',
+            code: 'ERR-MOV-005',
+            detail: 'a entrada é registrada pela propriedade que recebe',
+          };
+        }
+        return undefined;
+
       case EventType.PADDOCK_CHANGE: {
         const paddockId = str(e.payload['paddockId']);
         const paddock = paddockId ? await this.repo.paddock(paddockId) : undefined;
@@ -360,13 +449,30 @@ export class EventsService {
             detail: 'embarque precisa de ao menos um animal',
           };
         }
+        const shipmentId = str(e.payload['shipmentId']) ?? e.subjectId;
+        if (await this.repo.shipmentState(shipmentId)) {
+          return {
+            status: 'CONFLICT',
+            code: 'ERR-MOV-006',
+            detail: `embarque ${shipmentId} já foi registrado`,
+          };
+        }
         for (const animalId of animalIds) {
           const state = await this.repo.animalState(animalId);
-          if (!state) {
+          // Só embarca quem está na propriedade de quem expede: sem isto uma
+          // organização levaria o gado de outra.
+          if (!state || state.current_property_id !== e.propertyId) {
             return {
               status: 'CONFLICT',
               code: 'SUBJECT_UNKNOWN',
-              detail: `animal ${animalId} inexistente nesta base`,
+              detail: `animal ${animalId} não está nesta propriedade`,
+            };
+          }
+          if (CLOSED_STATUS.includes(state.lifecycle_status)) {
+            return {
+              status: 'CONFLICT',
+              code: 'SUBJECT_CLOSED',
+              detail: `animal ${animalId} com ciclo ${state.lifecycle_status} não embarca`,
             };
           }
           if (state.lifecycle_status === 'IN_TRANSIT') {
@@ -403,7 +509,7 @@ export class EventsService {
         if (shipment.destination_property_id !== e.propertyId) {
           return {
             status: 'REJECTED',
-            code: 'ERR-MOV-004',
+            code: 'ERR-MOV-005',
             detail: 'só a propriedade de destino recebe este embarque',
           };
         }
@@ -431,11 +537,12 @@ export class EventsService {
 
       case EventType.GTA_REGISTERED: {
         const shipmentId = str(e.payload['shipmentId']) ?? e.subjectId;
-        if (!(await this.repo.shipmentState(shipmentId))) {
+        const shipment = await this.repo.shipmentState(shipmentId);
+        if (!shipment || shipment.origin_property_id !== e.propertyId) {
           return {
             status: 'CONFLICT',
             code: 'SUBJECT_UNKNOWN',
-            detail: `embarque ${shipmentId} inexistente`,
+            detail: `embarque ${shipmentId} não saiu desta propriedade`,
           };
         }
         const number = str(e.payload['gtaNumber']);
@@ -577,7 +684,21 @@ export class EventsService {
         detail: 'DEATH exige papel PROD ou VETE vigente',
       };
     }
-    if (!privateHealth.has(e.eventType)) return undefined;
+    if (!privateHealth.has(e.eventType)) {
+      const roles = EVENT_ROLES[e.eventType] ?? [];
+      // Vale o papel no dia do fato ou agora: relógio atrasado do celular não
+      // pode recusar o registro de quem acabou de ser cadastrado.
+      const allowed = roles.length > 0 && (
+        await this.repo.actorHasRole(e.actorId, e.organizationId, roles, e.occurredAt) ||
+        await this.repo.actorHasRole(
+          e.actorId, e.organizationId, roles, new Date().toISOString(),
+        ));
+      return allowed ? undefined : {
+        status: 'REJECTED',
+        code: 'ERR-AUTH-403',
+        detail: `seu papel não registra ${e.eventType}`,
+      };
+    }
     const allowed = await this.repo.actorHasRole(
       e.actorId,
       e.organizationId,
@@ -776,6 +897,21 @@ export class EventsService {
   conflicts(organizationId: string) {
     return this.repo.openConflicts(organizationId);
   }
+}
+
+/** Recusas permanentes do Postgres: dado inválido (22) ou restrição (23). */
+function dataFailure(error: unknown): Omit<EventVerdict, 'eventId'> | undefined {
+  const { code, constraint } = (error ?? {}) as { code?: string; constraint?: string };
+  if (code === '23505' && /identifier|official/.test(constraint ?? '')) {
+    return {
+      status: 'CONFLICT',
+      code: 'IDENTIFIER_TAKEN',
+      detail: 'o animal já tem este tipo de identificador ou o número já está em uso',
+    };
+  }
+  return typeof code === 'string' && /^2[23]/.test(code)
+    ? { status: 'REJECTED', code: 'ERR-EVT-DATA', detail: 'dado inválido no registro' }
+    : undefined;
 }
 
 function stripInternal(v: StoredVerdict): EventVerdict {

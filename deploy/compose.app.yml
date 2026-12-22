@@ -62,6 +62,9 @@ services:
         required: false
     environment:
       PORT: '4009'
+      # Um proxy nosso na frente (cloudflared): sem isto o limite de tentativas
+      # do código de entrada contaria todo mundo como uma pessoa só.
+      TRUST_PROXY_HOPS: '1'
       PGHOST: postgres
       PGPORT: '5432'
     # A emulação Fabric sobe em outro projeto Compose (compose.fabric.yml) e

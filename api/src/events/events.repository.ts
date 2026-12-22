@@ -14,6 +14,9 @@ export type DeviceRow = {
 
 export type StoredVerdict = EventVerdict & { conflictId?: string };
 
+/** Outra correção do mesmo evento venceu a corrida. */
+export class CorrectionRace extends Error {}
+
 @Injectable()
 export class EventsRepository {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
@@ -124,12 +127,13 @@ export class EventsRepository {
         withdrawal_until: Date | null;
         last_weight_kg: string | null;
         last_weight_at: Date | null;
+        current_property_id: string | null;
       }
     | undefined
   > {
     const { rows } = await this.pool.query(
       `SELECT lifecycle_status, quarantined, withdrawal_until,
-              last_weight_kg, last_weight_at
+              last_weight_kg, last_weight_at, current_property_id
          FROM read_model.animal_state WHERE animal_id = $1`,
       [animalId],
     );
@@ -178,11 +182,12 @@ export class EventsRepository {
   async shipmentState(shipmentId: string): Promise<{
     id: string;
     status: string;
+    origin_property_id: string;
     destination_property_id: string | null;
     animal_ids: string[];
   } | undefined> {
     const { rows } = await this.pool.query(
-      `SELECT s.id, s.status, s.destination_property_id,
+      `SELECT s.id, s.status, s.origin_property_id, s.destination_property_id,
               COALESCE(array_agg(sa.animal_id) FILTER (WHERE sa.animal_id IS NOT NULL), '{}') AS animal_ids
          FROM core.shipment s
          LEFT JOIN core.shipment_animal sa ON sa.shipment_id = s.id
@@ -513,17 +518,19 @@ export class EventsRepository {
     e: EventEnvelopeDto,
     weightKg: number,
   ): Promise<void> {
-    await client.query(`SELECT core.mark_event_corrected($1)`, [e.correctionOf]);
-    await client.query(
+    const replaced = await client.query(
       `WITH old AS (
          UPDATE read_model.weight_record SET valid = false
-          WHERE event_id = $2 RETURNING animal_id, weight_source, occurred_at
+          WHERE event_id = $2 AND valid RETURNING animal_id, weight_source, occurred_at
        )
        INSERT INTO read_model.weight_record
          (event_id, animal_id, weight_kg, weight_source, occurred_at)
        SELECT $1, animal_id, $3, weight_source, occurred_at FROM old`,
       [e.eventId, e.correctionOf, weightKg],
     );
+    // Duas correções ao mesmo tempo: a segunda espera a primeira e perde.
+    if (replaced.rowCount === 0) throw new CorrectionRace();
+    await client.query(`SELECT core.mark_event_corrected($1)`, [e.correctionOf]);
     await client.query(
       `WITH latest AS (
          SELECT weight_kg, occurred_at FROM read_model.weight_record
@@ -739,8 +746,7 @@ export class EventsRepository {
          (id, origin_property_id, destination_property_id, purpose,
           carrier_org_id, vehicle_plate, gta_number, gta_uf, expected_arrival,
           status, dispatched_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'DISPATCHED',$10)
-       ON CONFLICT (id) DO UPDATE SET status = 'DISPATCHED', dispatched_at = EXCLUDED.dispatched_at`,
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'DISPATCHED',$10)`,
       [
         shipmentId,
         e.propertyId,
@@ -814,12 +820,17 @@ export class EventsRepository {
         [shipmentId, animalId],
       );
     }
-    for (const animalId of readIds) {
-      await this.applyPropertyEntry(client, {
-        ...e,
-        animalId,
-      } as EventEnvelopeDto, destination);
-    }
+    // Só muda de propriedade quem veio neste embarque. Animal excedente fica
+    // como divergência (R16): movê-lo aqui tiraria gado de outra organização.
+    await client.query(
+      `UPDATE read_model.animal_state s
+          SET lifecycle_status = CASE WHEN s.quarantined
+                THEN 'QUARANTINED' ELSE 'ACTIVE' END,
+              current_property_id = $2, current_paddock_id = NULL,
+              updated_at = now()
+        WHERE s.animal_id = ANY($1::uuid[]) AND s.lifecycle_status = 'IN_TRANSIT'`,
+      [readIds.filter((id) => expectedIds.includes(id)), destination],
+    );
   }
 
   async applyGtaRegistered(

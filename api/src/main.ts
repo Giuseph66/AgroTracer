@@ -14,7 +14,9 @@ import { AppModule } from './app.module';
 async function bootstrap() {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
-    new FastifyAdapter(),
+    // Atrás do túnel, o IP de quem chama vem no cabeçalho; conta-se quantos
+    // proxies são nossos, porque o resto do cabeçalho o cliente inventa.
+    new FastifyAdapter({ trustProxy: Number(process.env.TRUST_PROXY_HOPS ?? 0) || false }),
   );
 
   // Validação forte de payloads (Doc 9 §2): campos desconhecidos rejeitam.

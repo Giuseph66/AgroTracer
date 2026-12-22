@@ -16,7 +16,8 @@ const BASE = process.env.TRACEAGRO_API ?? 'http://localhost:3999';
 
 const ANIMAL = '11111111-1111-4111-8111-000000004127';
 const ANIMAL_2 = '11111111-1111-4111-8111-000000004088';
-const DEVICE = '44444444-4444-4444-8444-444444444444';
+// Sessão sem aparelho identificado não grava pela fila (R25).
+const INSTALLATION = randomUUID();
 
 let sequence = 0;
 let token;
@@ -32,6 +33,7 @@ async function login() {
     body: JSON.stringify({
       email: 'joao@santarita.example',
       password: 'campo-joao',
+      installationId: INSTALLATION,
     }),
   });
   assert.equal(response.status, 201);
@@ -56,7 +58,7 @@ function makeEvent(overrides = {}) {
     recordedAt: now,
     organizationId: '22222222-2222-4222-8222-222222222222',
     actorId: '33333333-3333-4333-8333-333333333333',
-    deviceId: DEVICE,
+    deviceId: INSTALLATION,
     deviceSequence: ++sequence,
     appVersion: '0.2.0',
     propertyId: '66666666-6666-4666-8666-666666666666',
@@ -88,7 +90,7 @@ before(async () => {
     );
   }
   const state = await (
-    await fetch(`${BASE}/v1/devices/${DEVICE}/sync-state`, {
+    await fetch(`${BASE}/v1/devices/${INSTALLATION}/sync-state`, {
       headers: headers(),
     })
   ).json();
@@ -215,7 +217,7 @@ test('lote fora de ordem é processado por deviceSequence (R27)', async () => {
     headers: headers({ 'content-type': 'application/json' }),
     body: JSON.stringify({
       batchId: uuidv7(),
-      deviceId: DEVICE,
+      deviceId: INSTALLATION,
       clockSkewMs: 0,
       events: [b, a],
     }),
@@ -238,7 +240,7 @@ test('falha de um evento não derruba o lote', async () => {
     headers: headers({ 'content-type': 'application/json' }),
     body: JSON.stringify({
       batchId: uuidv7(),
-      deviceId: DEVICE,
+      deviceId: INSTALLATION,
       events: [good, bad],
     }),
   });

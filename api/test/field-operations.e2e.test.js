@@ -1,12 +1,14 @@
 const { test, before } = require('node:test');
 const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
 const { v7: uuidv7 } = require('uuid');
 
 const { payloadHash } = require('../dist/events/canonical.js');
 
 const BASE = process.env.TRACEAGRO_API ?? 'http://localhost:3999';
 const PROPERTY = '66666666-6666-4666-8666-666666666666';
-const DEVICE = '44444444-4444-4444-8444-444444444444';
+// Sessão sem aparelho identificado não grava pela fila (R25).
+const INSTALLATION = randomUUID();
 const ORG = '22222222-2222-4222-8222-222222222222';
 const ACTOR = '33333333-3333-4333-8333-333333333333';
 const VET = '33333333-3333-4333-8333-000000000002';
@@ -27,7 +29,7 @@ function event(overrides = {}) {
     recordedAt: now,
     organizationId: ORG,
     actorId: ACTOR,
-    deviceId: DEVICE,
+    deviceId: INSTALLATION,
     deviceSequence: ++sequence,
     appVersion: '0.3.0',
     propertyId: PROPERTY,
@@ -44,7 +46,7 @@ async function login(email) {
   const response = await fetch(`${BASE}/v1/auth/dev-login`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, installationId: INSTALLATION }),
   });
   assert.equal(response.status, 201);
   return (await response.json()).accessToken;
@@ -66,7 +68,7 @@ before(async () => {
   vetToken = await login('carla@vet.example');
   const response = await json('/v1/anchors');
   assert.equal(response.response.ok, true);
-  const state = await json(`/v1/devices/${DEVICE}/sync-state`);
+  const state = await json(`/v1/devices/${INSTALLATION}/sync-state`);
   sequence = state.body.lastSequence + 1000;
 });
 

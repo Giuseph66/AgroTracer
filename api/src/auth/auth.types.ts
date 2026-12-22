@@ -3,7 +3,8 @@ export type AuthPrincipal = {
   organizationId: string;
   propertyId: string;
   propertyName: string;
-  deviceId: string;
+  /** Nulo no site: registro de lá usa o dispositivo WEB da organização. */
+  deviceId: string | null;
   subject: string;
   name: string;
   email: string | null;

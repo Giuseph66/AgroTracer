@@ -16,6 +16,7 @@ import { v7 as uuidv7 } from 'uuid';
 
 import { AuthPrincipal } from '../auth/auth.types';
 import { RequirePermission } from '../auth/permission.decorator';
+import { requireRole } from '../auth/require-role';
 import { PG_POOL } from '../database/database.module';
 
 class UpdateDeviceDto {
@@ -37,6 +38,7 @@ export class DevicesController {
   /** Aparelhos da organização, para quem administra (Doc 7 — Dispositivos). */
   @Get()
   async list(@Req() request: { user: AuthPrincipal }) {
+    requireRole(request.user, ['PROD', 'TECN', 'ADMO', 'ADMP', 'AUDI']);
     const { rows } = await this.pool.query(
       `SELECT d.id, d.label, d.model, d.kind, d.status,
               d.last_sequence::int AS "lastSequence",
@@ -89,14 +91,13 @@ export class DevicesController {
    */
   @Get(':id/sync-state')
   async syncState(
-    @Param('id') id: string,
-    @Req() request: { user?: AuthPrincipal },
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() request: { user: AuthPrincipal },
   ) {
-    const scopedId = request.user?.deviceId ?? id;
     const { rows } = await this.pool.query(
       `SELECT id, status, last_sequence
-         FROM core.device WHERE id = $1`,
-      [scopedId],
+         FROM core.device WHERE id = $1 AND organization_id = $2`,
+      [request.user.deviceId ?? id, request.user.organizationId],
     );
     const device = rows[0];
     if (!device) throw new NotFoundException();

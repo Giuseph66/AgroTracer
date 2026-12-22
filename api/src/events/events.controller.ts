@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Req } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Post, Req } from '@nestjs/common';
 
 import { EventEnvelopeDto, SyncBatchDto } from './event.dto';
 import { EventsService } from './events.service';
@@ -10,7 +10,7 @@ export class EventsController {
 
   /** Ingestão de 1 evento online (Doc 9 §4.4). */
   @Post('events')
-  ingestOne(@Body() dto: EventEnvelopeDto, @Req() request: { user?: AuthPrincipal }) {
+  ingestOne(@Body() dto: EventEnvelopeDto, @Req() request: { user: AuthPrincipal }) {
     return this.events.ingestOne(scopeEvent(dto, request.user));
   }
 
@@ -20,10 +20,10 @@ export class EventsController {
    * derruba os demais.
    */
   @Post('sync/batches')
-  async ingestBatch(@Body() dto: SyncBatchDto, @Req() request: { user?: AuthPrincipal }) {
+  async ingestBatch(@Body() dto: SyncBatchDto, @Req() request: { user: AuthPrincipal }) {
     const user = request.user;
     const { syncJobId, results } = await this.events.ingestBatch(
-      user?.deviceId ?? dto.deviceId,
+      deviceOf(user),
       dto.events.map((event) => scopeEvent(event, user)),
       dto.clockSkewMs,
     );
@@ -37,13 +37,22 @@ export class EventsController {
   }
 }
 
-function scopeEvent(event: EventEnvelopeDto, user?: AuthPrincipal): EventEnvelopeDto {
-  if (!user) return event;
+/** Dono do registro sai da sessão, nunca do que o aparelho declara. */
+function scopeEvent(event: EventEnvelopeDto, user: AuthPrincipal): EventEnvelopeDto {
   return {
     ...event,
     actorId: user.actorId,
     organizationId: user.organizationId,
-    deviceId: user.deviceId,
+    deviceId: deviceOf(user),
     propertyId: user.propertyId,
   };
+}
+
+/** A sessão do site não tem fila: grava por `/events/web`. */
+function deviceOf(user: AuthPrincipal): string {
+  if (user.deviceId) return user.deviceId;
+  throw new ForbiddenException({
+    code: 'ERR-DEV-001',
+    message: 'sessão sem aparelho identificado; entre de novo no aplicativo',
+  });
 }

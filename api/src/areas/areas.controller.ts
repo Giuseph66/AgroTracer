@@ -6,6 +6,7 @@ import {
   Inject,
   NotFoundException,
   Param,
+  ParseUUIDPipe,
   Post,
   Put,
   Req,
@@ -51,7 +52,7 @@ export class AreasController {
 
   @Get()
   async list(
-    @Param('propertyId') propertyId: string,
+    @Param('propertyId', new ParseUUIDPipe()) propertyId: string,
     @Req() request: { user: AuthPrincipal },
   ) {
     await this.assertOwn(propertyId, request.user);
@@ -74,8 +75,8 @@ export class AreasController {
 
   @Get(':paddockId/animals')
   async animals(
-    @Param('propertyId') propertyId: string,
-    @Param('paddockId') paddockId: string,
+    @Param('propertyId', new ParseUUIDPipe()) propertyId: string,
+    @Param('paddockId', new ParseUUIDPipe()) paddockId: string,
     @Req() request: { user: AuthPrincipal },
   ) {
     await this.assertOwn(propertyId, request.user);
@@ -101,7 +102,7 @@ export class AreasController {
   @Post()
   @RequirePermission('field.operate')
   async create(
-    @Param('propertyId') propertyId: string,
+    @Param('propertyId', new ParseUUIDPipe()) propertyId: string,
     @Body() dto: CreatePaddockDto,
     @Req() request: { user: AuthPrincipal },
   ) {
@@ -152,8 +153,8 @@ export class AreasController {
   @Put(':paddockId/boundary')
   @RequirePermission('field.operate')
   async updateBoundary(
-    @Param('propertyId') propertyId: string,
-    @Param('paddockId') paddockId: string,
+    @Param('propertyId', new ParseUUIDPipe()) propertyId: string,
+    @Param('paddockId', new ParseUUIDPipe()) paddockId: string,
     @Body() dto: UpdateBoundaryDto,
     @Req() request: { user: AuthPrincipal },
   ) {
@@ -242,8 +243,8 @@ export class AreasController {
   /** Contornos anteriores deste piquete, do mais recente para o mais antigo. */
   @Get(':paddockId/history')
   async history(
-    @Param('propertyId') propertyId: string,
-    @Param('paddockId') paddockId: string,
+    @Param('propertyId', new ParseUUIDPipe()) propertyId: string,
+    @Param('paddockId', new ParseUUIDPipe()) paddockId: string,
     @Req() request: { user: AuthPrincipal },
   ) {
     await this.assertOwn(propertyId, request.user);

@@ -2,7 +2,6 @@ import {
   BadRequestException,
   Body,
   Controller,
-  ForbiddenException,
   Get,
   HttpCode,
   Inject,
@@ -25,6 +24,7 @@ import { Pool } from 'pg';
 import { v7 as uuidv7 } from 'uuid';
 
 import { AuthPrincipal } from '../auth/auth.types';
+import { requireRole } from '../auth/require-role';
 import { PG_POOL } from '../database/database.module';
 import { EventType } from '../events/event.dto';
 
@@ -65,7 +65,15 @@ class ResolveConflictDto {
   note: string;
 }
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** Quem lê a operação da fazenda; transportador e frigorífico veem só embarques. */
+const FARM_READERS = ['OPER', 'PROD', 'TECN', 'VETE', 'CERT', 'AUDI', 'ADMO', 'ADMP'];
+
+const isDay = (value: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  new Date(`${value}T00:00:00Z`).toJSON()?.startsWith(value) === true;
+
+/** `?q=a&q=b` chega como lista; busca é sempre um texto só. */
+const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 
 /** Consultas e cadastros de gestão, usados só pelo site. */
 @Controller()
@@ -75,6 +83,7 @@ export class ManagementController {
   /** Números do painel. Tudo sai das projeções — nada é estimado aqui. */
   @Get('dashboard')
   async dashboard(@Req() request: Scoped) {
+    requireRole(request.user, FARM_READERS);
     const { propertyId, organizationId } = request.user;
     const [herd, shipments, activity, types, paddocks, open] = await Promise.all([
       this.pool.query(
@@ -180,12 +189,13 @@ export class ManagementController {
     @Query('q') q?: string,
     @Query('page') rawPage?: string,
   ) {
+    requireRole(request.user, FARM_READERS);
     if (type && !(type in EventType)) throw new BadRequestException('tipo desconhecido');
-    if ((from && !DAY.test(from)) || (to && !DAY.test(to))) {
+    if ((from && !isDay(from)) || (to && !isDay(to))) {
       throw new BadRequestException('datas no formato AAAA-MM-DD');
     }
     const pageSize = 50;
-    const page = Math.max(1, Math.trunc(Number(rawPage)) || 1);
+    const page = Math.min(100_000, Math.max(1, Math.trunc(Number(rawPage)) || 1));
     const { rows } = await this.pool.query(
       `SELECT e.id AS "eventId", e.event_type AS "eventType",
               e.animal_id AS "animalId", e.subject_id AS "subjectId",
@@ -216,7 +226,7 @@ export class ManagementController {
         LIMIT ${pageSize} OFFSET $7`,
       [
         request.user.organizationId, request.user.propertyId, type || null,
-        from || null, to || null, q?.trim() || null, (page - 1) * pageSize,
+        from || null, to || null, text(q) || null, (page - 1) * pageSize,
       ],
     );
     return {
@@ -272,7 +282,7 @@ export class ManagementController {
    */
   @Get('properties/search')
   async searchProperties(@Req() request: Scoped, @Query('q') q = '') {
-    const term = q.trim();
+    const term = text(q);
     if (term.length < 2) return { data: [] };
     const { rows } = await this.pool.query(
       `SELECT p.id, p.name, p.municipality, p.uf,
@@ -358,11 +368,3 @@ export class ManagementController {
 }
 
 /** Colunas do Doc 7 §3 que ainda não têm permissão própria no catálogo. */
-function requireRole(user: AuthPrincipal, roles: string[]) {
-  if (!roles.some((role) => user.roles.includes(role))) {
-    throw new ForbiddenException({
-      code: 'ERR-AUTH-403',
-      message: 'seu perfil não permite esta ação',
-    });
-  }
-}

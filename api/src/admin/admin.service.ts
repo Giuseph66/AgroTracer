@@ -169,6 +169,13 @@ export class AdminService {
           }
           throw error;
         }
+        if (input.status === 'SUSPENDED') {
+          await client.query(
+            `UPDATE core.pairing_code SET revoked_at = now()
+              WHERE user_id = $1 AND used_at IS NULL AND revoked_at IS NULL`,
+            [userId],
+          );
+        }
       }
 
       if (input.roles !== undefined) {

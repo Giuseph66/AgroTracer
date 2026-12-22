@@ -20,7 +20,7 @@ Convenção de erros: códigos `ERR-<MÓDULO>-<NNN>`, mapeados para HTTP no Docu
 - **Regras**: token offline com validade máxima parametrizada (padrão 72h); PIN local só desbloqueia dados do próprio usuário; revogação propaga na próxima sincronização.
 - **Eventos**: nenhum de domínio; AuditLog (LOGIN, LOGIN_FAILED, MFA_ENROLLED, TOKEN_REVOKED).
 - **Integrações**: Keycloak (OIDC).
-- **Erros**: `ERR-AUTH-001` credencial inválida; `ERR-AUTH-002` MFA requerido; `ERR-AUTH-003` usuário revogado; `ERR-AUTH-004` token offline expirado.
+- **Erros**: `ERR-AUTH-001` credencial inválida; `ERR-AUTH-002` MFA requerido; `ERR-AUTH-003` usuário revogado; `ERR-AUTH-004` token offline expirado; `ERR-AUTH-CODE` código do celular errado, usado ou vencido; `ERR-AUTH-LOCKED` tentativas demais.
 - **Aceite**: login offline com PIN após 1º login online; revogação bloqueia sincronização com erro claro; MFA obrigatório para perfis administrativos.
 
 ## 2. Organizações
@@ -69,7 +69,7 @@ Convenção de erros: códigos `ERR-<MÓDULO>-<NNN>`, mapeados para HTTP no Docu
 - **Operações**: `REGISTER_ANIMAL` (nascimento ou entrada); `CORRECT_REGISTRATION`; consulta de histórico; derivações (peso atual, GMD, idade, status).
 - **Regras**: R1, R9–R14 do Documento 6; sexo, raça e data de nascimento validados por domínio; nascimento vincula mãe via `OFFSPRING_LINK`.
 - **Eventos**: `REGISTER_ANIMAL`, `CORRECT_REGISTRATION`, `OFFSPRING_LINK`, `RECORD_CLOSED`.
-- **Erros**: `ERR-ANI-001` identificador em uso; `ERR-ANI-002` animal encerrado; `ERR-ANI-003` data de nascimento futura.
+- **Erros**: `ERR-ANI-001` identificador em uso; `ERR-ANI-002` animal encerrado; `ERR-ANI-003` data de nascimento futura; `ERR-ANI-006` óbito sem causa; `ERR-ANI-007` óbito por papel sem essa atribuição.
 - **Aceite**: ficha exibe linha do tempo completa com origem (dispositivo/usuário) de cada evento; busca por qualquer dos 4 identificadores.
 
 ## 6. Identificadores Físicos
@@ -82,7 +82,7 @@ Convenção de erros: códigos `ERR-<MÓDULO>-<NNN>`, mapeados para HTTP no Docu
 - **Regras**: R3–R6 do Documento 6; RFID validado por formato ISO (15 dígitos, país+código); motivo obrigatório em troca.
 - **Eventos**: `LINK_IDENTIFIER`, `REIDENTIFICATION`.
 - **Integrações**: leitor RFID (módulo 17).
-- **Erros**: `ERR-IDF-001` RFID ativo em outro animal; `ERR-IDF-002` formato inválido; `ERR-IDF-003` troca sem motivo.
+- **Erros**: `ERR-IDF-001` RFID ativo em outro animal; `ERR-IDF-002` formato inválido; `ERR-IDF-003` troca sem motivo ou sem identificador novo; `ERR-IDF-004` identificador antigo não está ativo no animal.
 - **Aceite**: tentar associar RFID ativo a 2º animal falha offline e online; histórico mostra todos os identificadores com vigências.
 
 ## 7. Manejo Zootécnico
@@ -141,7 +141,7 @@ Convenção de erros: códigos `ERR-<MÓDULO>-<NNN>`, mapeados para HTTP no Docu
 - **Telas**: montar embarque (seleção por leitura RFID), conferência de recebimento, divergências.
 - **Operações**: `PROPERTY_EXIT`, `SHIPMENT_DISPATCHED`, `CUSTODY_TRANSFERRED`, `SHIPMENT_RECEIVED`, `PROPERTY_ENTRY`.
 - **Regras**: R15, R16 do Documento 6; embarque referencia GTA quando exigível; recebimento confere lista esperada × lida; faltante/excedente gera `SyncConflict`-like ocorrência de divergência.
-- **Erros**: `ERR-MOV-001` animal em quarentena; `ERR-MOV-002` recebimento sem expedição correspondente; `ERR-MOV-003` divergência de contagem.
+- **Erros**: `ERR-MOV-001` animal em quarentena; `ERR-MOV-002` recebimento sem expedição correspondente; `ERR-MOV-003` embarque já encerrado; `ERR-MOV-004` GTA sem número ou UF; `ERR-MOV-005` recebimento por propriedade que não é o destino; `ERR-MOV-006` embarque já registrado.
 - **Aceite**: embarque de 100 animais com conferência por leitura; divergência de 1 animal gera ocorrência com fluxo de resolução documentado.
 
 ## 12. GTA
