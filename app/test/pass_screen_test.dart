@@ -426,6 +426,47 @@ void main() {
     expect(app.outbox.entries, hasLength(2));
   });
 
+  testWidgets('lista toda passada oferece voltar, não outra passada', (
+    tester,
+  ) async {
+    await _open(tester, services: {PassService.weigh}, listTags: ['11']);
+    await _find(tester, '11');
+    await _type(tester, '200');
+    await tap(tester, _next);
+    await tap(tester, _next);
+    await tap(tester, _key('pass-finish'));
+    expect(find.text('Voltar para a lista'), findsOneWidget);
+    expect(find.text('Nova passada'), findsNothing);
+  });
+
+  testWidgets('recusa é falada, também na segunda vez', (tester) async {
+    phone(tester);
+    final voice = RecordingVoice();
+    final app = await signedInServices(['TECN'], voice: voice);
+    addTearDown(app.dispose);
+    await seedHerd(app, animals: _herd());
+    await app.voice.init();
+    await tester.pumpWidget(
+      appWith(
+        app,
+        PassScreen(
+          services: const {PassService.weigh},
+          animals: [app.herd.byId('animal-11')!],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 2; i++) {
+      voice.spoken.clear();
+      await _find(tester, '22');
+      expect(
+        voice.spoken.any((s) => s.contains('não está nesta lista')),
+        isTrue,
+        reason: 'vez ${i + 1}',
+      );
+    }
+  });
+
   testWidgets('em carência avisa', (tester) async {
     final app = await _services(
       ['TECN'],

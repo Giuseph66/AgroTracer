@@ -401,6 +401,7 @@ class _PassScreenState extends State<PassScreen> {
           question: question,
           hint: left,
           speech: [
+            ?_warning,
             if (_lastTag != null) 'Brinco ${spokenTag(_lastTag!)} passou',
             ?left,
             question,
@@ -488,6 +489,8 @@ class _PassScreenState extends State<PassScreen> {
 
   void _refuse(String why) {
     HapticFeedback.vibrate();
+    // A mesma recusa de novo não muda o texto da tela: fala mesmo assim.
+    if (_warning == why) Services.of(context).voice.announce(why);
     setState(() {
       _warning = why;
       _round++;
@@ -561,6 +564,8 @@ class _PassScreenState extends State<PassScreen> {
     final again = widget.services;
     final product = widget.product;
     final rest = _remaining(services);
+    // Lista toda passada: outra passada não teria quem passar.
+    final listDone = rest != null && rest.isEmpty;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
         builder: (doneContext) => GuidedDoneScreen(
@@ -578,14 +583,19 @@ class _PassScreenState extends State<PassScreen> {
                 _Total(service: service, total: total),
             ],
           ),
-          againLabel: 'Nova passada',
-          againIcon: Icons.replay,
-          onAgain: () => Navigator.of(doneContext).pushReplacement(
-            MaterialPageRoute<void>(
-              builder: (_) =>
-                  PassScreen(services: again, product: product, animals: rest),
-            ),
-          ),
+          againLabel: listDone ? 'Voltar para a lista' : 'Nova passada',
+          againIcon: listDone ? Icons.list : Icons.replay,
+          onAgain: () => listDone
+              ? Navigator.of(doneContext).pop()
+              : Navigator.of(doneContext).pushReplacement(
+                  MaterialPageRoute<void>(
+                    builder: (_) => PassScreen(
+                      services: again,
+                      product: product,
+                      animals: rest,
+                    ),
+                  ),
+                ),
         ),
       ),
     );
@@ -804,6 +814,7 @@ class _PassAnimalState extends State<_PassAnimal> {
     return GuidedStep(
       question: recording.isEmpty ? 'Nada para gravar.' : 'Está certo?',
       speech: [
+        ?_failed,
         spoken,
         ...alerts,
         if (_weighs && kg != null)
