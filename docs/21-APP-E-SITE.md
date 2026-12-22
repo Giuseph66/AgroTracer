@@ -64,7 +64,10 @@ fila (R27).
 - Nada vem preenchido: dose, raça, peso e sexo começam vazios.
 - No primeiro uso, a pessoa treina digitando o número de um brinco de exemplo.
   O treino não grava nem enfileira nada.
-- Leiaute precisa caber de 360×740 a 1280×800 (tablet de 10" é o aparelho
+- O teclado inteiro cabe na tela sem rolar, e não sai do lugar enquanto a pessoa
+  digita. Tecla escondida não existe para quem não lê.
+- Celular fica em pé; tablet gira.
+- Leiaute precisa caber de 360×640 a 1280×800 (tablet de 10" é o aparelho
   previsto) com a letra do sistema em 1,5×.
 
 ## 5. Registro no nome certo
@@ -75,10 +78,17 @@ mesmo aparelho fica guardado e só sobe quando ela entrar de novo
 
 ## 6. Em aberto
 
-- Voz e leitor de chip ainda não foram conferidos num aparelho Android físico.
+- Voz e leitor de chip ainda não foram conferidos num aparelho Android físico. O
+  app foi testado no navegador; o APK desta versão não foi gerado.
 - Balança: o peso é digitado; não há integração com indicador de balança.
 - O operador (OPER) não registra morte: o Doc 5 reserva a PROD e VETE. Se o
   campo pedir, é mudança de regra, não de tela.
+- O operador também não troca brinco (Doc 7 §4.4), e a troca precisa de internet.
+  A tela do app só troca; o primeiro brinco ou chip de um animal já cadastrado
+  entra pelo site, na ficha.
+- Na chegada, o app anota quem faltou. Animal a mais e morte na viagem se
+  resolvem no site; animal que faltou volta por "Está aqui", na ficha.
+- Pendências são contadas por organização, não por propriedade.
 - Preferências do app (som, letra, estilo) ficam no aparelho, não na conta.
 - Lote de manejo não tem cadastro: é o nome gravado em cada animal por
   `LOT_CHANGE`. Montar, trazer e renomear geram um evento por animal.

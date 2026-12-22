@@ -24,11 +24,12 @@ Resultados de teste na data de referência:
 
 | Suíte | Resultado |
 |-------|-----------|
-| `api npm test` (canonicalização) | 5/5 |
-| `api npm run test:e2e` (ingestão, autenticação, RBAC, administração e fluxo de campo contra Postgres real) | 17/17 |
-| `app flutter test` (canonical, outbox, sessão, perfis de interface, estilos visuais, Início por perfil, widgets e cobertura de módulos) | 110/110 (2026-10-20) |
-| `flutter analyze` | limpo |
-| Playwright visível ponta a ponta | login obrigatório, logout, central de acesso desktop e mobile 412×915 verificados em `output/playwright/` |
+| `api npm test` (canonicalização e relatórios) | 7/7 |
+| `api npm run test:e2e` (ingestão, autenticação, RBAC, administração e fluxo de campo contra Postgres real) | 39/39 |
+| `web npm test` + `npm run typecheck` | 4/4, limpo |
+| `app flutter test` (canonical, outbox, sessão, perfis de interface, estilos visuais, Início por perfil, widgets, tarefas guiadas, teclado, treino, entrada por código) | 192/192 |
+| `flutter analyze` | sem erro nem aviso; restam só `info` de API do Flutter marcada para troca |
+| App e site no navegador, contra a API de laboratório | código gerado no site → entrada → treino → pesagem **sem internet** → envio sozinho → peso no site. Também nascimento, morte, mudar pasto, receber gado e vacina até a conferência; 360×640 a 1280×800 e letra bem grande |
 
 ## 2. Componentes
 
@@ -128,15 +129,19 @@ Estrutura em `app/lib/`:
 | `domain/models.dart` | Animal, TraceEvent, SyncState (Doc 8), LifecycleStatus, EventKind com `wireName` |
 | `features/home/` | Início único para os 4 perfis de interface: cartão de envio, grade de blocos montada de `home_actions.dart` (filtrada por permissão ∩ Doc 7, Doc 20 §8), "Hoje na <propriedade>" em Gestão/Técnico. `guided_home_screen.dart`: Início do estilo Passo a passo (até 3 botões gigantes + "Mais coisas") |
 | `features/alerts/` | Alertas só com dados reais: carência ativa, registros recusados, embarques esperando recebimento |
-| `features/read/` | Leitura RFID **simulada** (3 estados: aguardando/identificado/desconhecido) |
-| `features/weighing/` | UC-02 pesagem no brete: lê→estabiliza→confirma→libera; alerta de variação >30%; entrada manual com flag; fita da sessão com estado de sync por animal |
+| `core/widgets/{guided,animal_finder,number_pad}.dart` | Peças das telas guiadas: pergunta por tela, busca de animal por chip ou número, teclado próprio que sempre cabe na tela |
+| `core/voice/` | Botão "Ouvir" e leitura automática pelo motor de voz do aparelho |
+| `features/auth/` | Entrada por código de 8 números; e-mail e senha como segunda opção |
+| `features/onboarding/` | Treino do primeiro uso: som, tamanho da letra, digitar um brinco. Não grava nada |
+| `features/read/` | Lê o chip pelo leitor ou aceita o número digitado e oferece o que fazer com o animal. Nada simulado |
+| `features/weighing/` | UC-02 pesagem: animal → peso digitado (`weightSource: MANUAL`) → conferir → próximo. Variação acima de 30% avisa e não bloqueia. Não há integração com balança |
 | `features/animal/` | Ficha: brinco grande, derivados, banner de carência, linha do tempo com SyncBadge por evento |
-| `features/animals/` | Lista com filtros por status/sexo/idade/piquete, cadastro manual, exportação CSV e estados vazios distintos |
-| `features/areas/` | Piquetes, prévia de polígono, consulta sanitária por área e evento PADDOCK_CHANGE |
-| `features/shipment/` | Expedição, conferência de chegada, divergência e GTA manual |
+| `features/animals/` | Lista com filtros por figura (fêmeas, machos, em remédio, quarentena, saíram) e registro de brinco lido sem cadastro (`new_animal_screen.dart`). Cadastro completo e planilha estão no site |
+| `features/birth/`, `features/death/`, `features/vaccination/`, `features/identifier/` | Nascimento, morte, vacinação e troca de brinco ou chip, em passos |
+| `features/areas/` | Consulta dos pastos e mudança de um, vários ou todos os animais de um pasto (`move_screen.dart`). Desenho de divisa é do site |
+| `features/shipment/` | Embarques a caminho e conferência da chegada, com quem faltou. Montar embarque e GTA é do site |
 | `features/sync/` | Central: card de conexão, conflitos ("precisam de você"), fila de envio com prova |
-| `features/settings/` | Quem está usando, **Estilo da tela** (`core/widgets/ui_style_selector.dart`), **Modo da interface** (`core/widgets/ui_profile_selector.dart`), ambos com troca imediata; central de acesso, conexão, aparelho, trocar de conta |
-| `features/admin/` | Central web responsiva para pessoas, perfis vigentes e suspensão de acesso; visível somente com `users.manage` |
+| `features/settings/` | Som, letra, repetir o treino e sair; em "Mais opções", **Estilo da tela** e **Modo da interface**. Pessoas e acessos são do site |
 
 Testes: `test/canonical_test.dart` (lê `api/test/vectors.json` — paridade),
 `test/outbox_test.dart` (sequência, estados, R24, R27), `test/ui_profile_test.dart`
@@ -192,6 +197,13 @@ produção.
 | 9 | Dado inválido derrubava a ingestão com 500 e travava a fila | Erro do Postgres subia sem tratamento | Erro permanente de dado vira veredicto `ERR-EVT-DATA` | `isolation.e2e.test.js` "nunca erro 500" |
 | 10 | Duas correções simultâneas valiam juntas | Alvo lido sem trava | Correção trava o registro alvo; a segunda recebe `ERR-COR-002` | `isolation.e2e.test.js` "só uma vale" |
 | 5 | Leitura abria com "12 lidos agora · Lote Recria 12" | Contador iniciado em 12 e lote escritos no código, mais um selo de envio sem evento por trás (viola AGENTS §2.5.4) | Contador da sessão começa em 0, sem lote nem selo | `widget_test.dart` "leitura começa do zero, sem lote inventado" |
+
+| 11 | Finalidade de embarque em texto livre escapava do bloqueio de abate por carência | A regra R18 comparava com um valor exato e a API aceitava qualquer texto | Lista fechada de finalidades (`ERR-EVT-DATA`) | `isolation.e2e.test.js` |
+| 12 | Animal que faltou na chegada ficava em viagem para sempre | Nenhum evento o tirava desse estado | `PROPERTY_ENTRY` pelo site ("Está aqui"), só depois de o embarque fechar | e2e de recebimento com divergência |
+| 13 | Animal em carência aparecia como quarentena, e o morto com carência voltava a aparecer na fazenda | O app deduzia quarentena da data de carência | Quarentena vem do campo da API e só vale para animal ativo | `api_client_test.dart` "carência não é quarentena" |
+| 14 | Nascimento com peso feito pelo produtor era recusado | A tela pedia um peso que o papel não pode registrar | O passo do peso só aparece para quem pode pesar | `vaccination_birth_test.dart` |
+| 15 | O 0 e o apagar ficavam fora da tela, e a lista de resultados empurrava o teclado | Altura fixa das teclas; resultados acima do teclado | Teclado se ajusta à altura e ao tamanho da letra; resultado em espaço reservado | `number_pad_test.dart`, `weighing_test.dart` |
+| 16 | Site em branco depois de um build novo com a API no ar | Arquivo novo não registrado na subida caía no `index.html` | `/assets/` lê do disco e responde 404 quando não existe | conferência manual |
 
 Nenhum bug conhecido em aberto na data de referência.
 

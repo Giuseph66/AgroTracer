@@ -223,8 +223,8 @@ usuário, perfil automático por papel, seletor em Ajustes) e 3 (Início por
 perfil, filtro de ações por permissão, shell, Alertas) concluídas — ver
 `docs/20-PERFIS-DE-INTERFACE.md` §15. **Estilos visuais** (Padrão, Cartões
 grandes, Passo a passo, a partir de `novo-design/`) concluídos em 2026-10-20 —
-Doc 20 §16. Próxima: Entrega 4 (fluxos de campo:
-Leitura, Vacinação, Nascimento, Troca de brinco).
+Doc 20 §16. A Entrega 4 (Leitura, Vacinação, Nascimento, Troca de
+brinco) foi feita dentro da B15, em 2026-12-21.
 
 - **Pedido**: apresentar as mesmas funções de formas diferentes por perfil
   (Gestão, Campo, Operador, Técnico) sem alterar permissões, eventos ou regras.
@@ -241,16 +241,19 @@ Leitura, Vacinação, Nascimento, Troca de brinco).
 
 ## B15 — Separação app e site
 
-**Estado: em andamento.** Especificação no Doc 21. O site React (`web/`) está
+**Estado: entregue em 2026-12-21, falta conferir num aparelho.** Especificação
+no Doc 21. O site React (`web/`) está
 entregue: painel, rebanho e ficha, correções, pastos, lotes, produtos, embarque
 e GTA, pendências, pessoas, aparelhos, propriedades, relatórios, provas e
 auditoria. A API ganhou escrita pelo site, código de entrada do celular e
-isolamento entre organizações.
+isolamento entre organizações. O app ficou só com o campo: entrada por código,
+treino, voz, uma pergunta por tela. O aceite abaixo foi conferido no navegador.
 
 - **Aceite**: quem não lê entra com o código, faz o treino e pesa um animal só
   com figura, número e voz; o peso aparece no site; nada de escritório sobra no
   app.
-- **Falta**: conferir voz e leitor de chip num Android físico (Doc 21 §6).
+- **Falta**: gerar o APK e conferir voz, leitor de chip e uso sem internet num
+  Android físico (Doc 21 §6).
 
 ---
 
