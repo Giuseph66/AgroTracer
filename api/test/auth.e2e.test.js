@@ -42,6 +42,7 @@ test('sessão local devolve identidade e roles do usuário', async () => {
   });
   assert.equal(me.response.status, 200);
   assert.equal(me.body.data.email, 'joao@santarita.example');
+  assert.equal(me.body.data.timeZone, 'America/Sao_Paulo', 'fazenda em GO');
 });
 
 test('RBAC protege e aplica a gestão de usuários da organização', async () => {

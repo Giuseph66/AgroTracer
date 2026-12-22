@@ -3,6 +3,8 @@ export type AuthPrincipal = {
   organizationId: string;
   propertyId: string;
   propertyName: string;
+  /** Fuso da fazenda em foco (IANA). */
+  timeZone: string;
   /** Nulo no site: registro de lá usa o dispositivo WEB da organização. */
   deviceId: string | null;
   subject: string;

@@ -1,4 +1,4 @@
-import { number } from '../lib/format';
+import { date, number } from '../lib/format';
 
 /** Colunas por dia. Só o máximo é rotulado; o resto aparece ao passar o mouse. */
 export function DayBars({ days }: { days: { day: string; count: number }[] }) {
@@ -64,7 +64,7 @@ export function WeightLine({ points }: { points: { at: string; kg: number; valid
   const x = (at: number) => t1 === t0 ? width / 2 : pad.left + ((at - t0) / (t1 - t0)) * (width - pad.left - pad.right);
   const y = (kg: number) => pad.top + ((high - kg) / (high - low)) * (height - pad.top - pad.bottom);
   const valid = points.filter((point) => point.valid);
-  const day = (at: number) => new Date(at).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  const day = (at: number) => date(new Date(at).toISOString());
   return (
     <svg className="chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Curva de peso com ${valid.length} pesagens`}>
       {[low, (low + high) / 2, high].map((tick) => (

@@ -1,9 +1,20 @@
 import type { Numeric } from './types';
 
-const ZONE = 'America/Sao_Paulo';
-const dateFormat = new Intl.DateTimeFormat('pt-BR', { timeZone: ZONE, day: '2-digit', month: '2-digit', year: 'numeric' });
-const dateTimeFormat = new Intl.DateTimeFormat('pt-BR', { timeZone: ZONE, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-const isoDay = new Intl.DateTimeFormat('en-CA', { timeZone: ZONE });
+let zone = '';
+let dateFormat: Intl.DateTimeFormat;
+let dateTimeFormat: Intl.DateTimeFormat;
+let isoDay: Intl.DateTimeFormat;
+
+/** O site mostra o relógio da fazenda em foco, não o do computador. */
+export function setFarmClock(timeZone: string): void {
+  if (timeZone === zone) return;
+  zone = timeZone;
+  const day = { timeZone, day: '2-digit', month: '2-digit', year: 'numeric' } as const;
+  dateFormat = new Intl.DateTimeFormat('pt-BR', day);
+  dateTimeFormat = new Intl.DateTimeFormat('pt-BR', { ...day, hour: '2-digit', minute: '2-digit' });
+  isoDay = new Intl.DateTimeFormat('en-CA', { timeZone });
+}
+setFarmClock('America/Sao_Paulo');
 
 /** Sem valor é travessão, nunca zero: zero seria um dado inventado. */
 export const NONE = '—';

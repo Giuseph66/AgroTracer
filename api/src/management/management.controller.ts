@@ -130,13 +130,13 @@ export class ManagementController {
       this.pool.query(
         `SELECT to_char(day, 'YYYY-MM-DD') AS day, count(e.id)::int AS count
            FROM generate_series(
-             (now() AT TIME ZONE 'America/Sao_Paulo')::date - 29,
-             (now() AT TIME ZONE 'America/Sao_Paulo')::date, interval '1 day') day
+             (now() AT TIME ZONE $3)::date - 29,
+             (now() AT TIME ZONE $3)::date, interval '1 day') day
            LEFT JOIN core.event e
              ON e.organization_id = $1 AND e.property_id = $2
-            AND (e.occurred_at AT TIME ZONE 'America/Sao_Paulo')::date = day::date
+            AND (e.occurred_at AT TIME ZONE $3)::date = day::date
           GROUP BY day ORDER BY day`,
-        [organizationId, propertyId],
+        [organizationId, propertyId, request.user.timeZone],
       ),
       this.pool.query(
         `SELECT event_type AS type, count(*)::int AS count
@@ -222,9 +222,9 @@ export class ManagementController {
         WHERE e.organization_id = $1 AND e.property_id = $2
           AND ($3::text IS NULL OR e.event_type = $3)
           AND ($4::date IS NULL OR
-               (e.occurred_at AT TIME ZONE 'America/Sao_Paulo')::date >= $4::date)
+               (e.occurred_at AT TIME ZONE $8)::date >= $4::date)
           AND ($5::date IS NULL OR
-               (e.occurred_at AT TIME ZONE 'America/Sao_Paulo')::date <= $5::date)
+               (e.occurred_at AT TIME ZONE $8)::date <= $5::date)
           AND ($6::text IS NULL OR visual.visual_tag_number ILIKE '%' || $6 || '%'
                OR u.name ILIKE '%' || $6 || '%')
         ORDER BY e.occurred_at DESC, e.id DESC
@@ -232,6 +232,7 @@ export class ManagementController {
       [
         request.user.organizationId, request.user.propertyId, type || null,
         from || null, to || null, text(q) || null, (page - 1) * pageSize,
+        request.user.timeZone,
       ],
     );
     return {

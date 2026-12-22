@@ -24,9 +24,9 @@ Resultados de teste na data de referência:
 
 | Suíte | Resultado |
 |-------|-----------|
-| `api npm test` (canonicalização e relatórios) | 7/7 |
+| `api npm test` (canonicalização, gateway, assinatura, fuso da fazenda) | 9/9 |
 | `api npm run test:e2e` (ingestão, autenticação, RBAC, administração e fluxo de campo contra Postgres real) | 39/39 |
-| `web npm test` + `npm run typecheck` | 4/4, limpo |
+| `web npm test` + `npm run typecheck` | 5/5, limpo |
 | `app flutter test` (canonical, outbox, sessão, perfis de interface, estilos visuais, Início por perfil, widgets, tarefas guiadas, teclado, treino, entrada por código) | 192/192 |
 | `flutter analyze` | sem erro nem aviso; restam só `info` de API do Flutter marcada para troca |
 | App e site no navegador, contra a API de laboratório | código gerado no site → entrada → treino → pesagem **sem internet** → envio sozinho → peso no site. Também nascimento, morte, mudar pasto, receber gado e vacina até a conferência; 360×640 a 1280×800 e letra bem grande |
@@ -204,6 +204,7 @@ produção.
 | 14 | Nascimento com peso feito pelo produtor era recusado | A tela pedia um peso que o papel não pode registrar | O passo do peso só aparece para quem pode pesar | `vaccination_birth_test.dart` |
 | 15 | O 0 e o apagar ficavam fora da tela, e a lista de resultados empurrava o teclado | Altura fixa das teclas; resultados acima do teclado | Teclado se ajusta à altura e ao tamanho da letra; resultado em espaço reservado | `number_pad_test.dart`, `weighing_test.dart` |
 | 16 | Site em branco depois de um build novo com a API no ar | Arquivo novo não registrado na subida caía no `index.html` | `/assets/` lê do disco e responde 404 quando não existe | conferência manual |
+| 17 | Fazenda em Mato Grosso via hora adiantada e, à noite, o dia seguinte | Fuso de Brasília fixo no site, no painel, nos filtros e no dossiê | O fuso sai da UF da propriedade (`auth/farm-zone.ts`) e chega ao site em `/auth/me` | `farm-zone.test.js`, `web/test/lib.test.ts` |
 
 Nenhum bug conhecido em aberto na data de referência.
 

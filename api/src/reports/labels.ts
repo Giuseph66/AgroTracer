@@ -65,13 +65,10 @@ export function decimal(value: unknown, digits: number): string {
   return Number(value).toFixed(digits).replace('.', ',');
 }
 
-const DAY = new Intl.DateTimeFormat('pt-BR', {
-  dateStyle: 'short', timeZone: 'America/Sao_Paulo',
-});
-const MOMENT = new Intl.DateTimeFormat('pt-BR', {
-  dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo',
-});
+const format = (value: unknown, zone: string, options: Intl.DateTimeFormatOptions) => value
+  ? new Intl.DateTimeFormat('pt-BR', { ...options, timeZone: zone }).format(new Date(value as string))
+  : '';
 
-export const day = (value: unknown) => value ? DAY.format(new Date(value as string)) : '';
-/** Horário de Brasília. */
-export const moment = (value: unknown) => value ? MOMENT.format(new Date(value as string)) : '';
+export const day = (value: unknown, zone: string) => format(value, zone, { dateStyle: 'short' });
+export const moment = (value: unknown, zone: string) =>
+  format(value, zone, { dateStyle: 'short', timeStyle: 'short' });

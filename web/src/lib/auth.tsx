@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { get, send, session, whenSessionExpires } from './api';
+import { setFarmClock } from './format';
 import type { Principal } from './types';
 
 type Auth = {
@@ -56,6 +57,7 @@ export function AuthGate({ login, loading, failed, children }: {
         get<{ data: Principal }>('/auth/me'),
         get<{ data: string[] }>('/events/web/types'),
       ]);
+      setFarmClock(profile.data.timeZone);
       return { user: profile.data, types: new Set(types.data) };
     },
   });

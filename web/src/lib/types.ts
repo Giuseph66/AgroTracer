@@ -6,6 +6,7 @@ export type Principal = {
   organizationId: string;
   propertyId: string;
   propertyName: string;
+  timeZone: string;
   name: string;
   email: string | null;
   roles: string[];

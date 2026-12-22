@@ -10,6 +10,7 @@ import { Pool } from 'pg';
 import { PG_POOL } from '../database/database.module';
 import { DeviceIdentityService, DeviceInfo } from '../devices/device-identity.service';
 import { PolicyService } from './policy.service';
+import { farmZone } from './farm-zone';
 import { AuthConfig, AuthPrincipal } from './auth.types';
 import { verifyPassword } from './password';
 
@@ -85,7 +86,7 @@ export class AuthService {
   async withProperty(principal: AuthPrincipal, propertyId: string): Promise<AuthPrincipal> {
     const { rows } = UUID.test(propertyId)
       ? await this.pool.query(
-        `SELECT id, name FROM core.property WHERE id = $1 AND organization_id = $2`,
+        `SELECT id, name, uf FROM core.property WHERE id = $1 AND organization_id = $2`,
         [propertyId, principal.organizationId],
       )
       : { rows: [] };
@@ -95,7 +96,12 @@ export class AuthService {
         message: 'propriedade fora da sua organização',
       });
     }
-    return { ...principal, propertyId: rows[0].id, propertyName: rows[0].name };
+    return {
+      ...principal,
+      propertyId: rows[0].id,
+      propertyName: rows[0].name,
+      timeZone: farmZone(rows[0].uf),
+    };
   }
 
   private assertLocalLogin() {
@@ -146,7 +152,7 @@ export class AuthService {
     const { rows } = await this.pool.query(
       `SELECT u.id AS "actorId", u.oidc_subject AS subject,
               u.name, u.email, u.organization_id AS "organizationId",
-              p.id AS "ownPropertyId", p.name AS "propertyName",
+              p.id AS "ownPropertyId", p.name AS "propertyName", p.uf,
               u.password_hash AS "passwordHash",
               u.status, COALESCE(array_agg(b.role_code)
                 FILTER (WHERE b.role_code IS NOT NULL AND
@@ -156,7 +162,7 @@ export class AuthService {
          -- A propriedade padrão só vale para quem é da organização dela;
          -- os demais entram na primeira propriedade da própria organização.
          LEFT JOIN LATERAL (
-           SELECT id, name FROM core.property
+           SELECT id, name, uf FROM core.property
             WHERE organization_id = u.organization_id
             ORDER BY (id = $2::uuid) DESC, created_at
             LIMIT 1
@@ -164,7 +170,7 @@ export class AuthService {
          LEFT JOIN core.user_role_binding b
            ON b.user_id = u.id AND b.organization_id = u.organization_id
         WHERE (lower(u.email) = lower($1) OR u.oidc_subject = $1 OR u.id::text = $1)
-        GROUP BY u.id, p.id, p.name
+        GROUP BY u.id, p.id, p.name, p.uf
         LIMIT 1`,
       [subjectOrEmail, process.env.AUTH_PROPERTY_ID ?? DEV_PROPERTY_ID],
     );
@@ -179,6 +185,7 @@ export class AuthService {
       organizationId: row.organizationId,
       propertyId: row.ownPropertyId ?? NO_PROPERTY,
       propertyName: row.propertyName ?? 'Sem propriedade cadastrada',
+      timeZone: farmZone(row.uf),
       // Sem aparelho identificado não há fila para receber registro (R25).
       deviceId: process.env.AUTH_DEVICE_ID ?? null,
       subject: row.subject ?? row.actorId,

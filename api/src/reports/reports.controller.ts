@@ -2,6 +2,7 @@ import { Controller, Get, Header, Inject, NotFoundException, Param, Query, Req }
 import { Pool } from 'pg';
 
 import { AuthPrincipal } from '../auth/auth.types';
+import { farmZone } from '../auth/farm-zone';
 import { RequirePermission } from '../auth/permission.decorator';
 import { PG_POOL } from '../database/database.module';
 import { breedLabel, day, decimal, eventLabel, moment, sexLabel, statusLabel } from './labels';
@@ -44,6 +45,7 @@ export class ReportsController {
     );
     // Planilha para abrir no Excel daqui: ponto e vírgula, vírgula decimal e
     // BOM para os acentos.
+    const zone = request.user?.timeZone ?? farmZone(null);
     const columns: [string, (row: Record<string, unknown>) => unknown][] = [
       ['Brinco', (row) => row.visual],
       ['Chip', (row) => row.rfid],
@@ -55,7 +57,7 @@ export class ReportsController {
       ['Pasto', (row) => row.paddock],
       ['Peso (kg)', (row) => decimal(row.weight_kg, 1)],
       ['Ganho por dia (kg)', (row) => decimal(row.gmd_kg_day, 2)],
-      ['Carência até', (row) => day(row.withdrawal_until)],
+      ['Carência até', (row) => day(row.withdrawal_until, zone)],
     ];
     const lines = [
       columns.map(([title]) => title),
@@ -82,9 +84,10 @@ export class ReportsController {
     const dossier = await this.dossier(animalId, request.user?.propertyId);
     const animal = dossier.animal as Record<string, unknown>;
     const or = (value: string, empty = 'não informado') => value || empty;
+    const zone = request.user?.timeZone ?? farmZone(null);
     const lines = [
       'SOBERANO: DOSSIÊ DO ANIMAL',
-      `Gerado em ${moment(dossier.generatedAt)} (horário de Brasília)`,
+      `Gerado em ${moment(dossier.generatedAt, zone)} (horário da fazenda)`,
       '',
       `Brinco: ${or(String(animal.visual ?? ''))}`,
       `Chip: ${or(String(animal.rfid ?? ''))}`,
@@ -93,12 +96,12 @@ export class ReportsController {
       `Situação: ${or(statusLabel(animal.status))}    Lote: ${animal.lot ?? 'sem lote'}`,
       `Peso: ${animal.weightKg === null ? 'sem pesagem' : `${decimal(animal.weightKg, 1)} kg`}    ` +
         `Ganho por dia: ${animal.gmdKgDay === null ? 'não calculado' : `${decimal(animal.gmdKgDay, 2)} kg`}`,
-      `Carência até: ${or(day(animal.withdrawalUntil), 'sem carência')}`,
+      `Carência até: ${or(day(animal.withdrawalUntil, zone), 'sem carência')}`,
       '',
       'HISTÓRICO E PROVA DE CADA REGISTRO',
       ...(dossier.events as Array<Record<string, unknown>>).flatMap((event) => [
         '',
-        `${moment(event.occurredAt)}  ${eventLabel(event.eventType)}${event.corrected ? ' (corrigido depois)' : ''}, por ${event.actorName}`,
+        `${moment(event.occurredAt, zone)}  ${eventLabel(event.eventType)}${event.corrected ? ' (corrigido depois)' : ''}, por ${event.actorName}`,
         `Código do registro: ${event.payloadHash}`,
         `Prova na rede: ${event.txId ?? 'ainda não confirmada'}`,
       ]),
