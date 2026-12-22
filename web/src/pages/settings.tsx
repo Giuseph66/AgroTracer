@@ -194,25 +194,29 @@ function Security({ me }: { me: Me }) {
   });
   // Em suporte a API responde pela conta do administrador: aqui não se mexe nela.
   if (me.support) return null;
+  // Sem senha não há outra sessão para derrubar: celular que entrou por código se bloqueia em Aparelhos.
   return (
-    <>
-      <Loaded query={query}>
-        {({ canChange }) => canChange
-          ? (
-            <div className="stack">
-              <Card title="Trocar senha">
-                <div className="stack">
-                  <p className="soft">Ao trocar, os outros aparelhos que entraram com e-mail e senha saem da sua conta.</p>
-                  <PasswordForm />
-                </div>
-              </Card>
-              <TwoStep on={me.twoStep} />
-            </div>
-          )
-          : <Card title="Senha"><p>Sua conta não tem senha para trocar aqui. Quem entra com o código do celular não usa senha.</p></Card>}
-      </Loaded>
-      <OtherDevices />
-    </>
+    <Loaded query={query}>
+      {({ canChange }) => canChange
+        ? (
+          <div className="stack">
+            <Card title="Trocar senha">
+              <div className="stack">
+                <p className="soft">Ao trocar, os outros aparelhos que entraram com e-mail e senha saem da sua conta.</p>
+                <PasswordForm />
+              </div>
+            </Card>
+            <TwoStep on={me.twoStep} />
+            <OtherDevices />
+          </div>
+        )
+        : (
+          <Card title="Senha">
+            <p>Sua conta não tem senha para trocar aqui. Quem entra com o código do celular não usa senha.</p>
+            <p>Perdeu o celular? Peça ao administrador para bloquear em Aparelhos.</p>
+          </Card>
+        )}
+    </Loaded>
   );
 }
 
