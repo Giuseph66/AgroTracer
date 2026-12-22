@@ -1,0 +1,96 @@
+/* A fazenda de cima, atrás das telas de entrada. */
+.farm-map { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; background: var(--farm-1); }
+.entrance {
+  --farm-1: #1c3221; --farm-2: #213a26; --farm-3: #26412a; --farm-4: #1f3725;
+  position: relative; isolation: isolate; min-height: 100dvh; color: #f4f1e6;
+}
+.farm-1 { fill: var(--farm-1); } .farm-2 { fill: var(--farm-2); } .farm-3 { fill: var(--farm-3); } .farm-4 { fill: var(--farm-4); }
+.farm-map polygon { stroke: #3c5a42; stroke-width: 2; }
+.farm-furrow path { fill: none; stroke: #34523a; stroke-width: 3; }
+.farm-pivot circle { fill: #2a4a2e; stroke: #44654a; stroke-width: 2; }
+.farm-pivot path { fill: #32562f; }
+.farm-river { fill: none; stroke: #17302f; stroke-width: 15; stroke-linecap: round; }
+.farm-tree circle { fill: #14271a; }
+.farm-road { fill: none; stroke: #55603f; stroke-width: 6; opacity: 0.75; }
+.farm-pen path, .farm-pen circle { fill: none; stroke: #a9a27f; stroke-width: 2.5; }
+.farm-cattle ellipse { fill: #f4f1e6; opacity: 0.86; }
+
+.login {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); align-items: center;
+  gap: clamp(32px, 6vw, 120px); min-height: 100dvh; max-width: 1320px; margin: 0 auto; padding: 32px clamp(24px, 5vw, 72px);
+}
+.login-brand { align-self: center; display: grid; justify-items: start; gap: 18px; }
+.login-brand img { width: clamp(210px, 21vw, 290px); height: auto; margin-left: -8px; }
+.login-brand h1 { font-size: clamp(52px, 7.4vw, 108px); line-height: 0.95; letter-spacing: -0.035em; }
+.login-brand p { font-size: clamp(18px, 1.7vw, 23px); font-weight: 600; line-height: 1.35; max-width: 40ch; }
+
+/*
+ * O brinco da orelha do touro, do tamanho da tela: é nele que a pessoa entra.
+ * Amarelo e tinta não mudam com o tema nem com a cor da letra: é plástico.
+ */
+.login-tag {
+  --tag-y: #f2b90d; --tag-edge: #c79104; --hole: 46px;
+  --ink: #17190f; --ink-soft: #3b3410; --field: #fffcf2; --field-line: #17190f; --placeholder: #6b6440;
+  --clay-bg: #fff1e8; --note-warn-ink: #74310f; --sky-bg: #fffcf2; --note-ink: #17190f; --sky: #17190f;
+  color-scheme: light; color: var(--ink);
+  filter: drop-shadow(0 22px 34px rgb(8 16 10 / 45%));
+  transform-origin: 50% var(--hole); animation: tag-hang 1.15s cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+.login-tag[data-jolt='1'] { animation: tag-jolt-a 620ms ease-out; }
+.login-tag[data-jolt='2'] { animation: tag-jolt-b 620ms ease-out; }
+.login-plate { position: relative; -webkit-mask: radial-gradient(circle at 50% var(--hole), #0000 15px, #000 16px); mask: radial-gradient(circle at 50% var(--hole), #0000 15px, #000 16px); }
+.login-plate > svg { display: block; width: 100%; height: 122px; margin-bottom: -1px; overflow: visible; }
+.login-plate > svg path:first-child { fill: var(--tag-y); }
+.login-plate > svg path:last-child { fill: none; stroke: var(--tag-edge); stroke-width: 3; vector-effect: non-scaling-stroke; }
+/* colarinho do furo, em relevo como no brinco de verdade */
+.login-plate::before { content: ''; position: absolute; left: 50%; top: var(--hole); width: 56px; height: 56px; translate: -50% -50%; border-radius: 50%; border: 3px solid var(--tag-edge); background: #ffd03a; }
+.login-body { padding: 0 34px 34px; background: var(--tag-y); border: 3px solid var(--tag-edge); border-top: 0; border-radius: 0 0 34px 34px; }
+.login-hello { text-align: center; margin-bottom: 22px; }
+.login-hello h2 { font: 400 calc(42px * var(--fs))/1 var(--display); letter-spacing: -0.03em; text-shadow: 0 1px 0 rgb(255 255 255 / 30%); }
+.login-hello p { margin-top: 8px; font-weight: 600; }
+.login-body form { display: grid; gap: 16px; }
+.login-body .field > span { font-weight: 700; font-size: calc(15px * var(--fs)); }
+.login-body input { min-height: 52px; font-size: max(16px, calc(16px * var(--fs))); border-width: 2px; }
+.login-body .btn.primary { min-height: 56px; margin-top: 4px; background: #17190f; border-color: #17190f; color: #ffd03a; font-size: calc(18px * var(--fs)); }
+.login-body .btn.primary:hover:not(:disabled) { background: #2b2e1e; }
+.login-body .btn.quiet { min-height: 44px; }
+.login-body .btn.quiet:hover { background: rgb(23 25 15 / 10%); }
+.login-body .login-code input { text-align: center; font-size: calc(30px * var(--fs)); font-weight: 600; letter-spacing: 0.28em; padding-inline: 0; text-indent: 0.28em; min-height: 66px; }
+.login-caps { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: calc(14px * var(--fs)); }
+.login-help { font-size: calc(15px * var(--fs)); }
+.login-help summary { display: flex; align-items: center; justify-content: center; min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; list-style: none; border-radius: var(--radius-s); }
+.login-help summary::-webkit-details-marker { display: none; }
+.login-help p + p { margin-top: 8px; }
+
+@keyframes tag-hang { from { rotate: -7deg; } 30% { rotate: 4deg; } 55% { rotate: -2deg; } 78% { rotate: 0.8deg; } to { rotate: 0deg; } }
+@keyframes tag-jolt-a { 20% { rotate: 3deg; } 45% { rotate: -2.4deg; } 70% { rotate: 1.2deg; } to { rotate: 0deg; } }
+@keyframes tag-jolt-b { 20% { rotate: 3deg; } 45% { rotate: -2.4deg; } 70% { rotate: 1.2deg; } to { rotate: 0deg; } }
+
+/* senha nova e acesso suspenso, sobre a mesma fazenda */
+.gate { display: grid; min-height: 100dvh; align-content: center; justify-content: center; justify-items: stretch; grid-template-columns: minmax(0, 440px); padding: 24px 16px; }
+.gate > .card { color: var(--ink); box-shadow: 0 22px 60px rgb(8 16 10 / 45%); }
+
+@media (max-width: 900px) {
+  .login { grid-template-columns: minmax(0, 460px); justify-content: center; align-content: center; gap: 14px; padding: max(14px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); }
+  .login-brand { grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 0 12px; }
+  .login-brand img { width: 82px; margin: 0; }
+  .login-brand h1 { font-size: 36px; }
+  .login-brand p { display: none; }
+}
+@media (max-width: 420px) {
+  .login-tag { --hole: 38px; }
+  .login-plate > svg { height: 98px; }
+  .login-body { padding: 0 20px 22px; border-radius: 0 0 28px 28px; }
+  .login-hello { margin-bottom: 16px; }
+  .login-hello h2 { font-size: calc(36px * var(--fs)); }
+}
+/* celular deitado: marca de um lado, brinco do outro */
+@media (max-height: 520px) and (min-width: 600px) {
+  .login { grid-template-columns: minmax(0, 1fr) minmax(0, 400px); align-items: start; gap: 20px; }
+  .login-brand { position: sticky; top: 40px; align-self: start; grid-template-columns: auto; justify-items: center; }
+  .login-tag { --hole: 34px; }
+  .login-plate > svg { height: 88px; }
+  .login-hello { margin-bottom: 12px; }
+  .login-hello h2 { font-size: calc(30px * var(--fs)); }
+  .login-brand img { width: 130px; }
+}
