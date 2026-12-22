@@ -1,0 +1,26 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { Pool } from 'pg';
+
+import { PG_POOL } from '../database/database.module';
+
+/** Por onde o caminhão passou é dado sensível: não se guarda para sempre. */
+export const KEEP_DAYS = 90;
+
+@Injectable()
+export class TrackingService {
+  private readonly log = new Logger('Tracking');
+
+  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+
+  @Cron(CronExpression.EVERY_DAY_AT_4AM)
+  async purge(): Promise<number> {
+    const { rowCount } = await this.pool.query(
+      `DELETE FROM core.shipment_position p USING core.shipment s
+        WHERE s.id = p.shipment_id
+          AND COALESCE(s.received_at, s.cancelled_at) < now() - make_interval(days => $1)`,
+      [KEEP_DAYS]);
+    if (rowCount) this.log.log(`${rowCount} posições de viagens antigas apagadas`);
+    return rowCount ?? 0;
+  }
+}

@@ -23,6 +23,7 @@ import { SlaughterModule } from './slaughter/slaughter.module';
 import { PlatformModule } from './platform/platform.module';
 import { AlertsModule } from './alerts/alerts.module';
 import { SettingsModule } from './settings/settings.module';
+import { TrackingModule } from './tracking/tracking.module';
 import { NoticesModule } from './notices/notices.module';
 import { TroughModule } from './trough/trough.module';
 
@@ -53,6 +54,7 @@ import { TroughModule } from './trough/trough.module';
     PlatformModule,
     SettingsModule,
     TroughModule,
+    TrackingModule,
   ],
 })
 export class AppModule {}

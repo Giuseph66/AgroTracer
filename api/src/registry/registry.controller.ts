@@ -2,6 +2,7 @@ import {
   BadRequestException, Body, ConflictException, Controller, Get, Inject,
   NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Req,
 } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean, IsIn, IsInt, IsNumber, IsString, IsUUID, Matches, Max, MaxLength, Min,
@@ -10,8 +11,10 @@ import {
 import { Pool, PoolClient } from 'pg';
 import { v7 as uuidv7 } from 'uuid';
 
+import { AdminService } from '../admin/admin.service';
 import { AuthPrincipal } from '../auth/auth.types';
-import { FARM_STAFF, requireRole } from '../auth/require-role';
+import { RequirePermission } from '../auth/permission.decorator';
+import { FARM_STAFF, refuseSupport, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
 
@@ -264,7 +267,10 @@ const DRIVERS: Resource = {
 /** Parceiros, veículos e motoristas. Não se apaga: inativa. */
 @Controller('registry')
 export class RegistryController {
-  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+  constructor(
+    @Inject(PG_POOL) private readonly pool: Pool,
+    private readonly modules: ModuleRef,
+  ) {}
 
   @Get('partners')
   partners(@Req() request: Scoped, @Query('active') active?: string) {
@@ -318,6 +324,65 @@ export class RegistryController {
     @Body() body: DriverDto, @Req() request: Scoped,
   ) {
     return this.save(DRIVERS, request.user, body, id);
+  }
+
+  /** Liga o motorista a uma pessoa Transportador e gera o código de entrada no aplicativo. */
+  @Post('drivers/:id/access')
+  @RequirePermission('users.manage')
+  async driverAccess(@Param('id', new ParseUUIDPipe()) id: string, @Req() request: Scoped) {
+    const { user } = request;
+    // Antes de criar qualquer pessoa: o código depois seria recusado e ela sobraria.
+    refuseSupport(user, 'dar acesso ao aplicativo');
+    const admin = this.modules.get(AdminService, { strict: false });
+    const client = await this.pool.connect();
+    let userId: string;
+    try {
+      await client.query('BEGIN');
+      // A trava no motorista impede que dois cliques criem duas pessoas. A pessoa é lida depois:
+      // no mesmo comando, quem esperou a trava ainda veria o motorista sem ela.
+      const { rows } = await client.query(
+        `SELECT name, phone, active, user_id AS "userId" FROM core.driver
+          WHERE id = $1 AND organization_id = $2 FOR UPDATE`,
+        [id, user.organizationId]);
+      const driver = rows[0];
+      if (!driver) throw new NotFoundException('motorista não encontrado');
+      if (!driver.active) throw new BadRequestException('reative o motorista antes de dar acesso');
+      userId = driver.userId;
+      const linked = userId ? (await client.query(
+        `SELECT u.status, EXISTS (
+                  SELECT 1 FROM core.user_role_binding b
+                   WHERE b.user_id = u.id AND b.organization_id = u.organization_id
+                     AND b.role_code = 'TRAN' AND b.valid_to IS NULL) AS transporter
+           FROM core.app_user u WHERE u.id = $1`, [userId])).rows[0] : null;
+      if (linked && linked.status !== 'ACTIVE') {
+        throw new BadRequestException('o acesso desta pessoa está suspenso. Reative em Pessoas');
+      }
+      // Papel tirado por alguém não volta sozinho.
+      if (linked && !linked.transporter) {
+        throw new BadRequestException(
+          'a pessoa ligada a este motorista não tem o papel Transportador. Ajuste em Pessoas');
+      }
+      if (!userId) {
+        // O cadastro do motorista aceita telefone escrito de qualquer jeito; o da pessoa, não.
+        const phone = String(driver.phone ?? '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+        const person = await admin.create(user, {
+          name: driver.name, roles: ['TRAN'],
+          phone: /^[1-9]\d{9,10}$/.test(phone) ? phone : null,
+        });
+        userId = person.id;
+        await client.query(
+          'UPDATE core.driver SET user_id = $2, updated_at = now() WHERE id = $1', [id, userId]);
+        await audit(client, user, 'DRIVER_UPDATED', 'DRIVER', id,
+          { name: driver.name, changed: ['userId'] });
+      }
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+    return { data: { userId, ...(await admin.pairingCode(user, userId)) } };
   }
 
   private async list(resource: Resource, user: AuthPrincipal, active?: string) {
