@@ -2,6 +2,7 @@ import { Controller, Get, Inject, Req } from '@nestjs/common';
 import { Pool } from 'pg';
 
 import { AuthPrincipal } from '../auth/auth.types';
+import { conflictInFarms, deviceInFarms, documentInFarms } from '../auth/farm-scope';
 import { onlyDrives } from '../auth/require-role';
 import { PG_POOL } from '../database/database.module';
 
@@ -49,7 +50,23 @@ const HERD = `JOIN read_model.animal_state s ON s.current_property_id = p.prop
 const expiring = (from: string, column: string) =>
   count(`${from} AND ${column} <= p.today + 30`, `count(*) FILTER (WHERE ${column} < p.today)`);
 
+/** Avisos do campo que ninguém deu por resolvidos. */
+const notices = (which: string) => count(`JOIN read_model.field_notice f ON f.property_id = p.prop AND ${which}
+  WHERE NOT EXISTS (SELECT 1 FROM core.notice_resolution r WHERE r.notice_id = f.event_id)`);
+
 const RULES: Rule[] = [
+  {
+    key: 'urgent-notices', roles: FARM, to: '/avisos', tone: 'urgent',
+    title: ['aviso grave do campo', 'avisos graves do campo'],
+    detail: 'Animal doente, morto ou sumido, ou falta de água.',
+    sql: notices("f.kind IN ('SICK', 'FOUND_DEAD', 'MISSING', 'NO_WATER')"),
+  },
+  {
+    key: 'field-notices', roles: FARM, to: '/avisos', tone: 'warn',
+    title: ['aviso do campo', 'avisos do campo'],
+    detail: 'Alguém viu e espera resposta.',
+    sql: notices("f.kind IN ('LOST_TAG', 'BROKEN_FENCE', 'OTHER')"),
+  },
   {
     key: 'positive-exam', roles: FARM, to: '/exames', tone: 'urgent',
     title: ['animal com exame positivo sem quarentena', 'animais com exame positivo sem quarentena'],
@@ -99,7 +116,8 @@ const RULES: Rule[] = [
     detail: 'Confira e resolva.',
     sql: count(`JOIN core.device d ON d.organization_id = p.org
       JOIN core.ingestion_verdict v ON v.device_id = d.id
-      JOIN core.sync_conflict c ON c.event_id = v.event_id AND c.resolution_status = 'OPEN'`),
+      JOIN core.sync_conflict c ON c.event_id = v.event_id AND c.resolution_status = 'OPEN'
+       AND ${conflictInFarms('p.farms', 'p.actor')}`),
   },
   {
     key: 'late-vaccine', roles: FARM, to: '/calendario', tone: 'warn',
@@ -162,7 +180,8 @@ const RULES: Rule[] = [
     title: ['aparelho sem dar sinal há uma semana', 'aparelhos sem dar sinal há uma semana'],
     detail: 'Pode haver registro guardado só no celular.',
     sql: count(`JOIN core.device d ON d.organization_id = p.org AND d.kind = 'MOBILE'
-      AND d.status = 'ACTIVE' AND d.last_seen_at < now() - interval '7 days'`),
+      AND d.status = 'ACTIVE' AND d.last_seen_at < now() - interval '7 days'
+      AND ${deviceInFarms('p.farms', 'p.actor')}`),
   },
   {
     key: 'documents', roles: FARM, to: '/documentos', tone: 'warn',
@@ -170,6 +189,7 @@ const RULES: Rule[] = [
     detail: 'Vence em até 30 dias.',
     // Versão substituída não conta. GTA de viagem aberta já tem aviso próprio.
     sql: expiring(`JOIN core.document d ON d.organization_id = p.org AND d.document_class <> 'GTA'
+      AND ${documentInFarms('p.farms', 'p.actor')}
       AND NOT EXISTS (SELECT 1 FROM core.document n WHERE n.previous_version_id = d.id)`, 'd.valid_until'),
   },
   {
@@ -229,7 +249,7 @@ export class AlertsController {
 
     const { rows } = await this.pool.query<Row>(
       `WITH p AS (
-         SELECT $1::uuid AS org, $2::uuid AS prop, $3::text AS tz, $4::uuid AS actor,
+         SELECT $1::uuid AS org, $2::uuid AS prop, $3::text AS tz, $4::uuid AS actor, $5::uuid[] AS farms,
                 (now() AT TIME ZONE $3::text)::date AS today
        ), dose AS (
          SELECT h.animal_id, h.product_ref, max((h.occurred_at AT TIME ZONE p.tz)::date) AS day
@@ -241,7 +261,7 @@ export class AlertsController {
        )
        ${rules.map((rule) => `SELECT '${rule.key}' AS key, q.* FROM (${rule.sql}) AS q(id, name, n, late)`)
     .join('\nUNION ALL\n')}`,
-      [organizationId, propertyId, timeZone, request.user.actorId],
+      [organizationId, propertyId, timeZone, request.user.actorId, request.user.propertyIds],
     );
 
     const data: Alert[] = rows.filter((row) => row.n > 0).map((row) => {

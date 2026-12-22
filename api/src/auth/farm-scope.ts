@@ -1,0 +1,29 @@
+/**
+ * Recortes de SQL para quem tem fazendas marcadas (Doc 7 §6). Recebem o número
+ * do parâmetro com as fazendas (`user.propertyIds`, nulo = todas) e o da pessoa.
+ * O apelido da tabela é fixo: `d` documento ou aparelho, `c` pendência.
+ */
+
+/** Aparelho próprio ou de quem trabalha numa destas fazendas. */
+export const deviceInFarms = (farms: string, actor: string) =>
+  `(${farms}::uuid[] IS NULL OR d.assigned_user_id = ${actor}::uuid OR EXISTS (
+     SELECT 1 FROM core.user_property_binding b
+      WHERE b.user_id = d.assigned_user_id AND b.valid_to IS NULL
+        AND b.property_id = ANY(${farms}::uuid[])))`;
+
+/** Registro recusado nestas fazendas. O antigo não guardava a fazenda: vale o aparelho. */
+export const conflictInFarms = (farms: string, actor: string) =>
+  `(${farms}::uuid[] IS NULL OR (c.detail->>'propertyId')::uuid = ANY(${farms}::uuid[])
+     OR (c.detail->>'propertyId' IS NULL AND ${deviceInFarms(farms, actor)}))`;
+
+/** Arquivo que a pessoa guardou ou que está preso a algo destas fazendas. */
+export const documentInFarms = (farms: string, actor: string) =>
+  `(${farms}::uuid[] IS NULL OR d.created_by = ${actor}::uuid OR EXISTS (
+     SELECT 1 FROM read_model.document_link f
+       LEFT JOIN read_model.animal_state fa ON f.subject_type = 'ANIMAL' AND fa.animal_id = f.subject_id
+       LEFT JOIN core.shipment fs ON f.subject_type = 'SHIPMENT' AND fs.id = f.subject_id
+      WHERE f.document_id = d.id AND (
+        (f.subject_type = 'PROPERTY' AND f.subject_id = ANY(${farms}::uuid[]))
+        OR fa.current_property_id = ANY(${farms}::uuid[])
+        OR fs.origin_property_id = ANY(${farms}::uuid[])
+        OR fs.destination_property_id = ANY(${farms}::uuid[]))))`;

@@ -33,6 +33,7 @@ import { v7 as uuidv7 } from 'uuid';
 
 import { ApiKeyReadable } from '../auth/api-key';
 import { AuthPrincipal } from '../auth/auth.types';
+import { conflictInFarms, deviceInFarms } from '../auth/farm-scope';
 import { FARM_STAFF, requireAllFarms, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
@@ -226,16 +227,20 @@ export class ManagementController {
            (SELECT count(*)::int FROM core.sync_conflict c
               JOIN core.ingestion_verdict v ON v.event_id = c.event_id
               JOIN core.device d ON d.id = v.device_id
-             WHERE c.resolution_status = 'OPEN' AND d.organization_id = $1) AS conflicts,
-           (SELECT count(*)::int FROM core.device
-             WHERE organization_id = $1 AND kind = 'MOBILE' AND status = 'ACTIVE') AS devices,
-           (SELECT count(*)::int FROM core.device
+             WHERE c.resolution_status = 'OPEN' AND d.organization_id = $1
+               AND ${conflictInFarms('$2', '$3')}) AS conflicts,
+           (SELECT count(*)::int FROM core.device d
              WHERE organization_id = $1 AND kind = 'MOBILE' AND status = 'ACTIVE'
+               AND ${deviceInFarms('$2', '$3')}) AS devices,
+           (SELECT count(*)::int FROM core.device d
+             WHERE organization_id = $1 AND kind = 'MOBILE' AND status = 'ACTIVE'
+               AND ${deviceInFarms('$2', '$3')}
                AND last_seen_at < now() - interval '7 days') AS "silentDevices",
            (SELECT count(*)::int FROM core.blockchain_anchor a
               JOIN core.event e ON e.id = a.subject_id
-             WHERE e.organization_id = $1 AND a.status <> 'CONFIRMED') AS "unprovenEvents"`,
-        [organizationId],
+             WHERE e.organization_id = $1 AND a.status <> 'CONFIRMED'
+               AND ($2::uuid[] IS NULL OR e.property_id = ANY($2::uuid[]))) AS "unprovenEvents"`,
+        [organizationId, request.user.propertyIds, request.user.actorId],
       ),
     ]);
     return {
@@ -504,8 +509,10 @@ export class ManagementController {
          JOIN core.device d ON d.id = v.device_id
         WHERE c.id = $1 AND c.resolution_status = 'OPEN'
           AND v.event_id = c.event_id AND d.organization_id = $2
+          AND ${conflictInFarms('$6', '$4')}
         RETURNING c.id, c.conflict_type AS type`,
-      [id, request.user.organizationId, body.outcome, request.user.actorId, body.note.trim()],
+      [id, request.user.organizationId, body.outcome, request.user.actorId, body.note.trim(),
+        request.user.propertyIds],
     );
     if (!rows[0]) throw new NotFoundException('pendência não encontrada ou já resolvida');
     await audit(this.pool, request.user, 'CONFLICT_RESOLVED', 'CONFLICT', id, {

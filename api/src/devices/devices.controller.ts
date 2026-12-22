@@ -14,6 +14,7 @@ import { IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validato
 import { Pool } from 'pg';
 
 import { AuthPrincipal } from '../auth/auth.types';
+import { deviceInFarms } from '../auth/farm-scope';
 import { RequirePermission } from '../auth/permission.decorator';
 import { requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
@@ -46,9 +47,9 @@ export class DevicesController {
               u.name AS "userName", u.id AS "userId"
          FROM core.device d
          LEFT JOIN core.app_user u ON u.id = d.assigned_user_id
-        WHERE d.organization_id = $1
+        WHERE d.organization_id = $1 AND ${deviceInFarms('$2', '$3')}
         ORDER BY (d.status = 'ACTIVE') DESC, d.last_seen_at DESC NULLS LAST`,
-      [request.user.organizationId],
+      [request.user.organizationId, request.user.propertyIds, request.user.actorId],
     );
     return { data: rows };
   }

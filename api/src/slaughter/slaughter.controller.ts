@@ -24,7 +24,7 @@ export class SlaughterController {
   @Get()
   async overview(@Req() request: { user: AuthPrincipal }) {
     requireRole(request.user, READERS);
-    const { organizationId, propertyId, timeZone, roles } = request.user;
+    const { organizationId, propertyId, propertyIds, timeZone, roles } = request.user;
     const [waiting, atPlant, slaughtered, carcasses, lots] = await Promise.all([
       // Entregue a um parceiro de fora do sistema e ainda sem abate informado.
       this.pool.query(
@@ -73,17 +73,19 @@ export class SlaughterController {
            LEFT JOIN read_model.carcass c ON c.animal_id = a.id AND c.organization_id = e.organization_id
            ${VISUAL}
           WHERE e.event_type = 'SLAUGHTER' AND e.organization_id = $1
+            AND ($3::uuid[] IS NULL OR e.property_id = ANY($3::uuid[]))
             AND st.lifecycle_status = 'SLAUGHTERED'
           ORDER BY e.occurred_at DESC, v.visual_tag_number`,
-        [organizationId, timeZone]),
+        [organizationId, timeZone, propertyIds]),
       this.pool.query<Carcass>(
         `SELECT c.id, v.visual_tag_number AS "visualTagNumber", c.carcass_weight_kg::float AS "weightKg"
            FROM read_model.carcass c
+           JOIN core.event e ON e.id = c.event_id
            JOIN core.animal a ON a.id = c.animal_id
            ${VISUAL}
-          WHERE c.organization_id = $1
+          WHERE c.organization_id = $1 AND ($2::uuid[] IS NULL OR e.property_id = ANY($2::uuid[]))
           ORDER BY c.occurred_at DESC, v.visual_tag_number`,
-        [organizationId]),
+        [organizationId, propertyIds]),
       this.pool.query<Lot>(
         `SELECT l.public_code AS "publicCode", e.subject_id AS "lotId", l.cut_name AS "cutName",
                 l.output_weight_kg::float AS "outputWeightKg",
@@ -96,10 +98,10 @@ export class SlaughterController {
            JOIN core.organization o ON o.id = l.organization_id
            LEFT JOIN core.property p ON p.id = l.property_id
            JOIN read_model.cut_lot_carcass cc ON cc.cut_lot_id = l.id
-          WHERE l.organization_id = $1
+          WHERE l.organization_id = $1 AND ($2::uuid[] IS NULL OR l.property_id = ANY($2::uuid[]))
           GROUP BY l.id, e.subject_id, p.name, o.trade_name
           ORDER BY l.occurred_at DESC`,
-        [organizationId]),
+        [organizationId, propertyIds]),
     ]);
     return {
       data: {

@@ -22,6 +22,7 @@ import { ReproductionModule } from './reproduction/reproduction.module';
 import { SlaughterModule } from './slaughter/slaughter.module';
 import { PlatformModule } from './platform/platform.module';
 import { AlertsModule } from './alerts/alerts.module';
+import { NoticesModule } from './notices/notices.module';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { AlertsModule } from './alerts/alerts.module';
     ReproductionModule,
     SlaughterModule,
     AlertsModule,
+    NoticesModule,
     PlatformModule,
   ],
 })

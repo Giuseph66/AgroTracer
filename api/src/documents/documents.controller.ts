@@ -20,6 +20,7 @@ import { Pool, PoolClient } from 'pg';
 import { v7 as uuidv7 } from 'uuid';
 
 import { AuthPrincipal } from '../auth/auth.types';
+import { documentInFarms } from '../auth/farm-scope';
 import { FARM_STAFF, onlyDrives, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
@@ -188,8 +189,9 @@ export class DocumentsController {
     if (previousVersionId) {
       const previous = await this.pool.query(
         `SELECT EXISTS (SELECT 1 FROM core.document n WHERE n.previous_version_id = d.id) AS replaced
-           FROM core.document d WHERE d.id = $1 AND d.organization_id = $2`,
-        [previousVersionId, user.organizationId]);
+           FROM core.document d WHERE d.id = $1 AND d.organization_id = $2
+            AND ${documentInFarms('$3', '$4')}`,
+        [previousVersionId, user.organizationId, user.propertyIds, user.actorId]);
       if (!previous.rows[0]) throw new NotFoundException('documento anterior não encontrado');
       if (previous.rows[0].replaced) throw alreadyReplaced();
     }
@@ -239,8 +241,10 @@ export class DocumentsController {
          AND ($2::text IS NULL OR EXISTS (
                SELECT 1 FROM read_model.document_link f
                 WHERE f.document_id = d.id AND f.subject_type = $2 AND f.subject_id = $3::uuid))
+         AND ${documentInFarms('$4', '$5')}
        ORDER BY d.created_at DESC, d.id DESC`,
-      [request.user.organizationId, subjectType ?? null, subjectId ?? null]);
+      [request.user.organizationId, subjectType ?? null, subjectId ?? null,
+        request.user.propertyIds, request.user.actorId]);
     return { data: result.rows };
   }
 
@@ -261,8 +265,9 @@ export class DocumentsController {
             SELECT 1 FROM read_model.gta_record g
               JOIN core.shipment s ON s.id = g.shipment_id
               JOIN core.driver m ON m.id = s.driver_id AND m.active AND m.user_id = $3
-             WHERE g.document_id = d.id AND g.active))`,
-      [id, request.user.organizationId, driver]);
+             WHERE g.document_id = d.id AND g.active))
+          AND ($3::uuid IS NOT NULL OR ${documentInFarms('$4', '$5')})`,
+      [id, request.user.organizationId, driver, request.user.propertyIds, request.user.actorId]);
     const file = found.rows[0];
     if (!file) throw new NotFoundException('documento não encontrado');
     // Documento é dado sensível: o suporte abre, e fica anotado qual (Doc 7 §3).

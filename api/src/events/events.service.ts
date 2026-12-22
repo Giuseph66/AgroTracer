@@ -67,6 +67,7 @@ const EVENT_ROLES: Partial<Record<EventType, string[]>> = {
   CUT_LOT_CREATED: ['FRIG'],
   DOCUMENT_ATTACHED: [...HERD_ROLES, 'FRIG', 'ADMO'],
   CORRECTED: FIELD_ROLES,
+  FIELD_NOTICE: HERD_ROLES,
 };
 
 /** Fatos que não são de um animal só; todos os outros exigem `animalId`. */
@@ -79,6 +80,7 @@ const WITHOUT_ANIMAL = new Set<EventType>([
   EventType.CUT_LOT_CREATED,
   EventType.GTA_REGISTERED,
   EventType.DOCUMENT_ATTACHED,
+  EventType.FIELD_NOTICE,
 ]);
 
 /**
@@ -96,6 +98,7 @@ const ALLOWED_AFTER_CLOSE = new Set<string>([
   'CORRECTED',
   'CARCASS_CREATED',
   'RECORD_CLOSED',
+  'FIELD_NOTICE',
 ]);
 
 type IngestContext = {
@@ -444,11 +447,12 @@ export class EventsService {
           }
         }
         if (e.eventType === EventType.LINK_IDENTIFIER && !rfid &&
-            !str(nextRecord['secondaryRfidCode']) && !str(nextRecord['visualTagNumber'])) {
+            !str(nextRecord['secondaryRfidCode']) && !str(nextRecord['visualTagNumber']) &&
+            !str(nextRecord['officialNumber'])) {
           return {
             status: 'REJECTED',
             code: 'ERR-IDF-003',
-            detail: 'informe o chip ou o número do brinco; número oficial entra pela correção de cadastro',
+            detail: 'informe o chip, o número do brinco ou o número oficial',
           };
         }
         if (e.eventType === EventType.REIDENTIFICATION &&
@@ -969,6 +973,7 @@ export class EventsService {
             eventType: e.eventType,
             animalId: e.animalId,
             actorId: e.actorId,
+            propertyId: e.propertyId,
             occurredAt: e.occurredAt,
             payload: e.payload,
           },
@@ -1026,8 +1031,8 @@ export class EventsService {
     return this.repo.animalsByProperty(propertyId);
   }
 
-  conflicts(organizationId: string) {
-    return this.repo.openConflicts(organizationId);
+  conflicts(user: AuthPrincipal) {
+    return this.repo.openConflicts(user);
   }
 }
 

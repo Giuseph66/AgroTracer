@@ -10,7 +10,10 @@ export const EXAM_TYPES = [
   'BRUCELLOSIS', 'TUBERCULOSIS', 'FMD', 'ANEMIA', 'PARASITE', 'BLOOD', 'OTHER',
 ];
 export const EXAM_RESULTS = ['PENDING', 'NEGATIVE', 'POSITIVE', 'INCONCLUSIVE'];
-export const CHECKPOINT_KINDS = ['PASSED', 'STOPPED', 'RESUMED', 'PROBLEM', 'NEAR'];
+export const CHECKPOINT_KINDS = ['PASSED', 'STOPPED', 'RESUMED', 'PROBLEM', 'NEAR', 'LOADED'];
+export const NOTICE_KINDS = [
+  'SICK', 'FOUND_DEAD', 'MISSING', 'LOST_TAG', 'NO_WATER', 'BROKEN_FENCE', 'OTHER',
+];
 export const PREGNANCY_RESULTS = ['PREGNANT', 'OPEN', 'UNCERTAIN'];
 
 /** Perda de processamento tolerada no balanço de massa (R34). */
@@ -26,6 +29,34 @@ export async function checkOperationRules(
   switch (e.eventType) {
     case EventType.CORRECT_REGISTRATION:
       return correctRegistration(e, repo);
+
+    case EventType.LINK_IDENTIFIER: {
+      const number = str(e.payload['officialNumber']);
+      return number ? officialNumber(e, repo, number) : undefined;
+    }
+
+    case EventType.VACCINATION: {
+      // PNCEBT: macho não recebe vacina de brucelose, em idade nenhuma.
+      const code = str(e.payload['productRef']);
+      if (!code || (await repo.productTarget(code)) !== 'BRUCELLOSIS') return undefined;
+      const animal = await repo.animal(e.animalId!, e.organizationId);
+      return animal?.sex === 'M'
+        ? rejected('ERR-SAN-006', 'vacina de brucelose é só para fêmea') : undefined;
+    }
+
+    // É aviso de quem viu, não diagnóstico nem baixa: não muda o animal.
+    case EventType.FIELD_NOTICE: {
+      if (!NOTICE_KINDS.includes(str(e.payload['kind']) ?? '')) {
+        return rejected('ERR-EVT-DATA', 'informe o que você viu');
+      }
+      if ((str(e.payload['note'])?.length ?? 0) > 300) {
+        return rejected('ERR-EVT-DATA', 'a observação vai até 300 letras');
+      }
+      if (!e.propertyId) return rejected('ERR-EVT-DATA', 'o aviso é de uma fazenda');
+      const paddock = e.payload['paddockId'];
+      return paddock === undefined || await repo.paddockOf(uuid(paddock), e.propertyId)
+        ? undefined : rejected('ERR-EVT-DATA', 'pasto não encontrado nesta fazenda');
+    }
 
     case EventType.OFFSPRING_LINK: {
       const damId = uuid(e.payload['damId']);
@@ -119,6 +150,16 @@ export async function checkOperationRules(
       if (!CHECKPOINT_KINDS.includes(str(e.payload['kind']) ?? '') ||
           !str(e.payload['place'])?.trim()) {
         return rejected('ERR-EVT-DATA', 'informe o que aconteceu e onde');
+      }
+      if (e.payload['kind'] === 'LOADED') {
+        const [loaded, expected] = [num(e.payload['loadedCount']), num(e.payload['expectedCount'])];
+        if (shipment.origin_property_id !== e.propertyId ||
+            !(await repo.worksInField(e.actorId, e.organizationId))) {
+          return conflict('SUBJECT_UNKNOWN', 'só quem carrega na origem confere o caminhão');
+        }
+        if (![loaded, expected].every((n) => Number.isInteger(n) && n! >= 0) || loaded! > expected!) {
+          return rejected('ERR-EVT-DATA', 'informe quantos subiram e quantos eram');
+        }
       }
       const [lat, lon] = [e.payload['lat'], e.payload['lon']];
       return (lat === undefined && lon === undefined) || (within(lat, 90) && within(lon, 180))
@@ -240,17 +281,20 @@ async function correctRegistration(e: EventEnvelopeDto, repo: OperationsReposito
     }
   }
   const official = str(next['officialAnimalId']);
-  if (official) {
-    if (!OFFICIAL_NUMBER.test(official)) return rejected('ERR-IDF-002', officialHint);
-    // R5: número oficial que já existe não se edita.
-    if (animal?.official_animal_id) {
-      return conflict('ERR-ANI-009', 'o animal já tem número oficial');
-    }
-    if (await repo.officialTaken(official)) {
-      return conflict('IDENTIFIER_TAKEN', `número oficial ${official} já pertence a outro animal`);
-    }
+  return official ? officialNumber(e, repo, official) : undefined;
+}
+
+async function officialNumber(
+  e: EventEnvelopeDto, repo: OperationsRepository, official: string,
+): Promise<Failure | undefined> {
+  if (!OFFICIAL_NUMBER.test(official)) return rejected('ERR-IDF-002', officialHint);
+  // R5: número oficial que já existe não se edita.
+  if ((await repo.animal(e.animalId!, e.organizationId))?.official_animal_id) {
+    return conflict('ERR-ANI-009', 'o animal já tem número oficial');
   }
-  return undefined;
+  return await repo.officialTaken(official)
+    ? conflict('IDENTIFIER_TAKEN', `número oficial ${official} já pertence a outro animal`)
+    : undefined;
 }
 
 export const officialHint = 'o número oficial começa com 076 e tem 15 algarismos';

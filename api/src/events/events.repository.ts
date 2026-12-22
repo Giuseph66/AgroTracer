@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Pool, PoolClient } from 'pg';
 
+import { AuthPrincipal } from '../auth/auth.types';
+import { conflictInFarms } from '../auth/farm-scope';
 import { PG_POOL } from '../database/database.module';
 import { EventEnvelopeDto, EventVerdict } from './event.dto';
 
@@ -414,7 +416,7 @@ export class EventsRepository {
     return rows[0].id;
   }
 
-  async openConflicts(organizationId: string): Promise<unknown[]> {
+  async openConflicts(user: AuthPrincipal): Promise<unknown[]> {
     const { rows } = await this.pool.query(
       `SELECT c.id, c.event_id, c.conflict_type, c.detail, c.created_at,
               v.code
@@ -422,8 +424,9 @@ export class EventsRepository {
          JOIN core.ingestion_verdict v ON v.event_id = c.event_id
          JOIN core.device d ON d.id = v.device_id
         WHERE c.resolution_status = 'OPEN' AND d.organization_id = $1
+          AND ${conflictInFarms('$2', '$3')}
         ORDER BY c.created_at DESC`,
-      [organizationId],
+      [user.organizationId, user.propertyIds, user.actorId],
     );
     return rows;
   }
@@ -1030,7 +1033,11 @@ export class EventsRepository {
               s.current_paddock_id AS "paddockId",
               a.dam_id AS "damId",
               s.last_weight_kg AS "lastWeightKg", s.gmd_kg_day AS "gmdKgDay",
-              s.withdrawal_until AS "withdrawalUntil"
+              s.withdrawal_until AS "withdrawalUntil",
+              (SELECT max(h.occurred_at) FROM read_model.health_record h
+                 JOIN core.vet_product v ON v.code = h.product_ref AND v.target = 'BRUCELLOSIS'
+                WHERE h.animal_id = a.id AND h.record_type = 'VACCINATION'
+              ) AS "brucellosisVaccinatedAt"
          FROM core.animal a
          LEFT JOIN read_model.animal_state s ON s.animal_id = a.id
          LEFT JOIN core.animal_identifier rfid

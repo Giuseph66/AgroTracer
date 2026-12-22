@@ -187,6 +187,7 @@ export class ShipmentsController {
       // O lugar escrito é da viagem; a coordenada, só de quem a informou.
       this.pool.query(
         `SELECT c.event_id AS id, c.kind, c.place, c.note, c.occurred_at AS "occurredAt",
+                c.loaded_count AS "loadedCount", c.expected_count AS "expectedCount",
                 CASE WHEN e.organization_id = $2 THEN c.lat::float8 END AS lat,
                 CASE WHEN e.organization_id = $2 THEN c.lon::float8 END AS lon
            FROM read_model.shipment_checkpoint c

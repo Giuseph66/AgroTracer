@@ -51,6 +51,7 @@ export enum EventType {
   CUT_LOT_CREATED = 'CUT_LOT_CREATED',
   DOCUMENT_ATTACHED = 'DOCUMENT_ATTACHED',
   CORRECTED = 'CORRECTED',
+  FIELD_NOTICE = 'FIELD_NOTICE',
 }
 
 export enum SourceSystem {

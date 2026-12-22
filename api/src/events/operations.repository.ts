@@ -59,6 +59,16 @@ export class OperationsRepository {
       [shipmentId ?? null, actorId, organizationId]);
   }
 
+  async productTarget(code: string) {
+    return (await this.one<{ target: string | null }>(
+      'SELECT target FROM core.vet_product WHERE code = $1', [code]))?.target;
+  }
+
+  paddockOf(id: string | undefined, propertyId: string) {
+    return this.exists(
+      'SELECT 1 FROM core.paddock WHERE id = $1 AND property_id = $2', [id ?? null, propertyId]);
+  }
+
   officialTaken(number: string) {
     return this.exists('SELECT 1 FROM core.animal WHERE official_animal_id = $1', [number]);
   }
@@ -186,6 +196,22 @@ export class OperationsRepository {
         return;
       }
 
+      case EventType.LINK_IDENTIFIER:
+        if (str(p['officialNumber'])) {
+          await client.query('SELECT core.correct_animal($1, NULL, NULL, NULL, $2)',
+            [e.animalId, p['officialNumber']]);
+        }
+        return;
+
+      case EventType.FIELD_NOTICE:
+        await client.query(
+          `INSERT INTO read_model.field_notice
+             (event_id, property_id, kind, animal_id, paddock_id, note, occurred_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+          [e.eventId, e.propertyId, p['kind'], e.animalId ?? null, str(p['paddockId']) ?? null,
+            str(p['note'])?.trim() || null, e.occurredAt]);
+        return;
+
       case EventType.BREEDING:
       case EventType.INSEMINATION:
       case EventType.PREGNANCY_CHECK:
@@ -246,10 +272,12 @@ export class OperationsRepository {
       case EventType.SHIPMENT_CHECKPOINT:
         await client.query(
           `INSERT INTO read_model.shipment_checkpoint
-             (event_id, shipment_id, kind, place, note, lat, lon, occurred_at)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+             (event_id, shipment_id, kind, place, note, lat, lon, occurred_at,
+              loaded_count, expected_count)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
           [e.eventId, shipmentOf(e), str(p['kind']), str(p['place'])!.trim(), str(p['note']) ?? null,
-            num(p['lat']) ?? null, num(p['lon']) ?? null, e.occurredAt]);
+            num(p['lat']) ?? null, num(p['lon']) ?? null, e.occurredAt,
+            ...(p['kind'] === 'LOADED' ? [num(p['loadedCount']), num(p['expectedCount'])] : [null, null])]);
         return;
 
       case EventType.SHIPMENT_DISPATCHED:
