@@ -1,0 +1,33 @@
+/* Plástico amarelo: a cor não muda com o tema. Só se mexe quando o jeito muda. */
+.guide-figure { display: block; flex: none; overflow: visible; --ease: cubic-bezier(0.23, 1, 0.32, 1); }
+.guide-edge { fill: #c79104; }
+.guide-plate { fill: #f2b90d; }
+.guide-shine { fill: none; stroke: #ffdc63; stroke-width: 3; stroke-linecap: round; }
+.guide-collar { fill: #ffd03a; stroke: #c79104; stroke-width: 2; }
+.guide-hole { fill: #1a2e1d; }
+.guide-open ellipse, .guide-laugh { fill: #17190f; }
+.guide-open circle { fill: #ffe58a; }
+.guide-glad, .guide-mouth { fill: none; stroke: #17190f; stroke-width: 4; stroke-linecap: round; }
+.guide-stem { fill: none; stroke: #4f7a3a; stroke-width: 3; stroke-linecap: round; }
+.guide-seed { fill: #7ea35c; stroke: #4f7a3a; stroke-width: 1; stroke-linejoin: round; }
+
+/* pendurado pelo furo, como na orelha */
+.guide-swing { transform-origin: 40px 16px; transition: transform 420ms var(--ease); }
+.guide-figure.think .guide-swing { transform: rotate(-9deg); }
+.guide-figure.point .guide-swing { transform: rotate(calc(var(--lean, 0) * -5deg)); }
+.guide-face { transform: translate(var(--look-x), var(--look-y)); transition: transform 320ms var(--ease); }
+.guide-stalk { transform-origin: 48px 70px; transform: rotate(var(--aim)); transition: transform 380ms var(--ease); }
+.guide-eyes { transform-origin: 40px 51px; animation: guide-blink 260ms 420ms ease-in-out; }
+.guide-glad, .guide-laugh { opacity: 0; transition: opacity 120ms; }
+.guide-open, .guide-mouth { transition: opacity 120ms; }
+.happy .guide-glad, .happy .guide-laugh { opacity: 1; }
+.happy .guide-open, .happy .guide-mouth { opacity: 0; }
+.guide-figure.happy .guide-swing { animation: guide-cheer 600ms var(--ease); }
+@keyframes guide-blink { 50% { transform: scaleY(0.1); } }
+@keyframes guide-cheer {
+  0% { transform: translateY(0) rotate(0); }
+  22% { transform: translateY(-9px) rotate(-11deg); }
+  46% { transform: translateY(0) rotate(9deg); }
+  66% { transform: translateY(-4px) rotate(-6deg); }
+  100% { transform: translateY(0) rotate(0); }
+}

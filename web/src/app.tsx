@@ -5,6 +5,8 @@ import {
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 
+import { HelpProvider } from './help/guide';
+import { Helper } from './help/helper';
 import { seesPage, type Area } from './lib/areas';
 import { AuthGate, PageArea, useAuth } from './lib/auth';
 import { kg, time } from './lib/format';
@@ -208,6 +210,7 @@ function Shell() {
   const home = pages[0]?.path ?? '/ajustes';
 
   return (
+    <HelpProvider pages={pages}>
     <div className="shell">
       <Sidebar pages={pages} open={open} onClose={() => setOpen(false)} />
       {open && <button type="button" className="scrim" tabIndex={-1} aria-label="Fechar menu" onClick={() => setOpen(false)} />}
@@ -244,6 +247,7 @@ function Shell() {
             </Routes>
           </Suspense>
         </main>
+        <Helper />
       </div>
       <nav ref={bar} className="bottom-bar" aria-label="Atalhos">
         {BAR.flatMap((path) => pages.filter((item) => item.path === path)).slice(0, 4).map((item) => (
@@ -259,6 +263,7 @@ function Shell() {
         </button>
       </nav>
     </div>
+    </HelpProvider>
   );
 }
 

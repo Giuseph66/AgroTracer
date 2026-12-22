@@ -25,6 +25,7 @@ import { AlertsModule } from './alerts/alerts.module';
 import { SettingsModule } from './settings/settings.module';
 import { TrackingModule } from './tracking/tracking.module';
 import { NoticesModule } from './notices/notices.module';
+import { OnboardingModule } from './onboarding/onboarding.module';
 import { TroughModule } from './trough/trough.module';
 
 @Module({
@@ -51,6 +52,7 @@ import { TroughModule } from './trough/trough.module';
     SlaughterModule,
     AlertsModule,
     NoticesModule,
+    OnboardingModule,
     PlatformModule,
     SettingsModule,
     TroughModule,

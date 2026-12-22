@@ -1,0 +1,53 @@
+.helper-fab {
+  position: fixed; right: 20px; bottom: 20px; z-index: 35; display: grid; place-items: center; width: 60px; height: 60px; padding: 0;
+  border: 2px solid var(--pasture-line); border-radius: 50%; background: #1a2e1d; box-shadow: 0 8px 22px rgb(10 18 12 / 32%);
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.helper-fab .guide-figure { transform: rotate(-6deg); transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1); }
+.helper-fab:active { transform: scale(0.95); }
+@media (hover: hover) and (pointer: fine) { .helper-fab:hover .guide-figure { transform: rotate(8deg) scale(1.06); } }
+html:has(dialog[open]) .helper-fab { visibility: hidden; }
+/* o último botão da página não fica embaixo do ajudante */
+html:has(.helper-fab) .page { padding-bottom: 96px; }
+html:has(.helper-fab) .toasts { bottom: 92px; }
+
+dialog.helper {
+  position: fixed; inset: auto 20px 20px auto; z-index: 90; width: 420px; max-width: calc(100vw - 40px); height: min(660px, calc(100dvh - 40px)); max-height: none; margin: 0;
+  border: 1px solid var(--line); transform-origin: calc(100% - 30px) calc(100% - 30px); animation: helper-in 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@keyframes helper-in { from { opacity: 0; transform: scale(0.94); } }
+html:has(dialog.helper[open]) .toasts { right: 460px; bottom: 20px; }
+.helper header { display: flex; flex: none; align-items: center; gap: 14px; padding: 12px 10px 12px 18px; background: #1a2e1d; color: #f4f1e6; }
+.helper header > div { flex: 1; }
+.helper header h2 { font: 400 calc(18px * var(--fs))/1.2 var(--display); }
+.helper header p { color: #b9c2b0; }
+.helper header button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: var(--radius-s); background: none; color: inherit; }
+.helper header button:hover { background: rgb(255 255 255 / 10%); }
+.helper-log { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 18px; padding: 16px; }
+.helper-hello { font-size: calc(16px * var(--fs)); }
+.helper-links { display: grid; justify-items: start; gap: 2px; margin: auto 0 -6px -10px; }
+.helper-links .btn { min-height: 42px; color: var(--ink-soft); }
+.turn { display: grid; gap: 10px; }
+.turn-me { justify-self: end; max-width: 86%; padding: 9px 14px; border-radius: 16px 16px 4px 16px; background: var(--tag); color: var(--stamp); font-weight: 600; overflow-wrap: anywhere; animation: turn-in 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+.turn-reply { padding: 14px; border-radius: 4px 16px 16px 16px; background: var(--paper-dim); animation: turn-in 240ms 70ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+.turn-reply h3 { margin-bottom: 6px; font-size: calc(16px * var(--fs)); }
+.turn-reply > .answer-more { margin-top: 12px; }
+@keyframes turn-in { from { opacity: 0; transform: translateY(8px); } }
+.helper form { flex: none; display: grid; gap: 10px; padding: 10px 14px 14px; border-top: 1px solid var(--line); }
+.helper-chips { display: grid; justify-items: start; gap: 7px; }
+.helper-write { display: flex; gap: 8px; }
+.helper-write input { flex: 1; min-width: 0; min-height: 48px; padding: 8px 14px; border: 1px solid var(--field-line); border-radius: var(--radius-s); background: var(--field); font-size: max(16px, calc(16px * var(--fs))); }
+.helper-write .btn { min-width: 52px; }
+
+@media (max-width: 960px) {
+  /* encostado na borda, acima da barra: aparece meio brinco */
+  .helper-fab { right: -10px; bottom: calc(var(--bar, 0px) + 14px); width: 56px; height: 56px; border-radius: 28px 0 0 28px; padding-right: 8px; }
+  html:has(.helper-fab) .page { padding-bottom: calc(var(--bar, 0px) + 84px); }
+  html:has(.helper-fab) .toasts { bottom: calc(var(--bar, 60px) + 80px); }
+}
+@media (max-width: 640px) {
+  dialog.helper { inset: auto 0 0; width: 100vw; max-width: none; height: 88dvh; border: 0; animation: helper-up 280ms cubic-bezier(0.32, 0.72, 0, 1); }
+  .helper form { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+}
+@keyframes helper-up { from { transform: translateY(100%); } }
+@media print { .helper-fab, dialog.helper { display: none !important; } }

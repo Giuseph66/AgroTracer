@@ -1,0 +1,57 @@
+.help { display: grid; gap: 24px; }
+.help h2 { font-size: calc(19px * var(--fs)); }
+.help-hero { display: flex; align-items: center; gap: 30px; padding: 26px 34px 28px; border-radius: 22px; background: #1a2e1d; color: #f4f1e6; }
+.help-hero > div { flex: 1; max-width: 860px; }
+.help-hero .page-head { margin-bottom: 14px; }
+.help-hero .page-head h1 { font-size: calc(32px * var(--fs)); }
+.help-hero .page-head p { color: #d3d9ca; font-size: calc(16px * var(--fs)); }
+.help-hero form { position: relative; }
+.help-hero form > svg { position: absolute; left: 16px; top: 50%; translate: 0 -50%; color: var(--ink-soft); pointer-events: none; }
+.help-hero input { width: 100%; min-height: 58px; padding: 10px 56px 10px 50px; border: 1px solid var(--field-line); border-radius: 14px; background: var(--field); color: var(--ink); font-size: max(16px, calc(18px * var(--fs))); }
+.help-hero input:focus-visible { outline: 3px solid var(--tag); outline-offset: 2px; border-radius: 14px; }
+.help-hero input::-webkit-search-cancel-button { display: none; }
+.help-hero form button { position: absolute; right: 7px; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: var(--radius-s); background: none; color: var(--ink-soft); }
+.help-below { display: grid; gap: 26px; scroll-margin-top: 84px; }
+.help-columns { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.help-side { display: grid; gap: 20px; }
+
+.help-questions { display: grid; }
+.help-questions details + details { border-top: 1px solid var(--line); }
+.help-questions summary { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; font-weight: 700; font-size: calc(16px * var(--fs)); line-height: 1.35; cursor: pointer; list-style: none; }
+.help-questions summary::-webkit-details-marker { display: none; }
+.help-questions summary span { flex: 1; }
+.help-questions summary svg { flex: none; color: var(--ink-soft); transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1); }
+.help-questions details[open] summary svg { transform: rotate(90deg); }
+.help-questions .answer { max-width: 760px; padding: 2px 0 18px; }
+@media (hover: hover) { .help-questions summary:hover { color: var(--tag-ink); } }
+
+.help-topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-top: 12px; }
+.help-topics button, .help-tours button { border: 1px solid var(--line); background: var(--paper); text-align: left; transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1); }
+.help-topics button { display: grid; justify-items: start; align-content: start; gap: 3px; padding: 18px; border-radius: 18px; }
+.help-topics svg { margin-bottom: 8px; color: var(--tag-ink); }
+.help-topics strong { font-size: calc(17px * var(--fs)); line-height: 1.25; }
+.help-topics span { color: var(--ink-soft); line-height: 1.35; }
+.help-topics button:active, .help-tours button:active { transform: scale(0.98); }
+@media (hover: hover) { .help-topics button:hover, .help-tours button:hover { border-color: var(--tag-deep); background: var(--tag-bg); } }
+
+.help-tours { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 12px; }
+.help-tours button { display: flex; align-items: center; gap: 11px; min-height: 54px; padding: 8px 14px; border-radius: 14px; }
+.help-tours strong { flex: 1; line-height: 1.25; }
+.help-tours svg { flex: none; color: var(--ink-soft); }
+.help-seen { display: flex; align-items: center; gap: 5px; color: var(--sage-ink); font-weight: 600; }
+.help-seen svg { color: inherit; }
+
+@media (max-width: 1100px) { .help-columns { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .help { gap: 18px; }
+  .help-hero { gap: 14px; align-items: flex-start; padding: 18px 16px; }
+  .help-hero > .guide-figure { width: 58px; height: 70px; }
+  .help-hero > div { min-width: 0; }
+  .help-hero .page-head { margin-bottom: 10px; }
+  .help-hero .page-head h1 { font-size: calc(26px * var(--fs)); }
+  .help-hero form { margin-left: -72px; }
+  .help-hero input { min-height: 54px; padding-left: 48px; }
+  .help-topics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .help-topics button { padding: 14px; }
+  .help-topics svg { margin-bottom: 4px; }
+}
