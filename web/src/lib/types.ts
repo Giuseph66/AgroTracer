@@ -335,6 +335,10 @@ export type Anchor = {
   confirmedAt: string | null;
   lastError: string | null;
   network: 'CURRENT_FABRIC' | 'OTHER_OR_SIMULATED';
+  /** Passou só pelo gateway de simulação: nunca esteve numa rede. */
+  simulated?: boolean;
+  /** O que está guardado ainda dá o mesmo código; só na conferência. */
+  intact?: boolean | null;
 };
 
 export type Verdict = {

@@ -47,6 +47,18 @@ type AnchorReceipt = {
 };
 
 /**
+ * O código de um envio simulado é sempre sha256(eventId:payloadHash). É assim
+ * que se reconhece, linha a linha, o que nunca passou por uma rede, mesmo depois
+ * de o modo mudar. A expressão SQL e a função abaixo andam juntas.
+ */
+export const simulatedTxSql = (anchor: string) =>
+  `COALESCE(${anchor}.tx_id = encode(sha256(convert_to(
+     ${anchor}.subject_id::text || ':' || ${anchor}.payload_hash, 'UTF8')), 'hex'), false)`;
+
+const simulatedTxId = (eventId: string, payloadHash: string) =>
+  createHash('sha256').update(`${eventId}:${payloadHash}`).digest('hex');
+
+/**
  * Porta de saída para a rede Fabric (Doc 10 §3).
  *
  * Em modo real usa certificado X.509, chave privada e TLS para submeter somente
@@ -161,9 +173,7 @@ export class FabricGateway implements OnModuleDestroy {
     await delay(120 + Math.floor(Math.random() * 200));
 
     // Modo explícito de laboratório sem rede Fabric.
-    const txId = createHash('sha256')
-      .update(`${req.eventId}:${req.payloadHash}`)
-      .digest('hex');
+    const txId = simulatedTxId(req.eventId, req.payloadHash);
 
     this.log.debug(`âncora simulada ${req.chaincodeFn} tx=${txId.slice(0, 12)}…`);
 
