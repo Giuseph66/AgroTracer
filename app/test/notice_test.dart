@@ -295,6 +295,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Tudo certo'), findsNothing);
       expect(find.text('Ainda não sei'), findsOneWidget);
+      // Falha do servidor não é falta de internet.
+      expect(find.textContaining('internet'), findsNothing);
+      expect(find.text('Tentar de novo'), findsOneWidget);
     });
 
     testWidgets('baixados e vazios: tudo certo', (tester) async {

@@ -189,9 +189,9 @@ class _AlertsScreenState extends State<AlertsScreen> {
     final noticeGap = notices == null
         ? (herd.noticesLoading
               ? 'Baixando os avisos do campo.'
-              : 'Não deu para ver os avisos do campo. Ligue a internet.')
+              : 'Não deu para ver os avisos do campo.')
         : herd.noticesStale
-        ? 'Sem internet: pode ter aviso novo.'
+        ? 'Não deu para atualizar: pode ter aviso novo.'
         : '';
 
     // Sem alerta tem duas leituras: está tudo bem, ou o aparelho ainda não
@@ -243,11 +243,12 @@ class _AlertsScreenState extends State<AlertsScreen> {
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleLarge,
             ),
-          if (unknown && !herd.loading) ...[
+          if ((unknown && !herd.loading) ||
+              (notices == null && !herd.noticesLoading)) ...[
             const SizedBox(height: TaSpace.md),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(minimumSize: const Size(0, 88)),
-              onPressed: herd.refresh,
+              onPressed: unknown ? herd.refresh : herd.refreshNotices,
               icon: const Icon(Icons.refresh),
               label: const Text('Tentar de novo'),
             ),
