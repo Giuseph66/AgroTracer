@@ -80,7 +80,7 @@ class _LoginTagState extends State<LoginTag>
           TaSpace.md - TaSpace.xs,
           _TagPainter.neck + TaSpace.sm,
           TaSpace.md - TaSpace.xs,
-          TaSpace.md,
+          TaSpace.md - TaSpace.xs,
         ),
         child: widget.child,
       ),

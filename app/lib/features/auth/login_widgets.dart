@@ -29,6 +29,10 @@ class LoginNotice extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       child: Container(
+        // Afasta o recado da borda inclinada do brinco.
+        margin: compact
+            ? const EdgeInsets.fromLTRB(TaSpace.xs, TaSpace.xs, TaSpace.xs, 0)
+            : null,
         padding: compact
             ? const EdgeInsets.symmetric(
                 horizontal: TaSpace.sm,
