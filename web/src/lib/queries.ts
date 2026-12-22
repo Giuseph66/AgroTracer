@@ -2,14 +2,22 @@ import { useQuery } from '@tanstack/react-query';
 
 import { get } from './api';
 import { useAuth } from './auth';
-import type { Animal, Conflict, Dashboard, Driver, Paddock, Partner, Product, Property, Shipment, StoredDocument, Vehicle } from './types';
+import type { Animal, Conflict, Dashboard, Driver, FieldNotice, Paddock, Partner, Product, Property, Shipment, StoredDocument, Vehicle } from './types';
 
 const data = <T>(path: string) => async () => (await get<{ data: T }>(path)).data;
 
 export const useAnimals = () => useQuery({ queryKey: ['animals'], queryFn: data<Animal[]>('/animals') });
 export const useDashboard = () => useQuery({ queryKey: ['dashboard'], queryFn: data<Dashboard>('/dashboard') });
 export const useShipments = () => useQuery({ queryKey: ['shipments'], queryFn: data<Shipment[]>('/shipments') });
-export const useConflicts = () => useQuery({ queryKey: ['conflicts'], queryFn: data<Conflict[]>('/sync/conflicts') });
+export const useConflicts = (enabled = true) =>
+  useQuery({ queryKey: ['conflicts'], queryFn: data<Conflict[]>('/sync/conflicts'), enabled });
+/** Aviso de água ou bicho doente não pode esperar a pessoa recarregar a página. */
+export const useNotices = (status: 'open' | 'resolved', enabled = true) => useQuery({
+  queryKey: ['notices', status],
+  queryFn: data<FieldNotice[]>(`/notices?status=${status}`),
+  enabled,
+  refetchInterval: status === 'open' ? 60_000 : false,
+});
 export const useProperties = () => useQuery({ queryKey: ['properties'], queryFn: data<Property[]>('/properties') });
 export const useProducts = (all = false) =>
   useQuery({ queryKey: ['products', all], queryFn: data<Product[]>(`/catalog/vet-products?active=${all ? 'all' : 'true'}`) });

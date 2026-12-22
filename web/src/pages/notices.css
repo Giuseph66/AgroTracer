@@ -1,0 +1,12 @@
+.notices { display: grid; gap: 12px; list-style: none; margin: 0; padding: 0; }
+.field-notice { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 16px; padding: 16px 20px; }
+.field-notice-figure {
+  display: grid; place-items: center; flex: none; width: 56px; height: 56px;
+  border-radius: var(--radius-s); background: var(--paper-dim); color: var(--ink);
+}
+.field-notice.urgent .field-notice-figure { background: var(--clay-bg); color: var(--clay-ink); }
+.field-notice-body { flex: 1 1 200px; min-width: 0; display: grid; gap: 8px; justify-items: start; overflow-wrap: anywhere; }
+.field-notice-body > * { max-width: 100%; }
+.field-notice-note { border-left: 3px solid var(--line); padding-left: 10px; }
+.notices-bar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
+.notices-bar .tabs { flex: 1 1 260px; }

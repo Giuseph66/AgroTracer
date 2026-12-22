@@ -1,5 +1,5 @@
 import {
-  Baby, Beef, Boxes, Building2, CalendarDays, ChevronDown, ClipboardList, Drumstick, FileSpreadsheet, FileText, FlaskConical, Handshake, History, MapPinned, ScrollText, FileBarChart, Fence, House, LayoutDashboard, LogOut, Menu, Search, Settings, ShieldCheck,
+  Baby, Beef, Boxes, Building2, CalendarDays, ChevronDown, ClipboardList, Drumstick, FileSpreadsheet, FileText, FlaskConical, Handshake, History, MapPinned, Megaphone, ScrollText, FileBarChart, Fence, House, LayoutDashboard, LogOut, Menu, Search, Settings, ShieldCheck,
   Smartphone, Syringe, TriangleAlert, Truck, UserRoundCog, Users, X, type LucideIcon,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
@@ -7,7 +7,7 @@ import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from
 
 import { AuthGate, useAuth } from './lib/auth';
 import { kg, time } from './lib/format';
-import { useAnimals, useConflicts, useProperties } from './lib/queries';
+import { useAnimals, useConflicts, useNotices, useProperties } from './lib/queries';
 import { LoginPage } from './pages/login';
 import { useAppearanceOwner } from './lib/appearance';
 import { NoticeBell } from './ui/attention';
@@ -36,6 +36,7 @@ const HealthPage = page(() => import('./pages/health'), 'HealthPage');
 const ShipmentsPage = page(() => import('./pages/shipments'), 'ShipmentsPage');
 const JournalPage = page(() => import('./pages/journal'), 'JournalPage');
 const ConflictsPage = page(() => import('./pages/conflicts'), 'ConflictsPage');
+const NoticesPage = page(() => import('./pages/notices'), 'NoticesPage');
 const PeoplePage = page(() => import('./pages/people'), 'PeoplePage');
 const DevicesPage = page(() => import('./pages/devices'), 'DevicesPage');
 const PropertiesPage = page(() => import('./pages/properties'), 'PropertiesPage');
@@ -85,6 +86,7 @@ const PAGES: Page[] = [
   { path: '/gta', label: 'GTA', icon: ScrollText, group: MOVE, roles: ROAD, screen: GtaPage },
   { path: '/abate', label: 'Abate', icon: Drumstick, group: MOVE, roles: ['PROD', 'TECN', 'VETE', 'FRIG', 'CERT', 'AUDI', 'ADMO', 'ADMP'], screen: SlaughterPage },
   { path: '/registros', label: 'Registros do campo', icon: ClipboardList, group: MOVE, roles: FARM, screen: JournalPage },
+  { path: '/avisos', label: 'Avisos do campo', icon: Megaphone, group: MOVE, roles: STAFF, screen: NoticesPage },
   { path: '/pendencias', label: 'Pendências', icon: TriangleAlert, group: MOVE, roles: STAFF.filter((role) => role !== 'CERT'), screen: ConflictsPage },
   { path: '/pessoas', label: 'Pessoas', icon: Users, group: BASE, roles: ['ADMO', 'ADMP'], screen: PeoplePage },
   { path: '/aparelhos', label: 'Aparelhos', icon: Smartphone, group: BASE, roles: ['PROD', 'TECN', 'ADMO', 'ADMP', 'AUDI'], screen: DevicesPage },
@@ -257,9 +259,17 @@ function Email({ value }: { value: string }) {
   return <>{name}@<wbr />{host}</>;
 }
 
-function PendingCount() {
-  const count = useConflicts().data?.length ?? 0;
-  return count > 0 ? <span className="nav-count">{count}<span className="sr-only"> pendências</span></span> : null;
+/** O que espera decisão nas páginas dadas: o item do menu conta o seu, o grupo fechado soma. */
+function WaitingCount({ paths }: { paths: string[] }) {
+  const wantsConflicts = paths.includes('/pendencias');
+  const wantsNotices = paths.includes('/avisos');
+  const conflicts = useConflicts(wantsConflicts).data;
+  const notices = useNotices('open', wantsNotices).data;
+  const pending = wantsConflicts ? conflicts?.length ?? 0 : 0;
+  const open = wantsNotices ? notices?.length ?? 0 : 0;
+  if (pending + open === 0) return null;
+  const words = [open > 0 && 'avisos do campo', pending > 0 && 'pendências'].filter(Boolean).join(' e ');
+  return <span className="nav-count">{pending + open}<span className="sr-only"> {words}</span></span>;
 }
 
 function Sidebar({ pages, open, onClose }: { pages: Page[]; open: boolean; onClose: () => void }) {
@@ -297,7 +307,7 @@ function Sidebar({ pages, open, onClose }: { pages: Page[]; open: boolean; onClo
     <NavLink key={item.path} to={item.path} end={item.path === '/'} className="nav-link" onClick={onClose}>
       <item.icon size={20} aria-hidden />
       {item.label}
-      {item.path === '/pendencias' && <PendingCount />}
+      <WaitingCount paths={[item.path]} />
     </NavLink>
   );
 
@@ -323,7 +333,7 @@ function Sidebar({ pages, open, onClose }: { pages: Page[]; open: boolean; onClo
                 }}
               >
                 <span>{group}</span>
-                {!shown && items.some((item) => item.path === '/pendencias') && <PendingCount />}
+                {!shown && <WaitingCount paths={items.map((item) => item.path)} />}
                 <ChevronDown size={18} aria-hidden />
               </button>
               <div id={`menu-${index}`} hidden={!shown}>{shown && items.map(link)}</div>

@@ -246,6 +246,23 @@ export type Conflict = {
   };
 };
 
+/** Aviso mandado pelo campo (`GET /notices`). */
+export type FieldNotice = {
+  id: string;
+  kind: string;
+  note: string | null;
+  occurredAt: string;
+  reportedBy: string | null;
+  animalId: string | null;
+  visualTagNumber: string | null;
+  paddockId: string | null;
+  paddockName: string | null;
+  status: 'OPEN' | 'RESOLVED';
+  resolvedAt: string | null;
+  resolvedBy: string | null;
+  resolutionNote: string | null;
+};
+
 export type Property = {
   id: string;
   name: string;

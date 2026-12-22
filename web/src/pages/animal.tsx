@@ -1,6 +1,6 @@
 import { ArrowLeft, ChevronDown, ChevronUp, ClipboardPen, Download, Pencil, RefreshCw, Ruler, Scale, ShieldAlert, ShieldCheck, Skull, Syringe, Tag, Wheat } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 
 import { download } from '../lib/api';
 import { inHerd, onFarm, StatusBadges } from '../lib/animals';
@@ -81,6 +81,20 @@ function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
   const productName = (code: string) => products.data?.find((item) => item.code === code)?.name;
   const close = () => setOpen(null);
   const [more, setMore] = useState(false);
+
+  // Atalho do aviso "Achei morto": só abre a janela; quem grava é a pessoa.
+  const [params, setParams] = useSearchParams();
+  const wantsDeath = params.get('registrar') === 'morte';
+  const mayDie = herd && canRecord('DEATH');
+  useEffect(() => {
+    if (!wantsDeath) return;
+    if (mayDie) setOpen({ kind: 'death' });
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete('registrar');
+      return next;
+    }, { replace: true });
+  }, [wantsDeath, mayDie, setParams]);
 
   // O que é menos usado fica atrás de "Mais ações", separado por assunto.
   const groups = [

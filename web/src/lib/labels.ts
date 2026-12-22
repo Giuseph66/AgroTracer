@@ -132,6 +132,16 @@ export const CHECKPOINTS: Record<string, string> = {
   NEAR: 'Está chegando',
 };
 
+export const NOTICE_KINDS: Record<string, string> = {
+  SICK: 'Animal doente',
+  FOUND_DEAD: 'Achei morto',
+  MISSING: 'Sumiu',
+  LOST_TAG: 'Brinco caiu',
+  NO_WATER: 'Falta água',
+  BROKEN_FENCE: 'Cerca caída',
+  OTHER: 'Outra coisa',
+};
+
 export const PARTNER_KINDS: Record<string, string> = {
   SLAUGHTERHOUSE: 'Frigorífico',
   CARRIER: 'Transportadora',

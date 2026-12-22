@@ -1,7 +1,7 @@
 /** "Precisa de você": a mesma lista no painel e no sino do alto. Quem conta é o servidor. */
 import {
   Baby, Bell, CalendarClock, ChevronRight, ClipboardList, Clock, FileText, FileWarning, FlaskConical, PackageX,
-  Radio, Scale, ShieldAlert, Smartphone, Syringe, Tag, TriangleAlert, Truck, type LucideIcon,
+  Megaphone, Radio, Scale, ShieldAlert, Smartphone, Syringe, Tag, TriangleAlert, Truck, type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -21,7 +21,7 @@ const ICONS: Record<string, LucideIcon> = {
   'missing-arrival': PackageX, conflicts: TriangleAlert, 'late-vaccine': Syringe, 'pending-exam': FlaskConical,
   quarantine: ShieldAlert, calving: Baby, 'withdrawal-ending': CalendarClock, 'silent-devices': Smartphone,
   documents: FileText, 'driver-license': Truck, 'vehicle-license': Truck, rntrc: FileText,
-  'no-chip': Radio, 'no-official': Tag, 'no-weight': Scale,
+  'field-notices': Megaphone, 'no-chip': Radio, 'no-official': Tag, 'no-weight': Scale,
 };
 
 export function AttentionList({ onPick }: { onPick?: () => void }) {
