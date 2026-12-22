@@ -87,7 +87,14 @@ class AppServices {
     await outbox.restore();
     await auth.restore();
     await auth.bootstrap();
-    if (auth.isAuthenticated) await activate();
+    await _enter();
+  }
+
+  /// Com a senha provisória ainda por trocar nada sai do aparelho: a troca
+  /// derruba o token antigo, e um envio no caminho tiraria a pessoa da conta.
+  /// A fila fica guardada e sobe depois.
+  Future<void> _enter() async {
+    if (auth.isAuthenticated && !auth.mustChangePassword) await activate();
   }
 
   Future<void> activate() async {
@@ -131,8 +138,14 @@ class AppServices {
     String? twoStepCode,
   }) async {
     final ok = await auth.login(email, password, twoStepCode: twoStepCode);
-    if (ok) await activate();
+    if (ok) await _enter();
     return ok;
+  }
+
+  Future<PasswordProblem?> changePassword(String current, String next) async {
+    final problem = await auth.changePassword(current, next);
+    if (problem == null) await activate();
+    return problem;
   }
 
   /// Entrada por código numérico gerado no site (sem e-mail nem senha).

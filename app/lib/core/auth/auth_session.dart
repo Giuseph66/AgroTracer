@@ -18,6 +18,17 @@ enum AuthFeedbackKind {
   service,
 }
 
+/// Por que a senha nova não foi aceita.
+enum PasswordProblem {
+  offline,
+  wrongCurrent,
+  samePassword,
+  tooManyTries,
+  suspended,
+  ended,
+  service,
+}
+
 /// Fazenda que a pessoa alcança (`GET /v1/properties`).
 class Farm {
   const Farm({
@@ -91,6 +102,15 @@ class AuthSession extends ChangeNotifier {
   /// registrar fica no aparelho até liberarem.
   bool suspended = false;
 
+  /// Entrou com a senha que o administrador criou: precisa criar a dele antes
+  /// de seguir. Entrada por código não passa por aqui.
+  bool mustChangePassword = false;
+
+  /// A senha recebida, só na memória, para não pedir de novo a quem acabou de
+  /// digitar. Nunca é gravada.
+  String? _provisionalPassword;
+  String? get provisionalPassword => _provisionalPassword;
+
   bool get requiresLogin => true;
 
   /// Uma sessão local persistida é válida até o próximo contato com a API
@@ -130,6 +150,7 @@ class AuthSession extends ChangeNotifier {
         final saved = jsonDecode(raw) as Map;
         _applyPrincipal(saved);
         suspended = saved['suspended'] == true;
+        mustChangePassword = saved['mustChangePassword'] == true;
         farms = _readFarms(prefs);
       }
     } catch (_) {
@@ -164,6 +185,11 @@ class AuthSession extends ChangeNotifier {
         if (principal['deviceId'] != null) {
           suspended = false;
           _applyPrincipal(principal);
+          // Só desliga: quem entrou por código recebe o mesmo sinal da API e
+          // não pode ser barrado por ele.
+          if (principal['mustChangePassword'] != true) {
+            mustChangePassword = false;
+          }
           await _persist();
           await _renew();
         } else if (me.statusCode == 200) {
@@ -395,6 +421,11 @@ class AuthSession extends ChangeNotifier {
       final principal = body['principal'] as Map;
       suspended = false;
       _applyPrincipal(principal);
+      mustChangePassword =
+          route == 'dev-login' && principal['mustChangePassword'] == true;
+      _provisionalPassword = mustChangePassword
+          ? credentials['password'] as String?
+          : null;
       await _applyFarmChoice(principal);
       await _persist();
       return true;
@@ -411,6 +442,48 @@ class AuthSession extends ChangeNotifier {
     }
   }
 
+  /// Troca a senha provisória pela da pessoa. A sessão antiga cai na hora, por
+  /// isso o token novo é guardado antes de qualquer outra coisa.
+  Future<PasswordProblem?> changePassword(String current, String next) async {
+    try {
+      final res = await _client
+          .post(
+            Uri.parse('$baseUrl/v1/auth/password'),
+            headers: {'content-type': 'application/json', ...headers},
+            body: jsonEncode({'currentPassword': current, 'newPassword': next}),
+          )
+          .timeout(const Duration(seconds: 10));
+      noticeRefusal(res);
+      if (res.statusCode != 200) return _passwordProblem(res);
+      final data = (jsonDecode(res.body) as Map)['data'] as Map;
+      accessToken = data['accessToken'] as String;
+      mustChangePassword = false;
+      _provisionalPassword = null;
+      await _persist();
+      notifyListeners();
+      return null;
+    } catch (err) {
+      return _friendlyFeedback(err).kind == AuthFeedbackKind.connection
+          ? PasswordProblem.offline
+          : PasswordProblem.service;
+    }
+  }
+
+  PasswordProblem _passwordProblem(http.Response res) {
+    if (res.statusCode == 401) return PasswordProblem.ended;
+    if (res.statusCode == 429) return PasswordProblem.tooManyTries;
+    if (_codeOf(res.body) == 'ERR-ORG-SUSPENDED') {
+      return PasswordProblem.suspended;
+    }
+    if (res.statusCode == 400 && res.body.contains('atual não confere')) {
+      return PasswordProblem.wrongCurrent;
+    }
+    if (res.statusCode == 400 && res.body.contains('diferente da atual')) {
+      return PasswordProblem.samePassword;
+    }
+    return PasswordProblem.service;
+  }
+
   Future<void> logout({bool notify = true}) async {
     accessToken = null;
     identity = DevIdentity.defaultIdentity;
@@ -419,6 +492,8 @@ class AuthSession extends ChangeNotifier {
     permissions = const [];
     farms = const [];
     suspended = false;
+    mustChangePassword = false;
+    _provisionalPassword = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_tokenKey);
     await prefs.remove(_identityKey);
@@ -442,6 +517,7 @@ class AuthSession extends ChangeNotifier {
         'roles': roles,
         'permissions': permissions,
         'suspended': suspended,
+        'mustChangePassword': mustChangePassword,
       }),
     );
   }

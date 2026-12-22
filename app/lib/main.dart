@@ -13,6 +13,7 @@ import 'core/ui_profile/ui_style_host.dart';
 import 'core/widgets/guided.dart';
 import 'core/widgets/suspended_banner.dart';
 import 'features/auth/login_screen.dart';
+import 'features/auth/new_password_screen.dart';
 import 'features/animals/animals_screen.dart';
 import 'features/home/driver_home_screen.dart';
 import 'features/home/home_actions.dart';
@@ -125,6 +126,7 @@ class AuthGate extends StatelessWidget {
         if (!auth.isAuthenticated) {
           return const LoginScreen();
         }
+        if (auth.mustChangePassword) return const NewPasswordScreen();
         final actorId = auth.identity.actorId;
         return _FirstUseGate(key: ValueKey(actorId), actorId: actorId);
       },
