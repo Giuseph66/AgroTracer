@@ -223,8 +223,8 @@ Para a API servir o site sozinha: `cd web && npm run build` e reinicie a API.
 Testes: `api: npm test | npm run test:e2e | npm run vectors` ·
 `web: npm run typecheck | npm test` ·
 `app: flutter analyze && flutter test`.
-Migrações novas: arquivo numerado em `api/db/migrations/` + aplicar com `psql`
-(runner é pendência registrada — Doc 18 §6.6).
+Migrações novas: arquivo numerado em `api/db/migrations/`; em banco que já existe,
+`npm run migrate` em `api/` aplica as que faltam (faça `pg_dump` antes).
 
 Identidade de laboratório (org/usuário/dispositivo/animais seed): Doc 18 §4.
 Será substituída pelo login (backlog B1).

@@ -1,6 +1,6 @@
 # Documento 18 — Estado Atual da Implementação
 
-Data de referência: 2026-12-21. Este documento descreve **o que existe e funciona
+Data de referência: 2026-12-22. Este documento descreve **o que existe e funciona
 hoje**, verificado por testes automatizados e teste visual ponta a ponta. É o
 ponto de partida para qualquer agente ou equipe que vá implementar o backlog do
 Documento 19. Leia junto com `AGENTS.md` (raiz do repositório), que define o
@@ -25,9 +25,9 @@ Resultados de teste na data de referência:
 | Suíte | Resultado |
 |-------|-----------|
 | `api npm test` (canonicalização, gateway, assinatura, fuso da fazenda) | 9/9 |
-| `api npm run test:e2e` (ingestão, autenticação, RBAC, administração e fluxo de campo contra Postgres real) | 39/39 |
+| `api npm run test:e2e` (ingestão, autenticação, RBAC, administração e fluxo de campo contra Postgres real) | 97/97 |
 | `web npm test` + `npm run typecheck` | 5/5, limpo |
-| `app flutter test` (canonical, outbox, sessão, perfis de interface, estilos visuais, Início por perfil, widgets, tarefas guiadas, teclado, treino, entrada por código) | 197/197 |
+| `app flutter test` (canonical, outbox, sessão, perfis de interface, estilos visuais, Início por perfil, widgets, tarefas guiadas, teclado, treino, entrada por código, tablet, fila com registro travado) | 283/283 |
 | `flutter analyze` | sem erro nem aviso; restam só `info` de API do Flutter marcada para troca |
 | App e site no navegador, contra a API de laboratório | código gerado no site → entrada → treino → pesagem → peso no site. App fechado e reaberto **sem sinal**, pesagem, volta do sinal: o registro chega uma vez, com a hora original. Nascimento, morte, vacina, mudar pasto, receber gado, registrar brinco lido e trocar brinco conferidos no banco; 360×640 a 1280×800 e letra bem grande |
 
@@ -36,8 +36,8 @@ Resultados de teste na data de referência:
 ### 2.1 Banco (Postgres 16 + PostGIS)
 
 - Sobe com `docker compose -f compose.dev.yml up -d` (porta **5433**).
-- Migrações em `api/db/migrations/` (aplicadas no init do container; novas
-  migrações devem ser aplicadas manualmente com `psql -f` — não há runner ainda):
+- Migrações em `api/db/migrations/`. O container novo aplica todas ao nascer; em
+  banco que já existe, `npm run migrate` (em `api/`) aplica só as que faltam:
   - `001_core.sql` — schemas `core` e `read_model`; tabelas Organization,
     AppUser, Property (com `geom` PostGIS SRID 4674), Device, Animal,
     AnimalIdentifier (com UNIQUE parciais das regras R3/R4), Event,
@@ -61,6 +61,9 @@ Resultados de teste na data de referência:
     vínculo ADMO vigente para administração do laboratório.
   - `011_devices_pairing_web.sql` — número da instalação por celular,
     aparelho do tipo `WEB`, códigos de entrada (só o hash) e apoio à correção.
+  - `012_operations.sql` — parceiros, veículos, motoristas, documentos, GTA,
+    avisos de viagem, exames, protocolos, reprodução, abate, carcaça, lote de
+    carne e segundo chip.
   - `010_user_passwords.sql` — hash scrypt de senha individual por usuário para
     o login local; a senha nunca é armazenada em texto puro.
 
@@ -89,6 +92,12 @@ Estrutura em `api/src/`:
 | `anchor/anchor.controller.ts` | `GET /v1/anchors` (resumo por status), `GET /v1/anchors/recent`, `GET /v1/anchors/animals` (cobertura por propriedade) e `GET /v1/anchors/:subjectId/proof` |
 | `devices/` | `GET /v1/devices/:id/sync-state` → `lastSequence` (retomada de numeração); lista, bloqueio e código de entrada de 8 números; cada instalação do app vira um aparelho próprio |
 | `events/web-events.controller.ts` | `POST /v1/events/web`: o site manda o fato, o servidor monta o envelope e usa o mesmo pipeline (Doc 21 §3) |
+| `events/operation-rules.ts`, `events/operations.repository.ts` | Regras e projeções dos fatos de operação: viagem, GTA, exame, reprodução, abate, documento |
+| `registry/` | Parceiros, veículos e motoristas (cadastro, não fato); mutação gera AuditLog |
+| `documents/` | Envio, lista e conteúdo de arquivo, até 8 MB, com SHA-256 |
+| `gta/`, `health/`, `reproduction/`, `slaughter/` | Leituras das projeções; `health/protocols` também grava o calendário; `GET /v1/public/cut-lots/:code` é a única rota de dados sem sessão |
+| `alerts/` | `GET /v1/alerts`: o que precisa de atenção, calculado no servidor |
+| `organization/` | Dados da organização e exportação da cópia de segurança |
 | `management/` | Leituras do site: painel, registros, conflitos, propriedades, auditoria |
 | `auth/require-role.ts` | Papel exigido por rota; o papel por tipo de evento fica em `EVENT_ROLES` (`events.service.ts`) e vale para todos os canais |
 
@@ -139,7 +148,8 @@ Estrutura em `app/lib/`:
 | `features/animals/` | Lista com filtros por figura (fêmeas, machos, em remédio, quarentena, saíram) e registro de brinco lido sem cadastro (`new_animal_screen.dart`). Cadastro completo e planilha estão no site |
 | `features/birth/`, `features/death/`, `features/vaccination/`, `features/identifier/` | Nascimento, morte, vacinação e troca de brinco ou chip, em passos |
 | `features/areas/` | Consulta dos pastos e mudança de um, vários ou todos os animais de um pasto (`move_screen.dart`). Desenho de divisa é do site |
-| `features/shipment/` | Embarques a caminho e conferência da chegada, com quem faltou. Montar embarque e GTA é do site |
+| `core/widgets/adaptive.dart` | Duas colunas em tablet ou tela deitada (≥ 720 px) |
+| `features/shipment/` | Embarques a caminho, avisos da viagem e conferência da chegada, com quem faltou. Montar embarque e GTA é do site |
 | `features/sync/` | Central: card de conexão, conflitos ("precisam de você"), fila de envio com prova |
 | `features/settings/` | Som, letra, repetir o treino e sair; em "Mais opções", **Estilo da tela** e **Modo da interface**. Pessoas e acessos são do site |
 
@@ -207,7 +217,12 @@ produção.
 | 18 | Celular restaurado de backup repetiria a numeração do antigo e teria registros recusados | Cópia automática do Android ligada por padrão levava fila, sessão e aparelho | `allowBackup=false` e `data_extraction_rules.xml`; celular novo entra com código novo | conferência manual do manifesto |
 | 17 | Fazenda em Mato Grosso via hora adiantada e, à noite, o dia seguinte | Fuso de Brasília fixo no site, no painel, nos filtros e no dossiê | O fuso sai da UF da propriedade (`auth/farm-zone.ts`) e chega ao site em `/auth/me` | `farm-zone.test.js`, `web/test/lib.test.ts` |
 
-Nenhum bug conhecido em aberto na data de referência.
+| 19 | Um registro que o servidor não processa travava a fila inteira do celular | O lote voltava todo para a fila e era reenviado para sempre | Lote recusado com 400, 413, 422 ou 500 é partido até isolar o registro; os outros sobem, e o que depende de um cadastro travado espera junto | `field_rules_test.dart` |
+| 20 | Nascimento com mãe respondia 500 e prendia a fila do celular | O vínculo da cria atualizava `core.animal` direto, o que o papel da aplicação não pode | Função `SECURITY DEFINER` estreita só para o vínculo | `operations.e2e.test.js` "nascimento com mãe grava o vínculo" |
+| 21 | Senha podia ser tentada sem limite | O login não contava erros | 10 erros por e-mail e endereço em 15 min respondem 429 | `auth.e2e.test.js` |
+
+Nenhum bug conhecido em aberto na data de referência. Pontos menores e o que
+depende de terceiros estão no Doc 22 §3.
 
 ## 6. Limitações conhecidas (não são bugs — são backlog)
 
@@ -221,8 +236,8 @@ Nenhum bug conhecido em aberto na data de referência.
    não substitui um explorador/auditoria de uma rede produtiva.
 4. **Sessão em dois modos** — o guard JWT e a sessão de desenvolvimento estão ativos; OIDC/JWKS pode ser habilitado por ambiente. O app ainda precisa do fluxo PKCE nativo e o escopo ABAC amplo continua evolução de produção.
 5. **Leitor de chip e voz sem conferência em aparelho** — o app fala com o leitor UHF e com o motor de voz do Android, mas nenhum dos dois foi testado num aparelho físico nesta versão (Doc 21 §6).
-6. **Sem runner de migração** — migrações novas aplicadas via psql manual. Corrigir junto de B1.
-7. **Eventos suportados na prática** — pesagem, vacinação, nascimento, reidentificação, áreas/piquetes, embarque/recebimento exato ou com divergência, GTA e sincronização têm telas e projeções; demais tipos continuam dependentes de telas ou integrações específicas.
+6. **Migração** — `npm run migrate` aplica as que faltam; não há reversão automática. Faça `pg_dump` antes.
+7. **Eventos** — os tipos com tela e projeção estão marcados no Doc 05; o que depende de órgão ou parceiro está no Doc 22 §3.
 8. **Pull incremental não implementado** — app baixa lista completa de animais a cada refresh; cursores do Doc 8 §11 pendentes.
 9. **Exportação verificável em primeira versão** — o dossiê JSON/PDF já é gerado
    pela API e exibido na ficha; geração assíncrona, URL temporária, registro

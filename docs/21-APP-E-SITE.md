@@ -1,6 +1,6 @@
 # Documento 21 — O que é do app e o que é do site
 
-Data de referência: 2026-12-21.
+Data de referência: 2026-12-22.
 
 ## 1. Por que separar
 
@@ -14,7 +14,7 @@ campo**, pensado para uma pessoa idosa que mal lê.
 | Quem usa | Quem mexe com o gado | Quem cuida da fazenda |
 | Onde | Curral, sol, luva, sem internet | Mesa, computador, com internet |
 | Como entra | Código de 8 números, uma vez | E-mail e senha |
-| Faz | Ler brinco, pesar, vacinar, nascimento, morte, trocar brinco, mudar de pasto, receber embarque, ver o que falta enviar | Painel, rebanho e ficha completa, correções, desenho de pastos, lotes, catálogo de produtos, montar embarque e GTA, pendências, pessoas, aparelhos, propriedades, relatórios, provas, auditoria |
+| Faz | Ler brinco, pesar, vacinar, nascimento, morte, trocar brinco, mudar de pasto, receber embarque, avisar da viagem, ver o que falta enviar | Painel, rebanho e ficha completa, correções, desenho de pastos, lotes, catálogo de produtos, montar embarque, viagens e GTA, documentos, exames, calendário, reprodução, abate, parceiros e frota, importação, pendências, pessoas, aparelhos, propriedades, relatórios, provas, auditoria |
 | Sem internet | Funciona inteiro e envia depois | Não funciona, e diz isso |
 
 Regra para tela nova: se exige ler parágrafo, preencher mais de uma resposta
@@ -68,7 +68,11 @@ fila (R27).
 - O teclado inteiro cabe na tela sem rolar, e não sai do lugar enquanto a pessoa
   digita. Tecla escondida não existe para quem não lê. Em tela curta com letra
   bem grande a pergunta sobe para o teclado caber.
-- Celular fica em pé; tablet gira.
+- Celular fica em pé; tablet gira. Com 720 px ou mais de largura, as telas de
+  campo usam duas colunas: pergunta e número de um lado, teclado ou ações do
+  outro (`core/widgets/adaptive.dart`).
+- Embarque na estrada tem "Avisar da viagem": o que houve e onde, por figuras,
+  sem precisar de internet.
 - Leiaute precisa caber de 360×640 a 1280×800 (tablet de 10" é o aparelho
   previsto) com a letra do sistema em 1,5×.
 

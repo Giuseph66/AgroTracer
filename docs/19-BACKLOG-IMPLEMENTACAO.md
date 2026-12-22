@@ -257,6 +257,22 @@ treino, voz, uma pergunta por tela. O aceite abaixo foi conferido no navegador.
 
 ---
 
+## B16 — Levantamento completo e operação da fazenda
+
+**Estado: entregue em 2026-12-22, menos o que depende de fora.** Especificação,
+decisões e lista do que ficou no Doc 22.
+
+- **Pedido**: levantar tudo que não existia ou só funcionava no navegador e
+  fazer funcionar gravando no servidor; nota fiscal fica para depois.
+- **Entregue**: parceiros, frota, embarque para fora, avisos de viagem, GTA com
+  arquivo, documentos, exames, calendário, reprodução, abate até o lote de
+  carne, dois chips por animal, importação, relatórios, alertas no servidor,
+  organização e cópia de segurança, app em tablet.
+- **Falta**: Doc 22 §3 (depende de órgão, parceiro ou aparelho) e §4 (decisão do
+  dono).
+
+---
+
 ## Registro de decisões pendentes deste backlog
 
 | # | QUESTÃO EM ABERTO | Sugestão | Decide |

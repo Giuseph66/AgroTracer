@@ -89,6 +89,8 @@ Corr.: pode ser alvo de `correctionOf`.
 | PROPERTY_EXIT | Saída de propriedade | OP/PR | Animal na propriedade; sem bloqueio R18 | Estado `IN_TRANSIT` | P | ✔ |
 | SHIPMENT_DISPATCHED | Expedição de embarque | PR/OP | R15; animais sem bloqueio; GTA conforme UF | Shipment `DISPATCHED`; animais `IN_TRANSIT` | **R** | ✖ (cancela via evento próprio) |
 | SHIPMENT_RECEIVED | Recebimento de embarque | FR/PR destino | Shipment `DISPATCHED`; conferência feita | Shipment `RECEIVED[_WITH_DISCREPANCY]` | **R** | ✖ |
+| SHIPMENT_CANCELLED | Cancelamento do embarque | PR/TE origem | Shipment `DISPATCHED`; motivo | Shipment `CANCELLED`; animais voltam; GTA liberada | **R** | ✖ |
+| SHIPMENT_CHECKPOINT | Aviso da viagem | OP/TE/PR | Shipment `DISPATCHED` da propriedade | Linha do tempo da viagem | P | ✖ |
 | CUSTODY_TRANSFERRED | Transferência de posse física | TR/PR/FR | Cadeia de custódia consistente | Custody | **R** | ✔ |
 | OWNERSHIP_TRANSFERRED | Transferência de propriedade jurídica | PR→comprador | Cedente é dono; aceite do comprador | Ownership | **R** | ✔ |
 | GTA_REGISTERED | Registro/associação de GTA | PR/TR/FR/AD | Documento anexado; número único | GTARecord | P | ✔ |
@@ -169,6 +171,25 @@ faltante/excedente (R16); animais confirmados entram, faltantes permanecem
 `IN_TRANSIT` até resolução.
 Rejeição: shipment inexistente ou não-DISPATCHED (`ERR-MOV-002`).
 
+### 4.6.1 Destino fora do sistema, cancelamento e avisos (Doc 22)
+
+SHIPMENT_DISPATCHED leva **um** destino: `destinationPropertyId` ou
+`destinationPartnerId` (`ERR-MOV-007`), e pode levar `carrierPartnerId`,
+`vehicleId`, `driverId` e `routeNote`, todos do cadastro da organização
+(`ERR-MOV-008`). Motorista entra só como referência: nome e telefone não vão
+para o evento.
+Com parceiro de destino, quem registra SHIPMENT_RECEIVED é a origem. O animal
+entregue fica `CLOSED` ("Saiu da fazenda"); o que faltou volta por
+PROPERTY_ENTRY da origem.
+SHIPMENT_CANCELLED: **shipmentId**, **reason**. Só a origem, só em viagem.
+SHIPMENT_CHECKPOINT: **shipmentId**, **kind** (`PASSED/STOPPED/RESUMED/PROBLEM/NEAR`),
+**place**, note, lat e lon juntos. É aviso de quem está na estrada, não
+rastreador.
+GTA_REGISTERED: **shipmentId**, **gtaNumber**, **gtaUf**, gtaSeries, issuedOn,
+validUntil, animalCount, documentId. Número já usado em outro embarque é
+`ERR-GTA-001`; guia nova do mesmo embarque substitui a anterior, que fica no
+histórico.
+
 ### 4.7 OWNERSHIP_TRANSFERRED
 
 Fluxo bilateral: evento do cedente cria proposta (`PENDING_ACCEPTANCE`); evento de
@@ -183,6 +204,9 @@ proposta expirada (janela parametrizada, padrão 30 dias).
 
 SLAUGHTER payload: **slaughterDate**, **sifNumber**, sequenceNumber (ordem no
 abate), inspectionDocumentId. Pré: animal `RECEIVED` no frigorífico; carência R18.
+Quem entregou o animal a um parceiro de fora do sistema também informa o abate
+(papel PR, animal `CLOSED` por embarque). Quarentena ou carência na data do
+abate recusa com `ERR-FRI-002` (R18).
 DEATH payload: **causeCategory** (`DISEASE/ACCIDENT/PREDATION/UNKNOWN/EUTHANASIA`),
 causeDetail, vetReportDocumentId, disposalMethod.
 Ambos: encerram ciclo (R32); eventos posteriores incompatíveis rejeitados com
@@ -193,9 +217,9 @@ CARCASS_CREATED (só após SLAUGHTER), RECORD_CLOSED.
 
 CARCASS_CREATED: **animalId**, **carcassWeightKg**, typification, sifNumber.
 Rejeição: animal não abatido; carcaça já existente (R33).
-CUT_LOT_CREATED (sujeito `CUT_LOT`): **processingLotId**, **cutCode**,
-**outputWeightKg**, packagingDate, expiryDate. Rejeição: balanço de massa (R34,
-`ERR-POS-001`). Resultado: CutLot com `publicCode` gerado (não sequencial) para QR.
+CUT_LOT_CREATED (sujeito `CUT_LOT`): **cutName**, **outputWeightKg**,
+**packagingDate**, **carcassIds[]**, expiryDate. Rejeição: balanço de massa (R34,
+`ERR-POS-001`), carcaça de outra planta (`ERR-POS-002`). Resultado: CutLot com `publicCode` gerado (não sequencial) para QR.
 
 ### 4.10 CORRECTED
 
@@ -212,6 +236,24 @@ recalculadas usando a versão corrigida; ambos ancorados.
 Payload: **documentId**, **subjectType**, **subjectId**, **documentClass**, note.
 Pré: documento carregado com sha256 conferido. Resultado: vínculo consultável na
 linha do tempo do sujeito; hash do documento passa a compor o dossiê verificável.
+
+O `sha256` do payload tem de ser o do arquivo guardado (`ERR-DOC-001`).
+
+### 4.11.1 Manejo, reprodução e exame
+
+- CORRECT_REGISTRATION: **correctedFields** {sex, breedCode, birthDate,
+  officialAnimalId}, **reason**. Número oficial só entra onde não havia
+  (`ERR-ANI-009`) e segue `076` + 12 algarismos (`ERR-IDF-002`).
+- EXAM: **examType**, **result** (`PENDING/NEGATIVE/POSITIVE/INCONCLUSIVE`), lab,
+  documentId. Resultado que chega depois é outro EXAM com `resultOf`; vale um só
+  (`ERR-SAN-005`).
+- DIAGNOSIS: **condition**. QUARANTINE e RELEASE: **reason**.
+- BREEDING: `sireAnimalId` ou `sireRef`. INSEMINATION: **semenRef**.
+  PREGNANCY_CHECK: **result** (`PREGNANT/OPEN/UNCERTAIN`), expectedCalving.
+  Registro de reprodução em macho é `ERR-REP-001`.
+- DIET_CHANGE: **diet**. BODY_SCORE: **score** de 1 a 5, de meio em meio.
+- LINK_IDENTIFIER e cadastro aceitam `secondaryRfidCode` / tipo
+  `RFID_SECONDARY`: o segundo chip do brinco de dupla frequência. R3 cobre os dois.
 
 ### 4.12 CERTIFIED / REJECTED
 
