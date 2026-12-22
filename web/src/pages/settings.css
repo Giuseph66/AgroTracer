@@ -262,3 +262,8 @@ b.scale-score { font-size: calc(28px * var(--fs)) !important; }
   .save-row .btn { flex: 1 1 0; padding-inline: 10px; white-space: nowrap; }
   .save-row p { flex-basis: 100%; }
 }
+
+@media (max-width: 480px) {
+  .sentences p { line-height: 1.5; }
+  .sentences p > * { margin-block: 5px; }
+}

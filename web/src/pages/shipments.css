@@ -120,7 +120,7 @@ button.trail-step:hover { background: var(--row-hover); }
 @media (max-width: 960px) {
   .folder-desk { grid-template-columns: minmax(0, 1fr); }
   /* Sem destino e finalidade não sai: no celular isso vem antes. */
-  .folder-side.todo { order: -1; }
+  .folder-side.pending { order: -1; }
 }
 @media (max-width: 640px) {
   .folder-road { padding: 10px 4px 8px; }
@@ -133,3 +133,8 @@ button.trail-step:hover { background: var(--row-hover); }
   .folder-next .btn { width: 100%; justify-content: center; white-space: normal; }
 }
 @media print { .folder-back { display: none; } }
+
+@media (max-width: 480px) {
+  /* as três abas cabem sem rolar de lado */
+  .ship-board .tabs button { flex: 1 1 auto; padding-inline: 4px; white-space: normal; }
+}

@@ -10,8 +10,6 @@
 .pn[data-columns='2'] { grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); }
 .pn[data-columns='3'] { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.12fr) minmax(0, 1fr); }
 .pn > div { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
-.pn > div > :last-child { flex-grow: 1; }
-.pn.measuring > div > :last-child { flex-grow: 0; }
 .pn-block { display: grid; min-width: 0; }
 .pn .state { padding: 26px 18px; }
 .pn .card-head a.small { flex: none; padding-block: 3px; color: var(--ink-soft); font-weight: 600; }

@@ -57,7 +57,7 @@ type Draft = Omit<Step, 'optional'> & {
 
 /** Área de cada tela: papel próprio que tira a área tira o passo junto. */
 const AREA: Record<string, Area> = {
-  '/organizacao': 'ORGANIZATION', '/ajustes': 'ORGANIZATION', '/propriedades': 'REGISTRY',
+  '/ajustes/organizacao': 'ORGANIZATION', '/ajustes': 'ORGANIZATION', '/propriedades': 'REGISTRY',
   '/pastos': 'HERD', '/rebanho': 'HERD', '/pessoas': 'PEOPLE', '/calendario': 'HEALTH',
   '/sanidade': 'HEALTH', '/exames': 'HEALTH', '/frota': 'SHIPMENTS', '/embarques': 'SHIPMENTS',
   '/viagens': 'SHIPMENTS', '/cocho': 'TROUGH', '/avisos': 'NOTICES', '/abate': 'SLAUGHTER',
@@ -69,7 +69,7 @@ const HERD = [...FIELD, 'VETE'];
 
 const owner = (user: AuthPrincipal, f: Facts): Draft[] => [
   {
-    key: 'organization', to: '/organizacao', done: f.organization, roles: ['ADMO'],
+    key: 'organization', to: '/ajustes/organizacao', done: f.organization, roles: ['ADMO'],
     title: 'Preencher os dados da organização',
     why: 'Nome, cidade e telefone identificam a sua conta e saem nos papéis.',
   },

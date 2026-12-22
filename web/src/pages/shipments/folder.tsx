@@ -132,7 +132,7 @@ function Preparing({ shipment, draft, selected, onSelect }: {
           )}
         </div>
       </section>
-      <div className={`stack folder-side ${settled.planned ? '' : 'todo'}`}>
+      <div className={`stack folder-side ${settled.planned ? '' : 'pending'}`}>
         <Plan shipment={shipment} draft={draft} selected={selected} />
         <PrintCard shipment={shipment} onCheck={selected === 'LOADED' ? undefined : () => onSelect('LOADED')} />
       </div>

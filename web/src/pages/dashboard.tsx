@@ -187,10 +187,8 @@ function Columns({ ids }: { ids: BlockId[] }) {
   useLayoutEffect(() => {
     if (loading || count === 1 || heights.of === of) return;
     const node = box.current!;
-    node.classList.add('measuring');
     const by = Object.fromEntries([...node.querySelectorAll<HTMLElement>('[data-block]')]
       .map((block) => [block.dataset.block, block.offsetHeight]));
-    node.classList.remove('measuring');
     setHeights({ of, by });
   }, [loading, count, of, heights.of]);
   const columns = useMemo(
@@ -420,7 +418,7 @@ function Trips() {
   );
 }
 
-type Step = { key: string; done: boolean; required: boolean; detail: string | null };
+type Step = { key: string; done: boolean; required: boolean; optional: boolean; detail: string | null };
 const STEPS: Record<string, string> = {
   ANIMALS: 'escolher os animais', TRUCK: 'definir o caminhão', GTA: 'informar a GTA', INVOICE: 'guardar a nota fiscal',
   LOADED: 'conferir o caminhão', DEPARTED: 'registrar a saída',
@@ -445,7 +443,7 @@ function Drafts() {
             {drafts.slice(0, 3).map((item) => {
               const steps = item.steps ?? [];
               const done = steps.filter((step) => step.done).length;
-              const next = steps.find((step) => !step.done && step.required) ?? steps.find((step) => !step.done);
+              const next = steps.find((step) => !step.done && !step.optional && step.key !== 'DEPARTED') ?? steps.find((step) => !step.done);
               return (
                 <Link key={item.shipmentId} to={`/embarques?pasta=${item.shipmentId}`}>
                   <span>
