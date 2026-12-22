@@ -164,6 +164,9 @@ ThemeData buildTaTheme([UiStyle style = UiStyle.standard]) {
   return ThemeData(
     useMaterial3: true,
     brightness: TaColors.palette.brightness,
+    // No navegador do computador o Flutter encolhe os botões; o alvo de luva
+    // vale em qualquer lugar.
+    visualDensity: VisualDensity.standard,
     scaffoldBackgroundColor: TaColors.paperDim,
     colorScheme: colorScheme,
     textTheme: textTheme,
