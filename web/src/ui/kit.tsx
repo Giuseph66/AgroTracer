@@ -102,7 +102,7 @@ export function Choice<T extends string>({ label, value, options, onChange }: {
   const name = useId();
   return (
     <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-      <legend style={{ fontWeight: 600, fontSize: 14, padding: 0, marginBottom: 5 }}>{label}</legend>
+      <legend style={{ fontWeight: 600, fontSize: 'calc(14px * var(--fs))', padding: 0, marginBottom: 5 }}>{label}</legend>
       <div className="choice">
         {options.map((option) => (
           <label key={option.value}>

@@ -47,7 +47,7 @@ export function AnimalPicker({ animals, paddocks, selected, onChange }: {
           {paddocks.map((paddock) => <option key={paddock.id} value={paddock.id}>{paddock.name}</option>)}
         </select>
       </div>
-      <div style={{ maxHeight: 250, overflowY: 'auto', border: '1px solid var(--line)', borderRadius: 10, background: '#fff' }}>
+      <div style={{ maxHeight: 250, overflowY: 'auto', border: '1px solid var(--line)', borderRadius: 10, background: 'var(--field)' }}>
         {visible.length === 0 && <p className="soft" style={{ padding: 16 }}>Nenhum animal com esse filtro.</p>}
         {visible.map((animal) => (
           <label key={animal.animalId} className="check" style={{ padding: '7px 12px', alignItems: 'center', borderBottom: '1px solid var(--line)' }}>

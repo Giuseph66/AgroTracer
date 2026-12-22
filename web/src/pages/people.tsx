@@ -211,7 +211,7 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
         )}
         <Loaded query={roles}>{(list) => (
           <fieldset style={{ border: 0, padding: 0, margin: 0 }} disabled={locked}>
-            <legend style={{ fontWeight: 600, fontSize: 14, padding: 0 }}>Papéis</legend>
+            <legend style={{ fontWeight: 600, fontSize: 'calc(14px * var(--fs))', padding: 0 }}>Papéis</legend>
             {list.map((role) => (
               <label key={role.code} className="check">
                 <input

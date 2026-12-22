@@ -1,26 +1,11 @@
 import { useState } from 'react';
 
 import { dateTime } from '../lib/format';
-import { AUDIT, label, PROBLEMS } from '../lib/labels';
+import { AUDIT, label, PROBLEMS, ROLES } from '../lib/labels';
 import { useList } from '../lib/queries';
 import type { AuditEntry } from '../lib/types';
 import { Card, Empty, Field, Loaded, PageHead } from '../ui/kit';
 import { DataTable } from '../ui/table';
-
-// Cópia dos nomes do catálogo da API: quem audita não pode consultar /admin/roles.
-const ROLES: Record<string, string> = {
-  OPER: 'Operador de curral',
-  PROD: 'Produtor / gestor',
-  TECN: 'Técnico agropecuário',
-  VETE: 'Veterinário',
-  CERT: 'Certificador',
-  TRAN: 'Transportador',
-  FRIG: 'Operador de frigorífico',
-  AUDI: 'Auditor',
-  ADMO: 'Administrador da organização',
-  ADMP: 'Administrador da plataforma',
-  PUBL: 'Consulta pública',
-};
 
 const ACTIONS: Record<string, string> = {
   USER_CREATED: 'Cadastro de pessoa',

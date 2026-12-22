@@ -2,10 +2,10 @@ import { Download, Plus, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
-import { inHerd, inWithdrawal, StatusBadges } from '../lib/animals';
+import { average, inHerd, inWithdrawal, phase, phaseOf, PHASES, StatusBadges } from '../lib/animals';
 import { download } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { age, ago, kg, NONE, today } from '../lib/format';
+import { age, ago, kg, NONE, number, today } from '../lib/format';
 import { BREEDS, label } from '../lib/labels';
 import { useAnimals, usePaddocks } from '../lib/queries';
 import { useRecord } from '../lib/record';
@@ -91,6 +91,8 @@ function Herd({ animals }: { animals: Animal[] }) {
   const [search, setSearch] = useState('');
   const situation = SITUATIONS.find((item) => item.id === params.get('situacao')) ?? SITUATIONS[0]!;
   const paddockId = params.get('pasto') ?? '';
+  const phaseParam = params.get('fase') ?? '';
+  const phaseId = phaseParam === 'sem' || PHASES.some((item) => item.id === phaseParam) ? phaseParam : '';
 
   const setParam = (key: string, value: string) => setParams((current) => {
     const next = new URLSearchParams(current);
@@ -109,15 +111,26 @@ function Herd({ animals }: { animals: Animal[] }) {
     return animals.filter((animal) =>
       situation.match(animal) &&
       (!paddockId || animal.paddockId === paddockId) &&
+      (!phaseId || (phaseOf(animal)?.id ?? 'sem') === phaseId) &&
       (!term || [animal.visualTagNumber, animal.rfidCode, animal.officialAnimalId, animal.herdLot]
         .some((value) => value?.toLowerCase().includes(term))));
-  }, [animals, situation, paddockId, search]);
+  }, [animals, situation, paddockId, phaseId, search]);
 
   const columns = useMemo(() => tableColumns(paddocks), [paddocks]);
-  const filtered = !!(search.trim() || situation.id || paddockId);
+  const filtered = !!(search.trim() || situation.id || paddockId || phaseId);
 
   return (
     <>
+      <div className="stats" style={{ borderBottom: '1px solid var(--line)' }}>
+        <div className="stat"><span>Cabeças</span><strong>{number(rows.length)}</strong></div>
+        <div className="stat">
+          <span>Peso médio</span>
+          <strong>{kg(average(rows.map((a) => a.lastWeightKg)))}</strong>
+          <small className="soft">de {number(rows.filter((a) => a.lastWeightKg !== null).length)} com pesagem</small>
+        </div>
+        <div className="stat"><span>Com chip</span><strong>{number(rows.filter((a) => a.rfidCode).length)}</strong></div>
+        <div className="stat"><span>Com número oficial</span><strong>{number(rows.filter((a) => a.officialAnimalId).length)}</strong></div>
+      </div>
       <div className="filters">
         <Field label="Procurar" className="grow">
           <div className="search" style={{ margin: 0, width: '100%' }}>
@@ -128,6 +141,13 @@ function Herd({ animals }: { animals: Animal[] }) {
         <Field label="Situação">
           <select value={situation.id} onChange={(event) => setParam('situacao', event.target.value)}>
             {SITUATIONS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+          </select>
+        </Field>
+        <Field label="Fase">
+          <select value={phaseId} onChange={(event) => setParam('fase', event.target.value)}>
+            <option value="">Todas as fases</option>
+            {PHASES.map((item) => <option key={item.id} value={item.id}>{item.group}</option>)}
+            <option value="sem">Não informada</option>
           </select>
         </Field>
         <Field label="Pasto">
@@ -182,6 +202,13 @@ function tableColumns(paddocks: Paddock[] | undefined): Column<Animal>[] {
         a.birthDate && age(a.birthDate),
       ].filter(Boolean).join(', '),
     },
+    {
+      id: 'phase',
+      label: 'Fase',
+      render: (a) => phase(a) ?? <span className="soft">Não informada</span>,
+      // Ordena pela idade da fase, não pelo nome.
+      sort: (a) => { const stage = phaseOf(a); return stage ? PHASES.indexOf(stage) : null; },
+    },
     { id: 'status', label: 'Situação', render: (a) => <StatusBadges animal={a} /> },
     { id: 'paddock', label: 'Pasto', render: paddockName, sort: (a) => a.paddockId ? names.get(a.paddockId) ?? null : null },
     { id: 'lot', label: 'Lote', render: (a) => a.herdLot || NONE, sort: (a) => a.herdLot || null },
@@ -235,7 +262,7 @@ function RegisterDialog({ animals, onClose }: { animals: Animal[]; onClose: () =
       : birthType === 'BORN_ON_PROPERTY' && !birthDate ? 'Informe a data de nascimento.'
       : birthDate > today() ? 'A data de nascimento não pode ser no futuro.'
       : chip && !/^\d{15}$/.test(chip) ? 'O chip tem exatamente 15 números.'
-      : officialNumber && !/^\d{15}$/.test(officialNumber) ? 'O número oficial tem exatamente 15 números.'
+      : officialNumber && !/^076\d{12}$/.test(officialNumber) ? 'O número oficial (PNIB) começa com 076 e tem 15 números: 076 e mais 12.'
       : '';
     setProblem(invalid);
     record.reset();
@@ -306,7 +333,7 @@ function RegisterDialog({ animals, onClose }: { animals: Animal[]; onClose: () =
         <Field label="Número do chip" hint="Opcional, 15 números">
           <input className="mono" inputMode="numeric" value={rfid} onChange={(event) => setRfid(event.target.value)} />
         </Field>
-        <Field label="Número oficial" hint="Opcional, 15 números">
+        <Field label="Número oficial" hint="Opcional. Começa com 076, 15 números no total">
           <input className="mono" inputMode="numeric" value={official} onChange={(event) => setOfficial(event.target.value)} />
         </Field>
       </div>

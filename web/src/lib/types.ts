@@ -129,13 +129,15 @@ export type Shipment = {
   animalCount: number;
   receivedCount: number;
   discrepancyCount: number;
+  missingCount: number;
 };
 
-export type ShipmentDetail = Omit<Shipment, 'animalCount' | 'receivedCount' | 'discrepancyCount' | 'totalWeightKg'> & {
+export type ShipmentDetail = Omit<Shipment, 'animalCount' | 'receivedCount' | 'discrepancyCount' | 'missingCount' | 'totalWeightKg'> & {
   animals: {
     animalId: string;
     received: boolean | null;
     discrepancy: 'MISSING' | 'EXCESS' | null;
+    lifecycleStatus: string | null;
     visualTagNumber: string | null;
     rfidCode: string | null;
   }[];

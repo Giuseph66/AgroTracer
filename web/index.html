@@ -7,6 +7,17 @@
     <meta name="description" content="Gestão da fazenda no Soberano: rebanho, sanidade, embarques e provas." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>Soberano</title>
+    <!-- Aparência antes da primeira pintura; espelha src/lib/appearance.ts. -->
+    <script>
+      try {
+        var u = localStorage.getItem('soberano.aparencia.ultimo');
+        var p = JSON.parse(localStorage.getItem('soberano.aparencia.' + u)) || {};
+        var r = document.documentElement;
+        if (p.theme === 'dark' || (p.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)) r.dataset.theme = 'dark';
+        if (p.size >= 13 && p.size <= 22) r.style.setProperty('--fs', p.size / 15);
+        if (p.ink) r.dataset.ink = p.ink;
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

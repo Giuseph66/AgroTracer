@@ -1,0 +1,4 @@
+.lot-name { background: none; border: 0; padding: 6px 0; font-weight: 700; text-align: left; text-decoration: underline; min-width: 9ch; }
+.lot-actions { display: flex; justify-content: flex-end; gap: 8px; white-space: nowrap; }
+.lot-picker { border: 0; margin: 0; padding: 0; min-width: 0; }
+.lot-refused { margin: 6px 0 0; padding-left: 18px; }

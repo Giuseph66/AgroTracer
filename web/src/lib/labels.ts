@@ -93,6 +93,7 @@ export const PURPOSES: Record<string, string> = {
   REPRODUCAO: 'Reprodução',
   LEILAO: 'Leilão',
   EXPOSICAO: 'Exposição',
+  TRANSFERENCIA: 'Transferência',
   OTHER: 'Outro',
 };
 
@@ -128,7 +129,19 @@ export const PROBLEMS: Record<string, { title: string; fix: string }> = {
     title: 'Embarque já foi encerrado',
     fix: 'Confira se era este mesmo o embarque.',
   },
-  'ERR-MOV-004': {
+  'ERR-AUTH-403': {
+    title: 'Seu papel não permite este registro',
+    fix: 'Peça a quem tem o papel certo, ou mude o papel em Pessoas.',
+  },
+  'ERR-EVT-DATA': {
+    title: 'Falta um dado ou ele está errado',
+    fix: 'Confira os campos e registre de novo.',
+  },
+  'ERR-MOV-006': {
+    title: 'Este embarque já foi registrado',
+    fix: 'Veja em Embarques antes de montar outro.',
+  },
+  'ERR-MOV-005': {
     title: 'Só a fazenda de destino recebe este embarque',
     fix: 'Troque para a fazenda de destino no alto da tela, ou peça a quem está lá para conferir.',
   },
@@ -144,6 +157,21 @@ export const PROBLEMS: Record<string, { title: string; fix: string }> = {
     title: 'Este registro já foi corrigido',
     fix: 'Abra a ficha e corrija a correção mais recente.',
   },
+};
+
+// Cópia dos nomes do catálogo da API: nem todo papel pode consultar /admin/roles.
+export const ROLES: Record<string, string> = {
+  OPER: 'Operador de curral',
+  PROD: 'Produtor / gestor',
+  TECN: 'Técnico agropecuário',
+  VETE: 'Veterinário',
+  CERT: 'Certificador',
+  TRAN: 'Transportador',
+  FRIG: 'Operador de frigorífico',
+  AUDI: 'Auditor',
+  ADMO: 'Administrador da organização',
+  ADMP: 'Administrador da plataforma',
+  PUBL: 'Consulta pública',
 };
 
 export const AUDIT: Record<string, string> = {

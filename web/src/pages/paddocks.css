@@ -9,7 +9,7 @@
 
 .paddock-shape { stroke: var(--tag); stroke-width: 2.5px; stroke-opacity: 1; fill: var(--sage); fill-opacity: 0.35; }
 .paddock-shape.paddock-alert { stroke: var(--clay); fill: var(--clay); fill-opacity: 0.45; }
-.paddock-shape.paddock-selected { stroke: var(--paper); stroke-width: 5px; fill-opacity: 0.6; }
+.paddock-shape.paddock-selected { stroke: var(--map-select); stroke-width: 5px; fill-opacity: 0.6; }
 .paddock-sketch { stroke: var(--tag); stroke-width: 3px; stroke-opacity: 1; stroke-dasharray: 7 5; fill: var(--tag); fill-opacity: 0.2; }
 
 .leaflet-tooltip.paddock-label {
@@ -30,3 +30,15 @@
 
 .paddock-picker { border: 0; margin: 0; padding: 0; min-width: 0; }
 .paddock-refused { margin: 6px 0 0; padding-left: 18px; }
+
+.leaflet-container, .leaflet-container .leaflet-control-attribution { font-size: calc(12px * var(--fs)); }
+@media screen {
+  [data-theme='dark'] .leaflet-bar a, [data-theme='dark'] .leaflet-control-layers, [data-theme='dark'] .leaflet-control-attribution,
+  [data-theme='dark'] .leaflet-container { background: var(--paper); color: var(--ink); }
+  [data-theme='dark'] .leaflet-bar a { border-color: var(--line); }
+  [data-theme='dark'] .leaflet-bar a:hover { background: var(--row-hover); }
+  [data-theme='dark'] .leaflet-bar a.leaflet-disabled { color: var(--placeholder); }
+  [data-theme='dark'] .leaflet-control-attribution a { color: var(--sky-ink); }
+  [data-theme='dark'] .leaflet-control-layers-toggle { background-color: #eeebdf; }
+  [data-theme='dark'] .leaflet-tooltip.paddock-label { background: var(--paper); color: var(--ink); }
+}

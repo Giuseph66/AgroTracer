@@ -48,9 +48,13 @@ export function ago(value: string | null | undefined): string {
   return days === 1 ? 'ontem' : `há ${days} dias`;
 }
 
+export function monthsSince(day: string): number {
+  return Math.floor((Date.now() - new Date(day).getTime()) / (30.44 * 86_400_000));
+}
+
 export function age(birthDate: string | null | undefined): string {
   if (!birthDate) return NONE;
-  const months = Math.floor((Date.now() - new Date(birthDate).getTime()) / (30.44 * 86_400_000));
+  const months = monthsSince(birthDate);
   if (months < 1) return 'menos de 1 mês';
   if (months < 24) return months === 1 ? '1 mês' : `${months} meses`;
   const years = Math.floor(months / 12);

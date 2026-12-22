@@ -134,12 +134,12 @@ function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
           {animal.gmdKgDay === null ? NONE : `${number(animal.gmdKgDay, 2)} kg`}
         </Stat>
         <Stat title="Pasto" note={animal.herdLot ? `Lote ${animal.herdLot}` : 'Sem lote'}>
-          <span className="break" style={{ font: 'inherit', color: 'inherit', fontSize: 20 }}>
+          <span className="break" style={{ font: 'inherit', color: 'inherit', fontSize: 'calc(20px * var(--fs))' }}>
             {animal.paddockId ? paddockName(animal.paddockId) ?? NONE : 'Sem pasto'}
           </span>
         </Stat>
         <Stat title="Número oficial" note={animal.officialAnimalId ? 'Registro oficial' : 'Ainda não informado'}>
-          <span className="mono break" style={{ color: 'inherit', fontSize: 17 }}>{animal.officialAnimalId ?? NONE}</span>
+          <span className="mono break" style={{ color: 'inherit', fontSize: 'calc(17px * var(--fs))' }}>{animal.officialAnimalId ?? NONE}</span>
         </Stat>
       </section>
 

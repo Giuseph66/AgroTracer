@@ -1,4 +1,3 @@
-import { ChevronRight, FileWarning, PackageX, Radio, Scale, ShieldAlert, Smartphone, Tag, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 import { useAuth } from '../lib/auth';
@@ -6,6 +5,7 @@ import { NONE, number } from '../lib/format';
 import { EVENTS, label } from '../lib/labels';
 import { useDashboard } from '../lib/queries';
 import type { Dashboard } from '../lib/types';
+import { AttentionList } from '../ui/attention';
 import { Bars, DayBars } from '../ui/charts';
 import { Card, Empty, Loaded, PageHead } from '../ui/kit';
 
@@ -34,7 +34,7 @@ function Content({ data }: { data: Dashboard }) {
       </section>
 
       <div className="grid-2">
-        <Card title="Precisa de você" flush><Todo data={data} /></Card>
+        <Card title="Precisa de você" flush><AttentionList data={data} /></Card>
         <Card title="Registros nos últimos 30 dias">
           {recorded ? <DayBars days={data.activity} /> : <Empty title="Nenhum registro no período">Quando o campo registrar, o movimento aparece aqui.</Empty>}
         </Card>
@@ -59,33 +59,6 @@ function Stat({ label: title, value, unit, note }: { label: string; value: strin
       <span>{title}</span>
       <strong>{value}{unit && value !== NONE && <small> {unit}</small>}</strong>
       <small className="soft">{note}</small>
-    </div>
-  );
-}
-
-function Todo({ data }: { data: Dashboard }) {
-  const { herd, shipments } = data;
-  const items: { count: number; text: string; to: string; icon: LucideIcon; warn?: boolean }[] = [
-    { count: data.conflicts, text: 'registros do campo recusados', to: '/pendencias', icon: TriangleAlert, warn: true },
-    { count: shipments.withoutGta, text: 'embarques sem GTA', to: '/embarques', icon: FileWarning, warn: true },
-    { count: shipments.withDiscrepancy, text: 'embarques com diferença na chegada', to: '/embarques', icon: PackageX, warn: true },
-    { count: herd.quarantined, text: 'animais em quarentena', to: '/rebanho?situacao=quarentena', icon: ShieldAlert, warn: true },
-    { count: herd.withoutRfid, text: 'animais sem chip', to: '/rebanho?situacao=sem-chip', icon: Radio },
-    { count: herd.withoutOfficial, text: 'animais sem número oficial', to: '/rebanho?situacao=sem-oficial', icon: Tag },
-    { count: herd.neverWeighed + herd.weighedLongAgo, text: 'animais sem pesagem há mais de 60 dias', to: '/rebanho?situacao=sem-peso', icon: Scale },
-    { count: data.silentDevices, text: 'aparelhos sem aparecer há uma semana', to: '/aparelhos', icon: Smartphone },
-  ].filter((item) => item.count > 0);
-  if (items.length === 0) return <Empty title="Tudo em dia">Nenhuma pendência nesta propriedade.</Empty>;
-  return (
-    <div className="todo">
-      {items.map((item) => (
-        <Link key={item.text} to={item.to} className={item.warn ? 'warn' : ''}>
-          <b>{number(item.count)}</b>
-          <item.icon size={20} aria-hidden />
-          <span>{item.text}</span>
-          <ChevronRight size={18} aria-hidden />
-        </Link>
-      ))}
     </div>
   );
 }

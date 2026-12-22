@@ -72,7 +72,7 @@ function Content({ shipments, onOpen }: { shipments: Shipment[]; onOpen: (id: st
   const inTransit = shipments.filter((shipment) => shipment.status === 'DISPATCHED');
   const withoutGta = inTransit.filter((shipment) => !shipment.gtaNumber).length;
   const travelling = inTransit.reduce((sum, shipment) => sum + shipment.animalCount, 0);
-  const different = shipments.filter((shipment) => shipment.status === 'RECEIVED_WITH_DISCREPANCY').length;
+  const different = shipments.filter((shipment) => shipment.missingCount > 0).length;
 
   const tabRows = tab === 'open' ? inTransit : shipments.filter((shipment) => shipment.status !== 'DISPATCHED');
   const term = text.trim().toLowerCase();
@@ -126,7 +126,7 @@ function Content({ shipments, onOpen }: { shipments: Shipment[]; onOpen: (id: st
         <Stat title="Em viagem" value={inTransit.length} note="Embarques abertos" />
         <Stat title="Sem GTA" value={withoutGta} note="Em viagem sem guia" />
         <Stat title="Animais em viagem" value={travelling} note="Somando os embarques abertos" />
-        <Stat title="Com diferença" value={different} note="Na chegada" />
+        <Stat title="Com animal faltando" value={different} note="Não apareceu na chegada" />
       </section>
 
       <Tabs
@@ -210,6 +210,8 @@ function downloadCsv(rows: Shipment[]) {
 function Detail({ shipmentId, row, onClose }: { shipmentId: string; row: Shipment | undefined; onClose: () => void }) {
   const { user, canRecord } = useAuth();
   const [view, setView] = useState<'detail' | 'gta' | 'receive'>('detail');
+  const toast = useToast();
+  const found = useRecord(() => toast('Entrada registrada. O animal está nesta fazenda.'));
   const query = useQuery({
     queryKey: ['shipments', shipmentId],
     queryFn: () => get<ShipmentDetail>(`/shipments/${shipmentId}`),
@@ -258,12 +260,33 @@ function Detail({ shipmentId, row, onClose }: { shipmentId: string; row: Shipmen
             {data.status === 'DISPATCHED' && !isDestination && (
               <Notice>A chegada é confirmada pela fazenda de destino.</Notice>
             )}
+            {found.error && <Notice tone="warn">{messageOf(found.error)}</Notice>}
+            {data.animals.some(stillMissing) && (
+              <Notice tone="warn">
+                Animal que faltou continua em viagem até alguém resolver. Se ele está nesta fazenda, use "Está aqui". Se morreu, abra o animal e registre a morte.
+              </Notice>
+            )}
             <div>
               <h3>{plural(data.animals.length, 'animal', 'animais')}</h3>
               {data.animals.map((animal) => (
                 <div key={animal.animalId} className="row" style={{ padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
                   <EarTag number={animal.visualTagNumber} size={34} />
                   <AnimalName animal={animal} />
+                  {stillMissing(animal) && canRecord('PROPERTY_ENTRY') && (
+                    <Button
+                      small
+                      disabled={found.isPending}
+                      onClick={() => found.mutate({
+                        eventType: 'PROPERTY_ENTRY',
+                        animalId: animal.animalId,
+                        payload: { propertyId: user.propertyId, shipmentId, reason: 'MISSING_FOUND' },
+                      })}
+                    >
+                      Está aqui
+                    </Button>
+                  )}
+                  {/* A ficha só abre na fazenda onde o animal ainda consta: a de origem. */}
+                  {stillMissing(animal) && data.originPropertyId === user.propertyId && <Link to={`/rebanho/${animal.animalId}`} className="small">Abrir animal</Link>}
                   {animal.discrepancy === 'MISSING' ? <Badge tone="warn">Faltou</Badge>
                     : animal.discrepancy === 'EXCESS' ? <Badge tone="warn">A mais</Badge>
                       : animal.received ? <Badge tone="ok">Chegou</Badge> : null}
@@ -276,6 +299,9 @@ function Detail({ shipmentId, row, onClose }: { shipmentId: string; row: Shipmen
     </Dialog>
   );
 }
+
+const stillMissing = (animal: ShipmentDetail['animals'][number]) =>
+  animal.discrepancy === 'MISSING' && animal.lifecycleStatus === 'IN_TRANSIT';
 
 function Info({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -539,7 +565,7 @@ function DestinationField({ value, onChange }: { value: Destination | null; onCh
     <div className="stack" style={{ gap: 8 }}>
       <Field label="Destino" hint="Digite ao menos 2 letras do nome ou da cidade.">
         <span style={{ position: 'relative', display: 'block' }}>
-          <Search size={18} aria-hidden style={{ position: 'absolute', left: 12, top: 12, color: 'var(--ink-soft)' }} />
+          <Search size={18} aria-hidden style={{ position: 'absolute', left: 12, top: '50%', translate: '0 -50%', color: 'var(--ink-soft)' }} />
           <input style={{ paddingLeft: 38 }} value={text} onChange={(event) => setText(event.target.value)} />
         </span>
       </Field>

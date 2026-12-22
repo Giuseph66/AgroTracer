@@ -1,5 +1,5 @@
 import {
-  Beef, ClipboardList, FileBarChart, Fence, House, LayoutDashboard, LogOut, Menu, Search, ShieldCheck,
+  Beef, Boxes, ClipboardList, FileBarChart, Fence, House, LayoutDashboard, LogOut, Menu, Search, Settings, ShieldCheck,
   Smartphone, Syringe, TriangleAlert, Truck, UserRoundCog, Users, type LucideIcon,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
@@ -9,6 +9,8 @@ import { AuthGate, useAuth } from './lib/auth';
 import { kg } from './lib/format';
 import { useAnimals, useConflicts, useProperties } from './lib/queries';
 import { LoginPage } from './pages/login';
+import { useAppearanceOwner } from './lib/appearance';
+import { NoticeBell } from './ui/attention';
 import { Button, EarTag, Empty, messageOf } from './ui/kit';
 
 type Page = {
@@ -28,6 +30,7 @@ const DashboardPage = page(() => import('./pages/dashboard'), 'DashboardPage');
 const HerdPage = page(() => import('./pages/herd'), 'HerdPage');
 const AnimalPage = page(() => import('./pages/animal'), 'AnimalPage');
 const PaddocksPage = page(() => import('./pages/paddocks'), 'PaddocksPage');
+const LotsPage = page(() => import('./pages/lots'), 'LotsPage');
 const HealthPage = page(() => import('./pages/health'), 'HealthPage');
 const ShipmentsPage = page(() => import('./pages/shipments'), 'ShipmentsPage');
 const JournalPage = page(() => import('./pages/journal'), 'JournalPage');
@@ -39,6 +42,8 @@ const ReportsPage = page(() => import('./pages/reports'), 'ReportsPage');
 const ProofsPage = page(() => import('./pages/proofs'), 'ProofsPage');
 const AuditPage = page(() => import('./pages/audit'), 'AuditPage');
 
+const SettingsPage = page(() => import('./pages/settings'), 'SettingsPage');
+
 const HERD = 'Rebanho e sanidade';
 const MOVE = 'Embarque e operação';
 const BASE = 'Cadastros';
@@ -48,6 +53,7 @@ const PAGES: Page[] = [
   { path: '/', label: 'Painel', icon: LayoutDashboard, group: '', screen: DashboardPage },
   { path: '/rebanho', label: 'Animais', icon: Beef, group: HERD, screen: HerdPage },
   { path: '/pastos', label: 'Pastos', icon: Fence, group: HERD, screen: PaddocksPage },
+  { path: '/lotes', label: 'Lotes', icon: Boxes, group: HERD, screen: LotsPage },
   { path: '/sanidade', label: 'Vacinas e remédios', icon: Syringe, group: HERD, screen: HealthPage },
   { path: '/embarques', label: 'Embarques e GTA', icon: Truck, group: MOVE, screen: ShipmentsPage },
   { path: '/registros', label: 'Registros do campo', icon: ClipboardList, group: MOVE, screen: JournalPage },
@@ -80,7 +86,8 @@ export function App() {
 }
 
 function Shell() {
-  const { hasRole } = useAuth();
+  const { user, hasRole } = useAuth();
+  useAppearanceOwner(user.actorId);
   const [open, setOpen] = useState(false);
   const location = useLocation();
   useEffect(() => {
@@ -98,11 +105,13 @@ function Shell() {
           <Button className="menu-toggle" icon={Menu} aria-label="Abrir menu" onClick={() => setOpen(true)} />
           <PropertySelect />
           <GlobalSearch />
+          <NoticeBell />
         </div>
         <main className="page">
           <Suspense fallback={<div className="skeleton"><i /><i /></div>}>
             <Routes>
               {pages.map((item) => <Route key={item.path} path={item.path} element={<item.screen />} />)}
+              <Route path="/ajustes" element={<SettingsPage />} />
               <Route path="/rebanho/:animalId" element={<AnimalPage />} />
               <Route path="*" element={(
                 <Empty title="Página não encontrada" action={<Link className="btn primary" to="/">Voltar ao painel</Link>}>
@@ -138,9 +147,12 @@ function Sidebar({ pages, open }: { pages: Page[]; open: boolean }) {
           </div>
         ))}
       </nav>
-      <div className="side-foot">
-        <div><strong>{user.name}</strong><small>{user.email ?? 'Entrada por código'}</small></div>
-        <button type="button" onClick={signOut} aria-label="Sair" title="Sair"><LogOut size={20} aria-hidden /></button>
+      <div className="side-bottom">
+        <NavLink to="/ajustes" className="nav-link"><Settings size={20} aria-hidden />Ajustes</NavLink>
+        <div className="side-foot">
+          <div><strong>{user.name}</strong><small>{user.email ?? 'Entrada por código'}</small></div>
+          <button type="button" onClick={signOut} aria-label="Sair" title="Sair"><LogOut size={20} aria-hidden /></button>
+        </div>
       </div>
     </aside>
   );
