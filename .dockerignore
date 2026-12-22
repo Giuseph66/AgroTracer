@@ -8,6 +8,7 @@ api/dist
 api/.env
 blockchain/.runtime
 blockchain/.env
+web/dist
 app/build
 app/.dart_tool
 app/android

@@ -1,0 +1,315 @@
+import { Download, Plus, Search } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+
+import { inHerd, inWithdrawal, StatusBadges } from '../lib/animals';
+import { download } from '../lib/api';
+import { useAuth } from '../lib/auth';
+import { age, ago, kg, NONE, today } from '../lib/format';
+import { BREEDS, label } from '../lib/labels';
+import { useAnimals, usePaddocks } from '../lib/queries';
+import { useRecord } from '../lib/record';
+import type { Animal, Paddock } from '../lib/types';
+import { uuidv7 } from '../lib/uuid';
+import { Button, Card, Choice, Dialog, EarTag, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
+import { DataTable, type Column } from '../ui/table';
+
+const STALE_WEIGHT_MS = 60 * 86_400_000;
+
+const SITUATIONS: { id: string; label: string; match: (animal: Animal) => boolean }[] = [
+  { id: '', label: 'No rebanho', match: inHerd },
+  { id: 'quarentena', label: 'Em quarentena', match: (a) => inHerd(a) && !!a.quarantined },
+  { id: 'carencia', label: 'Em carência', match: (a) => inHerd(a) && inWithdrawal(a) },
+  { id: 'viagem', label: 'Em viagem', match: (a) => a.lifecycleStatus === 'IN_TRANSIT' },
+  { id: 'sem-chip', label: 'Sem chip', match: (a) => inHerd(a) && !a.rfidCode },
+  { id: 'sem-oficial', label: 'Sem número oficial', match: (a) => inHerd(a) && !a.officialAnimalId },
+  {
+    id: 'sem-peso',
+    label: 'Sem pesagem há mais de 60 dias',
+    match: (a) => inHerd(a) && (!a.lastWeightAt || Date.now() - new Date(a.lastWeightAt).getTime() > STALE_WEIGHT_MS),
+  },
+  { id: 'fora', label: 'Mortos e abatidos', match: (a) => !inHerd(a) },
+];
+
+export function HerdPage() {
+  const { can, canRecord } = useAuth();
+  const query = useAnimals();
+  const [registering, setRegistering] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<unknown>(null);
+
+  const exportSheet = async () => {
+    setDownloading(true);
+    setDownloadError(null);
+    try {
+      await download('/reports/animals.csv', 'animais.csv');
+    } catch (error) {
+      setDownloadError(error);
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const register = canRecord('REGISTER_ANIMAL')
+    ? <Button variant="primary" icon={Plus} onClick={() => setRegistering(true)}>Cadastrar animal</Button>
+    : undefined;
+
+  return (
+    <>
+      <PageHead
+        title="Animais"
+        actions={(
+          <>
+            {can('reports.export') && <Button icon={Download} busy={downloading} onClick={exportSheet}>Baixar planilha</Button>}
+            {register}
+          </>
+        )}
+      />
+      <div className="stack">
+        {!!downloadError && <Notice tone="warn">{messageOf(downloadError)}</Notice>}
+        <Card flush>
+          <Loaded query={query}>
+            {(animals) => animals.length === 0
+              ? (
+                <Empty title="Nenhum animal cadastrado" action={register}>
+                  {register ? 'Cadastre o primeiro animal para começar o rebanho.' : 'Os animais aparecem aqui quando forem cadastrados.'}
+                </Empty>
+              )
+              : <Herd animals={animals} />}
+          </Loaded>
+        </Card>
+      </div>
+      {registering && <RegisterDialog animals={query.data ?? []} onClose={() => setRegistering(false)} />}
+    </>
+  );
+}
+
+function Herd({ animals }: { animals: Animal[] }) {
+  const navigate = useNavigate();
+  const paddocks = usePaddocks().data;
+  const [params, setParams] = useSearchParams();
+  const [search, setSearch] = useState('');
+  const situation = SITUATIONS.find((item) => item.id === params.get('situacao')) ?? SITUATIONS[0]!;
+  const paddockId = params.get('pasto') ?? '';
+
+  const setParam = (key: string, value: string) => setParams((current) => {
+    const next = new URLSearchParams(current);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    return next;
+  }, { replace: true });
+
+  const clear = () => {
+    setSearch('');
+    setParams({}, { replace: true });
+  };
+
+  const rows = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return animals.filter((animal) =>
+      situation.match(animal) &&
+      (!paddockId || animal.paddockId === paddockId) &&
+      (!term || [animal.visualTagNumber, animal.rfidCode, animal.officialAnimalId, animal.herdLot]
+        .some((value) => value?.toLowerCase().includes(term))));
+  }, [animals, situation, paddockId, search]);
+
+  const columns = useMemo(() => tableColumns(paddocks), [paddocks]);
+  const filtered = !!(search.trim() || situation.id || paddockId);
+
+  return (
+    <>
+      <div className="filters">
+        <Field label="Procurar" className="grow">
+          <div className="search" style={{ margin: 0, width: '100%' }}>
+            <Search size={18} aria-hidden />
+            <input type="search" style={{ paddingLeft: 38 }} placeholder="Brinco, chip, número oficial ou lote" value={search} onChange={(event) => setSearch(event.target.value)} />
+          </div>
+        </Field>
+        <Field label="Situação">
+          <select value={situation.id} onChange={(event) => setParam('situacao', event.target.value)}>
+            {SITUATIONS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+          </select>
+        </Field>
+        <Field label="Pasto">
+          <select value={paddockId} onChange={(event) => setParam('pasto', event.target.value)}>
+            <option value="">Todos os pastos</option>
+            {paddocks?.map((paddock) => <option key={paddock.id} value={paddock.id}>{paddock.name}</option>)}
+          </select>
+        </Field>
+      </div>
+      {rows.length > 0
+        ? (
+          <DataTable
+            rows={rows}
+            columns={columns}
+            rowKey={(animal) => animal.animalId}
+            onOpen={(animal) => navigate(`/rebanho/${animal.animalId}`)}
+            noun={['animal', 'animais']}
+          />
+        )
+        : filtered
+          ? <Empty title="Nenhum animal com esse filtro" action={<Button onClick={clear}>Limpar filtros</Button>} />
+          : (
+            <Empty title="Nenhum animal no rebanho" action={<Button onClick={() => setParam('situacao', 'fora')}>Ver mortos e abatidos</Button>}>
+              Os animais cadastrados já saíram do rebanho.
+            </Empty>
+          )}
+    </>
+  );
+}
+
+function tableColumns(paddocks: Paddock[] | undefined): Column<Animal>[] {
+  const names = new Map(paddocks?.map((paddock) => [paddock.id, paddock.name]));
+  const paddockName = (animal: Animal) => {
+    if (!animal.paddockId) return 'Sem pasto';
+    return names.get(animal.paddockId) ?? (paddocks ? 'Outro pasto' : NONE);
+  };
+  const numeric = (value: Animal['lastWeightKg']) => value === null ? null : Number(value);
+
+  return [
+    {
+      id: 'tag',
+      label: 'Brinco',
+      render: (a) => <EarTag number={a.visualTagNumber} size={40} />,
+      sort: (a) => a.visualTagNumber,
+    },
+    {
+      id: 'animal',
+      label: 'Animal',
+      render: (a) => [
+        a.sex === 'F' ? 'Fêmea' : 'Macho',
+        a.breedCode && label(BREEDS, a.breedCode),
+        a.birthDate && age(a.birthDate),
+      ].filter(Boolean).join(', '),
+    },
+    { id: 'status', label: 'Situação', render: (a) => <StatusBadges animal={a} /> },
+    { id: 'paddock', label: 'Pasto', render: paddockName, sort: (a) => a.paddockId ? names.get(a.paddockId) ?? null : null },
+    { id: 'lot', label: 'Lote', render: (a) => a.herdLot || NONE, sort: (a) => a.herdLot || null },
+    {
+      id: 'weight',
+      label: 'Peso',
+      numeric: true,
+      render: (a) => (
+        <>
+          {kg(a.lastWeightKg)}
+          {a.lastWeightKg !== null && a.lastWeightAt && <div className="soft small">{ago(a.lastWeightAt)}</div>}
+        </>
+      ),
+      sort: (a) => numeric(a.lastWeightKg),
+    },
+    { id: 'gmd', label: 'Ganho por dia', numeric: true, render: (a) => kg(a.gmdKgDay, 2), sort: (a) => numeric(a.gmdKgDay) },
+    { id: 'chip', label: 'Chip', render: (a) => <span className="mono">{a.rfidCode || NONE}</span> },
+  ];
+}
+
+type BirthType = 'BORN_ON_PROPERTY' | 'PURCHASED' | 'IMPORTED_RECORD';
+
+function RegisterDialog({ animals, onClose }: { animals: Animal[]; onClose: () => void }) {
+  const toast = useToast();
+  const [animalId] = useState(() => uuidv7());
+  const [tag, setTag] = useState('');
+  const [sex, setSex] = useState<'F' | 'M' | ''>('');
+  const [birthType, setBirthType] = useState<BirthType>('BORN_ON_PROPERTY');
+  const [birthDate, setBirthDate] = useState('');
+  const [breed, setBreed] = useState('');
+  const [rfid, setRfid] = useState('');
+  const [official, setOfficial] = useState('');
+  const [lot, setLot] = useState('');
+  const [problem, setProblem] = useState('');
+  const record = useRecord(() => {
+    toast('Animal cadastrado');
+    onClose();
+  });
+
+  const number = tag.trim();
+  const repeated = !!number && animals.some((a) =>
+    a.animalId !== animalId && inHerd(a) && a.visualTagNumber?.trim().toLowerCase() === number.toLowerCase());
+
+  const submit = () => {
+    if (record.isPending) return;
+    const chip = rfid.trim();
+    const officialNumber = official.trim();
+    const herdLot = lot.trim();
+    const invalid = !number ? 'Informe o número do brinco.'
+      : !sex ? 'Escolha o sexo do animal.'
+      : birthType === 'BORN_ON_PROPERTY' && !birthDate ? 'Informe a data de nascimento.'
+      : birthDate > today() ? 'A data de nascimento não pode ser no futuro.'
+      : chip && !/^\d{15}$/.test(chip) ? 'O chip tem exatamente 15 números.'
+      : officialNumber && !/^\d{15}$/.test(officialNumber) ? 'O número oficial tem exatamente 15 números.'
+      : '';
+    setProblem(invalid);
+    record.reset();
+    if (invalid) return;
+    record.mutate({
+      eventType: 'REGISTER_ANIMAL',
+      animalId,
+      payload: {
+        speciesCode: 'BOVINE',
+        sex,
+        birthType,
+        ...(birthDate && { birthDate }),
+        ...(breed && { breedCode: breed }),
+        ...(officialNumber && { officialAnimalId: officialNumber }),
+        ...(herdLot && { herdLot }),
+        initialIdentifiers: [
+          { type: 'VISUAL', visualTagNumber: number },
+          ...(chip ? [{ type: 'RFID', rfidCode: chip }] : []),
+        ],
+      },
+    });
+  };
+
+  const error = problem || (record.error ? messageOf(record.error) : '');
+
+  return (
+    <Dialog
+      title="Cadastrar animal"
+      onClose={onClose}
+      onSubmit={submit}
+      footer={(
+        <>
+          <Button onClick={onClose}>Cancelar</Button>
+          <Button type="submit" variant="primary" busy={record.isPending}>Cadastrar animal</Button>
+        </>
+      )}
+    >
+      <div className="form">
+        {error && <Notice tone="warn">{error}</Notice>}
+        <Field label="Número do brinco">
+          <input value={tag} onChange={(event) => setTag(event.target.value)} />
+        </Field>
+        {repeated && <Notice tone="warn">Já existe um animal no rebanho com o brinco {number}. Confira antes de cadastrar.</Notice>}
+        <Choice label="Sexo" value={sex} onChange={setSex} options={[{ value: 'F', label: 'Fêmea' }, { value: 'M', label: 'Macho' }]} />
+        <div className="form-row">
+          <Field label="Origem">
+            <select value={birthType} onChange={(event) => setBirthType(event.target.value as BirthType)}>
+              <option value="BORN_ON_PROPERTY">Nasceu na propriedade</option>
+              <option value="PURCHASED">Comprado</option>
+              <option value="IMPORTED_RECORD">Registro trazido de fora</option>
+            </select>
+          </Field>
+          <Field label="Data de nascimento" hint={birthType === 'BORN_ON_PROPERTY' ? undefined : 'Opcional'}>
+            <input type="date" max={today()} value={birthDate} onChange={(event) => setBirthDate(event.target.value)} />
+          </Field>
+        </div>
+        <div className="form-row">
+          <Field label="Raça" hint="Opcional">
+            <select value={breed} onChange={(event) => setBreed(event.target.value)}>
+              <option value="">Não informar</option>
+              {Object.entries(BREEDS).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+            </select>
+          </Field>
+          <Field label="Lote" hint="Opcional">
+            <input value={lot} onChange={(event) => setLot(event.target.value)} />
+          </Field>
+        </div>
+        <Field label="Número do chip" hint="Opcional, 15 números">
+          <input className="mono" inputMode="numeric" value={rfid} onChange={(event) => setRfid(event.target.value)} />
+        </Field>
+        <Field label="Número oficial" hint="Opcional, 15 números">
+          <input className="mono" inputMode="numeric" value={official} onChange={(event) => setOfficial(event.target.value)} />
+        </Field>
+      </div>
+    </Dialog>
+  );
+}

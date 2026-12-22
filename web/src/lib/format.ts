@@ -1,0 +1,67 @@
+import type { Numeric } from './types';
+
+const ZONE = 'America/Sao_Paulo';
+const dateFormat = new Intl.DateTimeFormat('pt-BR', { timeZone: ZONE, day: '2-digit', month: '2-digit', year: 'numeric' });
+const dateTimeFormat = new Intl.DateTimeFormat('pt-BR', { timeZone: ZONE, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const isoDay = new Intl.DateTimeFormat('en-CA', { timeZone: ZONE });
+
+/** Sem valor é travessão, nunca zero: zero seria um dado inventado. */
+export const NONE = '—';
+
+export function number(value: Numeric | undefined, digits = 0): string {
+  if (value === null || value === undefined || value === '') return NONE;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return NONE;
+  return parsed.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+export function kg(value: Numeric | undefined, digits = 0): string {
+  const text = number(value, digits);
+  return text === NONE ? NONE : `${text} kg`;
+}
+
+/** "2026-05-20" é dia puro: passar pelo fuso mudaria para o dia anterior. */
+export function date(value: string | null | undefined): string {
+  if (!value) return NONE;
+  const plain = /^(\d{4})-(\d{2})-(\d{2})(T00:00:00(\.000)?Z)?$/.exec(value);
+  if (plain) return `${plain[3]}/${plain[2]}/${plain[1]}`;
+  return dateFormat.format(new Date(value));
+}
+
+export function dateTime(value: string | null | undefined): string {
+  return value ? dateTimeFormat.format(new Date(value)).replace(',', ' às') : NONE;
+}
+
+/** Dia de hoje no fuso da fazenda, para campos de data. */
+export function today(): string {
+  return isoDay.format(new Date());
+}
+
+export function ago(value: string | null | undefined): string {
+  if (!value) return 'nunca';
+  const minutes = Math.round((Date.now() - new Date(value).getTime()) / 60_000);
+  if (minutes < 2) return 'agora';
+  if (minutes < 60) return `há ${minutes} min`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `há ${hours} h`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? 'ontem' : `há ${days} dias`;
+}
+
+export function age(birthDate: string | null | undefined): string {
+  if (!birthDate) return NONE;
+  const months = Math.floor((Date.now() - new Date(birthDate).getTime()) / (30.44 * 86_400_000));
+  if (months < 1) return 'menos de 1 mês';
+  if (months < 24) return months === 1 ? '1 mês' : `${months} meses`;
+  const years = Math.floor(months / 12);
+  return `${years} anos`;
+}
+
+/** Data escolhida no formulário: hoje vira "agora"; dia passado vira meio-dia. */
+export function occurredAt(day: string): string {
+  return day === today() ? new Date().toISOString() : new Date(`${day}T12:00:00-03:00`).toISOString();
+}
+
+export function plural(count: number, one: string, many: string): string {
+  return `${number(count)} ${count === 1 ? one : many}`;
+}

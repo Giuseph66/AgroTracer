@@ -1,0 +1,32 @@
+.paddock-map-area { scroll-margin-top: 130px; }
+.paddock-frame { overflow: hidden; border-radius: calc(var(--radius) - 1px); }
+/* isolation mantém os níveis do Leaflet abaixo da barra do topo e das janelas. */
+.paddock-map { isolation: isolate; height: min(56vh, 520px); min-height: 300px; }
+.card:has(.paddock-draw) .paddock-frame { border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px); }
+.paddock-drawing .paddock-map { cursor: crosshair; }
+.paddock-draw { display: grid; gap: 12px; padding: 16px 20px; }
+.paddock-count { font-weight: 700; margin-right: auto; }
+
+.paddock-shape { stroke: var(--tag); stroke-width: 2.5px; stroke-opacity: 1; fill: var(--sage); fill-opacity: 0.35; }
+.paddock-shape.paddock-alert { stroke: var(--clay); fill: var(--clay); fill-opacity: 0.45; }
+.paddock-shape.paddock-selected { stroke: var(--paper); stroke-width: 5px; fill-opacity: 0.6; }
+.paddock-sketch { stroke: var(--tag); stroke-width: 3px; stroke-opacity: 1; stroke-dasharray: 7 5; fill: var(--tag); fill-opacity: 0.2; }
+
+.leaflet-tooltip.paddock-label {
+  padding: 3px 8px; border: 0; border-radius: var(--radius-s); background: var(--paper); color: var(--ink);
+  text-align: center; line-height: 1.25; font-family: var(--body);
+}
+.paddock-label::before { display: none; }
+.paddock-label strong, .paddock-label span { display: block; }
+
+.paddock-corner {
+  display: flex; align-items: center; justify-content: center; border-radius: 50%;
+  background: var(--tag); border: 2px solid var(--stamp); color: var(--stamp); font-weight: 700; cursor: grab;
+}
+
+.paddock-name { background: none; border: 0; padding: 6px 0; font-weight: 700; text-align: left; text-decoration: underline; }
+.paddock-name[aria-pressed='true'] { background: var(--tag-bg); padding-inline: 6px; border-radius: 6px; }
+.paddock-actions { display: flex; justify-content: flex-end; gap: 8px; white-space: nowrap; }
+
+.paddock-picker { border: 0; margin: 0; padding: 0; min-width: 0; }
+.paddock-refused { margin: 6px 0 0; padding-left: 18px; }

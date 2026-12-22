@@ -3,7 +3,7 @@
 # Imagem da API TraceAgro (NestJS + Fastify).
 #
 # O contexto de build é a RAIZ do repositório, não api/: além do código da API,
-# a imagem precisa de blockchain/dashboard, que main.ts serve em /blockchain/.
+# a imagem precisa de blockchain/dashboard e do site (web/), que main.ts serve.
 #
 #   docker build -f deploy/api.Dockerfile -t traceagro/api:local .
 
@@ -14,6 +14,14 @@ COPY api/package.json api/package-lock.json ./
 RUN npm ci
 COPY api/tsconfig.json ./
 COPY api/src ./src
+RUN npm run build
+
+# ------------------------------------------------------------------- site
+FROM node:22-bookworm-slim AS web
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web/ ./
 RUN npm run build
 
 # --------------------------------------------------- dependências de runtime
@@ -35,6 +43,8 @@ COPY api/package.json ./package.json
 # 'dashboard'). Com dist em /app/dist isso aponta para /blockchain/dashboard —
 # por isso o caminho absoluto aqui, e não um diretório dentro de /app.
 COPY blockchain/dashboard /blockchain/dashboard
+# O site é servido em / pelo mesmo processo, pela mesma regra de caminho.
+COPY --from=web /web/dist /web/dist
 
 USER node
 EXPOSE 4009
