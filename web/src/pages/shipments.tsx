@@ -760,7 +760,7 @@ function DestinationField({ value, onChange }: { value: Destination | null; onCh
   }
   return (
     <div className="stack" style={{ gap: 8 }}>
-      <Field label="Destino" hint="Digite ao menos 2 letras do nome ou da cidade.">
+      <Field label="Destino" hint="Fazenda sua: parte do nome ou da cidade. De outro dono: o código oficial inteiro.">
         <span style={{ position: 'relative', display: 'block' }}>
           <Search size={18} aria-hidden style={{ position: 'absolute', left: 12, top: '50%', translate: '0 -50%', color: 'var(--ink-soft)' }} />
           <input style={{ paddingLeft: 38 }} value={text} onChange={(event) => setText(event.target.value)} />
@@ -771,7 +771,7 @@ function DestinationField({ value, onChange }: { value: Destination | null; onCh
           {(found) => found.length === 0
             ? (
               <Notice>
-                Nenhuma propriedade encontrada. O destino precisa estar cadastrado no Soberano.{' '}
+                Nenhuma propriedade encontrada. Fazenda de outro dono só aparece com o código oficial inteiro: peça a quem vai receber.{' '}
                 <Link to="/propriedades">Ver propriedades</Link>
               </Notice>
             )

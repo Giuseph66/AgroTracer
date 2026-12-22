@@ -147,7 +147,7 @@ function RuleCard({ rule, onEdit, onApply }: {
           </div>
         )}
         {late.length > 0 && rule.productActive && !canRecord('VACCINATION') && (
-          <p className="soft">Quem registra vacina pelo site é o veterinário ou o técnico.</p>
+          <p className="soft">Quem registra vacina pelo site é o produtor, o técnico ou o veterinário. O operador registra pelo celular.</p>
         )}
         {pending.length > 0 && (
           <DataTable
