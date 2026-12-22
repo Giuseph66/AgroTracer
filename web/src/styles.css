@@ -402,12 +402,12 @@ dialog::backdrop { background: rgb(18 32 21 / 55%); }
   .topbar select { flex: 1; min-width: 0; max-width: none; }
   .topbar-name { flex: 1; }
   .support-bar { padding: 8px 12px; }
-  .search { width: auto; margin-left: 0; }
-  .search:not(.expanded) > svg, .search:not(.expanded) input { display: none; }
-  .search.expanded { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; padding: 0 12px; background: var(--paper-dim); }
-  .search.expanded .search-open { display: none; }
-  .search.expanded > svg { left: 24px; }
-  .search.expanded .search-results { left: 12px; right: 12px; }
+  .topbar .search { width: auto; margin-left: 0; }
+  .topbar .search:not(.expanded) > svg, .topbar .search:not(.expanded) input { display: none; }
+  .topbar .search.expanded { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; padding: 0 12px; background: var(--paper-dim); }
+  .topbar .search.expanded .search-open { display: none; }
+  .topbar .search.expanded > svg { left: 24px; }
+  .topbar .search.expanded .search-results { left: 12px; right: 12px; }
   .page { padding: 20px 16px 60px; }
   .login { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .login-art { grid-auto-flow: column; padding: 22px; gap: 16px; justify-content: center; }
