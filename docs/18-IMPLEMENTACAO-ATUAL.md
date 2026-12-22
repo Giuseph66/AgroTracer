@@ -25,12 +25,13 @@ Resultados de teste na data de referência:
 | Suíte | Resultado |
 |-------|-----------|
 | `api npm test` (canonicalização, gateway, assinatura, fuso da fazenda, segredo de duas etapas) | 14/14 |
-| `api npm run test:e2e` (ingestão, autenticação, RBAC, administração e fluxo de campo contra Postgres real) | 116/116 |
-| `web npm test` + `npm run typecheck` | 5/5, limpo |
-| `app flutter test` (canonical, outbox, sessão, perfis de interface, estilos visuais, Início por perfil, widgets, tarefas guiadas, teclado, treino, entrada por código, tablet, fila com registro travado, produtor que vacina, motorista, troca de fazenda, cliente suspenso, duas etapas) | 309/309 |
+| `api npm run test:e2e` (ingestão, autenticação, RBAC, administração e fluxo de campo contra Postgres real) | 121/121 |
+| `web npm test` + `npm run typecheck` | 10/10, limpo |
+| `app flutter test` (canonical, outbox, sessão, perfis de interface, estilos visuais, Início por perfil, widgets, tarefas guiadas, teclado, treino, entrada por código, tablet, fila com registro travado, produtor que vacina, motorista, troca de fazenda, cliente suspenso, duas etapas) | 413/413 |
 | `flutter analyze` | sem erro nem aviso; restam só `info` de API do Flutter marcada para troca |
 | App e site no navegador, contra a API de laboratório | código gerado no site → entrada → treino → pesagem → peso no site. App fechado e reaberto **sem sinal**, pesagem, volta do sinal: o registro chega uma vez, com a hora original. Nascimento, morte, vacina, mudar pasto, receber gado, registrar brinco lido e trocar brinco conferidos no banco; 360×640 a 1280×800 e letra bem grande |
 | Contas, clientes e suporte no navegador, contra a API de laboratório | plataforma cadastra cliente → dono troca a senha provisória → plataforma entra como suporte, muda um cadastro e sai → dono vê quem entrou e o que mudou. Menu e gaveta de 390×844 a 1920×1080, com letra normal e máxima; Ajustes, Pessoas, Organização, Frota e a visão do motorista em 1366×768 e 390×844 |
+| Atalhos do campo no navegador (390×844), contra uma cópia do banco | caminhão conferido em duas vezes, com o app fechado no meio, chega como 2 de 3; aviso de falta d'água aparece como urgente no site e é resolvido lá; peso, vacina de brucelose e número oficial gravados **sem sinal** numa passada sobem quando o sinal volta |
 
 ## 2. Componentes
 
@@ -67,6 +68,9 @@ Resultados de teste na data de referência:
     carne e segundo chip.
   - `013_clients_support.sql` — clientes, acesso de suporte, fazendas por
     pessoa, motorista ligado a pessoa, duas etapas e chaves de integração.
+  - `014_field_shortcuts.sql` — avisos do campo e sua resolução, marca de
+    vacina de brucelose no produto, conferência do carregamento na viagem
+    (Doc 23).
   - `010_user_passwords.sql` — hash scrypt de senha individual por usuário para
     o login local; a senha nunca é armazenada em texto puro.
 
@@ -95,6 +99,8 @@ Estrutura em `api/src/`:
 | `anchor/anchor.controller.ts` | `GET /v1/anchors` (resumo por status), `GET /v1/anchors/recent`, `GET /v1/anchors/animals` (cobertura por propriedade) e `GET /v1/anchors/:subjectId/proof` |
 | `devices/` | `GET /v1/devices/:id/sync-state` → `lastSequence` (retomada de numeração); lista, bloqueio e código de entrada de 8 números; cada instalação do app vira um aparelho próprio |
 | `events/web-events.controller.ts` | `POST /v1/events/web`: o site manda o fato, o servidor monta o envelope e usa o mesmo pipeline (Doc 21 §3) |
+| `notices/` | `GET /v1/notices` e `POST /v1/notices/:id/resolve`: avisos do campo (evento `FIELD_NOTICE`), em aberto e resolvidos |
+| `auth/farm-scope.ts` | Limite por fazenda em documentos, aparelhos, pendências, abate e contagens do painel |
 | `events/operation-rules.ts`, `events/operations.repository.ts` | Regras e projeções dos fatos de operação: viagem, GTA, exame, reprodução, abate, documento |
 | `registry/` | Parceiros, veículos e motoristas (cadastro, não fato); mutação gera AuditLog |
 | `documents/` | Envio, lista e conteúdo de arquivo, até 8 MB, com SHA-256 |
@@ -138,6 +144,7 @@ Estrutura em `app/lib/`:
 | `core/services.dart` | `AppServices` + InheritedWidget `Services`; sessão, identidade, sync e `apiBaseUrl` via `--dart-define=TRACEAGRO_API` |
 | `core/ui_profile/` | Perfis de interface (Doc 20): `UiProfile`, perfil automático por papel, `UiPreferences` por `actorId` (`traceagro.ui.profile.<actorId>` e `traceagro.ui.style.<actorId>`), `UiProfileScope` acima do `MaterialApp`, `UiProfileConfig`, `UiAction`/`UiAccess` (filtro de ação). `UiStyle` + `UiStyleHost`: estilo visual do app inteiro, troca ao vivo (Doc 20 §16). Só organiza telas — **nunca concede permissão** |
 | `features/pass/` | Passada no brete (pesar, vacinar, mudar pasto, número oficial de uma vez) e lista das bezerras sem vacina de brucelose (3 meses até a véspera de completar 8) |
+| `features/shortcuts/`, `features/notice/` | Atalhos opcionais do Início, ligados e desligados por pessoa em Ajustes (Doc 23), e o aviso ao patrão em figuras |
 | `data/api_client.dart` | Leitura: animais, timeline, catálogo, áreas, embarques, genealogia, inventário CSV e dossiê; conversão wire→domínio |
 | `data/herd_repository.dart` | Rebanho/cache local persistido via SharedPreferences e atualizado pela API; `TimelineResult` distingue vazio de inacessível; **zero dados de exemplo** |
 | `domain/models.dart` | Animal, TraceEvent, SyncState (Doc 8), LifecycleStatus, EventKind com `wireName` |
@@ -154,7 +161,7 @@ Estrutura em `app/lib/`:
 | `features/birth/`, `features/death/`, `features/vaccination/`, `features/identifier/` | Nascimento, morte, vacinação e troca de brinco ou chip, em passos |
 | `features/areas/` | Consulta dos pastos e mudança de um, vários ou todos os animais de um pasto (`move_screen.dart`). Desenho de divisa é do site |
 | `core/widgets/adaptive.dart` | Duas colunas em tablet ou tela deitada (≥ 720 px) |
-| `features/shipment/` | Embarques a caminho, avisos da viagem e conferência da chegada, com quem faltou. Montar embarque e GTA é do site |
+| `features/shipment/` | Embarques a caminho, avisos da viagem e conferência da chegada, com quem faltou. `loading_screen.dart` confere quem subiu no caminhão, sem sinal se a lista já foi baixada. Montar embarque e GTA é do site |
 | `features/sync/` | Central: card de conexão, conflitos ("precisam de você"), fila de envio com prova |
 | `features/settings/` | Som, letra, repetir o treino e sair; em "Mais opções", **Estilo da tela** e **Modo da interface**. Pessoas e acessos são do site |
 
