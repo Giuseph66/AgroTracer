@@ -128,6 +128,8 @@ export type Product = {
   withdrawalSlaughterDays: number;
   withdrawalMilkDays: number;
   own: boolean;
+  /** Doença que a vacina previne e o app acompanha; só vacina tem. */
+  target: 'BRUCELLOSIS' | null;
 };
 
 export type Shipment = {

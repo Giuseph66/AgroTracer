@@ -63,7 +63,7 @@ const FIELDS: Record<string, string> = {
   officialPropertyCode: 'código oficial', productCode: 'produto', sex: 'sexo', minAgeMonths: 'idade mínima',
   maxAgeMonths: 'idade máxima', repeatDays: 'repetição', propertyId: 'fazenda', userId: 'entrada no sistema',
   note: 'anotação', activeIngredient: 'princípio ativo', withdrawalSlaughterDays: 'carência de abate',
-  withdrawalMilkDays: 'carência de leite',
+  withdrawalMilkDays: 'carência de leite', target: 'doença que previne',
 };
 
 type Entry = AuditEntry & { bySupport: boolean };

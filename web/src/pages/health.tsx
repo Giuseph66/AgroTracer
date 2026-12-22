@@ -27,6 +27,7 @@ export function HealthPage() {
   const animals = useAnimals();
   const products = useProducts(true);
   const [dialog, setDialog] = useState<{ kind: RecordKind; animalIds?: string[] } | 'product' | null>(null);
+  const [marking, setMarking] = useState<Product | null>(null);
   const manages = hasRole(...CATALOG_ROLES);
   const open = (kind: RecordKind, animalIds?: string[]) => setDialog({ kind, animalIds });
   return (
@@ -61,13 +62,14 @@ export function HealthPage() {
           flush
           action={manages && <Button icon={Plus} onClick={() => setDialog('product')}>Cadastrar produto</Button>}
         >
-          <Loaded query={products}>{(data) => <Products products={data} manages={manages} />}</Loaded>
+          <Loaded query={products}>{(data) => <Products products={data} manages={manages} onMark={setMarking} />}</Loaded>
         </Card>
         <Card title="Histórico" flush>
           <History />
         </Card>
       </div>
       {dialog === 'product' && <ProductDialog onClose={() => setDialog(null)} />}
+      {marking && <TargetDialog product={marking} onClose={() => setMarking(null)} />}
       {dialog && dialog !== 'product' && <RecordDialog {...dialog} onClose={() => setDialog(null)} />}
     </>
   );
@@ -251,7 +253,7 @@ function Withdrawal({ animals }: { animals: Animal[] }) {
   );
 }
 
-function Products({ products, manages }: { products: Product[]; manages: boolean }) {
+function Products({ products, manages, onMark }: { products: Product[]; manages: boolean; onMark: (product: Product) => void }) {
   const client = useQueryClient();
   const toast = useToast();
   const toggle = useMutation({
@@ -285,6 +287,11 @@ function Products({ products, manages }: { products: Product[]; manages: boolean
               <>
                 <strong>{product.name}</strong>
                 <div className="soft small">{product.activeIngredient || NONE}</div>
+                {product.target === 'BRUCELLOSIS' && <div><Badge tone="info">Contra brucelose</Badge></div>}
+                {/* Só o que é da fazenda muda; produto do catálogo geral é igual para todos. */}
+                {product.own && manages && product.kind === 'VACCINE' && (
+                  <Button small aria-label={`Mudar vacina ${product.name}`} onClick={() => onMark(product)}>Mudar vacina</Button>
+                )}
               </>
             ),
           },
@@ -507,6 +514,56 @@ export function RecordDialog({ kind, animalIds, productRef: initialProduct, onCl
   );
 }
 
+function BrucellosisCheck({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <div>
+      <label className="check">
+        <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+        Esta vacina é contra brucelose
+      </label>
+      <p className="soft small">É isso que faz o app listar as bezerras que precisam tomar.</p>
+    </div>
+  );
+}
+
+/** Depois de cadastrado, só se muda para que a vacina serve: a carência fica como está. */
+function TargetDialog({ product, onClose }: { product: Product; onClose: () => void }) {
+  const client = useQueryClient();
+  const toast = useToast();
+  const [brucellosis, setBrucellosis] = useState(product.target === 'BRUCELLOSIS');
+  const save = useMutation({
+    mutationFn: () => send('PATCH', `/catalog/vet-products/${encodeURIComponent(product.code)}`, {
+      active: product.active,
+      target: brucellosis ? 'BRUCELLOSIS' : null,
+    }),
+    onSuccess: () => {
+      // A data da dose de cada animal depende da marcação.
+      for (const key of ['products', 'animals', 'audit']) void client.invalidateQueries({ queryKey: [key] });
+      toast('Vacina salva');
+      onClose();
+    },
+  });
+  return (
+    <Dialog
+      title="Mudar vacina"
+      onClose={onClose}
+      onSubmit={() => { if (!save.isPending) save.mutate(); }}
+      footer={(
+        <>
+          <Button onClick={onClose}>Cancelar</Button>
+          <Button type="submit" variant="primary" busy={save.isPending}>Salvar vacina</Button>
+        </>
+      )}
+    >
+      <div className="form">
+        {save.error && <Notice tone="warn">{messageOf(save.error)}</Notice>}
+        <p className="break"><strong>{product.name}</strong></p>
+        <BrucellosisCheck checked={brucellosis} onChange={setBrucellosis} />
+      </div>
+    </Dialog>
+  );
+}
+
 function ProductDialog({ onClose }: { onClose: () => void }) {
   const client = useQueryClient();
   const toast = useToast();
@@ -515,6 +572,7 @@ function ProductDialog({ onClose }: { onClose: () => void }) {
   const [ingredient, setIngredient] = useState('');
   const [slaughter, setSlaughter] = useState('');
   const [milk, setMilk] = useState('');
+  const [brucellosis, setBrucellosis] = useState(false);
   const [missingKind, setMissingKind] = useState(false);
   const create = useMutation({
     mutationFn: () => send('POST', '/catalog/vet-products', {
@@ -523,6 +581,7 @@ function ProductDialog({ onClose }: { onClose: () => void }) {
       activeIngredient: ingredient.trim() || undefined,
       withdrawalSlaughterDays: Number(slaughter),
       withdrawalMilkDays: Number(milk),
+      ...(kind === 'VACCINE' && brucellosis && { target: 'BRUCELLOSIS' }),
     }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['products'] });
@@ -557,6 +616,7 @@ function ProductDialog({ onClose }: { onClose: () => void }) {
           options={Object.entries(PRODUCT_KINDS).map(([value, text]) => ({ value: value as Product['kind'], label: text }))}
           onChange={setKind}
         />
+        {kind === 'VACCINE' && <BrucellosisCheck checked={brucellosis} onChange={setBrucellosis} />}
         <Field label="Princípio ativo" hint="Se souber">
           <input maxLength={120} value={ingredient} onChange={(event) => setIngredient(event.target.value)} />
         </Field>
