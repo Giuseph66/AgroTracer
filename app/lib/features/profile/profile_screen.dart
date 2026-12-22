@@ -110,19 +110,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   GuidedWidth(
                     child: GuidedSplit(
                       lead: [
-                        _Identity(name: name, roles: roles),
+                        _Identity(
+                          name: name,
+                          lines: [
+                            ...roles,
+                            if (identity.propertyName.isNotEmpty)
+                              identity.propertyName,
+                          ],
+                        ),
                         const SizedBox(height: TaSpace.md),
                         TaCard(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: TaSpace.md,
+                            spacing: TaSpace.sm,
                             children: [
-                              if (identity.propertyName.isNotEmpty)
-                                _Known(
-                                  icon: Icons.agriculture,
-                                  label: 'Fazenda',
-                                  value: identity.propertyName,
-                                ),
                               if (phone != null)
                                 _Known(
                                   icon: Icons.phone,
@@ -155,14 +156,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         GuidedRow(
                           key: const ValueKey('profile-name'),
                           icon: Icons.badge_outlined,
-                          label: 'Mudar meu nome',
+                          label: 'Mudar nome',
                           onTap: () => _edit(const EditNameScreen()),
                         ),
                         const SizedBox(height: TaSpace.md),
                         GuidedRow(
                           key: const ValueKey('profile-phone'),
                           icon: Icons.phone,
-                          label: 'Mudar meu telefone',
+                          label: 'Mudar telefone',
                           onTap: () => _edit(const EditPhoneScreen()),
                         ),
                         if (_checked && _canChange != false) ...[
@@ -170,7 +171,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           GuidedRow(
                             key: const ValueKey('profile-password'),
                             icon: Icons.key_outlined,
-                            label: 'Trocar minha senha',
+                            label: 'Trocar senha',
                             detail: unreachable ? 'Precisa de internet' : null,
                             onTap: _changePassword,
                           ),
@@ -227,41 +228,69 @@ class InitialsAvatar extends StatelessWidget {
   );
 }
 
+/// Quem é: iniciais, nome, o que faz aqui e em que fazenda. Em tela baixa o
+/// disco vai ao lado do nome, para as ações aparecerem sem rolar tanto.
 class _Identity extends StatelessWidget {
-  const _Identity({required this.name, required this.roles});
+  const _Identity({required this.name, required this.lines});
 
   final String name;
-  final List<String> roles;
+  final List<String> lines;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final size = MediaQuery.sizeOf(context);
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final beside =
+        !isWideScreen(context) &&
+        size.height < 760 &&
+        size.width / scale >= 300;
+    final align = beside ? TextAlign.start : TextAlign.center;
+    final words = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: beside
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
+      children: [
+        Text(
+          name,
+          textAlign: align,
+          style: (beside ? t.titleLarge : t.headlineMedium)!.copyWith(
+            color: TaColors.paperInk,
+          ),
+        ),
+        for (final line in lines) ...[
+          const SizedBox(height: TaSpace.xs),
+          Text(
+            line,
+            textAlign: align,
+            style: t.bodyMedium!.copyWith(color: TaColors.paperInkSoft),
+          ),
+        ],
+      ],
+    );
     return Container(
-      padding: const EdgeInsets.all(TaSpace.lg),
+      padding: EdgeInsets.all(beside ? TaSpace.md : TaSpace.lg),
       decoration: BoxDecoration(
         color: TaColors.pasture,
         borderRadius: const BorderRadius.all(TaRadius.rLg),
         border: Border.all(color: TaColors.line, width: TaMetrics.cardBorder),
       ),
-      child: Column(
-        children: [
-          InitialsAvatar(name: name),
-          const SizedBox(height: TaSpace.md),
-          Text(
-            name,
-            textAlign: TextAlign.center,
-            style: t.headlineMedium!.copyWith(color: TaColors.paperInk),
-          ),
-          for (final role in roles) ...[
-            const SizedBox(height: TaSpace.xs),
-            Text(
-              role,
-              textAlign: TextAlign.center,
-              style: t.bodyLarge!.copyWith(color: TaColors.paperInkSoft),
+      child: beside
+          ? Row(
+              children: [
+                InitialsAvatar(name: name, size: 88),
+                const SizedBox(width: TaSpace.md),
+                Expanded(child: words),
+              ],
+            )
+          : Column(
+              children: [
+                InitialsAvatar(name: name),
+                const SizedBox(height: TaSpace.md),
+                words,
+              ],
             ),
-          ],
-        ],
-      ),
     );
   }
 }
