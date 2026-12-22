@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:traceagro_app/core/services.dart';
 import 'package:traceagro_app/core/ui_profile/ui_style.dart';
+import 'package:traceagro_app/core/widgets/ear_tag.dart';
 import 'package:traceagro_app/domain/models.dart';
 import 'package:traceagro_app/features/shipment/loading_screen.dart';
 
@@ -296,6 +297,25 @@ void main() {
     final services = await _services(tester, roles: ['TRAN']);
     await _pump(tester, services, _Api());
     expect(find.text('Não dá para carregar'), findsOneWidget);
+  });
+
+  testWidgets('número que não é do embarque aparece inteiro', (tester) async {
+    final voice = RecordingVoice();
+    await _open(tester, _Api(), voice: voice);
+    await _type(tester, '41270');
+    expect(_verdict('wrong'), findsOneWidget);
+    expect(find.text('41270'), findsOneWidget);
+    expect(voice.spoken.last, contains('Brinco 4 1 2 7 0'));
+  });
+
+  testWidgets('chip desconhecido não vira número de brinco', (tester) async {
+    final voice = RecordingVoice();
+    await _open(tester, _Api(), voice: voice);
+    await _scan(tester, '076000000001234');
+    expect(find.text('Chip final 1234'), findsOneWidget);
+    expect(find.byType(EarTag), findsNothing);
+    expect(voice.spoken.last, contains('Chip final 1 2 3 4'));
+    expect(voice.spoken.last, isNot(contains('Brinco')));
   });
 
   test('nota dos que faltaram cabe em 300 letras sem cortar brinco', () {

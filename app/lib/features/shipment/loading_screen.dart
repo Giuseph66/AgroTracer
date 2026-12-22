@@ -33,10 +33,15 @@ enum _Verdict { ok, warned, blocked, wrong, again }
 enum _View { count, missing, finish }
 
 class _Result {
-  const _Result(this.verdict, this.name, [this.animalId]);
+  const _Result(this.verdict, this.name, {this.animalId, this.chip = false});
 
   final _Verdict verdict;
+
+  /// Número do brinco, ou o fim do chip quando [chip].
   final String name;
+
+  /// Sem brinco conhecido: chip não se apresenta como brinco (AGENTS §3.5).
+  final bool chip;
   final String? animalId;
 }
 
@@ -208,7 +213,15 @@ class _LoadingScreenState extends State<LoadingScreen>
     if (_reading) _read(code);
   }
 
-  /// [raw] é o chip lido ou o número do brinco digitado.
+  _Result _about(_Verdict verdict, ShipmentAnimal a, {bool counted = false}) =>
+      _Result(
+        verdict,
+        _name(a),
+        chip: a.visualTagNumber == null,
+        animalId: counted ? a.animalId : null,
+      );
+
+  /// [raw] é o chip lido ou o número do brinco (digitado ou de leitor curto).
   void _read(String raw) {
     final trip = _trip!;
     final code = _bare(raw);
@@ -231,25 +244,29 @@ class _LoadingScreenState extends State<LoadingScreen>
 
     final _Result result;
     if (matches.isEmpty) {
+      // Número curto é brinco e aparece inteiro; chip que ninguém conhece
+      // aparece como chip.
+      final tag = code.length <= 6 ? code : known?.visualTagNumber;
       result = _Result(
         _Verdict.wrong,
-        known?.visualTagNumber ?? _lastDigits(code),
+        tag ?? _lastDigits(code),
+        chip: tag == null,
       );
     } else if (waiting.isEmpty) {
-      result = _Result(_Verdict.again, _name(matches.first));
+      result = _about(_Verdict.again, matches.first);
     } else {
       // Número repetido no mesmo caminhão: primeiro o que pede cuidado.
       final animal = waiting.where(_inWithdrawal).firstOrNull ?? waiting.first;
       final held = _inWithdrawal(animal);
       if (held && trip.purpose == 'ABATE') {
-        result = _Result(_Verdict.blocked, _name(animal));
+        result = _about(_Verdict.blocked, animal);
       } else {
         progress.loaded.add(animal.animalId);
         unawaited(progress.write(trip.id));
-        result = _Result(
+        result = _about(
           held ? _Verdict.warned : _Verdict.ok,
-          _name(animal),
-          animal.animalId,
+          animal,
+          counted: true,
         );
       }
     }
@@ -265,7 +282,8 @@ class _LoadingScreenState extends State<LoadingScreen>
     });
     final look = _look(result.verdict);
     Services.of(context).voice.announce(
-      '${look.word}. Brinco ${_spell(result.name)}. '
+      '${look.word}. ${result.chip ? 'Chip final' : 'Brinco'} '
+      '${_spell(result.name)}. '
       '${look.detail == null ? '' : '${look.detail} '}'
       '${_loadedCount(trip)} de ${trip.animals!.length}.',
     );
@@ -632,12 +650,19 @@ class _LoadingScreenState extends State<LoadingScreen>
                           style: t.displayMedium!.copyWith(color: look.color),
                         ),
                         const SizedBox(height: TaSpace.md),
-                        MediaQuery.withNoTextScaling(
-                          child: EarTag(
-                            number: result.name,
-                            size: EarTagSize.large,
+                        if (result.chip)
+                          Text(
+                            'Chip final ${result.name}',
+                            textAlign: TextAlign.center,
+                            style: t.headlineMedium,
+                          )
+                        else
+                          MediaQuery.withNoTextScaling(
+                            child: EarTag(
+                              number: result.name,
+                              size: EarTagSize.large,
+                            ),
                           ),
-                        ),
                         if (look.detail != null) ...[
                           const SizedBox(height: TaSpace.md),
                           Text(
@@ -823,7 +848,9 @@ class _LoadingScreenState extends State<LoadingScreen>
         'shipmentId': trip.id,
         'kind': 'LOADED',
         'place': farm.isEmpty ? 'Na fazenda' : farm,
-        'note': ?missingNote(missing.map(_name).toList()),
+        'note': ?missingNote([
+          for (final a in missing) a.visualTagNumber ?? 'chip ${_name(a)}',
+        ]),
         'loadedCount': loaded,
         'expectedCount': expected,
       },
