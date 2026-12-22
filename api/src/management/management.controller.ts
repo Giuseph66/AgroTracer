@@ -117,7 +117,12 @@ export class ManagementController {
       this.pool.query(
         `SELECT count(*) FILTER (WHERE status = 'DISPATCHED')::int AS "inTransit",
                 count(*) FILTER (WHERE status = 'DISPATCHED' AND gta_number IS NULL)::int AS "withoutGta",
-                count(*) FILTER (WHERE status = 'RECEIVED_WITH_DISCREPANCY')::int AS "withDiscrepancy"
+                count(*) FILTER (WHERE status = 'RECEIVED_WITH_DISCREPANCY' AND EXISTS (
+                  -- resolvido deixa de cobrar: o animal apareceu ou teve baixa
+                  SELECT 1 FROM core.shipment_animal sa
+                    JOIN read_model.animal_state st ON st.animal_id = sa.animal_id
+                   WHERE sa.shipment_id = shipment.id AND sa.discrepancy = 'MISSING'
+                     AND st.lifecycle_status = 'IN_TRANSIT'))::int AS "withDiscrepancy"
            FROM core.shipment
           WHERE origin_property_id = $1 OR destination_property_id = $1`,
         [propertyId],

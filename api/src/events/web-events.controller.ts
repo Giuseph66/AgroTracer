@@ -41,6 +41,7 @@ const WEB_EVENTS: Partial<Record<EventType, Rule>> = {
   SHIPMENT_DISPATCHED: FIELD,
   SHIPMENT_RECEIVED: FIELD,
   GTA_REGISTERED: FIELD,
+  PROPERTY_ENTRY: FIELD,
   WEIGHING: { roles: ['OPER', 'TECN'], permission: 'field.operate' },
   // No site a troca de brinco já nasce aprovada: só quem aprova registra.
   REIDENTIFICATION: { roles: ['PROD', 'TECN'], permission: 'field.operate' },

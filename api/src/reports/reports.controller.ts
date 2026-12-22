@@ -4,6 +4,7 @@ import { Pool } from 'pg';
 import { AuthPrincipal } from '../auth/auth.types';
 import { RequirePermission } from '../auth/permission.decorator';
 import { PG_POOL } from '../database/database.module';
+import { breedLabel, day, decimal, eventLabel, moment, sexLabel, statusLabel } from './labels';
 
 @Controller('reports')
 @RequirePermission('reports.export')
@@ -41,22 +42,26 @@ export class ReportsController {
         ORDER BY visual.visual_tag_number, a.id`,
       [scopedProperty],
     );
-    const header = [
-      'visual',
-      'rfid',
-      'official',
-      'sex',
-      'breed',
-      'status',
-      'lot',
-      'paddock',
-      'weight_kg',
-      'gmd_kg_day',
-      'withdrawal_until',
+    // Planilha para abrir no Excel daqui: ponto e vírgula, vírgula decimal e
+    // BOM para os acentos.
+    const columns: [string, (row: Record<string, unknown>) => unknown][] = [
+      ['Brinco', (row) => row.visual],
+      ['Chip', (row) => row.rfid],
+      ['Número oficial', (row) => row.official],
+      ['Sexo', (row) => sexLabel(row.sex)],
+      ['Raça', (row) => breedLabel(row.breed)],
+      ['Situação', (row) => statusLabel(row.status)],
+      ['Lote', (row) => row.lot],
+      ['Pasto', (row) => row.paddock],
+      ['Peso (kg)', (row) => decimal(row.weight_kg, 1)],
+      ['Ganho por dia (kg)', (row) => decimal(row.gmd_kg_day, 2)],
+      ['Carência até', (row) => day(row.withdrawal_until)],
     ];
-    return [header, ...rows.map((row) => header.map((key) => row[key]))]
-      .map((line) => line.map(csv).join(','))
-      .join('\n');
+    const lines = [
+      columns.map(([title]) => title),
+      ...rows.map((row) => columns.map(([, read]) => read(row))),
+    ];
+    return `\uFEFF${lines.map((line) => line.map(csv).join(';')).join('\r\n')}`;
   }
 
   @Get('animals/:animalId.json')
@@ -69,27 +74,34 @@ export class ReportsController {
 
   @Get('animals/:animalId.pdf')
   @Header('Content-Type', 'application/pdf')
-  @Header('Content-Disposition', 'attachment; filename="traceagro-dossie.pdf"')
+  @Header('Content-Disposition', 'attachment; filename="soberano-dossie.pdf"')
   async animalDossierPdf(
     @Param('animalId') animalId: string,
     @Req() request: { user?: AuthPrincipal },
   ) {
     const dossier = await this.dossier(animalId, request.user?.propertyId);
     const animal = dossier.animal as Record<string, unknown>;
+    const or = (value: string, empty = 'não informado') => value || empty;
     const lines = [
-      'SOBERANO - DOSSIE DO ANIMAL',
-      `Gerado em ${dossier.generatedAt}`,
-      `Brinco visual: ${animal.visual ?? '—'}`,
-      `RFID: ${animal.rfid ?? '—'}`,
-      `Oficial: ${animal.official ?? '—'}`,
-      `Sexo: ${animal.sex ?? '—'}   Raça: ${animal.breed ?? '—'}`,
-      `Status: ${animal.status ?? '—'}   Lote: ${animal.lot ?? '—'}`,
-      `Peso: ${animal.weightKg ?? '—'} kg   GMD: ${animal.gmdKgDay ?? '—'} kg/dia`,
-      `Carência até: ${animal.withdrawalUntil ?? '—'}`,
+      'SOBERANO: DOSSIÊ DO ANIMAL',
+      `Gerado em ${moment(dossier.generatedAt)} (horário de Brasília)`,
       '',
-      'EVENTOS — HASH E PROVA',
-      ...(dossier.events as Array<Record<string, unknown>>).map((event) =>
-        `${event.occurredAt} | ${event.eventType} | hash ${event.payloadHash} | TxID ${event.txId ?? 'pendente'}`),
+      `Brinco: ${or(String(animal.visual ?? ''))}`,
+      `Chip: ${or(String(animal.rfid ?? ''))}`,
+      `Número oficial: ${or(String(animal.official ?? ''))}`,
+      `Sexo: ${or(sexLabel(animal.sex))}    Raça: ${or(breedLabel(animal.breed), 'não informada')}`,
+      `Situação: ${or(statusLabel(animal.status))}    Lote: ${animal.lot ?? 'sem lote'}`,
+      `Peso: ${animal.weightKg === null ? 'sem pesagem' : `${decimal(animal.weightKg, 1)} kg`}    ` +
+        `Ganho por dia: ${animal.gmdKgDay === null ? 'não calculado' : `${decimal(animal.gmdKgDay, 2)} kg`}`,
+      `Carência até: ${or(day(animal.withdrawalUntil), 'sem carência')}`,
+      '',
+      'HISTÓRICO E PROVA DE CADA REGISTRO',
+      ...(dossier.events as Array<Record<string, unknown>>).flatMap((event) => [
+        '',
+        `${moment(event.occurredAt)}  ${eventLabel(event.eventType)}${event.corrected ? ' (corrigido depois)' : ''}, por ${event.actorName}`,
+        `Código do registro: ${event.payloadHash}`,
+        `Prova na rede: ${event.txId ?? 'ainda não confirmada'}`,
+      ]),
     ];
     return buildPdf(lines);
   }
@@ -146,8 +158,10 @@ export class ReportsController {
 
 function csv(value: unknown): string {
   if (value === null || value === undefined) return '';
-  const text = String(value);
-  return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  const raw = String(value);
+  // Texto começado por = + - @ viraria fórmula na planilha.
+  const text = /^[=+\-@]/.test(raw) && !/^-?\d+(,\d+)?$/.test(raw) ? `'${raw}` : raw;
+  return /[";\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
 const PDF_LINES_PER_PAGE = 53;
@@ -165,37 +179,36 @@ function buildPdf(lines: string[]): Buffer {
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     `<< /Type /Pages /Kids [${pages.map((_, index) => `${pageRef(index)} 0 R`).join(' ')}] /Count ${pages.length} >>`,
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
     ...pages.flatMap((page, index) => {
       const text = page.map((line) => `(${pdfText(line)}) Tj 0 -14 Td`).join('\n');
       const stream = `BT\n/F1 9 Tf\n40 800 Td\n${text}\nET`;
       return [
         `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${pageRef(index) + 1} 0 R >>`,
-        `<< /Length ${Buffer.byteLength(stream, 'utf8')} >>\nstream\n${stream}\nendstream`,
+        `<< /Length ${Buffer.byteLength(stream, 'latin1')} >>\nstream\n${stream}\nendstream`,
       ];
     }),
   ];
   const chunks = ['%PDF-1.4\n'];
   const offsets = [0];
   for (let index = 0; index < objects.length; index++) {
-    offsets.push(Buffer.byteLength(chunks.join(''), 'utf8'));
+    offsets.push(Buffer.byteLength(chunks.join(''), 'latin1'));
     chunks.push(`${index + 1} 0 obj\n${objects[index]}\nendobj\n`);
   }
-  const xrefOffset = Buffer.byteLength(chunks.join(''), 'utf8');
+  const xrefOffset = Buffer.byteLength(chunks.join(''), 'latin1');
   chunks.push(`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`);
   for (let index = 1; index < offsets.length; index++) {
     chunks.push(`${String(offsets[index]).padStart(10, '0')} 00000 n \n`);
   }
   chunks.push(`trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`);
-  return Buffer.from(chunks.join(''), 'utf8');
+  return Buffer.from(chunks.join(''), 'latin1');
 }
 
 function pdfText(value: string): string {
   return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .normalize('NFC')
     .replaceAll('\\', '\\\\')
     .replaceAll('(', '\\(')
     .replaceAll(')', '\\)')
-    .replace(/[^\x20-\x7E]/g, '?');
+    .replace(/[^\x20-\x7E\xA0-\xFF]/g, '?');
 }

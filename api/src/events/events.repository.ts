@@ -119,6 +119,31 @@ export class EventsRepository {
     return rowCount === 1;
   }
 
+  /** Animal que esta propriedade esperava e não chegou no embarque (R16). */
+  async missingOnArrival(animalId: string, propertyId: string): Promise<boolean> {
+    const { rowCount } = await this.pool.query(
+      `SELECT 1 FROM core.shipment_animal sa
+         JOIN core.shipment s ON s.id = sa.shipment_id
+         JOIN read_model.animal_state st ON st.animal_id = sa.animal_id
+        WHERE sa.animal_id = $1 AND sa.discrepancy = 'MISSING'
+          AND s.destination_property_id = $2
+          AND st.lifecycle_status = 'IN_TRANSIT' LIMIT 1`,
+      [animalId, propertyId],
+    );
+    return (rowCount ?? 0) > 0;
+  }
+
+  /** O animal está num embarque que ainda não chegou? */
+  async inOpenShipment(animalId: string): Promise<boolean> {
+    const { rowCount } = await this.pool.query(
+      `SELECT 1 FROM core.shipment_animal sa
+         JOIN core.shipment s ON s.id = sa.shipment_id
+        WHERE sa.animal_id = $1 AND s.status = 'DISPATCHED' LIMIT 1`,
+      [animalId],
+    );
+    return (rowCount ?? 0) > 0;
+  }
+
   /** Estado derivado do animal, para as regras R13/R14/R18. */
   async animalState(animalId: string): Promise<
     | {
@@ -727,7 +752,9 @@ export class EventsRepository {
   ): Promise<void> {
     await client.query(
       `UPDATE read_model.animal_state
-          SET lifecycle_status = 'ACTIVE', current_property_id = $2,
+          SET lifecycle_status = CASE WHEN quarantined
+                THEN 'QUARANTINED' ELSE 'ACTIVE' END,
+              current_property_id = $2,
               -- quem chega ainda não foi solto em pasto nenhum
               current_paddock_id = NULL, updated_at = now()
         WHERE animal_id = $1`,

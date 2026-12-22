@@ -225,7 +225,11 @@ export class EventsService {
       });
     }
     if (e.animalId && e.eventType !== EventType.REGISTER_ANIMAL) {
-      const exists = await this.repo.animalWritable(e.animalId, e.organizationId);
+      const exists = await this.repo.animalWritable(e.animalId, e.organizationId) ||
+        // O animal vendido que faltou ainda consta na origem; quem o esperava
+        // pode dizer que apareceu.
+        (e.eventType === EventType.PROPERTY_ENTRY && !!e.propertyId &&
+          await this.repo.missingOnArrival(e.animalId, e.propertyId));
       if (!exists) {
         return this.reject(e, ctx, {
           status: 'CONFLICT',
@@ -429,6 +433,15 @@ export class EventsService {
             status: 'REJECTED',
             code: 'ERR-MOV-005',
             detail: 'a entrada é registrada pela propriedade que recebe',
+          };
+        }
+        // Serve ao animal que faltou numa chegada (R16). Com a viagem aberta,
+        // quem encerra é o recebimento do embarque.
+        if (await this.repo.inOpenShipment(e.animalId!)) {
+          return {
+            status: 'CONFLICT',
+            code: 'ERR-MOV-001',
+            detail: 'animal em trânsito: registre a chegada do embarque',
           };
         }
         return undefined;

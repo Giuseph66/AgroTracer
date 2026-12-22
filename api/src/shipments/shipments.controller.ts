@@ -28,7 +28,11 @@ export class ShipmentsController {
               s.status, s.expected_arrival AS "expectedArrival",
               COUNT(sa.animal_id)::int AS "animalCount",
               COUNT(sa.animal_id) FILTER (WHERE sa.received)::int AS "receivedCount",
-              COUNT(sa.animal_id) FILTER (WHERE sa.discrepancy IS NOT NULL)::int AS "discrepancyCount"
+              COUNT(sa.animal_id) FILTER (WHERE sa.discrepancy IS NOT NULL)::int AS "discrepancyCount",
+              COUNT(sa.animal_id) FILTER (WHERE sa.discrepancy = 'MISSING' AND EXISTS (
+                SELECT 1 FROM read_model.animal_state st
+                 WHERE st.animal_id = sa.animal_id AND st.lifecycle_status = 'IN_TRANSIT'
+              ))::int AS "missingCount"
          FROM core.shipment s
          JOIN core.property origin ON origin.id = s.origin_property_id
          LEFT JOIN core.property destination ON destination.id = s.destination_property_id
@@ -70,9 +74,11 @@ export class ShipmentsController {
     }
     const animals = await this.pool.query(
       `SELECT sa.animal_id AS "animalId", sa.received, sa.discrepancy,
+              st.lifecycle_status AS "lifecycleStatus",
               visual.visual_tag_number AS "visualTagNumber",
               rfid.rfid_code AS "rfidCode"
          FROM core.shipment_animal sa
+         LEFT JOIN read_model.animal_state st ON st.animal_id = sa.animal_id
          LEFT JOIN core.animal_identifier visual
            ON visual.animal_id = sa.animal_id
           AND visual.active AND visual.identifier_type = 'VISUAL'

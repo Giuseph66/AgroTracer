@@ -119,6 +119,44 @@ test('o embarque de uma organização não é alterado por outra', async () => {
   })).code, 'ERR-MOV-005');
 });
 
+test('animal que faltou na chegada tem como sair de "em viagem" (R16)', async () => {
+  const [arrived, late] = [await newAnimal(a), await newAnimal(a)];
+  const shipmentId = uuidv7();
+  await record(a, 'SHIPMENT_DISPATCHED', {
+    subjectId: shipmentId,
+    payload: { animalIds: [arrived, late], destinationPropertyId: other.property, purpose: 'VENDA' },
+  });
+  const entry = { animalId: late, payload: { propertyId: other.property, shipmentId } };
+  // Com a viagem aberta quem encerra é o recebimento.
+  assert.notEqual((await record(b, 'PROPERTY_ENTRY', entry)).status, 'ACCEPTED');
+  assert.equal((await record(b, 'SHIPMENT_RECEIVED', {
+    subjectId: shipmentId, payload: { shipmentId, readAnimalIds: [arrived] },
+  })).status, 'ACCEPTED');
+
+  const detail = async () => (await call(`/shipments/${shipmentId}`, { token: b.accessToken })).body;
+  const missing = (await detail()).animals.find((animal) => animal.animalId === late);
+  assert.equal(missing.discrepancy, 'MISSING');
+  assert.equal(missing.lifecycleStatus, 'IN_TRANSIT');
+
+  assert.equal((await record(b, 'PROPERTY_ENTRY', entry)).status, 'ACCEPTED');
+  assert.ok((await herdOf(b)).some((animal) => animal.animalId === late));
+  assert.ok(!(await herdOf(a)).some((animal) => animal.animalId === late));
+});
+
+test('planilha e dossiê saem em português e com acento', async () => {
+  const animalId = await newAnimal(a);
+  const file = async (path) => Buffer.from(await (await fetch(`${BASE}/v1${path}`, {
+    headers: { authorization: `Bearer ${a.accessToken}` },
+  })).arrayBuffer());
+  const sheet = (await file('/reports/animals.csv')).toString('utf8');
+  assert.ok(sheet.startsWith('\uFEFFBrinco;Chip;Número oficial;'));
+  assert.ok(sheet.includes('Na fazenda'));
+  const pdf = (await file(`/reports/animals/${animalId}.pdf`)).toString('latin1');
+  assert.ok(pdf.includes('DOSSIÊ DO ANIMAL'));
+  assert.ok(pdf.includes('Cadastro do animal'));
+  assert.ok(!pdf.includes('REGISTER_ANIMAL'));
+});
+
 test('animal morto não embarca (R14)', async () => {
   const animalId = await newAnimal(a);
   assert.equal((await record(a, 'DEATH', {
