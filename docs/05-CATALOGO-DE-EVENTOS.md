@@ -72,6 +72,7 @@ Corr.: pode ser alvo de `correctionOf`.
 | LOT_CHANGE | Troca de lote de manejo | OP/TE | Lote destino ativo; R14 | currentHerdLotId | P | ✔ |
 | PADDOCK_CHANGE | Realocação lote→piquete | OP/TE | Piquete da mesma propriedade | Lotação do piquete | P | ✔ |
 | DIET_CHANGE | Mudança de dieta do lote | TE | Lote ativo | Dieta vigente | P | ✔ |
+| TROUGH_READING | Leitura do cocho (Doc 24 §3) | OP/TE/PR/VE | Pasto da fazenda | Última leitura e sugestão do trato | P | ✖ |
 | BODY_SCORE | Escore corporal | TE/VE | Escala do programa | Último escore | P | ✔ |
 | VACCINATION | Vacinação | VE / TE-delegado | R17; produto catalogado; sem bloqueio | Status sanitário; inicia carência se aplicável | P | ✔ |
 | EXAM | Exame/coleta | VE | R17 | Histórico sanitário | P | ✔ |
@@ -259,6 +260,7 @@ animal; sem ele, a propriedade. Aceito com o ciclo do animal encerrado.
 - BREEDING: `sireAnimalId` ou `sireRef`. INSEMINATION: **semenRef**.
   PREGNANCY_CHECK: **result** (`PREGNANT/OPEN/UNCERTAIN`), expectedCalving.
   Registro de reprodução em macho é `ERR-REP-001`.
+- TROUGH_READING: **paddockId**, **score** de 0 a 5, de meio em meio, **meaning**, **moment**; `adjustPct`, `offeredKg`, `note` opcionais. Recusa: `ERR-COC-001`.
 - DIET_CHANGE: **diet**. BODY_SCORE: **score** de 1 a 5, de meio em meio.
 - LINK_IDENTIFIER e cadastro aceitam `secondaryRfidCode` / tipo
   `RFID_SECONDARY`: o segundo chip do brinco de dupla frequência. R3 cobre os dois.
