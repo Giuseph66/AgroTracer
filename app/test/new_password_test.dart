@@ -172,6 +172,24 @@ void main() {
     services.sync.stop();
   });
 
+  testWidgets(
+    'senha recebida trocada depois de entrar: pergunta e usa a nova',
+    (tester) async {
+      final api = _Api();
+      final services = await _enter(tester, api);
+      api.password = 'outra-provisoria';
+      await _type(tester, 'next', _new);
+      await _type(tester, 'again', _new);
+      expect(find.text('Senha que você recebeu'), findsOneWidget);
+      await _type(tester, 'current', 'outra-provisoria');
+      await _tap(tester, 'password-next');
+      await _tap(tester, 'password-next');
+      expect(api.body!['currentPassword'], 'outra-provisoria');
+      expect(services.auth.mustChangePassword, isFalse);
+      services.sync.stop();
+    },
+  );
+
   testWidgets('sem internet diz que precisa de internet e fica na tela', (
     tester,
   ) async {

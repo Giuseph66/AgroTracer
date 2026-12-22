@@ -45,6 +45,11 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
     super.dispose();
   }
 
+  /// A senha recebida: a digitada, se a tela precisou perguntar; senão a da
+  /// memória.
+  String get _received =>
+      _steps.contains(_Step.current) ? _current.text : _known ?? '';
+
   void _go(int index, [LoginFailure? problem]) => setState(() {
     _index = index;
     _problem = problem;
@@ -68,7 +73,7 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
             'A senha precisa de pelo menos 8 letras ou números.',
           );
         }
-        if (_next.text == (_known ?? _current.text)) {
+        if (_next.text == _received) {
           return _say(
             Icons.error_outline,
             'Faça uma senha diferente da que você recebeu.',
@@ -93,7 +98,7 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
     });
     final problem = await Services.of(
       context,
-    ).changePassword(_known ?? _current.text, _next.text);
+    ).changePassword(_received, _next.text);
     // Dando certo, o AuthGate já trocou a tela.
     if (!mounted) return;
     setState(() => _sending = false);
