@@ -2,7 +2,7 @@
 
 export const EVENTS: Record<string, string> = {
   REGISTER_ANIMAL: 'Cadastro do animal',
-  LINK_IDENTIFIER: 'Brinco colocado',
+  LINK_IDENTIFIER: 'Brinco ou chip colocado',
   REIDENTIFICATION: 'Troca de brinco',
   CORRECT_REGISTRATION: 'Correção do cadastro',
   WEIGHING: 'Pesagem',

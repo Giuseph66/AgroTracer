@@ -55,7 +55,8 @@ fila (R27).
 ## 4. Linguagem das telas de campo
 
 - Figura e número primeiro; a palavra apoia e a voz lê. Botão **Ouvir** sempre no
-  alto à direita; em Ajustes dá para ligar a leitura automática.
+  alto à direita. A leitura automática nasce ligada, porque quem não lê não
+  leria o convite para ligar; o treino pergunta e Ajustes desliga.
 - Figuras do curral em `core/widgets/ta_icons.dart` (fonte própria de 4 KB,
   recorte do Material Design Icons, Apache 2.0).
 - Número entra pelo teclado do app (`NumberPad`), animal entra por
@@ -65,7 +66,8 @@ fila (R27).
 - No primeiro uso, a pessoa treina digitando o número de um brinco de exemplo.
   O treino não grava nem enfileira nada.
 - O teclado inteiro cabe na tela sem rolar, e não sai do lugar enquanto a pessoa
-  digita. Tecla escondida não existe para quem não lê.
+  digita. Tecla escondida não existe para quem não lê. Em tela curta com letra
+  bem grande a pergunta sobe para o teclado caber.
 - Celular fica em pé; tablet gira.
 - Leiaute precisa caber de 360×640 a 1280×800 (tablet de 10" é o aparelho
   previsto) com a letra do sistema em 1,5×.
