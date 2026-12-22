@@ -319,7 +319,7 @@ export class PlatformController {
         await this.log(client, request.user, rows[0].organizationId, 'SUPPORT_ENDED',
           { name: legalName, support: id });
       }
-      return { data: { ended: true } };
+      return { data: { ended: rows.length > 0 } };
     });
   }
 

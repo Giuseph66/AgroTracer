@@ -94,7 +94,7 @@ const RULES: Rule[] = [
       JOIN read_model.animal_state st ON st.animal_id = sa.animal_id AND st.lifecycle_status = 'IN_TRANSIT'`),
   },
   {
-    key: 'conflicts', roles: FARM, to: '/pendencias', tone: 'warn',
+    key: 'conflicts', roles: FARM.filter((role) => role !== 'CERT'), to: '/pendencias', tone: 'warn',
     title: ['registro do campo recusado', 'registros do campo recusados'],
     detail: 'Confira e resolva.',
     sql: count(`JOIN core.device d ON d.organization_id = p.org

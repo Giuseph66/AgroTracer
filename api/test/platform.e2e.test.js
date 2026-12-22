@@ -107,7 +107,9 @@ test('um cliente não enxerga nem mexe no outro', async () => {
   // Cabeçalho de suporte não serve para quem não é da plataforma.
   const support = ok(await call(`/platform/clients/${y.id}/support`, { token: platform.token, body: { reason: 'teste de isolamento' } }), 201);
   assert.equal((await call('/auth/me', { token: x.token, support: support.id })).status, 403);
-  await call(`/platform/support/${support.id}/end`, { token: platform.token, method: 'POST' });
+  const end = async () => ok(await call(`/platform/support/${support.id}/end`, { token: platform.token, method: 'POST' })).ended;
+  assert.equal(await end(), true);
+  assert.equal(await end(), false, 'acesso já fechado não se fecha de novo');
 });
 
 test('ninguém vira administrador da plataforma por dentro de um cliente', async () => {
