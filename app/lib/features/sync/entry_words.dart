@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 import '../../core/sync/outbox.dart';
 import '../../core/widgets/ta_icons.dart';
@@ -35,6 +35,7 @@ IconData kindIcon(EventKind kind) => switch (kind) {
   EventKind.shipmentReceived ||
   EventKind.gtaRegistered => TaIcons.truck,
   EventKind.death => TaIcons.skull,
+  EventKind.fieldNotice => Icons.campaign_outlined,
   EventKind.shipmentCheckpoint || EventKind.shipmentCancelled => TaIcons.truck,
   _ => TaIcons.cow,
 };
@@ -94,6 +95,10 @@ const _callSupport = 'Chame quem cuida do site.';
           : 'Esse animal já tem brinco, ou o número já é de outro.',
       todo: 'Confira o brinco no animal.',
     ),
+    'SUBJECT_UNKNOWN'
+        when entry.kind == EventKind.fieldNotice &&
+            entry.envelope.animalId == null =>
+      (why: 'O sistema não achou esta fazenda.', todo: _callSupport),
     'SUBJECT_UNKNOWN' => (
       why: detail.startsWith('embarque')
           ? 'O sistema não achou esse embarque.'

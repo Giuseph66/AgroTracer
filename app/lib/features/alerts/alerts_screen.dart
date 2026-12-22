@@ -8,7 +8,9 @@ import '../../core/widgets/ta_icons.dart';
 import '../../domain/models.dart';
 import '../animal/animal_screen.dart';
 import '../animals/animals_screen.dart';
+import '../notice/notice_kinds.dart';
 import '../shipment/shipment_screen.dart';
+import '../sync/entry_words.dart' show whenWords;
 
 /// Caminhões que vêm para cá e ainda não foram conferidos neste aparelho.
 Iterable<Shipment> arrivingShipments(AppServices services) {
@@ -23,10 +25,10 @@ Iterable<Shipment> arrivingShipments(AppServices services) {
   );
 }
 
-/// Alertas: só o que o aparelho já sabe de fato — registro recusado, carência
-/// ativa e embarque esperando recebimento, nesta ordem de gravidade. Nada
+/// Alertas: só o que o aparelho já sabe de fato — registro recusado, aviso do
+/// campo, carência ativa e embarque esperando recebimento, por gravidade. Nada
 /// estimado nem de exemplo (D3, AGENTS §2.5-4).
-class AlertsScreen extends StatelessWidget {
+class AlertsScreen extends StatefulWidget {
   const AlertsScreen({
     super.key,
     this.onOpenPending,
@@ -40,6 +42,19 @@ class AlertsScreen extends StatelessWidget {
   final bool canOpenShipments;
 
   @override
+  State<AlertsScreen> createState() => _AlertsScreenState();
+}
+
+class _AlertsScreenState extends State<AlertsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Services.of(context).herd.refreshNotices();
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final services = Services.of(context);
     return StreamBuilder<void>(
@@ -51,11 +66,57 @@ class AlertsScreen extends StatelessWidget {
     );
   }
 
+  _Alert _noticeAlert(FieldNotice notice) {
+    final kind = NoticeKind.fromWire(notice.kind);
+    final label = kind?.label ?? 'Aviso do campo';
+    final tag = notice.visualTagNumber;
+    final about = tag != null
+        ? 'Brinco $tag'
+        : notice.paddockName ??
+              (kind?.about == NoticeAbout.animal
+                  ? 'Não se sabe qual animal'
+                  : null);
+    final who = [whenWords(notice.occurredAt), ?notice.reportedBy].join(' · ');
+    final note = notice.note?.trim() ?? '';
+    return _Alert(
+      key: ValueKey('notice-${notice.id}'),
+      icon: kind?.icon ?? Icons.campaign,
+      color: kind?.urgent ?? false ? TaColors.clay : TaColors.sky,
+      sentence: [
+        '$label.',
+        if (about != null) '$about.',
+        if (note.isNotEmpty) '"$note"',
+        who,
+      ].join('\n'),
+      spoken: [
+        label,
+        if (tag != null) 'Brinco ${tag.split('').join(' ')}' else ?about,
+        if (note.isNotEmpty) note,
+      ].join('. '),
+      action: '',
+      onTap: null,
+    );
+  }
+
   Widget _build(BuildContext context, AppServices services) {
     final herd = services.herd;
     final conflicts = services.outbox.conflictCount;
     final withdrawals = animalsInWithdrawal(herd);
     final awaiting = arrivingShipments(services).length;
+    final notices = herd.notices;
+    final waitingToSend = services.outbox.entries
+        .where(
+          (e) =>
+              e.kind == EventKind.fieldNotice &&
+              e.isPending &&
+              e.envelope.propertyId == herd.propertyId,
+        )
+        .length;
+    Iterable<_Alert> fieldAlerts({required bool urgent}) => [
+      for (final notice in notices ?? const <FieldNotice>[])
+        if ((NoticeKind.fromWire(notice.kind)?.urgent ?? false) == urgent)
+          _noticeAlert(notice),
+    ];
 
     final alerts = <_Alert>[
       if (conflicts > 0)
@@ -66,13 +127,14 @@ class AlertsScreen extends StatelessWidget {
               ? '1 registro não foi aceito.'
               : '$conflicts registros não foram aceitos.',
           action: 'Ver problema',
-          onTap: onOpenPending == null
+          onTap: widget.onOpenPending == null
               ? null
               : () {
                   Navigator.of(context).popUntil((route) => route.isFirst);
-                  onOpenPending!();
+                  widget.onOpenPending!();
                 },
         ),
+      ...fieldAlerts(urgent: true),
       if (withdrawals.isNotEmpty)
         _Alert(
           icon: TaIcons.medicine,
@@ -104,13 +166,33 @@ class AlertsScreen extends StatelessWidget {
               ? '1 embarque esperando chegada.'
               : '$awaiting embarques esperando chegada.',
           action: 'Conferir chegada',
-          onTap: canOpenShipments
+          onTap: widget.canOpenShipments
               ? () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const ShipmentScreen()),
                 )
               : null,
         ),
+      ...fieldAlerts(urgent: false),
+      if (waitingToSend > 0)
+        _Alert(
+          icon: Icons.schedule,
+          color: TaColors.amber,
+          sentence: waitingToSend == 1
+              ? '1 aviso feito aqui esperando internet.'
+              : '$waitingToSend avisos feitos aqui esperando internet.',
+          action: '',
+          onTap: null,
+        ),
     ];
+
+    // Os avisos do campo vêm do servidor: sem eles não se diz "tudo certo".
+    final noticeGap = notices == null
+        ? (herd.noticesLoading
+              ? 'Baixando os avisos do campo.'
+              : 'Não deu para ver os avisos do campo. Ligue a internet.')
+        : herd.noticesStale
+        ? 'Sem internet: pode ter aviso novo.'
+        : '';
 
     // Sem alerta tem duas leituras: está tudo bem, ou o aparelho ainda não
     // tem o rebanho para saber.
@@ -125,7 +207,17 @@ class AlertsScreen extends StatelessWidget {
             'Ainda não sei',
             'A lista não chegou. Ligue a internet uma vez.',
           )
-        : (Icons.check_circle, 'Tudo certo', 'Nenhum aviso agora.');
+        : notices == null
+        ? (
+            herd.noticesLoading ? Icons.downloading : Icons.cloud_off_outlined,
+            herd.noticesLoading ? 'Baixando os avisos' : 'Ainda não sei',
+            noticeGap,
+          )
+        : (
+            Icons.check_circle,
+            'Tudo certo',
+            noticeGap.isEmpty ? 'Nenhum aviso agora.' : noticeGap,
+          );
 
     return GuidedPage(
       title: 'Avisos',
@@ -134,13 +226,16 @@ class AlertsScreen extends StatelessWidget {
         state.$2,
         if (state.$3.isNotEmpty) state.$3,
         for (final a in alerts) a.spoken ?? a.sentence,
+        if (alerts.isNotEmpty && noticeGap.isNotEmpty) noticeGap,
       ].join('. ').replaceAll('..', '.'),
       children: [
         if (alerts.isEmpty) ...[
           Icon(
             state.$1,
             size: 160,
-            color: unknown ? TaColors.inkSoft : TaColors.sage,
+            color: unknown || notices == null
+                ? TaColors.inkSoft
+                : TaColors.sage,
           ),
           if (state.$3.isNotEmpty)
             Text(
@@ -159,6 +254,12 @@ class AlertsScreen extends StatelessWidget {
           ],
         ],
         for (final a in alerts) ...[a, const SizedBox(height: TaSpace.md)],
+        if (alerts.isNotEmpty && noticeGap.isNotEmpty)
+          Text(
+            noticeGap,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
       ],
     );
   }
@@ -166,6 +267,7 @@ class AlertsScreen extends StatelessWidget {
 
 class _Alert extends StatelessWidget {
   const _Alert({
+    super.key,
     required this.icon,
     required this.color,
     required this.sentence,

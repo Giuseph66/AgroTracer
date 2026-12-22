@@ -34,6 +34,9 @@ class FakeApi {
   /// Viagens que `/shipments` devolve.
   List<Map<String, Object?>> shipments = [];
 
+  /// Avisos do campo em aberto que `/notices` devolve.
+  List<Map<String, Object?>> notices = [];
+
   final requests = <http.Request>[];
 
   /// Eventos que o servidor aceitou.
@@ -115,6 +118,7 @@ class FakeApi {
       });
     }
     if (path.endsWith('/shipments')) return _json({'data': shipments});
+    if (path.endsWith('/notices')) return _json({'data': notices});
     if (path.endsWith('/sync-state')) return _json({'lastSequence': 0});
     if (path.endsWith('/sync/batches')) {
       final events = (jsonDecode(request.body)['events'] as List)

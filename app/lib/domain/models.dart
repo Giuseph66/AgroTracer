@@ -65,6 +65,7 @@ enum EventKind {
   pregnancyCheck('Exame de prenhez'),
   slaughter('Abate'),
   carcassCreated('Carcaça'),
+  fieldNotice('Aviso do campo'),
   corrected('Correção');
 
   const EventKind(this.label);
@@ -104,6 +105,7 @@ enum EventKind {
     EventKind.pregnancyCheck => 'PREGNANCY_CHECK',
     EventKind.slaughter => 'SLAUGHTER',
     EventKind.carcassCreated => 'CARCASS_CREATED',
+    EventKind.fieldNotice => 'FIELD_NOTICE',
     EventKind.corrected => 'CORRECTED',
   };
 
@@ -113,6 +115,54 @@ enum EventKind {
     }
     return null;
   }
+}
+
+/// Aviso do campo que ainda não foi resolvido (`GET /v1/notices`). Só leitura
+/// no app.
+class FieldNotice {
+  const FieldNotice({
+    required this.id,
+    required this.kind,
+    required this.occurredAt,
+    this.note,
+    this.reportedBy,
+    this.animalId,
+    this.visualTagNumber,
+    this.paddockName,
+  });
+
+  factory FieldNotice.fromJson(Map<String, Object?> j) => FieldNotice(
+    id: j['id'] as String,
+    kind: j['kind'] as String,
+    occurredAt: DateTime.parse(j['occurredAt'] as String).toLocal(),
+    note: j['note'] as String?,
+    reportedBy: j['reportedBy'] as String?,
+    animalId: j['animalId'] as String?,
+    visualTagNumber: j['visualTagNumber'] as String?,
+    paddockName: j['paddockName'] as String?,
+  );
+
+  final String id;
+
+  /// Tipo como a API manda (SICK, NO_WATER...).
+  final String kind;
+  final DateTime occurredAt;
+  final String? note;
+  final String? reportedBy;
+  final String? animalId;
+  final String? visualTagNumber;
+  final String? paddockName;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'kind': kind,
+    'occurredAt': occurredAt.toUtc().toIso8601String(),
+    'note': note,
+    'reportedBy': reportedBy,
+    'animalId': animalId,
+    'visualTagNumber': visualTagNumber,
+    'paddockName': paddockName,
+  };
 }
 
 class Animal {

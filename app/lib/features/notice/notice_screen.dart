@@ -1,0 +1,340 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../core/services.dart';
+import '../../core/theme/tokens.dart';
+import '../../core/ui_profile/ui_access.dart';
+import '../../core/widgets/adaptive.dart';
+import '../../core/widgets/animal_finder.dart';
+import '../../core/widgets/ear_tag.dart';
+import '../../core/widgets/equal_height_grid.dart';
+import '../../core/widgets/guided.dart';
+import '../../core/widgets/ta_icons.dart';
+import '../../domain/models.dart';
+import '../death/death_screen.dart';
+import 'notice_kinds.dart';
+
+const _noticeRoles = {'OPER', 'PROD', 'TECN', 'VETE'};
+
+/// Quem pode avisar o patrão.
+const noticeAccess = UiAccess(
+  permissions: {'field.operate', 'health.apply', 'health.private'},
+  roles: _noticeRoles,
+  legacyRoles: _noticeRoles,
+);
+
+/// "Avisar o patrão": o que viu, de qual animal ou pasto, confere e manda.
+///
+/// É aviso: não muda situação, carência nem peso de ninguém. Funciona sem
+/// internet, pela mesma fila dos outros registros.
+class NoticeScreen extends StatefulWidget {
+  const NoticeScreen({super.key});
+
+  @override
+  State<NoticeScreen> createState() => _NoticeScreenState();
+}
+
+class _NoticeScreenState extends State<NoticeScreen> {
+  static const _maxNote = 300;
+
+  NoticeKind? _kind;
+  Animal? _animal;
+  bool _unknownAnimal = false;
+  String? _paddockId;
+  bool _unknownPaddock = false;
+  bool _writing = false;
+  bool _saved = false;
+  final _note = TextEditingController();
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  static String _spell(String number) => number.split('').join(' ');
+
+  // O número do brinco é desenho: com letra ampliada ele quebraria a placa.
+  static Widget _tag(Animal animal) => MediaQuery.withNoTextScaling(
+    child: EarTag(number: animal.visualTagNumber, size: EarTagSize.large),
+  );
+
+  Paddock? _paddock(AppServices services) =>
+      services.herd.paddocks.where((p) => p.id == _paddockId).firstOrNull;
+
+  /// O aviso dito em uma linha: de quem ou de onde.
+  String _where(AppServices services) => switch (_kind?.about) {
+    NoticeAbout.animal =>
+      _animal == null
+          ? 'Não sei qual animal'
+          : 'Brinco ${_animal!.visualTagNumber}',
+    NoticeAbout.paddock => _paddock(services)?.name ?? 'Não sei qual pasto',
+    _ => '',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final services = Services.of(context);
+    if (!noticeAccess.allows(services.auth)) {
+      return const GuidedPage(
+        title: 'Avisar',
+        question: 'Não dá para avisar',
+        hint: 'Sua conta não tem liberação para isso.',
+        children: [],
+      );
+    }
+    final kind = _kind;
+    return ListenableBuilder(
+      listenable: services.herd,
+      builder: (context, _) => GuidedSteps(
+        title: 'Avisar o patrão',
+        finishLabel: 'Mandar aviso',
+        finishIcon: Icons.campaign,
+        onFinish: _save,
+        steps: [
+          _whatStep(),
+          if (kind?.about == NoticeAbout.animal) _animalStep(),
+          if (kind?.about == NoticeAbout.paddock) _paddockStep(services),
+          _confirmStep(services),
+        ],
+      ),
+    );
+  }
+
+  GuidedStep _whatStep() => GuidedStep(
+    question: 'O que você viu?',
+    speech:
+        'O que você viu? '
+        '${NoticeKind.values.map((k) => k.label).join('. ')}.',
+    canAdvance: _kind != null,
+    blockedReason: 'Toque numa figura.',
+    builder: (context) => EqualHeightGrid(
+      // Letra do sistema grande: menos colunas, para a palavra não quebrar.
+      columnsFor: (width) =>
+          (width / MediaQuery.textScalerOf(context).scale(150)).floor().clamp(
+            1,
+            isWideScreen(context) ? 4 : 2,
+          ),
+      children: [
+        for (final kind in NoticeKind.values)
+          GuidedPicture(
+            key: ValueKey('notice-kind-${kind.wire}'),
+            icon: kind.icon,
+            label: kind.label,
+            selected: _kind == kind,
+            onTap: () => setState(() => _kind = kind),
+          ),
+      ],
+    ),
+  );
+
+  GuidedStep _animalStep() {
+    final chosen = _animal;
+    return GuidedStep(
+      question: 'Qual animal?',
+      canAdvance: chosen != null || _unknownAnimal,
+      blockedReason: 'Escolha ou toque em Não sei.',
+      builder: (_) => chosen == null
+          ? AnimalFinder(
+              skipKey: const ValueKey('notice-unknown-animal'),
+              skipLabel: 'Não sei qual',
+              skipped: _unknownAnimal,
+              onSkip: () => setState(() => _unknownAnimal = true),
+              onFound: (found) => setState(() {
+                _animal = found;
+                _unknownAnimal = false;
+              }),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(child: _tag(chosen)),
+                const SizedBox(height: TaSpace.lg),
+                OutlinedButton.icon(
+                  key: const ValueKey('notice-change-animal'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 88),
+                  ),
+                  onPressed: () => setState(() => _animal = null),
+                  icon: const Icon(Icons.swap_horiz),
+                  label: const Text('Trocar animal'),
+                ),
+              ],
+            ),
+    );
+  }
+
+  GuidedStep _paddockStep(AppServices services) {
+    final paddocks = services.herd.paddocks;
+    return GuidedStep(
+      question: 'Em qual pasto?',
+      hint: paddocks.isEmpty
+          ? 'A lista de pastos não chegou neste aparelho.'
+          : null,
+      canAdvance: _paddock(services) != null || _unknownPaddock,
+      blockedReason: 'Toque no pasto ou em Não sei.',
+      builder: (_) => GuidedList(
+        children: [
+          for (final paddock in paddocks)
+            GuidedChoice(
+              key: ValueKey('notice-paddock-${paddock.id}'),
+              label: paddock.name,
+              leading: Icon(TaIcons.grass, size: 40, color: TaColors.ink),
+              selected: _paddockId == paddock.id,
+              onTap: () => setState(() {
+                _paddockId = paddock.id;
+                _unknownPaddock = false;
+              }),
+            ),
+          GuidedChoice(
+            key: const ValueKey('notice-unknown-paddock'),
+            label: 'Não sei',
+            leading: Icon(Icons.question_mark, size: 40, color: TaColors.ink),
+            selected: _unknownPaddock,
+            onTap: () => setState(() {
+              _unknownPaddock = true;
+              _paddockId = null;
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  GuidedStep _confirmStep(AppServices services) {
+    final kind = _kind;
+    final where = _where(services);
+    final aboutAnimal = kind?.about == NoticeAbout.animal;
+    final warning = aboutAnimal
+        ? 'É só um aviso. Não dá baixa no animal.'
+        : 'É só um aviso para quem cuida da fazenda.';
+    final spoken = aboutAnimal && _animal != null
+        ? 'Brinco ${_spell(_animal!.visualTagNumber)}'
+        : where;
+    return GuidedStep(
+      question: 'Está certo?',
+      speech: [
+        'Aviso: ${kind?.label ?? ''}',
+        if (spoken.isNotEmpty) spoken,
+        warning,
+      ].join('. ').replaceAll('..', '.'),
+      builder: (context) {
+        final t = Theme.of(context).textTheme;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Icon(kind?.icon, size: 96, color: TaColors.ink),
+            Text(
+              kind?.label ?? '',
+              textAlign: TextAlign.center,
+              style: t.displayMedium,
+            ),
+            const SizedBox(height: TaSpace.sm),
+            if (aboutAnimal && _animal != null)
+              Center(child: _tag(_animal!))
+            else if (where.isNotEmpty)
+              Text(where, textAlign: TextAlign.center, style: t.headlineMedium),
+            const SizedBox(height: TaSpace.md),
+            Container(
+              padding: const EdgeInsets.all(TaSpace.md),
+              decoration: BoxDecoration(
+                color: TaColors.skyBg,
+                borderRadius: const BorderRadius.all(TaRadius.rMd),
+                border: Border.all(color: TaColors.sky, width: 2),
+              ),
+              child: Text(
+                warning,
+                textAlign: TextAlign.center,
+                style: t.titleLarge,
+              ),
+            ),
+            const SizedBox(height: TaSpace.md),
+            // Escrever é escolha de quem quer; ninguém precisa.
+            if (_writing)
+              TextField(
+                key: const ValueKey('notice-note'),
+                controller: _note,
+                autofocus: true,
+                minLines: 2,
+                maxLines: 4,
+                inputFormatters: [LengthLimitingTextInputFormatter(_maxNote)],
+                style: t.titleMedium,
+                decoration: InputDecoration(
+                  labelText: 'Recado',
+                  filled: true,
+                  fillColor: TaColors.paper,
+                  border: const OutlineInputBorder(),
+                ),
+              )
+            else
+              OutlinedButton.icon(
+                key: const ValueKey('notice-write'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 72)),
+                onPressed: () => setState(() => _writing = true),
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text(
+                  'Escrever um recado',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _save() {
+    final kind = _kind;
+    if (_saved || kind == null) return;
+    _saved = true;
+    final services = Services.of(context);
+    // Só o que vale para este tipo: quem voltou e trocou a figura não leva o
+    // animal ou o pasto da escolha anterior.
+    final animal = kind.about == NoticeAbout.animal ? _animal : null;
+    final paddock = kind.about == NoticeAbout.paddock
+        ? _paddock(services)
+        : null;
+    final note = _note.text.trim();
+    services.outbox.enqueue(
+      kind: EventKind.fieldNotice,
+      subjectId: animal?.animalId ?? services.outbox.identity.propertyId,
+      subjectType: animal == null ? 'PROPERTY' : 'ANIMAL',
+      animalId: animal?.animalId,
+      subjectLabel: animal != null
+          ? 'Brinco ${animal.visualTagNumber}'
+          : paddock?.name ?? kind.label,
+      payload: {
+        'kind': kind.wire,
+        'paddockId': ?paddock?.id,
+        if (note.isNotEmpty) 'note': note,
+      },
+    );
+
+    final dead =
+        kind == NoticeKind.foundDead && deathAccess.allows(services.auth);
+    final message = [
+      '${kind.label}.',
+      if (kind.about == NoticeAbout.animal) 'É só aviso: não dá baixa.',
+      'Sobe sozinho quando tiver internet.',
+    ].join(' ');
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (done) => GuidedDoneScreen(
+          title: 'Aviso anotado',
+          message: message,
+          picture: animal != null
+              ? _tag(animal)
+              : Icon(kind.icon, size: 96, color: TaColors.ink),
+          againLabel: dead ? 'Registrar morte' : 'Outro aviso',
+          againIcon: dead ? TaIcons.skull : Icons.campaign,
+          onAgain: () => Navigator.of(done).pushReplacement(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  dead ? DeathScreen(animal: animal) : const NoticeScreen(),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

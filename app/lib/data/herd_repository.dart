@@ -59,6 +59,17 @@ class HerdRepository extends ChangeNotifier {
   List<Shipment> _shipments = const [];
   List<Shipment> get shipments => _shipments;
 
+  /// Nulo = nunca se conseguiu baixar: não é o mesmo que "não tem aviso".
+  List<FieldNotice>? _notices;
+  List<FieldNotice>? get notices => _notices;
+
+  /// A última tentativa falhou: o que aparece é o que já estava guardado.
+  bool _noticesStale = false;
+  bool get noticesStale => _noticesStale;
+
+  bool _noticesLoading = false;
+  bool get noticesLoading => _noticesLoading;
+
   bool _loadedFromServer = false;
   bool get loadedFromServer => _loadedFromServer;
 
@@ -74,6 +85,9 @@ class HerdRepository extends ChangeNotifier {
     _vetProducts = const [];
     _paddocks = const [];
     _shipments = const [];
+    _notices = null;
+    _noticesStale = false;
+    _noticesLoading = false;
     _loadedFromServer = false;
     _loading = false;
     _lastError = null;
@@ -104,6 +118,10 @@ class HerdRepository extends ChangeNotifier {
       _shipments = ((cache['shipments'] as List?) ?? const [])
           .whereType<Map>()
           .map((j) => _shipmentFromCache(j.cast<String, Object?>()))
+          .toList();
+      _notices = (cache['notices'] as List?)
+          ?.whereType<Map>()
+          .map((j) => FieldNotice.fromJson(j.cast<String, Object?>()))
           .toList();
       if (_animals.isNotEmpty) _loadedFromServer = false;
       notifyListeners();
@@ -142,10 +160,14 @@ class HerdRepository extends ChangeNotifier {
       _loadedFromServer = true;
       _lastError = null;
       await _persistCache();
+      await refreshNotices();
     } catch (err) {
       // Sem rede, o que já está carregado continua valendo — isso não é um
       // estado de erro para o operador, é o modo normal de trabalho no curral.
-      if (!stale()) _lastError = err.toString();
+      if (!stale()) {
+        _lastError = err.toString();
+        _noticesStale = true;
+      }
     } finally {
       if (!stale()) {
         _loading = false;
@@ -172,6 +194,28 @@ class HerdRepository extends ChangeNotifier {
     _paddocks = paddocks;
     await _persistCache();
     notifyListeners();
+  }
+
+  /// Nunca falha: sem rede fica o que estava guardado, marcado como antigo.
+  Future<void> refreshNotices() async {
+    if (!_enabled || _noticesLoading) return;
+    final generation = _generation;
+    _noticesLoading = true;
+    notifyListeners();
+    try {
+      final notices = await api.notices();
+      if (generation != _generation) return;
+      _notices = notices;
+      _noticesStale = false;
+      await _persistCache();
+    } catch (_) {
+      if (generation == _generation) _noticesStale = true;
+    } finally {
+      if (generation == _generation) {
+        _noticesLoading = false;
+        notifyListeners();
+      }
+    }
   }
 
   Future<void> refreshShipments() async {
@@ -333,6 +377,7 @@ class HerdRepository extends ChangeNotifier {
         'vetProducts': _vetProducts.map(_productToCache).toList(),
         'paddocks': _paddocks.map(_paddockToCache).toList(),
         'shipments': _shipments.map(_shipmentToCache).toList(),
+        'notices': _notices?.map((n) => n.toJson()).toList(),
       });
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(key, content);

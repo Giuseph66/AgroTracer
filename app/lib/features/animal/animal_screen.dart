@@ -15,6 +15,7 @@ import '../../data/herd_repository.dart';
 import '../../domain/models.dart';
 import '../areas/move_screen.dart';
 import '../death/death_screen.dart';
+import '../notice/notice_kinds.dart';
 import '../identifier/reidentification_screen.dart';
 import '../vaccination/vaccination_screen.dart';
 import '../weighing/weighing_screen.dart';
@@ -276,6 +277,8 @@ class _AnimalScreenState extends State<AnimalScreen> {
                 },
               EventKind.vaccination =>
                 entry.envelope.payload['productRef'] as String?,
+              EventKind.fieldNotice =>
+                entry.envelope.payload['kind'] as String?,
               _ => null,
             },
           ),
@@ -318,12 +321,13 @@ class _AnimalScreenState extends State<AnimalScreen> {
     );
   }
 
-  /// Só peso e vacina têm detalhe que se entende no curral; a vacina pelo
-  /// nome, nunca pelo código do catálogo.
+  /// Só peso, vacina e aviso têm detalhe que se entende no curral; a vacina
+  /// pelo nome, nunca pelo código do catálogo.
   String? _detailOf(AppServices services, TraceEvent event) {
     final first = event.detail?.split(' · ').first;
     return switch (event.kind) {
       EventKind.weighing => first,
+      EventKind.fieldNotice => NoticeKind.fromWire(first)?.label,
       EventKind.vaccination =>
         services.herd.vetProducts
             .where((p) => p.code == first)
@@ -553,6 +557,7 @@ class _HistoryRow extends StatelessWidget {
   EventKind.pregnancyCheck => (TaIcons.calf, 'Exame de prenhez'),
   EventKind.slaughter => (Icons.block, 'Abate'),
   EventKind.carcassCreated => (TaIcons.weightKg, 'Carcaça'),
+  EventKind.fieldNotice => (Icons.campaign_outlined, 'Aviso do campo'),
   EventKind.corrected => (Icons.event_note_outlined, 'Anotação'),
 };
 

@@ -101,6 +101,7 @@ Future<void> seedHerd(
   List<Map<String, Object?>> paddocks = const [],
   List<Map<String, Object?>> vetProducts = const [],
   List<Map<String, Object?>> shipments = const [],
+  List<Map<String, Object?>>? notices = const [],
 }) async {
   final prefs = await SharedPreferences.getInstance();
   await prefs.setString(
@@ -110,6 +111,7 @@ Future<void> seedHerd(
       'paddocks': paddocks,
       'vetProducts': vetProducts,
       'shipments': shipments,
+      'notices': notices,
     }),
   );
   await services.herd.restoreCache();

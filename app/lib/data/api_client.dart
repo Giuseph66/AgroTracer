@@ -207,6 +207,22 @@ class ApiClient {
         .toList();
   }
 
+  /// Avisos do campo em aberto na fazenda em foco (cabeçalho `x-property-id`).
+  Future<List<FieldNotice>> notices() async {
+    final res = await _client
+        .get(Uri.parse('$baseUrl/v1/notices?status=open'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _checkUnauthorized(res);
+    if (res.statusCode != 200) {
+      throw http.ClientException('HTTP ${res.statusCode}');
+    }
+    final data = (jsonDecode(res.body) as Map)['data'] as List;
+    return data
+        .cast<Map<String, Object?>>()
+        .map(FieldNotice.fromJson)
+        .toList();
+  }
+
   Future<List<Shipment>> shipments(String propertyId) async {
     final res = await _client
         .get(
@@ -380,6 +396,8 @@ String? _detailFor(String type, Map<String, Object?> payload) {
       return [product, dose].where((e) => e != null).join(' · ');
     case 'LINK_IDENTIFIER':
       return 'RFID ${payload['rfidCode'] ?? ''}'.trim();
+    case 'FIELD_NOTICE':
+      return payload['kind'] as String?;
     case 'LOT_CHANGE':
       return '${payload['fromLot'] ?? '—'} → ${payload['toLot'] ?? '—'}';
     default:
