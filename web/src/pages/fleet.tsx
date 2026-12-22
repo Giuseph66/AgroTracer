@@ -1,11 +1,14 @@
+import { useQuery } from '@tanstack/react-query';
 import { Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
+import { get } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { VEHICLE_KINDS } from '../lib/labels';
 import { plural } from '../lib/format';
 import { useDrivers, usePartners, useVehicles } from '../lib/queries';
-import type { Driver, Vehicle } from '../lib/types';
+import type { Driver, Person, Vehicle } from '../lib/types';
 import { Badge, Button, Card, Choice, Empty, Field, Loaded, messageOf, Notice, PageHead, Tabs, useToast } from '../ui/kit';
 import {
   ActiveButton, AnttHint, changes, Expiry, expiry, FormDialog, inSituation, matches, Phone, SituationFilter,
@@ -14,6 +17,8 @@ import {
 
 const LICENSES = ['A', 'B', 'C', 'D', 'E', 'AB', 'AC', 'AD', 'AE'];
 type Tab = 'veiculos' | 'motoristas';
+/** Motorista ligado a quem entra no sistema. */
+type LinkedDriver = Driver & { userId: string | null; userName: string | null };
 
 const warns = (value: string | null | undefined) => ['late', 'soon'].includes(expiry(value) ?? '');
 
@@ -27,7 +32,7 @@ export function FleetPage() {
   const carriers = usePartners(true);
   const partners = carriers.data ?? [];
   const [vehicle, setVehicle] = useState<Vehicle | 'new' | null>(null);
-  const [driver, setDriver] = useState<Driver | 'new' | null>(null);
+  const [driver, setDriver] = useState<LinkedDriver | 'new' | null>(null);
   const [search, setSearch] = useState('');
   const [situation, setSituation] = useState<Situation>('active');
   const carrierRntrc = (id: string | null) => partners.find((partner) => partner.id === id)?.rntrcValidUntil;
@@ -113,7 +118,7 @@ export function FleetPage() {
             if (all.length === 0) {
               return <Empty title="Nenhum motorista cadastrado">{canEdit ? 'Cadastre quem dirige os embarques.' : 'Peça ao responsável pela fazenda para cadastrar.'}</Empty>;
             }
-            const rows = all.filter((row) => inSituation(situation, row.active) &&
+            const rows = (all as LinkedDriver[]).filter((row) => inSituation(situation, row.active) &&
               matches(search, row.name, row.carrierName, row.phone));
             const late = all.filter((row) => row.active && (warns(row.licenseValidUntil) || warns(row.rntrcValidUntil) || warns(carrierRntrc(row.carrierPartnerId)))).length;
             return (
@@ -130,6 +135,7 @@ export function FleetPage() {
                           <Trip shipmentId={row.openShipmentId} active={row.active} />
                         </div>
                         <Phone value={row.phone} />
+                        {row.userName && <p className="small">Entra no sistema como {row.userName}</p>}
                         {row.licenseCategory && <p>CNH categoria {row.licenseCategory}</p>}
                         <Expiry label="CNH" value={row.licenseValidUntil} />
                         {row.rntrc && <p className="small">RNTRC próprio <span className="mono">{row.rntrc}</span></p>}
@@ -291,9 +297,43 @@ function VehicleDialog({ vehicle, carriers, onClose }: { vehicle?: Vehicle; carr
   );
 }
 
-function driverForm(driver?: Driver) {
+/** Quem pode ver a lista de pessoas escolhe; os demais só veem o nome. */
+function LoginField({ driver, value, onChange }: { driver?: LinkedDriver; value: string; onChange: (id: string) => void }) {
+  const manages = useAuth().can('users.manage');
+  const people = useQuery({
+    queryKey: ['people'],
+    enabled: manages,
+    queryFn: async () => (await get<{ data: Person[] }>('/admin/users')).data,
+  });
+  const drivers = useDrivers(true);
+  if (!manages) {
+    return (
+      <p className="soft small">
+        {driver?.userName ? `Entra no sistema como ${driver.userName}.` : 'Ainda não entra no sistema.'} Quem muda isto é o administrador.
+      </p>
+    );
+  }
+  const taken = new Set((drivers.data as LinkedDriver[] | undefined)?.filter((item) => item.id !== driver?.id).map((item) => item.userId));
+  const options = (people.data ?? []).filter((person) => person.status === 'ACTIVE' && person.roles.includes('TRAN') && !taken.has(person.id));
+  const kept = driver?.userId && !options.some((person) => person.id === driver.userId);
+  const hint = people.error ? 'Não deu para carregar as pessoas.'
+    : people.data && options.length === 0 && !kept ? 'Para aparecer aqui, cadastre em Pessoas com o papel Transportador.'
+      : 'A pessoa escolhida vê as viagens deste motorista e avisa da estrada. Precisa ter o papel Transportador.';
+  return (
+    <Field label="Entra no sistema como" hint={hint}>
+      <select value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="">Ninguém</option>
+        {kept && <option value={driver.userId!}>{driver.userName}</option>}
+        {options.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+      </select>
+    </Field>
+  );
+}
+
+function driverForm(driver?: LinkedDriver) {
   return {
     name: driver?.name ?? '',
+    userId: driver?.userId ?? '',
     phone: driver?.phone ?? '',
     licenseCategory: driver?.licenseCategory ?? '',
     licenseValidUntil: driver?.licenseValidUntil ?? '',
@@ -309,6 +349,7 @@ function driverBody(form: ReturnType<typeof driverForm>) {
   const autonomous = form.autonomous === 'yes';
   return {
     name: form.name.trim(),
+    userId: form.userId || null,
     phone: form.phone.trim() || null,
     licenseCategory: form.licenseCategory || null,
     licenseValidUntil: form.licenseValidUntil || null,
@@ -320,7 +361,7 @@ function driverBody(form: ReturnType<typeof driverForm>) {
   };
 }
 
-function DriverDialog({ driver, carriers, onClose }: { driver?: Driver; carriers: Carriers; onClose: () => void }) {
+function DriverDialog({ driver, carriers, onClose }: { driver?: LinkedDriver; carriers: Carriers; onClose: () => void }) {
   const toast = useToast();
   const [form, setForm] = useState(() => driverForm(driver));
   const [invalid, setInvalid] = useState('');
@@ -335,7 +376,9 @@ function DriverDialog({ driver, carriers, onClose }: { driver?: Driver; carriers
     const body = driverBody(form);
     const problem = body.name.length < 2 ? 'Escreva o nome.' : '';
     setInvalid(problem);
-    if (!problem) save.mutate({ id: driver?.id, body: driver ? changes(driverBody(driverForm(driver)), body) : body });
+    // Cadastro novo sem pessoa ligada não manda o campo.
+    const { userId, ...unlinked } = body;
+    if (!problem) save.mutate({ id: driver?.id, body: driver ? changes(driverBody(driverForm(driver)), body) : userId ? body : unlinked });
   };
 
   return (
@@ -353,6 +396,7 @@ function DriverDialog({ driver, carriers, onClose }: { driver?: Driver; carriers
       <Field label="Telefone">
         <input type="tel" value={form.phone} onChange={set('phone')} maxLength={30} autoComplete="off" />
       </Field>
+      <LoginField driver={driver} value={form.userId} onChange={(userId) => setForm((current) => ({ ...current, userId }))} />
       <div className="form-row">
         <Field label="Categoria da CNH">
           <select value={form.licenseCategory} onChange={set('licenseCategory')}>
