@@ -286,7 +286,7 @@ function Products({ products, manages, onMark }: { products: Product[]; manages:
             render: (product) => (
               <>
                 <strong>{product.name}</strong>
-                <div className="soft small">{product.activeIngredient || NONE}</div>
+                {product.activeIngredient && <div className="soft small">{product.activeIngredient}</div>}
                 {product.target === 'BRUCELLOSIS' && <div style={{ marginBottom: 6 }}><Badge tone="info">Contra brucelose</Badge></div>}
                 {/* Só o que é da fazenda muda; produto do catálogo geral é igual para todos. */}
                 {product.own && manages && product.kind === 'VACCINE' && (

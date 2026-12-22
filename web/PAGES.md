@@ -12,6 +12,8 @@
 - Celular: tem que funcionar em 360 px sem rolar de lado, nem dentro da tabela. Até 960 px `DataTable` vira fichas sozinha:
   a primeira coluna é o nome da ficha; `wide` para texto comprido, `minor` para o que só interessa na ficha aberta. Tabela
   escrita à mão precisa de `data-label` em cada `td` e de um `div` em volta do conteúdo.
+- Em `Dialog` só o miolo rola; título e botões ficam fixos. Painel que abre sobre a página se confere aberto, em 360 px, com a lista cheia.
+- Lista de registros (quem, quando, o quê) usa `table-wrap log`: no celular vira linha curta, sem rótulo em cada campo.
 - Alvo de toque com 42 px ou mais e letra de campo com 16 px ou mais no celular (menos que isso o iPhone aproxima a tela).
   O CSS geral já cuida de `btn`, `input` e `select`; não diminua por página.
 - Senha sempre por `PasswordInput`, que traz o olho. Pessoa é `Avatar`; `EarTag` é só de bicho.

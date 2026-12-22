@@ -114,7 +114,7 @@ function Item({ item, animal, names, onResolve }: {
             <strong>{label(EVENTS, detail.eventType)}</strong>
             {what !== NONE && `: ${what}`}
           </p>
-          <p className="soft small">Aconteceu em {dateTime(detail.occurredAt)}</p>
+          {detail.occurredAt && <p className="soft small">Aconteceu em {dateTime(detail.occurredAt)}</p>}
           {!PROBLEMS[code] && detail.detail && <p className="soft small">Resposta do servidor: {detail.detail}</p>}
           <p className="soft small mono">{code}</p>
         </div>

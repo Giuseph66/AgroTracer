@@ -33,6 +33,7 @@ Resultados de teste na data de referência:
 | Contas, clientes e suporte no navegador, contra a API de laboratório | plataforma cadastra cliente → dono troca a senha provisória → plataforma entra como suporte, muda um cadastro e sai → dono vê quem entrou e o que mudou. Menu e gaveta de 390×844 a 1920×1080, com letra normal e máxima; Ajustes, Pessoas, Organização, Frota e a visão do motorista em 1366×768 e 390×844 |
 | Atalhos do campo no navegador (390×844), contra uma cópia do banco | caminhão conferido em duas vezes, com o app fechado no meio, chega como 2 de 3; aviso de falta d'água aparece como urgente no site e é resolvido lá; peso, vacina de brucelose e número oficial gravados **sem sinal** numa passada sobem quando o sinal volta |
 | Site no celular (360 px) e no tablet (768 px), 33 telas e 4 perfis de acesso | nenhuma página nem tabela rola de lado; campos com letra de 16 px ou mais; janelas, menu e perfil também no tema escuro com a letra máxima |
+| Site com tudo aberto: cada botão de cada página tocado em 360, 390 e 1366 px, com banco cheio | sino, janelas e menus dentro da tela; antes o sino abria 28 px para fora no celular, porque a conferência anterior só olhava páginas fechadas |
 
 ## 2. Componentes
 

@@ -14,6 +14,9 @@ type Journal = { data: JournalEvent[]; total: number; page: number; pageSize: nu
 
 const START = { type: '', from: '', to: '', q: '', page: 1 };
 
+/** Por onde o registro entrou. */
+const source = (row: { sourceSystem: string; deviceLabel: string | null }) => (row.sourceSystem === 'WEB' ? 'Site' : row.deviceLabel || 'Aparelho sem nome');
+
 export function JournalPage() {
   const [filters, setFilters] = useState(START);
   const [search, setSearch] = useState('');
@@ -84,7 +87,7 @@ export function JournalPage() {
             const pages = Math.max(1, Math.ceil(result.total / result.pageSize));
             return (
               <>
-                <div className="table-wrap" aria-busy={query.isPlaceholderData}>
+                <div className="table-wrap log" aria-busy={query.isPlaceholderData}>
                   <table>
                     <thead>
                       <tr><th>Quando</th><th>O quê</th><th>Animal</th><th>Detalhe</th><th>Quem</th><th>Por onde</th></tr>
@@ -92,19 +95,22 @@ export function JournalPage() {
                     <tbody>
                       {result.data.map((row) => (
                         <tr key={row.eventId}>
-                          <td data-label="Quando" style={{ whiteSpace: 'nowrap' }}><div>{dateTime(row.occurredAt)}</div></td>
-                          <td data-label="O quê"><div>
+                          <td className="log-more" style={{ whiteSpace: 'nowrap' }}><div>{dateTime(row.occurredAt)}</div></td>
+                          <td className="log-what"><div>
                             {label(EVENTS, row.eventType)}
                             {row.corrected && <> <Badge>Corrigido</Badge></>}
                           </div></td>
-                          <td data-label="Animal"><div>
+                          <td className="log-tag"><div>
                             {row.animalId
                               ? <Link to={`/rebanho/${row.animalId}`} aria-label={`Abrir ficha do animal ${row.visualTagNumber ?? 'sem brinco'}`}><EarTag number={row.visualTagNumber} size={34} /></Link>
                               : NONE}
                           </div></td>
-                          <td data-label="Detalhe" style={{ minWidth: 180 }}><div>{describe(row.eventType, row.payload, names)}</div></td>
-                          <td data-label="Quem"><div>{row.actorName}</div></td>
-                          <td data-label="Por onde"><div>{row.sourceSystem === 'WEB' ? 'Site' : row.deviceLabel || 'Aparelho sem nome'}</div></td>
+                          <td style={{ minWidth: 180 }}><div>
+                            {describe(row.eventType, row.payload, names)}
+                            <small className="log-line">{dateTime(row.occurredAt)}, {row.actorName}, {source(row)}</small>
+                          </div></td>
+                          <td className="log-more"><div>{row.actorName}</div></td>
+                          <td className="log-more"><div>{source(row)}</div></td>
                         </tr>
                       ))}
                     </tbody>

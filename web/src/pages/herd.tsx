@@ -137,7 +137,7 @@ function Herd({ animals }: { animals: Animal[] }) {
         <Field label="Procurar" className="grow">
           <div className="search" style={{ margin: 0, width: '100%' }}>
             <Search size={18} aria-hidden />
-            <input type="search" style={{ paddingLeft: 38 }} placeholder="Brinco, chip, número oficial ou lote" value={search} onChange={(event) => setSearch(event.target.value)} />
+            <input type="search" style={{ paddingLeft: 38 }} placeholder="Brinco, chip ou lote" value={search} onChange={(event) => setSearch(event.target.value)} />
           </div>
         </Field>
         <Field label="Situação">
@@ -234,7 +234,7 @@ function tableColumns(paddocks: Paddock[] | undefined): Column<Animal>[] {
       sort: (a) => numeric(a.lastWeightKg),
     },
     { id: 'gmd', minor: true, label: 'Ganho por dia', numeric: true, render: (a) => kg(a.gmdKgDay, 2), sort: (a) => numeric(a.gmdKgDay) },
-    { id: 'chip', minor: true, label: 'Chip', render: (a) => <span className="mono">{a.rfidCode || NONE}</span> },
+    { id: 'chip', minor: true, label: 'Chip', render: (a) => <span className="mono nowrap">{a.rfidCode || NONE}</span> },
   ];
 }
 

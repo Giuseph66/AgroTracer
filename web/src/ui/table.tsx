@@ -69,7 +69,7 @@ export function DataTable<T>({ rows, columns, rowKey, onOpen, pageSize = 25, nou
                 setSort(id ? { id, down: down === '1' } : null);
               }}
             >
-              <option value="">Como veio</option>
+              <option value="">Ordem normal</option>
               {sortable.map((column) => [
                 <option key={column.id} value={`${column.id}:0`}>{column.label}, crescente</option>,
                 <option key={`${column.id}-`} value={`${column.id}:1`}>{column.label}, decrescente</option>,

@@ -36,7 +36,7 @@ export function AnimalPicker({ animals, paddocks, selected, onChange }: {
   return (
     <div className="field">
       <span>Animais ({selected.size} {selected.size === 1 ? 'escolhido' : 'escolhidos'})</span>
-      <div className="form-row">
+      <div className="form-row animal-search">
         <div className="search" style={{ margin: 0, width: '100%' }}>
           <Search size={18} aria-hidden />
           <input aria-label="Procurar animal" placeholder="Brinco, lote ou chip" value={query} onChange={(event) => setQuery(event.target.value)}

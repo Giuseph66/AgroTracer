@@ -18,6 +18,8 @@
 }
 .paddock-label::before { display: none; }
 .paddock-label strong, .paddock-label span { display: block; }
+.paddock-label strong { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.paddock-label.crowded { visibility: hidden; }
 
 .paddock-corner {
   display: flex; align-items: center; justify-content: center; border-radius: 50%;

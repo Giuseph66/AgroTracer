@@ -83,7 +83,7 @@ export function FleetPage() {
             const late = all.filter((row) => row.active && (warns(row.licenseValidUntil) || warns(carrierRntrc(row.carrierPartnerId)))).length;
             return (
               <>
-                {filters('Placa, descrição ou transportadora')}
+                {filters('Placa ou transportadora')}
                 <Warnings count={late} />
                 {rows.length === 0 ? nothingFound : (
                   <div className="reg-grid">

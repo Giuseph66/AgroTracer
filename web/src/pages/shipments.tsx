@@ -151,7 +151,7 @@ function Content({ shipments, onOpen }: { shipments: Shipment[]; onOpen: (id: st
       <Card flush>
         <div className="filters">
           <Field label="Procurar" className="grow">
-            <input value={text} placeholder="Placa, origem, destino, transportadora ou GTA" onChange={(event) => setText(event.target.value)} />
+            <input value={text} placeholder="Placa, destino ou GTA" onChange={(event) => setText(event.target.value)} />
           </Field>
           {history && (
             <>

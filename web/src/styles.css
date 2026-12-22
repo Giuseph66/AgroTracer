@@ -102,6 +102,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; border-radius: 4px; }
 .mono { font-family: var(--mono); font-size: 0.9em; }
+.nowrap { white-space: nowrap; }
 .soft { color: var(--ink-soft); }
 .small { font-size: calc(13px * var(--fs)); }
 .break { overflow-wrap: anywhere; }
@@ -156,13 +157,12 @@ button { cursor: pointer; }
   background: var(--clay-bg); color: var(--clay-ink); font-size: calc(13px * var(--fs)); font-weight: 700;
 }
 .side-bottom { flex: none; padding: 8px 12px 10px; border-top: 1px solid var(--pasture-line); }
-.side-foot { padding: 8px 8px 0; display: flex; align-items: center; gap: 10px; }
+.side-foot { padding: 8px 0 0; display: flex; align-items: center; gap: 4px; }
 .side-foot a { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 6px; border-radius: var(--radius-s); text-decoration: none; }
 .side-foot a:hover { background: var(--pasture-deep); }
 .side-foot a.active { background: var(--pasture-deep); }
-.side-foot div { min-width: 0; flex: 1; line-height: 1.3; overflow-wrap: anywhere; }
-.side-foot strong, .side-foot small { display: block; }
-.side-foot small { color: var(--paper-ink-soft); }
+/* Nome comprido passa para a segunda linha entre palavras; palavra que não cabe ganha reticências. */
+.side-foot strong { min-width: 0; flex: 1; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; }
 .side-foot button { flex: none; background: none; border: 0; padding: 11px; border-radius: var(--radius-s); color: var(--paper-ink); }
 .side-foot button:hover { background: var(--pasture-deep); }
 /* tela muito baixa: rola o menu inteiro, senão o meio some */
@@ -187,6 +187,8 @@ button { cursor: pointer; }
 .topbar select { font-weight: 700; max-width: 260px; }
 .search .search-open { display: none; }
 .topbar-name { min-width: 0; overflow-wrap: anywhere; }
+/* Sem busca nem sino (plataforma e motorista), o perfil continua na ponta. */
+.topbar > :first-child + .me-link { margin-left: auto; }
 .search { position: relative; margin-left: auto; width: min(380px, 100%); }
 .search > svg { position: absolute; left: 12px; top: 50%; translate: 0 -50%; color: var(--ink-soft); pointer-events: none; }
 .search input:not([type='checkbox'], [type='radio']) { padding-left: 38px; }
@@ -202,7 +204,7 @@ button { cursor: pointer; }
 .search-results button:hover, .search-results button.on { background: var(--sage-bg); }
 .search-results p { padding: 12px; color: var(--ink-soft); }
 
-.page { padding: 26px 28px 60px; max-width: 1440px; }
+.page { padding: 26px 28px 60px; max-width: 1680px; }
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 20px; margin-bottom: 22px; }
 .page-head > div:first-child { flex: 1 1 320px; }
 .page-head p { color: var(--ink-soft); margin-top: 5px; max-width: 68ch; }
@@ -216,8 +218,9 @@ button { cursor: pointer; }
 .stack { display: grid; gap: 18px; }
 .stack > * { min-width: 0; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.grid-2 { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); }
+.grid-2 { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(max(min(420px, 100%), (100% - 18px) / 2), 1fr)); }
 .grid-2 > * { min-width: 0; }
+.grid-2:has(> .stack) { align-items: start; }
 
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); }
 .stats > * { padding: 18px 20px; border-left: 1px solid var(--line); min-width: 0; }
@@ -249,10 +252,12 @@ th:first-child, td:first-child { padding-left: 20px; }
 th:last-child, td:last-child { padding-right: 20px; }
 th button { background: none; border: 0; padding: 0; font: inherit; display: inline-flex; gap: 4px; align-items: center; }
 tbody tr.link { cursor: pointer; }
-tbody tr.link:hover { background: var(--row-hover); }
+/* No toque o realce ficaria preso depois de levantar o dedo. */
+@media (hover: hover) { tbody tr.link:hover { background: var(--row-hover); } }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--line); color: var(--ink-soft); }
 .filters { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--line); align-items: end; }
+.card > .filters:last-child, .card > :last-child > .filters:last-child { border-bottom: 0; }
 .filters .field { flex: 0 1 190px; }
 .filters .grow { flex: 1 1 220px; }
 
@@ -263,6 +268,7 @@ tbody tr.link:hover { background: var(--row-hover); }
   border: 1px solid var(--line); background: var(--paper); font-weight: 700; text-decoration: none;
   transition: background-color 120ms, transform 120ms;
 }
+.btn > svg { flex: none; }
 .btn:hover { background: var(--paper-dim); }
 .btn:active { transform: translateY(1px); }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -285,10 +291,16 @@ textarea { min-height: 84px; resize: vertical; }
 input::placeholder { color: var(--placeholder); }
 input[type='checkbox'], input[type='radio'] { width: 19px; height: 19px; accent-color: var(--sage); flex: none; }
 .form { display: grid; gap: 15px; }
+.form-row.animal-search { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
 .form-row { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 .check { display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; cursor: pointer; }
 .check div { line-height: 1.35; }
 .check small { color: var(--ink-soft); display: block; }
+input[type='file'] { padding: 5px !important; }
+input[type='file']::file-selector-button {
+  min-height: 34px; margin-right: 10px; padding: 0 12px; border: 1px solid var(--line); border-radius: 7px;
+  background: var(--paper-dim); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer;
+}
 .choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
 .choice label {
   display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 8px 10px; text-align: center;
@@ -328,12 +340,15 @@ dialog {
   border: 0; border-radius: 20px; background: var(--paper); color: var(--ink);
   box-shadow: 0 24px 80px rgb(18 32 21 / 40%);
 }
+/* Só o meio rola; o título e os botões ficam parados. */
+dialog[open], dialog > form { display: flex; flex-direction: column; min-height: 0; }
+dialog[open] { overflow: hidden; }
 dialog.wide { width: min(820px, calc(100vw - 24px)); }
 dialog::backdrop { background: rgb(18 32 21 / 55%); }
-.dialog-head { display: flex; align-items: flex-start; gap: 12px; padding: 20px 22px 0; }
+.dialog-head { display: flex; flex: none; align-items: center; gap: 12px; padding: 16px 22px 8px; }
 .dialog-head h2 { flex: 1; font: 400 calc(20px * var(--fs))/1.25 var(--display); }
-.dialog-body { padding: 14px 22px 6px; }
-.dialog-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 14px 22px 20px; background: var(--paper); }
+.dialog-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px 22px 12px; }
+.dialog-foot { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 14px 22px 20px; background: var(--paper); }
 
 .toasts { position: fixed; right: 20px; bottom: 20px; z-index: 100; display: grid; gap: 8px; }
 .toast { display: flex; gap: 10px; align-items: center; padding: 13px 18px; border-radius: 12px; background: var(--pasture); color: var(--paper-ink); font-weight: 600; box-shadow: 0 10px 30px rgb(18 32 21 / 35%); max-width: 420px; }
@@ -356,7 +371,7 @@ dialog::backdrop { background: rgb(18 32 21 / 55%); }
 .bell { position: relative; flex: none; }
 .bell > .btn { position: relative; min-width: 42px; padding-inline: 10px; }
 .bell-count {
-  position: absolute; top: -7px; right: -7px; min-width: 22px; padding: 0 6px; border-radius: 99px;
+  position: absolute; top: -6px; right: -6px; min-width: 22px; padding: 0 6px; border-radius: 99px;
   background: var(--clay); color: #fff; font-size: calc(12px * var(--fs)); font-weight: 700; line-height: 1.6;
 }
 .bell-panel {
@@ -365,7 +380,7 @@ dialog::backdrop { background: rgb(18 32 21 / 55%); }
   background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius);
   box-shadow: 0 12px 32px rgb(0 0 0 / 22%);
 }
-.bell-panel h2 { padding: 14px 20px 8px; }
+.bell-panel h2 { position: sticky; top: 0; z-index: 1; padding: 14px 20px 8px; background: var(--paper); }
 
 /* ----------------------------------------------------------------- ajustes */
 .options { display: grid; gap: 20px; }
@@ -393,7 +408,7 @@ dialog::backdrop { background: rgb(18 32 21 / 55%); }
 
 /* ------------------------------------------------- barra de baixo (celular) */
 .bottom-bar { display: none; }
-.table-sort { display: none; }
+.table-sort, .log-line { display: none; }
 
 @media (max-width: 960px) {
   .shell { grid-template-columns: minmax(0, 1fr); }
@@ -464,20 +479,30 @@ dialog::backdrop { background: rgb(18 32 21 / 55%); }
 
   /* Botões em linhas cheias, o principal em cima: sem escadinha. */
   .page-head > div:first-child { flex-basis: 100%; }
-  .actions { width: 100%; }
-  .actions > .btn { flex: 1 1 calc(50% - 4px); padding-inline: 10px; }
+  .actions { width: 100%; align-items: stretch; }
+  .actions > .btn { flex: 1 1 auto; padding-inline: 10px; }
   .actions > .btn.primary { flex-basis: 100%; order: -1; }
   .filters { padding: 14px 16px; }
   .filters .field { flex: 1 1 calc(50% - 5px); min-width: 0; }
   .filters input, .filters select { min-width: 0; }
   .filters .grow, .filters > .check, .filters > .field:first-child:nth-last-child(odd) { flex-basis: 100%; }
-  .filters > .btn { flex: 1 1 calc(50% - 5px); }
+  /* "De" e "Até" lado a lado: o que vem antes ocupa a linha toda */
+  .filters > .field:not(:has([type='date'])):has(+ .field [type='date']) { flex-basis: 100%; }
+  .filters > .btn { flex: 1 1 auto; padding-inline: 10px; white-space: nowrap; }
+
+  /* Os avisos descem do alto, na largura da tela: presos ao sino, saíam pela esquerda. */
+  .bell { position: static; }
+  .bell-panel { left: 10px; right: 10px; width: auto; max-height: calc(100dvh - 60px - var(--bar) - 28px); overscroll-behavior: contain; }
+  .bell-panel h2 { padding: 14px 16px 8px; }
+
+  .choice:has(> label:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .choice > label:nth-child(n + 5):nth-child(odd):last-child { grid-column: 1 / -1; }
 
   /* A janela sobe do pé da tela, perto do dedão, e o botão fica sempre à vista. */
-  dialog, dialog.wide { width: 100vw; max-width: 100vw; max-height: 92dvh; margin: auto 0 0; border-radius: 22px 22px 0 0; overscroll-behavior: contain; }
+  dialog, dialog.wide { width: 100vw; max-width: 100vw; max-height: 92dvh; margin: auto 0 0; border-radius: 22px 22px 0 0; }
   html:has(dialog[open]) { overflow: hidden; }
-  .dialog-head { position: sticky; top: 0; z-index: 1; padding: 16px 16px 10px; background: var(--paper); }
-  .dialog-body { padding: 4px 16px 6px; }
+  .dialog-head { padding: 12px 8px 8px 16px; }
+  .dialog-body { padding: 4px 16px 14px; }
   .dialog-foot { padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
   .dialog-foot .btn { flex: 1 1 calc(50% - 4px); }
 }
@@ -511,6 +536,18 @@ dialog::backdrop { background: rgb(18 32 21 / 55%); }
   .table-wrap:not(.rep-scroll) > table > tbody > tr > td:first-child:has(.tag) + td:not(.num) > div .row { justify-content: flex-start; }
   .table-wrap:not(.rep-scroll) > table > tbody > tr > td.wide:not(.blank) { display: block; text-align: left; }
   .table-wrap:not(.rep-scroll) > table > tbody > tr > td.wide::before { content: none; }
+  .table-wrap:not(.rep-scroll) > table > tbody > tr > td.wide > div .row { justify-content: flex-start; }
+  .card > .table-wrap:first-child > table > tbody > tr:first-child { border-radius: var(--radius) var(--radius) 0 0; }
+  /* lista dentro de cartão com margem: não soma outra margem */
+  .card-body .table-wrap > table > tbody > tr, .card-body .pager, .card-body .table-sort { padding-inline: 0; }
+  /* diário: brinco à esquerda, o que foi e o detalhe ao lado, quem e por onde embaixo */
+  .table-wrap.log > table > tbody > tr { grid-template-columns: 38px minmax(0, 1fr); column-gap: 12px; }
+  .table-wrap.log:not(.rep-scroll) > table > tbody > tr > td { grid-column: 2; display: block; padding: 1px 0; text-align: left; font-weight: 400; }
+  .table-wrap.log:not(.rep-scroll) > table > tbody > tr > td::before { content: none; }
+  .table-wrap.log:not(.rep-scroll) > table > tbody > tr > td.log-tag { grid-column: 1; grid-row: 1 / span 5; }
+  .table-wrap.log:not(.rep-scroll) > table > tbody > tr > td.log-what { order: -1; font-weight: 700; }
+  .table-wrap.log:not(.rep-scroll) > table > tbody > tr > td.log-more { display: none; }
+  .log-line { display: block; margin-top: 2px; color: var(--ink-soft); }
   /* botões da ficha: linha própria, na largura toda */
   .table-wrap:not(.rep-scroll) > table > tbody > tr > td:has(.btn) { display: block; padding-top: 10px; }
   .table-wrap:not(.rep-scroll) > table > tbody > tr > td:has(.btn)::before { content: none; }

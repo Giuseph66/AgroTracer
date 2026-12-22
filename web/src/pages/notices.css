@@ -10,3 +10,4 @@
 .field-notice-note { border-left: 3px solid var(--line); padding-left: 10px; }
 .notices-bar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
 .notices-bar .tabs { flex: 1 1 260px; }
+@media (max-width: 640px) { .notices-bar > .tabs, .notices-bar > .field { flex: 1 1 100%; } }

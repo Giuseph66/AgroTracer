@@ -276,7 +276,7 @@ function PaddockMap({ paddocks, counts, selectedId, focus, draft, onSelect, onPo
       const total = document.createElement('span');
       total.textContent = plural(count.animals, 'animal', 'animais');
       label.append(name, total);
-      polygon.bindTooltip(label, { permanent: true, direction: 'center', className: 'paddock-label' });
+      polygon.bindTooltip(label, { permanent: true, direction: 'center', className: `paddock-label${paddock.id === selectedId ? ' chosen' : ''}` });
       polygon.on('click', () => onSelect(paddock.id));
       polygon.addTo(shapes.current);
     }
@@ -284,6 +284,21 @@ function PaddockMap({ paddocks, counts, selectedId, focus, draft, onSelect, onPo
       map.fitBounds(L.latLngBounds(paddocks.flatMap(corners)), { padding: [24, 24], animate: false });
       fitted.current = true;
     }
+    // De longe os nomes caem uns sobre os outros: fica o primeiro que coube, a começar pelo escolhido.
+    const spread = () => {
+      const taken: DOMRect[] = [];
+      const labels = [...element.current!.querySelectorAll('.paddock-label')];
+      labels.sort((a, b) => Number(b.classList.contains('chosen')) - Number(a.classList.contains('chosen')));
+      for (const item of labels) {
+        const box = item.getBoundingClientRect();
+        const crowded = taken.some((other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top);
+        item.classList.toggle('crowded', crowded);
+        if (!crowded) taken.push(box);
+      }
+    };
+    spread();
+    map.on('zoomend', spread);
+    return () => { map.off('zoomend', spread); };
   }, [paddocks, counts, selectedId, drawing, editingId, onSelect]);
 
   useEffect(() => {
