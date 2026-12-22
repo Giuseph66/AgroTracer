@@ -160,6 +160,14 @@ const _callSupport = 'Chame quem cuida do site.';
       why: 'O número oficial está errado.',
       todo: 'Ele começa com 076 e tem 15 números.',
     ),
+    'ERR-ANI-009' => (
+      why: 'Esse animal já tem número oficial.',
+      todo: 'Confira o brinco no animal.',
+    ),
+    'ERR-SAN-006' => (
+      why: 'Vacina de brucelose é só para fêmea.',
+      todo: 'Confira o brinco no animal. $_callSupport',
+    ),
     'ERR-FRI-002' => (
       why: 'Animal em quarentena ou carência no dia do abate.',
       todo: 'Separe o animal. $_callSupport',

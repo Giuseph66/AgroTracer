@@ -187,6 +187,8 @@ void main() {
       'ERR-REP-001',
       'ERR-SAN-004',
       'ERR-IDF-002',
+      'ERR-ANI-009',
+      'ERR-SAN-006',
       'ERR-FRI-002',
     ]) {
       entry.errorCode = code;
