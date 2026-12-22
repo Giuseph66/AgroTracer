@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom';
 import { inWithdrawal, onFarm } from '../lib/animals';
 import { get } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { onlyDrives } from '../lib/driver';
 import { date, dateTime, kg, NONE, number, plural, today } from '../lib/format';
 import { CHECKPOINTS, label, PARTNER_KINDS, PURPOSES, SHIPMENT_STATUS, VEHICLE_KINDS } from '../lib/labels';
 import { useAnimals, useDrivers, usePaddocks, usePartners, useShipments, useVehicles } from '../lib/queries';
@@ -236,15 +237,18 @@ function Detail({ shipmentId, row, onClose }: { shipmentId: string; row: Shipmen
   const isOrigin = shipment?.originPropertyId === user.propertyId;
   const isDestination = shipment?.destinationPropertyId === user.propertyId;
   const toPartner = !!shipment?.destinationPartnerId;
+  const drives = onlyDrives(user.roles);
   // Parceiro não entra no sistema: quem anota a entrega é a fazenda que mandou.
   const canReceive = open && canRecord('SHIPMENT_RECEIVED') && (isDestination || (toPartner && isOrigin));
   const canGta = open && isOrigin && canRecord('GTA_REGISTERED');
-  const canNotice = open && (isOrigin || isDestination) && canRecord('SHIPMENT_CHECKPOINT');
+  const canNotice = open && (drives || isOrigin || isDestination) && canRecord('SHIPMENT_CHECKPOINT');
   const canCancel = open && isOrigin && canRecord('SHIPMENT_CANCELLED');
   const actions = (canReceive || canGta || canNotice || canCancel) && (
     <>
       {canCancel && <Button variant="danger" icon={Ban} onClick={() => setView('cancel')}>Cancelar viagem</Button>}
-      {canNotice && <Button icon={MapPin} onClick={() => setView('notice')}>Registrar aviso</Button>}
+      {canNotice && (
+        <Button variant={drives ? 'primary' : undefined} icon={MapPin} onClick={() => setView('notice')}>{drives ? 'Avisar da viagem' : 'Registrar aviso'}</Button>
+      )}
       {canGta && <Button icon={FileText} onClick={() => setView('gta')}>{shipment!.gtaNumber ? 'Alterar GTA' : 'Informar GTA'}</Button>}
       {canReceive && (
         <Button variant="primary" icon={PackageCheck} onClick={() => setView('receive')}>{toPartner ? 'Registrar entrega' : 'Receber'}</Button>
@@ -298,7 +302,8 @@ function Detail({ shipmentId, row, onClose }: { shipmentId: string; row: Shipmen
               </Notice>
             )}
             <Timeline shipment={data} />
-            <AttachedDocuments subjectType="SHIPMENT" subjectId={data.shipmentId} />
+            {/* A lista de documentos é da fazenda: a API não entrega a quem só dirige. */}
+            {!drives && <AttachedDocuments subjectType="SHIPMENT" subjectId={data.shipmentId} />}
             <div>
               <h3>{plural(data.animals.length, 'animal', 'animais')}</h3>
               {data.animals.map((animal) => (
@@ -319,7 +324,7 @@ function Detail({ shipmentId, row, onClose }: { shipmentId: string; row: Shipmen
                     </Button>
                   )}
                   {/* A ficha só abre na fazenda onde o animal ainda consta: a de origem. */}
-                  {stillMissing(animal) && data.originPropertyId === user.propertyId && <Link to={`/rebanho/${animal.animalId}`} className="small">Abrir animal</Link>}
+                  {stillMissing(animal) && !drives && data.originPropertyId === user.propertyId && <Link to={`/rebanho/${animal.animalId}`} className="small">Abrir animal</Link>}
                   {animal.discrepancy === 'MISSING' ? <Badge tone="warn">Faltou</Badge>
                     : animal.discrepancy === 'EXCESS' ? <Badge tone="warn">A mais</Badge>
                       : animal.received ? <Badge tone="ok">{toPartner ? 'Entregue' : 'Chegou'}</Badge> : null}
@@ -386,6 +391,7 @@ export function CheckpointForm({ shipment, onClose }: {
   onClose: () => void;
 }) {
   const toast = useToast();
+  const title = onlyDrives(useAuth().user.roles) ? 'Avisar da viagem' : 'Registrar aviso';
   const [kind, setKind] = useState('');
   const [place, setPlace] = useState('');
   const [note, setNote] = useState('');
@@ -434,10 +440,10 @@ export function CheckpointForm({ shipment, onClose }: {
 
   return (
     <Dialog
-      title="Registrar aviso"
+      title={title}
       onClose={onClose}
       onSubmit={submit}
-      footer={<Button type="submit" variant="primary" busy={record.isPending}>Registrar aviso</Button>}
+      footer={<Button type="submit" variant="primary" busy={record.isPending}>{title}</Button>}
     >
       <div className="form">
         {(problem || record.error) && <Notice tone="warn">{problem || messageOf(record.error)}</Notice>}

@@ -6,6 +6,7 @@ import { flushSync } from 'react-dom';
 
 import { saveBlob } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { onlyDrives } from '../lib/driver';
 import { date, NONE, number, plural, today } from '../lib/format';
 import { useDocuments, useList } from '../lib/queries';
 import { useRecord } from '../lib/record';
@@ -183,10 +184,13 @@ const route = (row: Trip) => `${row.originName} → ${row.destinationName ?? NON
 export function GtaPage() {
   const query = useList<{ guides: Row[]; missing: Trip[] }>(['gta'], '/gta');
   const [target, setTarget] = useState<GtaTarget | null>(null);
+  const drives = onlyDrives(useAuth().user.roles);
   return (
     <>
       <PageHead title="GTA">
-        A guia é emitida pelo órgão de defesa agropecuária do estado. Aqui você anota e acompanha cada uma.
+        {drives
+          ? 'As guias das suas viagens. Quem anota a guia é a fazenda.'
+          : 'A guia é emitida pelo órgão de defesa agropecuária do estado. Aqui você anota e acompanha cada uma.'}
       </PageHead>
       <Loaded query={query}>{(data) => <Content {...data} onEdit={setTarget} />}</Loaded>
       {target && <GtaForm target={target} onClose={() => setTarget(null)} />}
@@ -317,7 +321,9 @@ function Content({ guides, missing, onEdit }: { guides: Row[]; missing: Trip[]; 
         ) : guides.length > 0 ? (
           <Empty title="Nenhuma guia com esse filtro">Mude a busca ou a situação.</Empty>
         ) : (
-          <Empty title="Nenhuma guia anotada">Informe a GTA ao montar o embarque ou depois, pela viagem sem guia.</Empty>
+          <Empty title="Nenhuma guia anotada">
+            {onlyDrives(user.roles) ? 'Quando a fazenda anotar a guia da sua viagem, ela aparece aqui.' : 'Informe a GTA ao montar o embarque ou depois, pela viagem sem guia.'}
+          </Empty>
         )}
       </Card>
     </div>

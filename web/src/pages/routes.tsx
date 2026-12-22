@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom';
 
 import { get } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { onlyDrives } from '../lib/driver';
 import { date, dateTime, number, plural } from '../lib/format';
 import { CHECKPOINTS, label } from '../lib/labels';
 import { useList, useShipments } from '../lib/queries';
@@ -29,19 +30,24 @@ type Stats = {
 
 export function RoutesPage() {
   const shipments = useShipments();
+  const drives = onlyDrives(useAuth().user.roles);
   return (
     <>
-      <PageHead title="Viagens" actions={<Link className="btn" to="/embarques">Abrir embarques</Link>}>
-        Onde está cada carga, pelo que as pessoas informaram. Não é rastreador ao vivo.
+      <PageHead title="Viagens" actions={!drives && <Link className="btn" to="/embarques">Abrir embarques</Link>}>
+        {drives
+          ? 'Suas viagens abertas. Toque em Avisar da viagem para contar onde você está.'
+          : 'Onde está cada carga, pelo que as pessoas informaram. Não é rastreador ao vivo.'}
       </PageHead>
       <Loaded query={shipments}>{(list) => <Open shipments={list.filter((item) => item.status === 'DISPATCHED')} />}</Loaded>
-      <Numbers />
+      {/* Os números são da fazenda: a API não entrega a quem só dirige. */}
+      {!drives && <Numbers />}
     </>
   );
 }
 
 function Open({ shipments }: { shipments: Shipment[] }) {
   const { user, canRecord } = useAuth();
+  const drives = onlyDrives(user.roles);
   const [chosen, setChosen] = useState<string | null>(null);
   const [notice, setNotice] = useState<Shipment | null>(null);
   const mapArea = useRef<HTMLDivElement>(null);
@@ -62,7 +68,9 @@ function Open({ shipments }: { shipments: Shipment[] }) {
   if (shipments.length === 0) {
     return (
       <Card>
-        <Empty title="Nenhuma viagem aberta">Monte um embarque para acompanhar a viagem aqui.</Empty>
+        <Empty title="Nenhuma viagem aberta">
+          {drives ? 'Quando a fazenda montar um embarque com você de motorista, ele aparece aqui.' : 'Monte um embarque para acompanhar a viagem aqui.'}
+        </Empty>
       </Card>
     );
   }
@@ -94,7 +102,8 @@ function Open({ shipments }: { shipments: Shipment[] }) {
         {shipments.map((item) => {
           const last = item.lastCheckpoint;
           const maps = mapsLink(item);
-          const mine = item.originPropertyId === user.propertyId || item.destinationPropertyId === user.propertyId;
+          // Para quem dirige a lista já vem só com as viagens dele, de qualquer fazenda.
+          const mine = drives || item.originPropertyId === user.propertyId || item.destinationPropertyId === user.propertyId;
           return (
             <section key={item.shipmentId} className={`card routes-trip ${chosen === item.shipmentId ? 'routes-chosen' : ''}`}>
               <div className="routes-head">
@@ -120,7 +129,9 @@ function Open({ shipments }: { shipments: Shipment[] }) {
               </p>
               <div className="routes-actions">
                 {mine && canRecord('SHIPMENT_CHECKPOINT') && (
-                  <Button variant="primary" icon={MapPin} onClick={() => setNotice(item)}>Registrar aviso</Button>
+                  <Button variant="primary" className={drives ? 'routes-notify' : ''} icon={MapPin} onClick={() => setNotice(item)}>
+                    {drives ? 'Avisar da viagem' : 'Registrar aviso'}
+                  </Button>
                 )}
                 <Button
                   onClick={() => {

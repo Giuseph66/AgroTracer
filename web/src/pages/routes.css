@@ -22,3 +22,5 @@
 .routes-actions { margin-top: auto; padding-top: 4px; }
 .routes-block { display: block; }
 .routes-numbers { margin-top: 18px; }
+/* Quem dirige toca com a mão suja e o celular no suporte: um botão grande, na largura toda. */
+.routes-actions .btn.routes-notify { flex: 1 0 100%; justify-content: center; min-height: 64px; font-size: calc(18px * var(--fs)); }
