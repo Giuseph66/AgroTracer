@@ -18,6 +18,12 @@ const checkpointKinds = <String, ({String label, IconData icon})>{
   'NEAR': (label: 'Estou chegando', icon: Icons.flag_outlined),
 };
 
+/// Nome de um aviso já anotado. "Caminhão carregado" nasce em Carregar o
+/// caminhão e não se escolhe na estrada.
+String checkpointLabel(Object? kind) => kind == 'LOADED'
+    ? 'Caminhão carregado'
+    : checkpointKinds[kind]?.label ?? '';
+
 /// O lugar é escolhido por figura: tarefa de campo não abre o teclado do
 /// sistema, e a API exige dizer onde.
 const _places = <String, IconData>{

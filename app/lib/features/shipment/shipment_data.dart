@@ -16,6 +16,8 @@ class Trip {
     required this.animalCount,
     this.missingCount = 0,
     this.originName,
+    this.originPropertyId,
+    this.purpose,
     this.destinationName,
     this.destinationPropertyId,
     this.dispatchedAt,
@@ -27,6 +29,10 @@ class Trip {
   final int animalCount;
   final int missingCount;
   final String? originName;
+  final String? originPropertyId;
+
+  /// Para que o gado vai (ABATE, VENDA...); carência só barra no abate.
+  final String? purpose;
   final String? destinationName;
   final String? destinationPropertyId;
   final DateTime? dispatchedAt;
@@ -48,7 +54,7 @@ class TripList {
 }
 
 /// Lê os embarques e guarda no aparelho, junto com quem vem em cada caminhão
-/// que chega aqui: o curral onde o gado desce não tem internet.
+/// que chega ou sai daqui: o curral onde o gado sobe e desce não tem internet.
 class TripReader {
   TripReader(this.services, {http.Client? client})
     : _client = client ?? services.client ?? http.Client(),
@@ -100,7 +106,8 @@ class TripReader {
         // Motorista não recebe gado: não baixa quem vem no caminhão.
         if (driving ||
             s['status'] != 'DISPATCHED' ||
-            s['destinationPropertyId'] != farm) {
+            (s['destinationPropertyId'] != farm &&
+                s['originPropertyId'] != farm)) {
           continue;
         }
         final id = s['shipmentId'] as String;
@@ -170,6 +177,8 @@ class TripReader {
             ((s['animalCount'] as num?)?.toInt() ?? 0) -
             ((s['receivedCount'] as num?)?.toInt() ?? 0),
         originName: s['originName'] as String?,
+        originPropertyId: s['originPropertyId'] as String?,
+        purpose: s['purpose'] as String?,
         destinationName: s['destinationName'] as String?,
         destinationPropertyId: s['destinationPropertyId'] as String?,
         dispatchedAt: DateTime.tryParse('${s['dispatchedAt']}'),
@@ -189,6 +198,7 @@ class TripReader {
           animalId: id,
           visualTagNumber: a['visualTagNumber'] as String?,
           rfidCode: a['rfidCode'] as String?,
+          secondaryRfidCode: a['secondaryRfidCode'] as String?,
           received: a['received'] as bool? ?? false,
         ),
       );

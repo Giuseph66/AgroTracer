@@ -426,6 +426,7 @@ class ShipmentAnimal {
     required this.animalId,
     this.visualTagNumber,
     this.rfidCode,
+    this.secondaryRfidCode,
     required this.received,
     this.discrepancy,
   });
@@ -433,6 +434,9 @@ class ShipmentAnimal {
   final String animalId;
   final String? visualTagNumber;
   final String? rfidCode;
+
+  /// Segundo chip do brinco de dupla frequência.
+  final String? secondaryRfidCode;
   final bool received;
   final String? discrepancy;
 

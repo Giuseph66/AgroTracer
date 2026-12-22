@@ -322,7 +322,7 @@ class _OpenTrip extends StatelessWidget {
             const SizedBox(height: TaSpace.sm),
             Text(
               'Aviso: '
-              '${checkpointKinds[alert.envelope.payload['kind']]?.label ?? ''}',
+              '${checkpointLabel(alert.envelope.payload['kind'])}',
               style: t.titleMedium,
             ),
             Align(
