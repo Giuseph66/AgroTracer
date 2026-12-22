@@ -101,7 +101,7 @@ export function LotsPage() {
 }
 
 function Content() {
-  const { can, canRecord } = useAuth();
+  const { user, can, canRecord } = useAuth();
   const animals = useAnimals();
   const paddocks = usePaddocks().data;
   const [params, setParams] = useSearchParams();
@@ -198,7 +198,7 @@ function Content() {
         title="Lotes"
         actions={(
           <>
-            {can('reports.export') && <Button icon={Download} disabled={rows.length === 0} onClick={() => exportSheet(rows)}>Baixar planilha</Button>}
+            {can('reports.export') && !user.support && <Button icon={Download} disabled={rows.length === 0} onClick={() => exportSheet(rows)}>Baixar planilha</Button>}
             {create}
           </>
         )}

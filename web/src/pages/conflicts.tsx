@@ -124,7 +124,7 @@ function Item({ item, animal, names, onResolve }: {
 }
 
 function Resolve({ item, onClose }: { item: Conflict; onClose: () => void }) {
-  const { hasRole } = useAuth();
+  const { user, hasRole } = useAuth();
   const client = useQueryClient();
   const toast = useToast();
   const [outcome, setOutcome] = useState<'RESOLVED' | 'DISCARDED' | ''>('');
@@ -160,7 +160,7 @@ function Resolve({ item, onClose }: { item: Conflict; onClose: () => void }) {
         {resolve.error && <Notice tone="warn">{messageOf(resolve.error)}</Notice>}
         <Notice>
           Resolver não aceita o registro recusado. Ele só sai desta lista, e o que você escrever fica em{' '}
-          {hasRole('PROD', 'AUDI', 'ADMO', 'ADMP') ? <Link to="/auditoria">Quem mexeu</Link> : 'Quem mexeu'}.
+          {hasRole('PROD', 'AUDI', 'ADMO', 'ADMP') && !user.propertyIds ? <Link to="/auditoria">Quem mexeu</Link> : 'Quem mexeu'}.
         </Notice>
         <Choice
           label="O que foi feito?"

@@ -329,7 +329,7 @@ function Content({ guides, missing, onEdit }: { guides: Row[]; missing: Trip[]; 
               <option value="ALL">Todas</option>
             </select>
           </Field>
-          <Button icon={Download} disabled={rows.length === 0} onClick={csv}>Baixar planilha</Button>
+          {!user.support && <Button icon={Download} disabled={rows.length === 0} onClick={csv}>Baixar planilha</Button>}
           <Button icon={Printer} disabled={rows.length === 0} onClick={print}>Imprimir</Button>
         </div>
         {rows.length > 0 ? (

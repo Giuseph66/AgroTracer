@@ -58,7 +58,7 @@ type Open =
   | { kind: 'correct'; record: WeightRecord };
 
 function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
-  const { canRecord, can } = useAuth();
+  const { user, canRecord, can } = useAuth();
   const id = animal.animalId;
   const weights = useList<WeightRecord[]>(['animal', id, 'weights'], `/animals/${id}/weights`);
   const identifiers = useList<Identifier[]>(['animal', id, 'identifiers'], `/animals/${id}/identifiers`);
@@ -148,7 +148,7 @@ function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
             {onFarm(animal) && canRecord('WEIGHING') && (
               <Button variant="primary" icon={Scale} onClick={() => setOpen({ kind: 'weigh' })}>Registrar peso</Button>
             )}
-            {can('reports.export') && (
+            {can('reports.export') && !user.support && (
               <Button icon={Download} busy={downloading} onClick={dossier}>Baixar dossiê</Button>
             )}
             {groups.length > 0 && (
