@@ -75,7 +75,7 @@ void main() {
   tearDown(UiStyle.standard.apply);
 
   testWidgets('um a um: o macho é recusado', (tester) async {
-    final services = await _open(tester);
+    await _open(tester);
     await tap(tester, _key('vac-product-B19'));
     await tap(tester, _next);
     await tap(tester, _key('vac-mode-several'));
