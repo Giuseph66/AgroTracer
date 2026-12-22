@@ -132,6 +132,8 @@ class Animal {
     this.withdrawalUntil,
     this.paddockId,
     this.damId,
+    this.birthDate,
+    this.brucellosisVaccinatedAt,
   });
 
   final String animalId;
@@ -153,6 +155,12 @@ class Animal {
   final DateTime? withdrawalUntil;
   final String? paddockId;
   final String? damId;
+
+  /// Só a data (sem hora). Nulo em quem não a tem cadastrada e em cache antigo.
+  final DateTime? birthDate;
+
+  /// Última dose de produto com alvo BRUCELLOSIS, como o servidor conhece.
+  final DateTime? brucellosisVaccinatedAt;
 
   /// Qualquer um dos dois chips é o mesmo animal (R3).
   bool hasChip(String code) {
@@ -183,12 +191,13 @@ class Animal {
     double? lastWeightKg,
     DateTime? withdrawalUntil,
     String? paddockId,
+    String? officialAnimalId,
   }) => Animal(
     animalId: animalId,
     visualTagNumber: visualTagNumber ?? this.visualTagNumber,
     rfidCode: rfidCode ?? this.rfidCode,
     secondaryRfidCode: secondaryRfidCode,
-    officialAnimalId: officialAnimalId,
+    officialAnimalId: officialAnimalId ?? this.officialAnimalId,
     sex: sex,
     breed: breed,
     ageMonths: ageMonths,
@@ -199,7 +208,36 @@ class Animal {
     withdrawalUntil: withdrawalUntil ?? this.withdrawalUntil,
     paddockId: paddockId ?? this.paddockId,
     damId: damId,
+    birthDate: birthDate,
+    brucellosisVaccinatedAt: brucellosisVaccinatedAt,
   );
+}
+
+/// "AAAA-MM-DD" (ou o começo de um ISO completo) como data de calendário. A
+/// hora e o fuso são descartados: nascimento é um dia, não um instante.
+DateTime? parseDateOnly(Object? value) {
+  if (value is! String || value.length < 10) return null;
+  final day = DateTime.tryParse(value.substring(0, 10));
+  return day == null ? null : DateTime(day.year, day.month, day.day);
+}
+
+/// [months] meses depois de [date]; dia que o mês não tem vira o último dele
+/// (30 de novembro + 3 meses = 28 ou 29 de fevereiro).
+DateTime addMonths(DateTime date, int months) {
+  final lastDay = DateTime(date.year, date.month + months + 1, 0).day;
+  return DateTime(
+    date.year,
+    date.month + months,
+    date.day < lastDay ? date.day : lastDay,
+  );
+}
+
+/// Meses completos de [birth] até [today], pelo calendário.
+int ageInMonths(DateTime birth, DateTime today) {
+  final day = DateTime(today.year, today.month, today.day);
+  var months = (day.year - birth.year) * 12 + day.month - birth.month;
+  if (addMonths(birth, months).isAfter(day)) months--;
+  return months < 0 ? 0 : months;
 }
 
 class AnimalRelation {
@@ -226,6 +264,7 @@ class VetProduct {
     this.activeIngredient,
     required this.withdrawalSlaughterDays,
     required this.withdrawalMilkDays,
+    this.target,
   });
 
   final String code;
@@ -236,6 +275,9 @@ class VetProduct {
   final String? activeIngredient;
   final int withdrawalSlaughterDays;
   final int withdrawalMilkDays;
+
+  /// Doença que o catálogo marcou (hoje só BRUCELLOSIS); nulo nos demais.
+  final String? target;
 
   String get withdrawalLabel => withdrawalSlaughterDays == 0
       ? 'sem carência de abate'

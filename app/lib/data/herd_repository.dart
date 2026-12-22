@@ -252,9 +252,14 @@ class HerdRepository extends ChangeNotifier {
     String animalId, {
     String? visualTagNumber,
     String? rfidCode,
+    String? officialAnimalId,
   }) => _updateLocal(
     animalId,
-    (a) => a.copyWith(visualTagNumber: visualTagNumber, rfidCode: rfidCode),
+    (a) => a.copyWith(
+      visualTagNumber: visualTagNumber,
+      rfidCode: rfidCode,
+      officialAnimalId: officialAnimalId,
+    ),
   );
 
   void applyLocalWithdrawal(String animalId, DateTime until) => _updateLocal(
@@ -309,6 +314,9 @@ class HerdRepository extends ChangeNotifier {
         lastWeightKg: 0,
         gmdKgDay: 0,
         damId: damId,
+        birthDate: birthDate == null
+            ? null
+            : DateTime(birthDate.year, birthDate.month, birthDate.day),
       ),
     ];
     _persistCache();
@@ -350,6 +358,8 @@ Map<String, Object?> _animalToCache(Animal a) => {
   'withdrawalUntil': a.withdrawalUntil?.toIso8601String(),
   'paddockId': a.paddockId,
   'damId': a.damId,
+  'birthDate': a.birthDate?.toIso8601String().substring(0, 10),
+  'brucellosisVaccinatedAt': a.brucellosisVaccinatedAt?.toIso8601String(),
 };
 
 Animal _animalFromCache(Map<String, Object?> j) => Animal(
@@ -373,6 +383,10 @@ Animal _animalFromCache(Map<String, Object?> j) => Animal(
       : DateTime.parse(j['withdrawalUntil'] as String),
   paddockId: j['paddockId'] as String?,
   damId: j['damId'] as String?,
+  birthDate: parseDateOnly(j['birthDate']),
+  brucellosisVaccinatedAt: j['brucellosisVaccinatedAt'] == null
+      ? null
+      : DateTime.parse(j['brucellosisVaccinatedAt'] as String),
 );
 
 Map<String, Object?> _productToCache(VetProduct p) => {
@@ -382,6 +396,7 @@ Map<String, Object?> _productToCache(VetProduct p) => {
   'activeIngredient': p.activeIngredient,
   'withdrawalSlaughterDays': p.withdrawalSlaughterDays,
   'withdrawalMilkDays': p.withdrawalMilkDays,
+  'target': p.target,
 };
 
 VetProduct _productFromCache(Map<String, Object?> j) => VetProduct(
@@ -391,6 +406,7 @@ VetProduct _productFromCache(Map<String, Object?> j) => VetProduct(
   activeIngredient: j['activeIngredient'] as String?,
   withdrawalSlaughterDays: (j['withdrawalSlaughterDays'] as num?)?.toInt() ?? 0,
   withdrawalMilkDays: (j['withdrawalMilkDays'] as num?)?.toInt() ?? 0,
+  target: j['target'] as String?,
 );
 
 Map<String, Object?> _paddockToCache(Paddock p) => {

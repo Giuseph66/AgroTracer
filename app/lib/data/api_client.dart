@@ -138,6 +138,7 @@ class ApiClient {
             withdrawalSlaughterDays:
                 (j['withdrawalSlaughterDays'] as num?)?.toInt() ?? 0,
             withdrawalMilkDays: (j['withdrawalMilkDays'] as num?)?.toInt() ?? 0,
+            target: j['target'] as String?,
           ),
         )
         .toList();
@@ -340,6 +341,11 @@ Animal _animalFromJson(Map<String, Object?> j) {
     withdrawalUntil: withdrawal == null ? null : DateTime.parse(withdrawal),
     paddockId: j['paddockId'] as String?,
     damId: j['damId'] as String?,
+    birthDate: parseDateOnly(birth),
+    brucellosisVaccinatedAt: switch (j['brucellosisVaccinatedAt']) {
+      final String at => DateTime.tryParse(at),
+      _ => null,
+    },
   );
 }
 
