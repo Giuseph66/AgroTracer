@@ -13,7 +13,10 @@ import { REQUIRED_PERMISSION_KEY } from './permission.decorator';
 import { PolicyService } from './policy.service';
 import { IS_PUBLIC_KEY } from './public.decorator';
 
-type RequestWithUser = { headers: { authorization?: string }; user?: AuthPrincipal };
+type RequestWithUser = {
+  headers: { authorization?: string; 'x-property-id'?: string };
+  user?: AuthPrincipal;
+};
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -37,6 +40,10 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException('sessão necessária');
     }
     request.user = await this.auth.verifyToken(token);
+    const propertyId = request.headers['x-property-id'];
+    if (propertyId && propertyId !== request.user.propertyId) {
+      request.user = await this.auth.withProperty(request.user, propertyId);
+    }
     const permission = this.reflector.getAllAndOverride<string>(
       REQUIRED_PERMISSION_KEY,
       [context.getHandler(), context.getClass()],

@@ -96,6 +96,18 @@ export class EventsRepository {
     );
   }
 
+  /** Fato novo só sobre animal que está em propriedade da organização (Doc 7). */
+  async animalWritable(animalId: string, organizationId: string): Promise<boolean> {
+    const { rowCount } = await this.pool.query(
+      `SELECT 1 FROM core.animal a
+         LEFT JOIN read_model.animal_state s ON s.animal_id = a.id
+         LEFT JOIN core.property p ON p.id = s.current_property_id
+        WHERE a.id = $1 AND (p.id IS NULL OR p.organization_id = $2)`,
+      [animalId, organizationId],
+    );
+    return (rowCount ?? 0) > 0;
+  }
+
   async animalExists(animalId: string): Promise<boolean> {
     const { rowCount } = await this.pool.query(
       `SELECT 1 FROM core.animal WHERE id = $1`,
@@ -339,14 +351,60 @@ export class EventsRepository {
     return rows[0].id;
   }
 
-  async openConflicts(): Promise<unknown[]> {
+  async openConflicts(organizationId: string): Promise<unknown[]> {
     const { rows } = await this.pool.query(
       `SELECT c.id, c.event_id, c.conflict_type, c.detail, c.created_at,
               v.code
          FROM core.sync_conflict c
-         LEFT JOIN core.ingestion_verdict v ON v.event_id = c.event_id
-        WHERE c.resolution_status = 'OPEN'
+         JOIN core.ingestion_verdict v ON v.event_id = c.event_id
+         JOIN core.device d ON d.id = v.device_id
+        WHERE c.resolution_status = 'OPEN' AND d.organization_id = $1
         ORDER BY c.created_at DESC`,
+      [organizationId],
+    );
+    return rows;
+  }
+
+  /** Animal hoje em propriedade da organização, ou com evento dela na história. */
+  async animalInOrganization(animalId: string, organizationId: string): Promise<boolean> {
+    const { rowCount } = await this.pool.query(
+      `SELECT 1
+         FROM read_model.animal_state s
+         JOIN core.property p ON p.id = s.current_property_id
+        WHERE s.animal_id = $1 AND p.organization_id = $2
+       UNION ALL
+       SELECT 1 FROM core.event
+        WHERE animal_id = $1 AND organization_id = $2
+        LIMIT 1`,
+      [animalId, organizationId],
+    );
+    return (rowCount ?? 0) > 0;
+  }
+
+  async correctionTarget(eventId: string, organizationId: string): Promise<{
+    animalId: string | null;
+    actorId: string;
+    corrected: boolean;
+    isWeighing: boolean;
+  } | undefined> {
+    const { rows } = await this.pool.query(
+      `SELECT e.animal_id AS "animalId", e.actor_id AS "actorId", e.corrected,
+              (w.event_id IS NOT NULL) AS "isWeighing"
+         FROM core.event e
+         LEFT JOIN read_model.weight_record w ON w.event_id = e.id
+        WHERE e.id = $1 AND e.organization_id = $2`,
+      [eventId, organizationId],
+    );
+    return rows[0];
+  }
+
+  async weights(animalId: string): Promise<unknown[]> {
+    const { rows } = await this.pool.query(
+      `SELECT event_id AS "eventId", weight_kg AS "weightKg",
+              weight_source AS "weightSource", occurred_at AS "occurredAt", valid
+         FROM read_model.weight_record
+        WHERE animal_id = $1 ORDER BY occurred_at`,
+      [animalId],
     );
     return rows;
   }
@@ -433,6 +491,52 @@ export class EventsRepository {
                                        read_model.animal_state.gmd_kg_day),
              event_count    = read_model.animal_state.event_count + 1,
              updated_at     = now()`,
+      [e.animalId],
+    );
+  }
+
+  /**
+   * Correção de pesagem: o registro errado deixa de valer, o corrigido entra
+   * com a data em que o animal foi de fato pesado, e peso atual/GMD são
+   * recalculados do zero — o GMD antigo pode ter vindo do peso errado.
+   */
+  async applyWeighingCorrection(
+    client: PoolClient,
+    e: EventEnvelopeDto,
+    weightKg: number,
+  ): Promise<void> {
+    await client.query(`SELECT core.mark_event_corrected($1)`, [e.correctionOf]);
+    await client.query(
+      `WITH old AS (
+         UPDATE read_model.weight_record SET valid = false
+          WHERE event_id = $2 RETURNING animal_id, weight_source, occurred_at
+       )
+       INSERT INTO read_model.weight_record
+         (event_id, animal_id, weight_kg, weight_source, occurred_at)
+       SELECT $1, animal_id, $3, weight_source, occurred_at FROM old`,
+      [e.eventId, e.correctionOf, weightKg],
+    );
+    await client.query(
+      `WITH latest AS (
+         SELECT weight_kg, occurred_at FROM read_model.weight_record
+          WHERE animal_id = $1 AND valid ORDER BY occurred_at DESC LIMIT 1
+       ), prev AS (
+         SELECT w.weight_kg, w.occurred_at
+           FROM read_model.weight_record w, latest
+          WHERE w.animal_id = $1 AND w.valid
+            AND w.occurred_at <= latest.occurred_at - interval '1 day'
+          ORDER BY w.occurred_at DESC LIMIT 1
+       )
+       UPDATE read_model.animal_state s
+          SET last_weight_kg = latest.weight_kg,
+              last_weight_at = latest.occurred_at,
+              gmd_kg_day = (SELECT ROUND(((latest.weight_kg - prev.weight_kg) /
+                (EXTRACT(EPOCH FROM (latest.occurred_at - prev.occurred_at))
+                  / 86400.0))::numeric, 3) FROM prev),
+              event_count = s.event_count + 1,
+              updated_at = now()
+         FROM latest
+        WHERE s.animal_id = $1`,
       [e.animalId],
     );
   }
@@ -779,6 +883,7 @@ export class EventsRepository {
               rfid.rfid_code AS "rfidCode",
               visual.visual_tag_number AS "visualTagNumber",
               s.lifecycle_status AS "lifecycleStatus",
+              s.quarantined, s.last_weight_at AS "lastWeightAt",
               s.current_herd_lot AS "herdLot",
               s.current_paddock_id AS "paddockId",
               a.dam_id AS "damId",

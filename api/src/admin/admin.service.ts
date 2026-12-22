@@ -13,11 +13,12 @@ import { AuthPrincipal } from '../auth/auth.types';
 import { hashPassword } from '../auth/password';
 import { PolicyService } from '../auth/policy.service';
 import { PG_POOL } from '../database/database.module';
+import { DeviceIdentityService } from '../devices/device-identity.service';
 
 export type CreateUserInput = {
   name: string;
-  email: string;
-  password: string;
+  email?: string;
+  password?: string;
   roles: string[];
 };
 
@@ -34,6 +35,7 @@ export class AdminService {
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
     private readonly policy: PolicyService,
+    private readonly devices: DeviceIdentityService,
   ) {}
 
   roles(principal: AuthPrincipal) {
@@ -70,13 +72,14 @@ export class AdminService {
         await client.query(
           `INSERT INTO core.app_user
              (id, oidc_subject, name, email, password_hash, organization_id)
-           VALUES ($1::uuid, $2, $3, $2, $4, $5::uuid)`,
+           VALUES ($1::uuid, $2, $3, $6, $4, $5::uuid)`,
           [
             id,
-            input.email.toLowerCase(),
+            input.email?.toLowerCase() ?? id,
             input.name.trim(),
-            hashPassword(input.password),
+            input.password === undefined ? null : hashPassword(input.password),
             principal.organizationId,
+            input.email?.toLowerCase() ?? null,
           ],
         );
       } catch (error) {
@@ -195,6 +198,25 @@ export class AdminService {
       });
       return this.user(client, principal.organizationId, userId);
     });
+  }
+
+  async pairingCode(principal: AuthPrincipal, userId: string) {
+    const target = await this.transaction((client) =>
+      this.user(client, principal.organizationId, userId));
+    if (!target || target.status !== 'ACTIVE') {
+      throw new NotFoundException({
+        code: 'ERR-AUTH-USER-NOT-FOUND',
+        message: 'pessoa não encontrada ou suspensa',
+      });
+    }
+    // O código abre a sessão da pessoa: não pode servir para subir de papel.
+    this.assertAssignableRoles(principal, target.roles);
+    const code = await this.devices.createCode(
+      principal.organizationId, userId, principal.actorId,
+    );
+    await this.transaction((client) =>
+      this.audit(client, principal, 'PAIRING_CODE_CREATED', userId, {}));
+    return code;
   }
 
   private async addRoles(

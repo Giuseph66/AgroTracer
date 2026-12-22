@@ -32,8 +32,8 @@ export class EventsController {
 
   /** Conflitos abertos aguardando resolução humana (Doc 8 §7). */
   @Get('sync/conflicts')
-  async conflicts() {
-    return { data: await this.events.conflicts() };
+  async conflicts(@Req() request: { user: AuthPrincipal }) {
+    return { data: await this.events.conflicts(request.user.organizationId) };
   }
 }
 

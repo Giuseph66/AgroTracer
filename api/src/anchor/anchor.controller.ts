@@ -18,7 +18,10 @@ export class AnchorController {
 
   /** Prova de um evento: TxID, bloco e organizações endossantes (Doc 9 §4.8). */
   @Get(':subjectId/proof')
-  async proof(@Param('subjectId') subjectId: string) {
+  async proof(
+    @Param('subjectId') subjectId: string,
+    @Req() request: { user: AuthPrincipal },
+  ) {
     const { rows } = await this.pool.query(
       `SELECT id, subject_type AS "subjectType", subject_id AS "subjectId",
               payload_hash AS "payloadHash", channel, chaincode_fn AS "chaincodeFn",
@@ -28,9 +31,12 @@ export class AnchorController {
               last_error AS "lastError"
          FROM core.blockchain_anchor
         WHERE subject_id = $1
+          AND EXISTS (SELECT 1 FROM core.event e
+                       WHERE e.id = blockchain_anchor.subject_id
+                         AND e.organization_id = $2)
         ORDER BY created_at DESC
         LIMIT 1`,
-      [subjectId],
+      [subjectId, request.user.organizationId],
     );
     if (rows.length === 0) throw new NotFoundException();
     return { ...rows[0], network: this.networkKind(rows[0].endorsingOrgs) };
@@ -58,7 +64,10 @@ export class AnchorController {
 
   /** Últimas âncoras, sem payloads de negócio, para o painel de laboratório. */
   @Get('recent')
-  async recent(@Query('limit') rawLimit?: string) {
+  async recent(
+    @Req() request: { user: AuthPrincipal },
+    @Query('limit') rawLimit?: string,
+  ) {
     const parsed = Number(rawLimit);
     const limit = Number.isInteger(parsed)
       ? Math.max(1, Math.min(parsed, 100))
@@ -71,9 +80,12 @@ export class AnchorController {
               submitted_at AS "submittedAt", confirmed_at AS "confirmedAt",
               last_error AS "lastError"
          FROM core.blockchain_anchor
+        WHERE EXISTS (SELECT 1 FROM core.event e
+                       WHERE e.id = blockchain_anchor.subject_id
+                         AND e.organization_id = $2)
         ORDER BY created_at DESC
         LIMIT $1`,
-      [limit],
+      [limit, request.user.organizationId],
     );
     return {
       data: rows.map((row) => ({

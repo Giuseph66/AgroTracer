@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { createPublicKey, verify as verifySignature } from 'node:crypto';
 
 import { payloadHash as computeHash } from './canonical';
@@ -11,6 +11,13 @@ const CLOCK_FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 /** Faixas de peso plausíveis por categoria (Doc 5 §4.3). */
 const WEIGHT_MIN_KG = 15;
 const WEIGHT_MAX_KG = 1500;
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** Causas de óbito do Doc 5 §4.8. */
+const DEATH_CAUSES = new Set([
+  'DISEASE', 'ACCIDENT', 'PREDATION', 'UNKNOWN', 'EUTHANASIA',
+]);
 
 /** Eventos aceitos mesmo com o ciclo do animal encerrado (R14). */
 const ALLOWED_AFTER_CLOSE = new Set<string>([
@@ -56,6 +63,11 @@ export class EventsService {
     return { syncJobId, results };
   }
 
+  async verdict(eventId: string): Promise<EventVerdict | undefined> {
+    const seen = await this.repo.findVerdict(eventId);
+    return seen ? { ...stripInternal(seen), duplicate: true } : undefined;
+  }
+
   /**
    * Pipeline de ingestão (Doc 9 §4.4), na ordem: dedup → dispositivo →
    * assinatura → hash → sujeito → regras de negócio → persistência.
@@ -64,7 +76,7 @@ export class EventsService {
    */
   async ingestOne(
     e: EventEnvelopeDto,
-    ctx: { syncJobId?: string; clockSkewMs?: number } = {},
+    ctx: { syncJobId?: string; clockSkewMs?: number; serverSigned?: boolean } = {},
   ): Promise<EventVerdict> {
     // 1. Dedup primário por eventId (R22): reenvio devolve o original.
     const seen = await this.repo.findVerdict(e.eventId);
@@ -100,11 +112,12 @@ export class EventsService {
       });
     }
 
-    // 4. Assinatura do dispositivo (R26). O modo legado mantém a fixture de
+    // 4. Assinatura do dispositivo (R26). Evento do site é montado pelo próprio
+    // servidor, sem chave de aparelho (`serverSigned`). O modo legado mantém a fixture de
     // laboratório, enquanto o modo ecdsa exige uma chave P-256 registrada.
     const signatureMode = process.env.EVENT_SIGNATURE_MODE ?? 'legacy';
     const signatureValid = verifyEventSignature(e, device.public_key);
-    if (signatureMode === 'ecdsa' ? !signatureValid : !e.signature || e.signature.length < 4) {
+    if (!ctx.serverSigned && (signatureMode === 'ecdsa' ? !signatureValid : !e.signature || e.signature.length < 4)) {
       return this.reject(e, ctx, {
         status: 'REJECTED',
         code: 'ERR-EVT-SIGNATURE',
@@ -126,7 +139,7 @@ export class EventsService {
 
     // 6. Sujeito precisa existir (exceto quando o próprio evento o cria).
     if (e.animalId && e.eventType !== EventType.REGISTER_ANIMAL) {
-      const exists = await this.repo.animalExists(e.animalId);
+      const exists = await this.repo.animalWritable(e.animalId, e.organizationId);
       if (!exists) {
         return this.reject(e, ctx, {
           status: 'CONFLICT',
@@ -443,9 +456,82 @@ export class EventsService {
         return undefined;
       }
 
+      case EventType.CORRECTED:
+        return this.checkCorrection(e);
+
+      case EventType.DEATH:
+        if (!DEATH_CAUSES.has(str(e.payload['causeCategory']) ?? '')) {
+          return {
+            status: 'REJECTED',
+            code: 'ERR-ANI-006',
+            detail: 'causeCategory ausente ou fora do catálogo',
+          };
+        }
+        return undefined;
+
       default:
         return undefined;
     }
+  }
+
+  /**
+   * CORRECTED (Doc 5 §4.10): o original fica, marcado como corrigido. A cadeia
+   * é linear — corrige-se a correção, nunca o mesmo evento duas vezes.
+   */
+  private async checkCorrection(
+    e: EventEnvelopeDto,
+  ): Promise<Omit<EventVerdict, 'eventId'> | undefined> {
+    const targetId = str(e.payload['targetEventId']);
+    const target = targetId && targetId === e.correctionOf
+      ? await this.repo.correctionTarget(targetId, e.organizationId)
+      : undefined;
+    if (!target || target.animalId !== (e.animalId ?? null)) {
+      return {
+        status: 'REJECTED',
+        code: 'ERR-COR-001',
+        detail: 'evento a corrigir não encontrado nesta organização',
+      };
+    }
+    if (target.corrected) {
+      return {
+        status: 'CONFLICT',
+        code: 'ERR-COR-002',
+        detail: 'evento já corrigido; corrija a correção mais recente',
+      };
+    }
+    if (!target.isWeighing) {
+      return {
+        status: 'REJECTED',
+        code: 'ERR-COR-003',
+        detail: 'por enquanto só pesagem aceita correção',
+      };
+    }
+    if (!str(e.payload['reason'])) {
+      return {
+        status: 'REJECTED',
+        code: 'ERR-COR-004',
+        detail: 'motivo da correção é obrigatório',
+      };
+    }
+    const weight = correctedWeight(e);
+    if (weight === undefined || weight < WEIGHT_MIN_KG || weight > WEIGHT_MAX_KG) {
+      return {
+        status: 'REJECTED',
+        code: 'ERR-PES-001',
+        detail: `peso corrigido ausente ou fora da faixa plausível (${WEIGHT_MIN_KG}–${WEIGHT_MAX_KG})`,
+      };
+    }
+    // Doc 7 §3: quem corrige é o autor ou um papel acima.
+    if (target.actorId !== e.actorId && !(await this.repo.actorHasRole(
+      e.actorId, e.organizationId, ['PROD', 'TECN'], e.occurredAt,
+    ))) {
+      return {
+        status: 'REJECTED',
+        code: 'ERR-COR-005',
+        detail: 'só o autor, o produtor ou o técnico corrigem esta pesagem',
+      };
+    }
+    return undefined;
   }
 
   private async checkRoleRule(
@@ -457,6 +543,17 @@ export class EventsService {
       EventType.QUARANTINE,
       EventType.RELEASE,
     ]);
+    // Óbito encerra o ciclo do animal: só produtor ou veterinário (Doc 5 §3).
+    if (e.eventType === EventType.DEATH) {
+      const allowed = await this.repo.actorHasRole(
+        e.actorId, e.organizationId, ['PROD', 'VETE'], e.occurredAt,
+      );
+      return allowed ? undefined : {
+        status: 'REJECTED',
+        code: 'ERR-ANI-007',
+        detail: 'DEATH exige papel PROD ou VETE vigente',
+      };
+    }
     if (!privateHealth.has(e.eventType)) return undefined;
     const allowed = await this.repo.actorHasRole(
       e.actorId,
@@ -582,6 +679,10 @@ export class EventsService {
         await this.repo.applyLifecycle(client, e, 'DEAD');
         break;
 
+      case EventType.CORRECTED:
+        await this.repo.applyWeighingCorrection(client, e, correctedWeight(e)!);
+        break;
+
       default:
         break;
     }
@@ -599,7 +700,14 @@ export class EventsService {
           client,
           e,
           v.code ?? 'UNKNOWN',
-          { detail: v.detail, eventType: e.eventType, payload: e.payload },
+          {
+            detail: v.detail,
+            eventType: e.eventType,
+            animalId: e.animalId,
+            actorId: e.actorId,
+            occurredAt: e.occurredAt,
+            payload: e.payload,
+          },
           ctx.syncJobId,
         );
       }
@@ -610,24 +718,40 @@ export class EventsService {
     return stripInternal(stored);
   }
 
-  timeline(animalId: string) {
+  /** Leitura por animal só dentro da própria organização (Doc 7 — ABAC). */
+  async timeline(animalId: string, organizationId: string) {
+    await this.assertVisible(animalId, organizationId);
     return this.repo.timeline(animalId);
   }
 
-  identifiers(animalId: string) {
+  async identifiers(animalId: string, organizationId: string) {
+    await this.assertVisible(animalId, organizationId);
     return this.repo.identifiers(animalId);
   }
 
-  relations(animalId: string) {
+  async relations(animalId: string, organizationId: string) {
+    await this.assertVisible(animalId, organizationId);
     return this.repo.relations(animalId);
+  }
+
+  async weights(animalId: string, organizationId: string) {
+    await this.assertVisible(animalId, organizationId);
+    return this.repo.weights(animalId);
+  }
+
+  private async assertVisible(animalId: string, organizationId: string) {
+    if (!UUID.test(animalId) ||
+        !(await this.repo.animalInOrganization(animalId, organizationId))) {
+      throw new NotFoundException('animal não encontrado');
+    }
   }
 
   animals(propertyId: string) {
     return this.repo.animalsByProperty(propertyId);
   }
 
-  conflicts() {
-    return this.repo.openConflicts();
+  conflicts(organizationId: string) {
+    return this.repo.openConflicts(organizationId);
   }
 }
 
@@ -642,6 +766,13 @@ function str(v: unknown): string | undefined {
 
 function num(v: unknown): number | undefined {
   return typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+}
+
+function correctedWeight(e: EventEnvelopeDto): number | undefined {
+  const fields = e.payload['correctedFields'];
+  return fields && typeof fields === 'object'
+    ? num((fields as Record<string, unknown>)['weightKg'])
+    : undefined;
 }
 
 function valueAsText(v: unknown): string | undefined {

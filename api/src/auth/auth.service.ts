@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   Inject,
   Injectable,
   UnauthorizedException,
@@ -7,6 +8,7 @@ import { createHmac, createPublicKey, timingSafeEqual, verify } from 'node:crypt
 import { Pool } from 'pg';
 
 import { PG_POOL } from '../database/database.module';
+import { DeviceIdentityService, DeviceInfo } from '../devices/device-identity.service';
 import { PolicyService } from './policy.service';
 import { AuthConfig, AuthPrincipal } from './auth.types';
 import { verifyPassword } from './password';
@@ -21,6 +23,9 @@ type JwtClaims = Record<string, unknown> & {
 const DEV_DEVICE_ID = '44444444-4444-4444-8444-444444444444';
 const DEV_PROPERTY_ID = '66666666-6666-4666-8666-666666666666';
 
+/** Organização sem propriedade: id que não casa com nenhuma linha. */
+const NO_PROPERTY = '00000000-0000-4000-8000-000000000000';
+
 @Injectable()
 export class AuthService {
   private jwks: { expiresAt: number; keys: Record<string, unknown>[] } | null = null;
@@ -28,6 +33,7 @@ export class AuthService {
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
     private readonly policy: PolicyService,
+    private readonly devices: DeviceIdentityService,
   ) {}
 
   config(): AuthConfig {
@@ -39,18 +45,64 @@ export class AuthService {
     };
   }
 
-  async devLogin(email: string, password: string) {
+  async devLogin(email: string, password: string, device: DeviceInfo & { web?: boolean } = {}) {
+    this.assertLocalLogin();
+    const principal = await this.findPrincipal(email, password);
+    if (!principal) throw new UnauthorizedException('credenciais inválidas');
+    const deviceId = await this.devices.deviceFor(
+      principal.organizationId, principal.actorId, device,
+    );
+    // Sessão do site não é aparelho: bloquear um celular não pode derrubá-la.
+    return this.session(principal, device.web ? null : deviceId ?? principal.deviceId);
+  }
+
+  /** Entrada do peão: código numérico gerado no site, vale uma vez. */
+  async pair(code: string, device: DeviceInfo, ip: string) {
+    this.assertLocalLogin();
+    const { userId, deviceId } = await this.devices.redeem(code, device, ip);
+    const principal = await this.findPrincipal(userId);
+    if (!principal) throw new UnauthorizedException('usuário não cadastrado');
+    return this.session(principal, deviceId ?? principal.deviceId);
+  }
+
+  /** Renova o prazo de quem está usando, sem pedir senha de novo. */
+  async refresh(token: string) {
+    this.assertLocalLogin();
+    const principal = await this.verifyToken(token);
+    const claims = this.verifyDevToken(token);
+    return this.session(principal, stringValue(claims.device_id) ?? null);
+  }
+
+  /** Troca a propriedade em foco no site, só entre as da própria organização. */
+  async withProperty(principal: AuthPrincipal, propertyId: string): Promise<AuthPrincipal> {
+    const { rows } = /^[0-9a-f-]{36}$/i.test(propertyId)
+      ? await this.pool.query(
+        `SELECT id, name FROM core.property WHERE id = $1 AND organization_id = $2`,
+        [propertyId, principal.organizationId],
+      )
+      : { rows: [] };
+    if (!rows[0]) {
+      throw new ForbiddenException({
+        code: 'ERR-AUTH-403',
+        message: 'propriedade fora da sua organização',
+      });
+    }
+    return { ...principal, propertyId: rows[0].id, propertyName: rows[0].name };
+  }
+
+  private assertLocalLogin() {
     if (this.config().mode !== 'dev') {
       throw new UnauthorizedException('login local desabilitado');
     }
-    const principal = await this.findPrincipal(email, password);
-    if (!principal) throw new UnauthorizedException('credenciais inválidas');
-    const accessToken = this.signDevToken(principal);
+  }
+
+  private session(principal: AuthPrincipal, deviceId: string | null) {
+    const scoped = deviceId ? { ...principal, deviceId } : principal;
     return {
-      accessToken,
+      accessToken: this.signDevToken(scoped, deviceId),
       tokenType: 'Bearer',
       expiresIn: this.tokenTtlSeconds(),
-      principal,
+      principal: scoped,
     };
   }
 
@@ -74,10 +126,9 @@ export class AuthService {
         claims.iss !== this.config().issuer) {
       throw new UnauthorizedException('issuer OIDC inválido');
     }
-    return {
-      ...principal,
-      deviceId: stringValue(claims.device_id) ?? principal.deviceId,
-    };
+    const deviceId = stringValue(claims.device_id);
+    if (deviceId) await this.devices.assertUsable(deviceId);
+    return { ...principal, deviceId: deviceId ?? principal.deviceId };
   }
 
   private async findPrincipal(
@@ -87,19 +138,25 @@ export class AuthService {
     const { rows } = await this.pool.query(
       `SELECT u.id AS "actorId", u.oidc_subject AS subject,
               u.name, u.email, u.organization_id AS "organizationId",
-              p.name AS "propertyName",
+              p.id AS "ownPropertyId", p.name AS "propertyName",
               u.password_hash AS "passwordHash",
               u.status, COALESCE(array_agg(b.role_code)
                 FILTER (WHERE b.role_code IS NOT NULL AND
                   b.valid_from <= now() AND (b.valid_to IS NULL OR b.valid_to > now())),
                 '{}') AS roles
          FROM core.app_user u
-         LEFT JOIN core.property p
-           ON p.id = $2::uuid AND p.organization_id = u.organization_id
+         -- A propriedade padrão só vale para quem é da organização dela;
+         -- os demais entram na primeira propriedade da própria organização.
+         LEFT JOIN LATERAL (
+           SELECT id, name FROM core.property
+            WHERE organization_id = u.organization_id
+            ORDER BY (id = $2::uuid) DESC, created_at
+            LIMIT 1
+         ) p ON true
          LEFT JOIN core.user_role_binding b
            ON b.user_id = u.id AND b.organization_id = u.organization_id
         WHERE (lower(u.email) = lower($1) OR u.oidc_subject = $1 OR u.id::text = $1)
-        GROUP BY u.id, p.name
+        GROUP BY u.id, p.id, p.name
         LIMIT 1`,
       [subjectOrEmail, process.env.AUTH_PROPERTY_ID ?? DEV_PROPERTY_ID],
     );
@@ -112,9 +169,8 @@ export class AuthService {
     return {
       actorId: row.actorId,
       organizationId: row.organizationId,
-      propertyId: process.env.AUTH_PROPERTY_ID ?? DEV_PROPERTY_ID,
-      propertyName:
-        row.propertyName ?? process.env.AUTH_PROPERTY_NAME ?? 'Fazenda Santa Rita',
+      propertyId: row.ownPropertyId ?? NO_PROPERTY,
+      propertyName: row.propertyName ?? 'Sem propriedade cadastrada',
       deviceId: process.env.AUTH_DEVICE_ID ?? DEV_DEVICE_ID,
       subject: row.subject ?? row.actorId,
       name: row.name,
@@ -126,7 +182,7 @@ export class AuthService {
     };
   }
 
-  private signDevToken(principal: AuthPrincipal): string {
+  private signDevToken(principal: AuthPrincipal, deviceId: string | null): string {
     const now = Math.floor(Date.now() / 1000);
     const header = encode({ alg: 'HS256', typ: 'JWT' });
     const payload = encode({
@@ -135,7 +191,7 @@ export class AuthService {
       organization_id: principal.organizationId,
       property_id: principal.propertyId,
       property_name: principal.propertyName,
-      device_id: principal.deviceId,
+      ...(deviceId ? { device_id: deviceId } : {}),
       name: principal.name,
       email: principal.email,
       roles: principal.roles,

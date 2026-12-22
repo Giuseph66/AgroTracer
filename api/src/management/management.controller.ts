@@ -1,0 +1,368 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  HttpCode,
+  Inject,
+  NotFoundException,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
+import {
+  IsIn,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+import { Pool } from 'pg';
+import { v7 as uuidv7 } from 'uuid';
+
+import { AuthPrincipal } from '../auth/auth.types';
+import { PG_POOL } from '../database/database.module';
+import { EventType } from '../events/event.dto';
+
+type Scoped = { user: AuthPrincipal };
+
+class CreatePropertyDto {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(120)
+  name: string;
+
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  municipality: string;
+
+  @Matches(/^[A-Z]{2}$/)
+  uf: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  stateRegistration?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  officialPropertyCode?: string;
+}
+
+class ResolveConflictDto {
+  @IsIn(['RESOLVED', 'DISCARDED'])
+  outcome: 'RESOLVED' | 'DISCARDED';
+
+  @IsString()
+  @MinLength(3)
+  @MaxLength(300)
+  note: string;
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Consultas e cadastros de gestão, usados só pelo site. */
+@Controller()
+export class ManagementController {
+  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+
+  /** Números do painel. Tudo sai das projeções — nada é estimado aqui. */
+  @Get('dashboard')
+  async dashboard(@Req() request: Scoped) {
+    const { propertyId, organizationId } = request.user;
+    const [herd, shipments, activity, types, paddocks, open] = await Promise.all([
+      this.pool.query(
+        `SELECT count(*) FILTER (WHERE alive)::int AS animals,
+                count(*) FILTER (WHERE alive AND sex = 'F')::int AS females,
+                count(*) FILTER (WHERE alive AND sex = 'M')::int AS males,
+                count(*) FILTER (WHERE alive AND withdrawal_until > now())::int AS "inWithdrawal",
+                count(*) FILTER (WHERE alive AND quarantined)::int AS quarantined,
+                count(*) FILTER (WHERE lifecycle_status = 'IN_TRANSIT')::int AS "inTransit",
+                count(*) FILTER (WHERE lifecycle_status = 'DEAD')::int AS dead,
+                count(*) FILTER (WHERE alive AND NOT has_rfid)::int AS "withoutRfid",
+                count(*) FILTER (WHERE alive AND official_animal_id IS NULL)::int AS "withoutOfficial",
+                count(*) FILTER (WHERE alive AND last_weight_at IS NULL)::int AS "neverWeighed",
+                count(*) FILTER (WHERE alive AND last_weight_at < now() - interval '60 days')::int AS "weighedLongAgo",
+                count(*) FILTER (WHERE alive AND current_paddock_id IS NULL)::int AS "withoutPaddock",
+                round(avg(last_weight_kg) FILTER (WHERE alive), 1) AS "averageWeightKg",
+                round(sum(last_weight_kg) FILTER (WHERE alive), 0) AS "totalWeightKg",
+                round(avg(gmd_kg_day) FILTER (WHERE alive), 3) AS "averageGmd"
+           FROM (
+             SELECT a.sex, a.official_animal_id, s.*,
+                    s.lifecycle_status IN ('ACTIVE', 'QUARANTINED', 'IN_TRANSIT') AS alive,
+                    EXISTS (SELECT 1 FROM core.animal_identifier i
+                             WHERE i.animal_id = a.id AND i.active
+                               AND i.identifier_type = 'RFID') AS has_rfid
+               FROM core.animal a
+               JOIN read_model.animal_state s ON s.animal_id = a.id
+              WHERE s.current_property_id = $1
+           ) herd`,
+        [propertyId],
+      ),
+      this.pool.query(
+        `SELECT count(*) FILTER (WHERE status = 'DISPATCHED')::int AS "inTransit",
+                count(*) FILTER (WHERE status = 'DISPATCHED' AND gta_number IS NULL)::int AS "withoutGta",
+                count(*) FILTER (WHERE status = 'RECEIVED_WITH_DISCREPANCY')::int AS "withDiscrepancy"
+           FROM core.shipment
+          WHERE origin_property_id = $1 OR destination_property_id = $1`,
+        [propertyId],
+      ),
+      this.pool.query(
+        `SELECT to_char(day, 'YYYY-MM-DD') AS day, count(e.id)::int AS count
+           FROM generate_series(
+             (now() AT TIME ZONE 'America/Sao_Paulo')::date - 29,
+             (now() AT TIME ZONE 'America/Sao_Paulo')::date, interval '1 day') day
+           LEFT JOIN core.event e
+             ON e.organization_id = $1 AND e.property_id = $2
+            AND (e.occurred_at AT TIME ZONE 'America/Sao_Paulo')::date = day::date
+          GROUP BY day ORDER BY day`,
+        [organizationId, propertyId],
+      ),
+      this.pool.query(
+        `SELECT event_type AS type, count(*)::int AS count
+           FROM core.event
+          WHERE organization_id = $1 AND property_id = $2
+            AND occurred_at > now() - interval '30 days'
+          GROUP BY event_type ORDER BY count DESC`,
+        [organizationId, propertyId],
+      ),
+      this.pool.query(
+        `SELECT p.id, p.name, count(s.animal_id)::int AS count
+           FROM core.paddock p
+           LEFT JOIN read_model.animal_state s ON s.current_paddock_id = p.id
+            AND s.lifecycle_status IN ('ACTIVE', 'QUARANTINED')
+          WHERE p.property_id = $1 AND p.active
+          GROUP BY p.id ORDER BY count DESC, p.name`,
+        [propertyId],
+      ),
+      this.pool.query(
+        `SELECT
+           (SELECT count(*)::int FROM core.sync_conflict c
+              JOIN core.ingestion_verdict v ON v.event_id = c.event_id
+              JOIN core.device d ON d.id = v.device_id
+             WHERE c.resolution_status = 'OPEN' AND d.organization_id = $1) AS conflicts,
+           (SELECT count(*)::int FROM core.device
+             WHERE organization_id = $1 AND kind = 'MOBILE' AND status = 'ACTIVE') AS devices,
+           (SELECT count(*)::int FROM core.device
+             WHERE organization_id = $1 AND kind = 'MOBILE' AND status = 'ACTIVE'
+               AND last_seen_at < now() - interval '7 days') AS "silentDevices",
+           (SELECT count(*)::int FROM core.blockchain_anchor a
+              JOIN core.event e ON e.id = a.subject_id
+             WHERE e.organization_id = $1 AND a.status <> 'CONFIRMED') AS "unprovenEvents"`,
+        [organizationId],
+      ),
+    ]);
+    return {
+      data: {
+        herd: herd.rows[0],
+        shipments: shipments.rows[0],
+        activity: activity.rows,
+        eventTypes: types.rows,
+        paddocks: paddocks.rows,
+        ...open.rows[0],
+      },
+    };
+  }
+
+  /** Diário de registros da propriedade, com filtros e paginação. */
+  @Get('events')
+  async events(
+    @Req() request: Scoped,
+    @Query('type') type?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('q') q?: string,
+    @Query('page') rawPage?: string,
+  ) {
+    if (type && !(type in EventType)) throw new BadRequestException('tipo desconhecido');
+    if ((from && !DAY.test(from)) || (to && !DAY.test(to))) {
+      throw new BadRequestException('datas no formato AAAA-MM-DD');
+    }
+    const pageSize = 50;
+    const page = Math.max(1, Math.trunc(Number(rawPage)) || 1);
+    const { rows } = await this.pool.query(
+      `SELECT e.id AS "eventId", e.event_type AS "eventType",
+              e.animal_id AS "animalId", e.subject_id AS "subjectId",
+              e.occurred_at AS "occurredAt", e.recorded_at AS "recordedAt",
+              e.source_system AS "sourceSystem", e.corrected,
+              e.payload_hash AS "payloadHash", p.canonical_json AS payload,
+              u.name AS "actorName", d.label AS "deviceLabel",
+              visual.visual_tag_number AS "visualTagNumber",
+              a.status AS "anchorStatus", count(*) OVER ()::int AS total
+         FROM core.event e
+         JOIN core.app_user u ON u.id = e.actor_id
+         JOIN core.device d ON d.id = e.device_id
+         LEFT JOIN core.event_payload p ON p.event_id = e.id
+         LEFT JOIN core.blockchain_anchor a
+           ON a.subject_id = e.id AND a.subject_type = 'EVENT'
+         LEFT JOIN core.animal_identifier visual
+           ON visual.animal_id = e.animal_id AND visual.active
+          AND visual.identifier_type = 'VISUAL'
+        WHERE e.organization_id = $1 AND e.property_id = $2
+          AND ($3::text IS NULL OR e.event_type = $3)
+          AND ($4::date IS NULL OR
+               (e.occurred_at AT TIME ZONE 'America/Sao_Paulo')::date >= $4::date)
+          AND ($5::date IS NULL OR
+               (e.occurred_at AT TIME ZONE 'America/Sao_Paulo')::date <= $5::date)
+          AND ($6::text IS NULL OR visual.visual_tag_number ILIKE '%' || $6 || '%'
+               OR u.name ILIKE '%' || $6 || '%')
+        ORDER BY e.occurred_at DESC, e.id DESC
+        LIMIT ${pageSize} OFFSET $7`,
+      [
+        request.user.organizationId, request.user.propertyId, type || null,
+        from || null, to || null, q?.trim() || null, (page - 1) * pageSize,
+      ],
+    );
+    return {
+      data: rows.map(({ total: _total, ...row }) => row),
+      total: rows[0]?.total ?? 0,
+      page,
+      pageSize,
+    };
+  }
+
+  /** Ações administrativas da organização (Doc 7 — Auditoria). */
+  @Get('audit')
+  async audit(@Req() request: Scoped) {
+    requireRole(request.user, ['PROD', 'AUDI', 'ADMO', 'ADMP']);
+    const { rows } = await this.pool.query(
+      `SELECT l.id, l.action, l.target_type AS "targetType",
+              l.target_id AS "targetId", l.detail, l.at,
+              actor.name AS "actorName",
+              COALESCE(target.name, device.label) AS "targetName"
+         FROM core.audit_log l
+         LEFT JOIN core.app_user actor ON actor.id = l.actor_id
+         LEFT JOIN core.app_user target
+           ON l.target_type = 'USER' AND target.id::text = l.target_id
+         LEFT JOIN core.device device
+           ON l.target_type = 'DEVICE' AND device.id::text = l.target_id
+        WHERE l.organization_id = $1
+        ORDER BY l.at DESC LIMIT 300`,
+      [request.user.organizationId],
+    );
+    return { data: rows };
+  }
+
+  @Get('properties')
+  async properties(@Req() request: Scoped) {
+    const { rows } = await this.pool.query(
+      `SELECT p.id, p.name, p.municipality, p.uf,
+              p.state_registration AS "stateRegistration",
+              p.official_property_code AS "officialPropertyCode",
+              count(s.animal_id) FILTER (
+                WHERE s.lifecycle_status IN ('ACTIVE', 'QUARANTINED'))::int AS "animalCount"
+         FROM core.property p
+         LEFT JOIN read_model.animal_state s ON s.current_property_id = p.id
+        WHERE p.organization_id = $1
+        GROUP BY p.id ORDER BY p.created_at, p.name`,
+      [request.user.organizationId],
+    );
+    return { data: rows };
+  }
+
+  /**
+   * Destinos possíveis de um embarque. Fora da própria organização devolve só
+   * nome e município: inscrição e contorno são P3 (Doc 11 §3).
+   */
+  @Get('properties/search')
+  async searchProperties(@Req() request: Scoped, @Query('q') q = '') {
+    const term = q.trim();
+    if (term.length < 2) return { data: [] };
+    const { rows } = await this.pool.query(
+      `SELECT p.id, p.name, p.municipality, p.uf,
+              (p.organization_id = $2) AS own
+         FROM core.property p
+         JOIN core.organization o ON o.id = p.organization_id AND o.status = 'ACTIVE'
+        WHERE p.id <> $3 AND (p.name ILIKE '%' || $1 || '%'
+              OR p.municipality ILIKE '%' || $1 || '%'
+              OR p.official_property_code = $1)
+        ORDER BY own DESC, p.name LIMIT 20`,
+      [term, request.user.organizationId, request.user.propertyId],
+    );
+    return { data: rows };
+  }
+
+  @Post('properties')
+  async createProperty(@Body() body: CreatePropertyDto, @Req() request: Scoped) {
+    requireRole(request.user, ['PROD', 'ADMO']);
+    const id = uuidv7();
+    const { rows } = await this.pool.query(
+      `INSERT INTO core.property
+         (id, organization_id, name, municipality, uf, state_registration,
+          official_property_code)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (state_registration, uf) DO NOTHING
+       RETURNING id, name, municipality, uf`,
+      [
+        id, request.user.organizationId, body.name.trim(), body.municipality.trim(),
+        body.uf, body.stateRegistration?.trim() || null,
+        body.officialPropertyCode?.trim() || null,
+      ],
+    );
+    if (!rows[0]) {
+      throw new BadRequestException({
+        code: 'ERR-PRO-001',
+        message: 'já existe propriedade com esta inscrição estadual',
+      });
+    }
+    await this.log(request.user, 'PROPERTY_CREATED', 'PROPERTY', id, { name: body.name });
+    return { data: rows[0] };
+  }
+
+  /**
+   * Encerra uma pendência. O evento recusado não vira aceito por aqui: quem
+   * resolve registra de novo do jeito certo e deixa escrito o que foi feito.
+   */
+  @Post('sync/conflicts/:id/resolve')
+  @HttpCode(200)
+  async resolve(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: ResolveConflictDto,
+    @Req() request: Scoped,
+  ) {
+    requireRole(request.user, ['PROD', 'TECN', 'ADMO']);
+    const { rows } = await this.pool.query(
+      `UPDATE core.sync_conflict c
+          SET resolution_status = $3, resolved_by = $4, resolved_at = now(),
+              resolution_note = $5
+         FROM core.ingestion_verdict v
+         JOIN core.device d ON d.id = v.device_id
+        WHERE c.id = $1 AND c.resolution_status = 'OPEN'
+          AND v.event_id = c.event_id AND d.organization_id = $2
+        RETURNING c.id, c.conflict_type AS type`,
+      [id, request.user.organizationId, body.outcome, request.user.actorId, body.note.trim()],
+    );
+    if (!rows[0]) throw new NotFoundException('pendência não encontrada ou já resolvida');
+    await this.log(request.user, 'CONFLICT_RESOLVED', 'CONFLICT', id, {
+      outcome: body.outcome, note: body.note.trim(), type: rows[0].type,
+    });
+    return { data: rows[0] };
+  }
+
+  private async log(
+    user: AuthPrincipal, action: string, type: string, id: string, detail: object,
+  ) {
+    await this.pool.query(
+      `INSERT INTO core.audit_log
+         (id, actor_id, organization_id, action, target_type, target_id, detail)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
+      [uuidv7(), user.actorId, user.organizationId, action, type, id, JSON.stringify(detail)],
+    );
+  }
+}
+
+/** Colunas do Doc 7 §3 que ainda não têm permissão própria no catálogo. */
+function requireRole(user: AuthPrincipal, roles: string[]) {
+  if (!roles.some((role) => user.roles.includes(role))) {
+    throw new ForbiddenException({
+      code: 'ERR-AUTH-403',
+      message: 'seu perfil não permite esta ação',
+    });
+  }
+}

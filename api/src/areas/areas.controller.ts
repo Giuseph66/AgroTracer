@@ -1,16 +1,21 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
   Inject,
+  NotFoundException,
   Param,
   Post,
   Put,
+  Req,
 } from '@nestjs/common';
 import { IsArray, IsNumber, IsString, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 import { Pool } from 'pg';
 
+import { AuthPrincipal } from '../auth/auth.types';
+import { RequirePermission } from '../auth/permission.decorator';
 import { PG_POOL } from '../database/database.module';
 
 class PaddockPointDto {
@@ -45,7 +50,11 @@ export class AreasController {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
   @Get()
-  async list(@Param('propertyId') propertyId: string) {
+  async list(
+    @Param('propertyId') propertyId: string,
+    @Req() request: { user: AuthPrincipal },
+  ) {
+    await this.assertOwn(propertyId, request.user);
     const { rows } = await this.pool.query(
       `SELECT p.id, p.name, p.version, p.active,
               ROUND((ST_Area(p.geom::geography) / 10000.0)::numeric, 2) AS "areaHa",
@@ -63,7 +72,12 @@ export class AreasController {
   }
 
   @Get(':paddockId/animals')
-  async animals(@Param('paddockId') paddockId: string) {
+  async animals(
+    @Param('propertyId') propertyId: string,
+    @Param('paddockId') paddockId: string,
+    @Req() request: { user: AuthPrincipal },
+  ) {
+    await this.assertOwn(propertyId, request.user);
     const { rows } = await this.pool.query(
       `SELECT a.id AS "animalId", a.sex, a.breed_code AS "breedCode",
               s.lifecycle_status AS "lifecycleStatus",
@@ -75,20 +89,23 @@ export class AreasController {
          LEFT JOIN core.animal_identifier visual
            ON visual.animal_id = a.id AND visual.active
           AND visual.identifier_type = 'VISUAL'
-        WHERE s.current_paddock_id = $1
+        WHERE s.current_paddock_id = $1 AND s.current_property_id = $2
         ORDER BY visual.visual_tag_number`,
-      [paddockId],
+      [paddockId, propertyId],
     );
     return { data: rows };
   }
 
   @Post()
+  @RequirePermission('field.operate')
   async create(
     @Param('propertyId') propertyId: string,
     @Body() dto: CreatePaddockDto,
+    @Req() request: { user: AuthPrincipal },
   ) {
+    await this.assertOwn(propertyId, request.user);
     if (dto.points.length < 3) {
-      return { error: 'ERR-AREA-002', detail: 'um piquete exige ao menos 3 pontos' };
+      throw areaError('ERR-AREA-002', 'um piquete exige ao menos 3 pontos');
     }
     const closed = [...dto.points, dto.points[0]];
     const geojson = JSON.stringify({
@@ -105,7 +122,7 @@ export class AreasController {
       [propertyId, dto.name.trim(), geojson],
     );
     if (rows.length === 0) {
-      return { error: 'ERR-AREA-003', detail: 'polígono inválido ou autointersectante' };
+      throw areaError('ERR-AREA-003', 'polígono inválido ou autointersectante');
     }
     return rows[0];
   }
@@ -123,13 +140,16 @@ export class AreasController {
    * registro lógico.
    */
   @Put(':paddockId/boundary')
+  @RequirePermission('field.operate')
   async updateBoundary(
     @Param('propertyId') propertyId: string,
     @Param('paddockId') paddockId: string,
     @Body() dto: UpdateBoundaryDto,
+    @Req() request: { user: AuthPrincipal },
   ) {
+    await this.assertOwn(propertyId, request.user);
     if (dto.points.length < 3) {
-      return { error: 'ERR-AREA-002', detail: 'um piquete exige ao menos 3 pontos' };
+      throw areaError('ERR-AREA-002', 'um piquete exige ao menos 3 pontos');
     }
 
     const closed = [...dto.points, dto.points[0]];
@@ -154,8 +174,10 @@ export class AreasController {
       );
 
       if (current.rowCount === 0) {
-        await client.query('ROLLBACK');
-        return { error: 'ERR-AREA-004', detail: 'piquete não encontrado' };
+        throw new NotFoundException({
+          code: 'ERR-AREA-004',
+          message: 'piquete não encontrado',
+        });
       }
 
       const valid = await client.query(
@@ -163,11 +185,7 @@ export class AreasController {
         [geojson],
       );
       if (!valid.rows[0]?.ok) {
-        await client.query('ROLLBACK');
-        return {
-          error: 'ERR-AREA-003',
-          detail: 'polígono inválido ou autointersectante',
-        };
+        throw areaError('ERR-AREA-003', 'polígono inválido ou autointersectante');
       }
 
       const previous = current.rows[0];
@@ -216,7 +234,9 @@ export class AreasController {
   async history(
     @Param('propertyId') propertyId: string,
     @Param('paddockId') paddockId: string,
+    @Req() request: { user: AuthPrincipal },
   ) {
+    await this.assertOwn(propertyId, request.user);
     const { rows } = await this.pool.query(
       `SELECT p.id, p.name, p.version, p.active,
               p.valid_from AS "validFrom", p.valid_to AS "validTo",
@@ -230,4 +250,18 @@ export class AreasController {
     );
     return { data: rows };
   }
+
+  /** Contorno de piquete é coordenada de propriedade (P3): só a própria organização. */
+  private async assertOwn(propertyId: string, user: AuthPrincipal) {
+    if (propertyId === user.propertyId) return;
+    const { rowCount } = await this.pool.query(
+      `SELECT 1 FROM core.property WHERE id::text = $1 AND organization_id = $2`,
+      [propertyId, user.organizationId],
+    );
+    if (!rowCount) throw new NotFoundException('propriedade não encontrada');
+  }
+}
+
+function areaError(code: string, message: string) {
+  return new BadRequestException({ code, message });
 }

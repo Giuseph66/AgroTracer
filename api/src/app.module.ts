@@ -11,6 +11,7 @@ import { DatabaseModule } from './database/database.module';
 import { DevicesModule } from './devices/devices.module';
 import { EventsModule } from './events/events.module';
 import { ShipmentsModule } from './shipments/shipments.module';
+import { ManagementModule } from './management/management.module';
 import { ReportsModule } from './reports/reports.module';
 
 @Module({
@@ -27,6 +28,7 @@ import { ReportsModule } from './reports/reports.module';
     AnimalsModule,
     AnchorModule,
     DevicesModule,
+    ManagementModule,
   ],
 })
 export class AppModule {}

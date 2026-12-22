@@ -1,11 +1,41 @@
-import { Body, Controller, Get, Post, Req } from '@nestjs/common';
-import { IsEmail, IsString, MinLength } from 'class-validator';
+import { Body, Controller, Get, HttpCode, Ip, Post, Req } from '@nestjs/common';
+import {
+  IsBoolean,
+  IsEmail,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 import { AuthService } from './auth.service';
 import { AuthPrincipal } from './auth.types';
 import { Public } from './public.decorator';
 
-class DevLoginDto {
+class DeviceInfoDto {
+  /** Gerado uma vez por instalação do app; dá sequência própria ao aparelho. */
+  @IsOptional()
+  @IsUUID()
+  installationId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  model?: string;
+}
+
+class PairDto extends DeviceInfoDto {
+  @Matches(/^\d{8}$/)
+  code: string;
+}
+
+class DevLoginDto extends DeviceInfoDto {
+  @IsOptional()
+  @IsBoolean()
+  web?: boolean;
+
   @IsEmail()
   email: string;
 
@@ -27,7 +57,20 @@ export class AuthController {
   @Public()
   @Post('dev-login')
   devLogin(@Body() body: DevLoginDto) {
-    return this.auth.devLogin(body.email, body.password);
+    return this.auth.devLogin(body.email, body.password, body);
+  }
+
+  @Public()
+  @Post('pair')
+  @HttpCode(200)
+  pair(@Body() body: PairDto, @Ip() ip: string) {
+    return this.auth.pair(body.code, body, ip);
+  }
+
+  @Post('refresh')
+  @HttpCode(200)
+  refresh(@Req() request: { headers: { authorization: string } }) {
+    return this.auth.refresh(request.headers.authorization.slice(7));
   }
 
   @Get('me')

@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsString,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import {
   Body,
@@ -28,12 +29,15 @@ class CreateUserDto {
   @MinLength(2)
   name: string;
 
+  /** Sem e-mail e senha, a pessoa entra só pelo código do celular. */
+  @ValidateIf((body: CreateUserDto) => body.email !== undefined || body.password !== undefined)
   @IsEmail()
-  email: string;
+  email?: string;
 
+  @ValidateIf((body: CreateUserDto) => body.email !== undefined || body.password !== undefined)
   @IsString()
   @MinLength(4)
-  password: string;
+  password?: string;
 
   @IsArray()
   @ArrayMinSize(1)
@@ -97,5 +101,14 @@ export class AdminController {
     @Body() body: UpdateUserDto,
   ) {
     return { data: await this.admin.update(request.user, userId, body) };
+  }
+
+  /** Código de 8 números para a pessoa entrar no celular sem digitar senha. */
+  @Post('users/:userId/pairing-code')
+  async pairingCode(
+    @Req() request: { user: AuthPrincipal },
+    @Param('userId', new ParseUUIDPipe()) userId: string,
+  ) {
+    return { data: await this.admin.pairingCode(request.user, userId) };
   }
 }

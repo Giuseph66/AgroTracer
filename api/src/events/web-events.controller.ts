@@ -1,0 +1,166 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  HttpCode,
+  Post,
+  Req,
+} from '@nestjs/common';
+import {
+  IsEnum,
+  IsISO8601,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsUUID,
+} from 'class-validator';
+import { v7 as uuidv7 } from 'uuid';
+
+import { AuthPrincipal } from '../auth/auth.types';
+import { DeviceIdentityService } from '../devices/device-identity.service';
+import { payloadHash } from './canonical';
+import { EventType, EventVerdict, SourceSystem } from './event.dto';
+import { EventsService } from './events.service';
+
+type Rule = { roles: string[]; permission?: string };
+
+const FIELD: Rule = { roles: ['OPER', 'PROD', 'TECN'], permission: 'field.operate' };
+const PRIVATE_HEALTH: Rule = { roles: ['VETE'], permission: 'health.private' };
+
+/**
+ * O que o site pode registrar e por quem. Interseção do catálogo de permissões
+ * com a matriz do Doc 7 §3 — em conflito vale o mais restritivo (D5).
+ */
+const WEB_EVENTS: Partial<Record<EventType, Rule>> = {
+  REGISTER_ANIMAL: FIELD,
+  LINK_IDENTIFIER: FIELD,
+  LOT_CHANGE: FIELD,
+  PADDOCK_CHANGE: FIELD,
+  SHIPMENT_DISPATCHED: FIELD,
+  SHIPMENT_RECEIVED: FIELD,
+  GTA_REGISTERED: FIELD,
+  WEIGHING: { roles: ['OPER', 'TECN'], permission: 'field.operate' },
+  // No site a troca de brinco já nasce aprovada: só quem aprova registra.
+  REIDENTIFICATION: { roles: ['PROD', 'TECN'], permission: 'field.operate' },
+  CORRECTED: { roles: ['PROD', 'TECN'], permission: 'field.operate' },
+  VACCINATION: { roles: ['OPER', 'TECN', 'VETE'], permission: 'health.apply' },
+  QUARANTINE: PRIVATE_HEALTH,
+  RELEASE: PRIVATE_HEALTH,
+  TREATMENT: PRIVATE_HEALTH,
+  DEATH: { roles: ['PROD', 'VETE'] },
+};
+
+const CLOCK_TOLERANCE_MS = 5 * 60 * 1000;
+
+class WebEventDto {
+  /** Gerado pelo navegador para que clicar duas vezes não grave duas vezes. */
+  @IsOptional()
+  @IsUUID(7)
+  eventId?: string;
+
+  @IsEnum(EventType)
+  eventType: EventType;
+
+  @IsOptional()
+  @IsUUID()
+  animalId?: string;
+
+  /** Só para eventos sem animal (embarque, GTA). */
+  @IsOptional()
+  @IsUUID()
+  subjectId?: string;
+
+  @IsOptional()
+  @IsISO8601()
+  occurredAt?: string;
+
+  @IsObject()
+  payload: Record<string, unknown>;
+
+  @IsOptional()
+  @IsString()
+  @IsUUID(7)
+  correctionOf?: string;
+}
+
+/**
+ * Escrita de fatos pelo site. O navegador manda só o que aconteceu; sequência,
+ * hash canônico e autoria saem do servidor, e o evento passa pelo mesmo
+ * pipeline do campo — não existe CRUD de fato de domínio (AGENTS §3.1).
+ */
+@Controller('events/web')
+export class WebEventsController {
+  constructor(
+    private readonly events: EventsService,
+    private readonly devices: DeviceIdentityService,
+  ) {}
+
+  /** O que esta pessoa pode registrar: o site só desenha esses botões. */
+  @Get('types')
+  types(@Req() request: { user: AuthPrincipal }) {
+    return {
+      data: Object.keys(WEB_EVENTS).filter((type) =>
+        allowed(request.user, type as EventType)),
+    };
+  }
+
+  @Post()
+  @HttpCode(200)
+  async record(
+    @Body() body: WebEventDto,
+    @Req() request: { user: AuthPrincipal },
+  ): Promise<EventVerdict> {
+    const user = request.user;
+    if (!allowed(user, body.eventType)) {
+      throw new ForbiddenException({
+        code: 'ERR-AUTH-403',
+        message: 'seu perfil não permite este registro pelo site',
+      });
+    }
+    const now = new Date();
+    const occurredAt = body.occurredAt ? new Date(body.occurredAt) : now;
+    if (occurredAt.getTime() > now.getTime() + CLOCK_TOLERANCE_MS) {
+      throw new BadRequestException({
+        code: 'ERR-EVT-DATE',
+        message: 'a data do registro está no futuro',
+      });
+    }
+
+    const eventId = body.eventId ?? uuidv7();
+    // Repetição responde o veredicto original sem gastar sequência (R23).
+    const seen = await this.events.verdict(eventId);
+    if (seen) return seen;
+
+    const { deviceId, sequence } =
+      await this.devices.reserveWebSequence(user.organizationId);
+    return this.events.ingestOne({
+      eventId,
+      schemaVersion: '1.0',
+      eventType: body.eventType,
+      subjectType: body.animalId ? 'ANIMAL' : 'SHIPMENT',
+      animalId: body.animalId,
+      subjectId: body.animalId ?? body.subjectId ?? eventId,
+      occurredAt: occurredAt.toISOString(),
+      recordedAt: now.toISOString(),
+      organizationId: user.organizationId,
+      actorId: user.actorId,
+      deviceId,
+      deviceSequence: sequence,
+      appVersion: 'web',
+      propertyId: user.propertyId,
+      payload: body.payload,
+      payloadHash: payloadHash(body.payload),
+      signature: 'server',
+      sourceSystem: SourceSystem.WEB,
+      correctionOf: body.correctionOf,
+    }, { serverSigned: true });
+  }
+}
+
+function allowed(user: AuthPrincipal, type: EventType): boolean {
+  const rule = WEB_EVENTS[type];
+  return !!rule && rule.roles.some((role) => user.roles.includes(role)) &&
+    (!rule.permission || user.permissions.includes(rule.permission));
+}

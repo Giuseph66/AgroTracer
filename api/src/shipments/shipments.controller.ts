@@ -19,15 +19,23 @@ export class ShipmentsController {
       `SELECT s.id AS "shipmentId", s.origin_property_id AS "originPropertyId",
               s.destination_property_id AS "destinationPropertyId", s.purpose,
               s.vehicle_plate AS "vehiclePlate", s.gta_number AS "gtaNumber",
+              s.gta_uf AS "gtaUf", s.dispatched_at AS "dispatchedAt",
+              s.received_at AS "receivedAt",
+              origin.name AS "originName", destination.name AS "destinationName",
+              (SELECT sum(st.last_weight_kg) FROM core.shipment_animal w
+                 JOIN read_model.animal_state st ON st.animal_id = w.animal_id
+                WHERE w.shipment_id = s.id) AS "totalWeightKg",
               s.status, s.expected_arrival AS "expectedArrival",
               COUNT(sa.animal_id)::int AS "animalCount",
               COUNT(sa.animal_id) FILTER (WHERE sa.received)::int AS "receivedCount",
               COUNT(sa.animal_id) FILTER (WHERE sa.discrepancy IS NOT NULL)::int AS "discrepancyCount"
          FROM core.shipment s
+         JOIN core.property origin ON origin.id = s.origin_property_id
+         LEFT JOIN core.property destination ON destination.id = s.destination_property_id
          LEFT JOIN core.shipment_animal sa ON sa.shipment_id = s.id
         WHERE ($1::uuid IS NULL OR s.origin_property_id = $1 OR s.destination_property_id = $1)
           AND ($2::text IS NULL OR s.status = $2)
-        GROUP BY s.id
+        GROUP BY s.id, origin.name, destination.name
         ORDER BY s.created_at DESC`,
       [scopedProperty, status ?? null],
     );
@@ -40,12 +48,17 @@ export class ShipmentsController {
     @Req() request: { user?: AuthPrincipal },
   ) {
     const shipment = await this.pool.query(
-      `SELECT id AS "shipmentId", origin_property_id AS "originPropertyId",
+      `SELECT s.id AS "shipmentId", origin_property_id AS "originPropertyId",
               destination_property_id AS "destinationPropertyId", purpose, status,
+              origin.name AS "originName", destination.name AS "destinationName",
               vehicle_plate AS "vehiclePlate", gta_number AS "gtaNumber",
+              gta_uf AS "gtaUf",
               expected_arrival AS "expectedArrival", dispatched_at AS "dispatchedAt",
               received_at AS "receivedAt"
-         FROM core.shipment WHERE id = $1`,
+         FROM core.shipment s
+         JOIN core.property origin ON origin.id = s.origin_property_id
+         LEFT JOIN core.property destination ON destination.id = s.destination_property_id
+        WHERE s.id = $1`,
       [shipmentId],
     );
     if (shipment.rows.length === 0 || (

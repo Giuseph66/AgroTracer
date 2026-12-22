@@ -3,9 +3,10 @@ import { Module } from '@nestjs/common';
 import { EventsController } from './events.controller';
 import { EventsRepository } from './events.repository';
 import { EventsService } from './events.service';
+import { WebEventsController } from './web-events.controller';
 
 @Module({
-  controllers: [EventsController],
+  controllers: [EventsController, WebEventsController],
   providers: [EventsService, EventsRepository],
   exports: [EventsService],
 })

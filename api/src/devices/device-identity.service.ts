@@ -1,0 +1,181 @@
+import {
+  ForbiddenException,
+  HttpException,
+  Inject,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { createHmac, randomInt } from 'node:crypto';
+import { Pool, PoolClient } from 'pg';
+import { v7 as uuidv7 } from 'uuid';
+
+import { PG_POOL } from '../database/database.module';
+
+export type DeviceInfo = { installationId?: string; model?: string };
+
+/** Quanto tempo o código de entrada vale depois de gerado no site. */
+export const PAIRING_TTL_MINUTES = 60 * 24;
+
+const WINDOW_MS = 15 * 60 * 1000;
+const MAX_FAILURES_PER_IP = 10;
+const MAX_FAILURES_TOTAL = 100;
+
+/**
+ * Identidade de cada aparelho (R25) e código de entrada do celular.
+ *
+ * O código existe para quem lê pouco: digitar 8 números uma vez, em vez de
+ * e-mail e senha. Por ser curto, vale uma vez só, expira em 24 h, é guardado
+ * como HMAC e erra-se pouco antes de travar.
+ */
+@Injectable()
+export class DeviceIdentityService {
+  private failures: { ip: string; at: number }[] = [];
+
+  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+
+  /** Aparelho desta instalação do app; cria na primeira entrada. */
+  async deviceFor(
+    organizationId: string,
+    userId: string,
+    info: DeviceInfo,
+    client: Pool | PoolClient = this.pool,
+  ): Promise<string | undefined> {
+    if (!info.installationId) return undefined;
+    const { rows } = await client.query(
+      `INSERT INTO core.device
+         (id, organization_id, model, label, kind, installation_id,
+          assigned_user_id, last_seen_at)
+       VALUES ($1, $2, $3, $3, 'MOBILE', $4, $5, now())
+       ON CONFLICT (organization_id, installation_id)
+         WHERE installation_id IS NOT NULL
+         DO UPDATE SET assigned_user_id = EXCLUDED.assigned_user_id,
+                       last_seen_at = now(),
+                       model = COALESCE(EXCLUDED.model, core.device.model)
+       RETURNING id, status`,
+      [uuidv7(), organizationId, info.model ?? 'Celular', info.installationId, userId],
+    );
+    if (rows[0].status !== 'ACTIVE') {
+      throw new ForbiddenException({
+        code: 'ERR-DEV-001',
+        message: 'este aparelho foi bloqueado pela fazenda',
+      });
+    }
+    return rows[0].id;
+  }
+
+  /** Aparelho bloqueado no site perde a sessão na próxima chamada (R25). */
+  async assertUsable(deviceId: string): Promise<void> {
+    const { rows } = await this.pool.query(
+      `SELECT status, (last_seen_at IS NULL OR
+              last_seen_at < now() - interval '1 minute') AS stale
+         FROM core.device WHERE id = $1`,
+      [deviceId],
+    );
+    if (!rows[0]) return;
+    if (rows[0].status !== 'ACTIVE') {
+      throw new UnauthorizedException('aparelho bloqueado');
+    }
+    if (rows[0].stale) {
+      await this.pool.query(
+        `UPDATE core.device SET last_seen_at = now() WHERE id = $1`,
+        [deviceId],
+      );
+    }
+  }
+
+  async createCode(organizationId: string, userId: string, createdBy: string) {
+    await this.pool.query(
+      `UPDATE core.pairing_code SET revoked_at = now()
+        WHERE user_id = $1 AND used_at IS NULL AND revoked_at IS NULL`,
+      [userId],
+    );
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const code = String(randomInt(0, 100_000_000)).padStart(8, '0');
+      const { rows } = await this.pool.query(
+        `INSERT INTO core.pairing_code
+           (organization_id, user_id, code_hash, created_by, expires_at)
+         VALUES ($1, $2, $3, $4, now() + make_interval(mins => $5))
+         ON CONFLICT DO NOTHING
+         RETURNING expires_at AS "expiresAt"`,
+        [organizationId, userId, hashCode(code), createdBy, PAIRING_TTL_MINUTES],
+      );
+      if (rows[0]) return { code, expiresAt: rows[0].expiresAt };
+    }
+    throw new Error('não foi possível gerar um código de entrada');
+  }
+
+  /** Consome o código: vale uma vez, na mesma transação que cria o aparelho. */
+  async redeem(code: string, info: DeviceInfo, ip: string) {
+    this.assertNotLocked(ip);
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query(
+        `SELECT c.id, c.user_id AS "userId", c.organization_id AS "organizationId"
+           FROM core.pairing_code c
+           JOIN core.app_user u ON u.id = c.user_id AND u.status = 'ACTIVE'
+          WHERE c.code_hash = $1 AND c.used_at IS NULL
+            AND c.revoked_at IS NULL AND c.expires_at > now()
+          FOR UPDATE OF c`,
+        [hashCode(code)],
+      );
+      const found = rows[0];
+      if (!found) {
+        this.failures.push({ ip, at: Date.now() });
+        throw new UnauthorizedException({
+          code: 'ERR-AUTH-CODE',
+          message: 'código não confere ou já venceu',
+        });
+      }
+      const deviceId = await this.deviceFor(
+        found.organizationId, found.userId, info, client,
+      );
+      await client.query(
+        `UPDATE core.pairing_code SET used_at = now(), used_device_id = $2 WHERE id = $1`,
+        [found.id, deviceId ?? null],
+      );
+      await client.query('COMMIT');
+      return { userId: found.userId as string, deviceId };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /** Reserva a próxima sequência do "aparelho" do site, sem corrida (R27). */
+  async reserveWebSequence(organizationId: string) {
+    await this.pool.query(
+      `INSERT INTO core.device (id, organization_id, model, label, kind)
+       VALUES ($1, $2, 'Site', 'Site', 'WEB')
+       ON CONFLICT (organization_id) WHERE kind = 'WEB' DO NOTHING`,
+      [uuidv7(), organizationId],
+    );
+    const { rows } = await this.pool.query(
+      `UPDATE core.device
+          SET last_sequence = last_sequence + 1, last_seen_at = now()
+        WHERE organization_id = $1 AND kind = 'WEB'
+        RETURNING id, last_sequence`,
+      [organizationId],
+    );
+    return { deviceId: rows[0].id as string, sequence: Number(rows[0].last_sequence) };
+  }
+
+  private assertNotLocked(ip: string) {
+    const since = Date.now() - WINDOW_MS;
+    this.failures = this.failures.filter((f) => f.at > since);
+    const mine = this.failures.filter((f) => f.ip === ip).length;
+    if (mine >= MAX_FAILURES_PER_IP || this.failures.length >= MAX_FAILURES_TOTAL) {
+      throw new HttpException(
+        { code: 'ERR-AUTH-LOCKED', message: 'muitas tentativas; espere 15 minutos' },
+        429,
+      );
+    }
+  }
+}
+
+function hashCode(code: string): string {
+  const secret = process.env.AUTH_JWT_SECRET ?? 'traceagro-dev-secret-change-me';
+  return createHmac('sha256', secret).update(`pair:${code}`).digest('hex');
+}
