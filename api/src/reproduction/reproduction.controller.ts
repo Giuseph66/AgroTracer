@@ -8,7 +8,7 @@ import { PG_POOL } from '../database/database.module';
 const READERS = ['OPER', 'PROD', 'TECN', 'VETE', 'CERT', 'AUDI', 'ADMO', 'ADMP'];
 const SERVICES = ['BREEDING', 'INSEMINATION'];
 /** Gestação média da vaca, para sugerir a previsão de parto. */
-const GESTATION_DAYS = 283;
+export const GESTATION_DAYS = 283;
 
 type Row = {
   eventId: string;
@@ -81,7 +81,7 @@ const publicRow = ({ eventId, type, day, result, expectedCalving, sire }: Row) =
   ({ eventId, type, day, result, expectedCalving, sire });
 
 /** `history` vem do mais novo para o mais antigo. */
-function situationOf(history: Row[]) {
+export function situationOf(history: Pick<Row, 'type' | 'result' | 'expectedCalving' | 'day' | 'dueByService'>[]) {
   // Toque sem certeza não muda o que já se sabia.
   const last = history.find((row) => row.result !== 'UNCERTAIN');
   const calving = history.findIndex((row) => row.type === 'CALVING');
