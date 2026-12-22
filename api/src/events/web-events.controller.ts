@@ -27,6 +27,8 @@ import { EventsService } from './events.service';
 type Rule = { roles: string[]; permission?: string };
 
 const FIELD: Rule = { roles: ['OPER', 'PROD', 'TECN'], permission: 'field.operate' };
+const HERD: Rule = { roles: ['OPER', 'PROD', 'TECN', 'VETE'] };
+const SLAUGHTER: Rule = { roles: ['FRIG', 'PROD'] };
 const PRIVATE_HEALTH: Rule = { roles: ['VETE'], permission: 'health.private' };
 
 /**
@@ -39,7 +41,8 @@ const WEB_EVENTS: Partial<Record<EventType, Rule>> = {
   LOT_CHANGE: FIELD,
   PADDOCK_CHANGE: FIELD,
   SHIPMENT_DISPATCHED: FIELD,
-  SHIPMENT_RECEIVED: FIELD,
+  // A planta do frigorífico também confere o que chega nela (Doc 7 §3).
+  SHIPMENT_RECEIVED: { roles: ['OPER', 'PROD', 'TECN', 'FRIG'] },
   GTA_REGISTERED: FIELD,
   PROPERTY_ENTRY: FIELD,
   WEIGHING: { roles: ['OPER', 'TECN'], permission: 'field.operate' },
@@ -51,6 +54,22 @@ const WEB_EVENTS: Partial<Record<EventType, Rule>> = {
   RELEASE: PRIVATE_HEALTH,
   TREATMENT: PRIVATE_HEALTH,
   DEATH: { roles: ['PROD', 'VETE'] },
+  CORRECT_REGISTRATION: { roles: ['PROD', 'TECN'], permission: 'field.operate' },
+  DIAGNOSIS: PRIVATE_HEALTH,
+  EXAM: { roles: ['TECN', 'VETE'], permission: 'health.apply' },
+  DIET_CHANGE: HERD,
+  BODY_SCORE: HERD,
+  BREEDING: HERD,
+  INSEMINATION: HERD,
+  PREGNANCY_CHECK: HERD,
+  CALVING: HERD,
+  OFFSPRING_LINK: HERD,
+  SHIPMENT_CANCELLED: { roles: ['PROD', 'TECN'], permission: 'field.operate' },
+  SHIPMENT_CHECKPOINT: FIELD,
+  DOCUMENT_ATTACHED: { roles: ['OPER', 'PROD', 'TECN', 'VETE', 'FRIG'] },
+  SLAUGHTER: SLAUGHTER,
+  CARCASS_CREATED: SLAUGHTER,
+  CUT_LOT_CREATED: { roles: ['FRIG'], permission: 'slaughter.operate' },
 };
 
 const CLOCK_TOLERANCE_MS = 5 * 60 * 1000;
@@ -140,7 +159,7 @@ export class WebEventsController {
       eventId,
       schemaVersion: '1.0',
       eventType: body.eventType,
-      subjectType: body.animalId ? 'ANIMAL' : 'SHIPMENT',
+      subjectType: subjectType(body),
       animalId: body.animalId,
       subjectId: body.animalId ?? body.subjectId ?? eventId,
       occurredAt: occurredAt.toISOString(),
@@ -158,6 +177,16 @@ export class WebEventsController {
       correctionOf: body.correctionOf,
     }, { serverSigned: true });
   }
+}
+
+/** Sujeito gravado no envelope e ancorado: sem animal, depende do fato. */
+function subjectType(body: WebEventDto): string {
+  if (body.animalId) return 'ANIMAL';
+  if (body.eventType === EventType.CUT_LOT_CREATED) return 'CUT_LOT';
+  if (body.eventType === EventType.DOCUMENT_ATTACHED && body.payload['subjectType'] === 'PROPERTY') {
+    return 'PROPERTY';
+  }
+  return 'SHIPMENT';
 }
 
 function allowed(user: AuthPrincipal, type: EventType): boolean {

@@ -4,6 +4,8 @@ import { createPublicKey, verify as verifySignature } from 'node:crypto';
 import { payloadHash as computeHash } from './canonical';
 import { EventEnvelopeDto, EventType, EventVerdict } from './event.dto';
 import { CorrectionRace, EventsRepository, StoredVerdict } from './events.repository';
+import { checkDispatch, checkOperationRules, OFFICIAL_NUMBER, officialHint } from './operation-rules';
+import { OperationsRepository } from './operations.repository';
 
 /** Tolerância de relógio adiantado antes de marcar TIME_SUSPECT (Doc 8 §9). */
 const CLOCK_FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
@@ -39,6 +41,7 @@ const EVENT_ROLES: Partial<Record<EventType, string[]>> = {
   LOT_CHANGE: HERD_ROLES,
   PADDOCK_CHANGE: HERD_ROLES,
   DIET_CHANGE: HERD_ROLES,
+  BODY_SCORE: HERD_ROLES,
   VACCINATION: ['OPER', 'TECN', 'VETE'],
   EXAM: ['TECN', 'VETE'],
   WITHDRAWAL_PERIOD: ['TECN', 'VETE'],
@@ -51,10 +54,15 @@ const EVENT_ROLES: Partial<Record<EventType, string[]>> = {
   PROPERTY_EXIT: FIELD_ROLES,
   SHIPMENT_DISPATCHED: FIELD_ROLES,
   SHIPMENT_RECEIVED: [...FIELD_ROLES, 'FRIG'],
+  SHIPMENT_CANCELLED: ['PROD', 'TECN'],
+  SHIPMENT_CHECKPOINT: FIELD_ROLES,
   GTA_REGISTERED: FIELD_ROLES,
-  SLAUGHTER: ['FRIG'],
-  CARCASS_CREATED: ['FRIG'],
-  DOCUMENT_ATTACHED: HERD_ROLES,
+  // O produtor informa o abate de gado que entregou a um parceiro de fora do
+  // sistema, com o romaneio na mão (Doc 22); a regra do tipo confere isso.
+  SLAUGHTER: ['FRIG', 'PROD'],
+  CARCASS_CREATED: ['FRIG', 'PROD'],
+  CUT_LOT_CREATED: ['FRIG'],
+  DOCUMENT_ATTACHED: [...HERD_ROLES, 'FRIG'],
   CORRECTED: FIELD_ROLES,
 };
 
@@ -63,6 +71,9 @@ const WITHOUT_ANIMAL = new Set<EventType>([
   EventType.REGISTER_ANIMAL, // identidade vem no subjectId
   EventType.SHIPMENT_DISPATCHED,
   EventType.SHIPMENT_RECEIVED,
+  EventType.SHIPMENT_CANCELLED,
+  EventType.SHIPMENT_CHECKPOINT,
+  EventType.CUT_LOT_CREATED,
   EventType.GTA_REGISTERED,
   EventType.DOCUMENT_ATTACHED,
 ]);
@@ -88,7 +99,10 @@ const ALLOWED_AFTER_CLOSE = new Set<string>([
 export class EventsService {
   private readonly log = new Logger(EventsService.name);
 
-  constructor(private readonly repo: EventsRepository) {}
+  constructor(
+    private readonly repo: EventsRepository,
+    private readonly operations: OperationsRepository,
+  ) {}
 
   async ingestBatch(
     deviceId: string,
@@ -242,7 +256,11 @@ export class EventsService {
       const state = await this.repo.animalState(e.animalId);
       const closed =
         state && CLOSED_STATUS.includes(state.lifecycle_status);
-      if (closed && !ALLOWED_AFTER_CLOSE.has(e.eventType)) {
+      // Gado entregue a um parceiro pode ser abatido lá ou voltar (leilão sem venda).
+      const backFromPartner = state?.lifecycle_status === 'CLOSED' &&
+        (e.eventType === EventType.SLAUGHTER || e.eventType === EventType.PROPERTY_ENTRY) &&
+        await this.operations.leftToPartner(e.animalId, e.organizationId);
+      if (closed && !backFromPartner && !ALLOWED_AFTER_CLOSE.has(e.eventType)) {
         return this.reject(e, ctx, {
           status: 'CONFLICT',
           code: 'SUBJECT_CLOSED',
@@ -294,8 +312,13 @@ export class EventsService {
   private async checkTypeRules(
     e: EventEnvelopeDto,
   ): Promise<Omit<EventVerdict, 'eventId'> | undefined> {
-    const roleFailure = await this.checkRoleRule(e);
-    if (roleFailure) return roleFailure;
+    const roleFailure = await this.checkRoleRule(e) ?? await this.checkFieldRules(e);
+    return roleFailure ?? checkOperationRules(e, this.operations);
+  }
+
+  private async checkFieldRules(
+    e: EventEnvelopeDto,
+  ): Promise<Omit<EventVerdict, 'eventId'> | undefined> {
 
     switch (e.eventType) {
       case EventType.REGISTER_ANIMAL: {
@@ -331,6 +354,9 @@ export class EventsService {
           };
         }
         const official = str(e.payload['officialAnimalId']);
+        if (official && !OFFICIAL_NUMBER.test(official)) {
+          return { status: 'REJECTED', code: 'ERR-IDF-002', detail: officialHint };
+        }
         if (official && (await this.repo.animalHoldingOfficial(official))) {
           return {
             status: 'CONFLICT',
@@ -346,14 +372,13 @@ export class EventsService {
         const identifiers = Array.isArray(e.payload['initialIdentifiers'])
           ? (e.payload['initialIdentifiers'] as unknown[])
           : [];
-        const rfidEntry = identifiers.find(
-          (item): item is Record<string, unknown> =>
-            !!item &&
-            typeof item === 'object' &&
-            !!str((item as Record<string, unknown>)['rfidCode']),
-        );
-        const rfid = rfidEntry ? str(rfidEntry['rfidCode']) : undefined;
-        if (rfid) {
+        // Brinco de dupla frequência traz dois chips: confere os dois.
+        const chips = identifiers.flatMap((item) => {
+          const code = item && typeof item === 'object'
+            ? str((item as Record<string, unknown>)['rfidCode']) : undefined;
+          return code ? [code] : [];
+        });
+        for (const rfid of chips) {
           const owner = await this.repo.animalHoldingRfid(rfid);
           if (owner) {
             return {
@@ -375,13 +400,24 @@ export class EventsService {
           ? next as Record<string, unknown>
           : e.payload;
         const rfid = str(nextRecord['rfidCode']);
-        const owner = rfid ? await this.repo.animalHoldingRfid(rfid) : undefined;
-        // R3: um RFID ativo nunca pertence a dois animais.
-        if (owner && owner !== e.animalId) {
+        // R3: um RFID ativo nunca pertence a dois animais — vale para os dois
+        // chips do brinco de dupla frequência.
+        for (const chip of [rfid, str(nextRecord['secondaryRfidCode'])]) {
+          const owner = chip ? await this.repo.animalHoldingRfid(chip) : undefined;
+          if (owner && owner !== e.animalId) {
+            return {
+              status: 'CONFLICT',
+              code: 'IDENTIFIER_TAKEN',
+              detail: `RFID ${chip} já ativo no animal ${owner}`,
+            };
+          }
+        }
+        if (e.eventType === EventType.LINK_IDENTIFIER && !rfid &&
+            !str(nextRecord['secondaryRfidCode']) && !str(nextRecord['visualTagNumber'])) {
           return {
-            status: 'CONFLICT',
-            code: 'IDENTIFIER_TAKEN',
-            detail: `RFID ${rfid} já ativo no animal ${owner}`,
+            status: 'REJECTED',
+            code: 'ERR-IDF-003',
+            detail: 'informe o chip ou o número do brinco; número oficial entra pela correção de cadastro',
           };
         }
         if (e.eventType === EventType.REIDENTIFICATION &&
@@ -416,7 +452,7 @@ export class EventsService {
       case EventType.VACCINATION:
       case EventType.TREATMENT: {
         const productRef = str(e.payload['productRef']);
-        if (!productRef || !(await this.repo.vetProduct(productRef))?.active) {
+        if (!productRef || !(await this.repo.vetProduct(productRef, e.organizationId))?.active) {
           return {
             status: 'REJECTED',
             code: 'ERR-SAN-003',
@@ -478,6 +514,8 @@ export class EventsService {
             detail: 'embarque precisa de ao menos um animal',
           };
         }
+        const dispatchFailure = await checkDispatch(e, this.operations);
+        if (dispatchFailure) return dispatchFailure;
         const shipmentId = str(e.payload['shipmentId']) ?? e.subjectId;
         if (await this.repo.shipmentState(shipmentId)) {
           return {
@@ -535,7 +573,11 @@ export class EventsService {
           };
         }
         // Doc 5 §4.6: quem confere é o destino; a origem não encerra a própria carga.
-        if (shipment.destination_property_id !== e.propertyId) {
+        // Parceiro de fora do sistema não tem quem confira: a origem anota a
+        // entrega, senão o gado ficaria em viagem para sempre.
+        const delivered = !!shipment.destination_partner_id &&
+          shipment.origin_property_id === e.propertyId;
+        if (!delivered && shipment.destination_property_id !== e.propertyId) {
           return {
             status: 'REJECTED',
             code: 'ERR-MOV-005',
@@ -552,6 +594,13 @@ export class EventsService {
         const readAnimalIds = Array.isArray(e.payload['readAnimalIds'])
           ? e.payload['readAnimalIds'].filter((id): id is string => typeof id === 'string')
           : [];
+        if (delivered && readAnimalIds.some((id) => !shipment.animal_ids.includes(id))) {
+          return {
+            status: 'REJECTED',
+            code: 'ERR-EVT-DATA',
+            detail: 'a entrega só confere animais deste embarque',
+          };
+        }
         for (const animalId of readAnimalIds) {
           if (!(await this.repo.animalExists(animalId))) {
             return {
@@ -748,6 +797,16 @@ export class EventsService {
     >[0],
     e: EventEnvelopeDto,
   ): Promise<void> {
+    await this.applyFieldProjections(client, e);
+    await this.operations.apply(client, e);
+  }
+
+  private async applyFieldProjections(
+    client: Parameters<
+      Parameters<EventsRepository['withTransaction']>[0]
+    >[0],
+    e: EventEnvelopeDto,
+  ): Promise<void> {
     switch (e.eventType) {
       case EventType.REGISTER_ANIMAL:
         break;
@@ -784,6 +843,7 @@ export class EventsService {
           e,
           str(e.payload['rfidCode']) ?? null,
           str(e.payload['visualTagNumber']) ?? null,
+          str(e.payload['secondaryRfidCode']) ?? null,
         );
         break;
 

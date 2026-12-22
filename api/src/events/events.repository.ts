@@ -126,7 +126,9 @@ export class EventsRepository {
          JOIN core.shipment s ON s.id = sa.shipment_id
          JOIN read_model.animal_state st ON st.animal_id = sa.animal_id
         WHERE sa.animal_id = $1 AND sa.discrepancy = 'MISSING'
-          AND s.destination_property_id = $2
+          -- parceiro não lança entrada: o que não chegou volta para a origem
+          AND (s.destination_property_id = $2
+               OR (s.destination_partner_id IS NOT NULL AND s.origin_property_id = $2))
           AND st.lifecycle_status = 'IN_TRANSIT' LIMIT 1`,
       [animalId, propertyId],
     );
@@ -177,21 +179,22 @@ export class EventsRepository {
   async animalHoldingRfid(rfid: string): Promise<string | undefined> {
     const { rows } = await this.pool.query(
       `SELECT animal_id FROM core.animal_identifier
-        WHERE rfid_code = $1 AND active AND identifier_type = 'RFID'`,
+        WHERE rfid_code = $1 AND active AND identifier_type IN ('RFID', 'RFID_SECONDARY')`,
       [rfid],
     );
     return rows[0]?.animal_id;
   }
 
-  async vetProduct(code: string): Promise<{
+  async vetProduct(code: string, organizationId: string): Promise<{
     code: string;
     withdrawal_slaughter_days: number;
     active: boolean;
   } | undefined> {
     const { rows } = await this.pool.query(
       `SELECT code, withdrawal_slaughter_days, active
-         FROM core.vet_product WHERE code = $1`,
-      [code],
+         FROM core.vet_product
+        WHERE code = $1 AND (organization_id IS NULL OR organization_id = $2)`,
+      [code, organizationId],
     );
     return rows[0];
   }
@@ -209,10 +212,12 @@ export class EventsRepository {
     status: string;
     origin_property_id: string;
     destination_property_id: string | null;
+    destination_partner_id: string | null;
     animal_ids: string[];
   } | undefined> {
     const { rows } = await this.pool.query(
       `SELECT s.id, s.status, s.origin_property_id, s.destination_property_id,
+              s.destination_partner_id,
               COALESCE(array_agg(sa.animal_id) FILTER (WHERE sa.animal_id IS NOT NULL), '{}') AS animal_ids
          FROM core.shipment s
          LEFT JOIN core.shipment_animal sa ON sa.shipment_id = s.id
@@ -705,7 +710,9 @@ export class EventsRepository {
     await client.query(
       `UPDATE read_model.animal_state
           SET quarantined = $2,
-              lifecycle_status = CASE WHEN $2 THEN 'QUARANTINED' ELSE 'ACTIVE' END,
+              -- quem está na estrada continua em viagem até o recebimento
+              lifecycle_status = CASE WHEN lifecycle_status = 'IN_TRANSIT' THEN 'IN_TRANSIT'
+                                      WHEN $2 THEN 'QUARANTINED' ELSE 'ACTIVE' END,
               updated_at = now()
         WHERE animal_id = $1`,
       [e.animalId, quarantined],
@@ -731,7 +738,8 @@ export class EventsRepository {
     damId: string,
   ): Promise<void> {
     await client.query(
-      `UPDATE core.animal SET dam_id = $2 WHERE id = $1 AND dam_id IS NULL`,
+      // core.animal não aceita UPDATE do papel da aplicação (R7): função estreita.
+      'SELECT core.link_offspring($1, $2)',
       [e.animalId, damId],
     );
   }
@@ -809,11 +817,13 @@ export class EventsRepository {
     const shipmentId = str(e.payload['shipmentId']) ?? e.subjectId;
     const readIds = stringArray(e.payload['readAnimalIds']);
     const shipment = await client.query(
-      `SELECT destination_property_id FROM core.shipment WHERE id = $1`,
+      `SELECT destination_property_id, destination_partner_id
+         FROM core.shipment WHERE id = $1`,
       [shipmentId],
     );
     const destination = shipment.rows[0]?.destination_property_id;
-    if (!destination) throw new Error('embarque sem propriedade de destino');
+    const toPartner = !!shipment.rows[0]?.destination_partner_id;
+    if (!destination && !toPartner) throw new Error('embarque sem destino');
 
     const expected = await client.query(
       `SELECT animal_id FROM core.shipment_animal WHERE shipment_id = $1`,
@@ -847,6 +857,16 @@ export class EventsRepository {
         [shipmentId, animalId],
       );
     }
+    if (toPartner) {
+      // Entregue fora do sistema: sai do rebanho, a ficha continua com a origem.
+      await client.query(
+        `UPDATE read_model.animal_state
+            SET lifecycle_status = 'CLOSED', current_paddock_id = NULL, updated_at = now()
+          WHERE animal_id = ANY($1::uuid[]) AND lifecycle_status = 'IN_TRANSIT'`,
+        [readIds.filter((id) => expectedIds.includes(id))],
+      );
+      return;
+    }
     // Só muda de propriedade quem veio neste embarque. Animal excedente fica
     // como divergência (R16): movê-lo aqui tiraria gado de outra organização.
     await client.query(
@@ -879,7 +899,17 @@ export class EventsRepository {
     e: EventEnvelopeDto,
     rfid: string | null,
     visual: string | null,
+    secondary: string | null = null,
   ): Promise<void> {
+    if (secondary) {
+      await client.query(
+        `INSERT INTO core.animal_identifier
+           (id, animal_id, identifier_type, rfid_code, active, linked_at,
+            link_event_id)
+         VALUES (gen_random_uuid(), $1, 'RFID_SECONDARY', $2, true, $3, $4)`,
+        [e.animalId, secondary, e.occurredAt, e.eventId],
+      );
+    }
     if (rfid) {
       await client.query(
         `INSERT INTO core.animal_identifier
@@ -928,7 +958,10 @@ export class EventsRepository {
       `SELECT a.id AS "animalId", a.official_animal_id AS "officialAnimalId",
               a.sex, a.breed_code AS "breedCode", a.birth_date AS "birthDate",
               rfid.rfid_code AS "rfidCode",
+              chip2.rfid_code AS "secondaryRfidCode",
               visual.visual_tag_number AS "visualTagNumber",
+              s.current_diet AS "diet", s.body_score AS "bodyScore",
+              s.body_score_at AS "bodyScoreAt",
               s.lifecycle_status AS "lifecycleStatus",
               s.quarantined, s.last_weight_at AS "lastWeightAt",
               s.current_herd_lot AS "herdLot",
@@ -941,6 +974,9 @@ export class EventsRepository {
          LEFT JOIN core.animal_identifier rfid
                 ON rfid.animal_id = a.id AND rfid.active
                AND rfid.identifier_type = 'RFID'
+         LEFT JOIN core.animal_identifier chip2
+                ON chip2.animal_id = a.id AND chip2.active
+               AND chip2.identifier_type = 'RFID_SECONDARY'
          LEFT JOIN core.animal_identifier visual
                 ON visual.animal_id = a.id AND visual.active
                AND visual.identifier_type = 'VISUAL'
@@ -1007,6 +1043,7 @@ export function chaincodeFnFor(eventType: string): string {
       return 'RecordHealthEvent';
     case 'SHIPMENT_DISPATCHED':
     case 'SHIPMENT_RECEIVED':
+    case 'SHIPMENT_CANCELLED':
       return 'RecordMovement';
     case 'CORRECTED':
       return 'CorrectEvent';
