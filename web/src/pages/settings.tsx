@@ -212,8 +212,10 @@ function Security({ me }: { me: Me }) {
         )
         : (
           <Card title="Senha">
-            <p>Sua conta não tem senha para trocar aqui. Quem entra com o código do celular não usa senha.</p>
-            <p>Perdeu o celular? Peça ao administrador para bloquear em Aparelhos.</p>
+            <div className="stack">
+              <p>Sua conta não tem senha para trocar aqui. Quem entra com o código do celular não usa senha.</p>
+              <p>Perdeu o celular? Peça ao administrador para bloquear em Aparelhos.</p>
+            </div>
           </Card>
         )}
     </Loaded>
