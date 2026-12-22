@@ -20,3 +20,116 @@
 @media (max-width: 520px) {
   .ship-actions .btn:only-child { grid-column: 1 / -1; min-height: 56px; }
 }
+.ship-animal { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.ship-animal:last-child { border-bottom: 0; }
+
+/* ---------- lista de pastas ---------- */
+.folder-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); }
+.folder-list > li { min-width: 0; display: grid; }
+.folder-card { display: grid; align-content: start; gap: 8px; padding: 16px 18px; color: var(--ink); text-decoration: none; }
+.folder-card:hover { border-color: var(--tag-deep); }
+.folder-card-head { display: flex; align-items: flex-start; gap: 10px; font-size: calc(18px * var(--fs)); line-height: 1.3; }
+.folder-card-head > svg { flex: none; color: var(--tag-deep); }
+.folder-card-note { color: var(--clay-ink); font-weight: 600; }
+.folder-card-note.ready { color: var(--sage-ink); }
+
+.mini-trail { position: relative; display: flex; justify-content: space-between; align-items: center; height: 26px; margin: 4px 0; }
+.mini-trail::before { content: ''; position: absolute; inset: calc(50% - 1px) 10px auto; border-top: 2px dashed var(--field-line); }
+.mini-trail span { position: relative; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--paper); border: 2px solid var(--field-line); }
+.mini-trail .done { background: var(--sage); border-color: var(--sage); color: var(--paper); }
+.mini-trail .warn { border-color: var(--clay); }
+.mini-trail span:has(.lucide-truck), .mini-trail span > svg[width='18'] { color: var(--ink); }
+
+@media (max-width: 640px) { .ship-board .tabs button { flex: 1; padding-inline: 6px; } }
+
+/* ---------- pasta aberta ---------- */
+.folder-back { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; margin-bottom: 4px; }
+.page-head p > .badge { margin-right: 8px; }
+.folder-saved { display: inline-flex; align-items: center; gap: 6px; color: var(--sage-ink); font-size: calc(14px * var(--fs)); }
+.folder-saved.failed { color: var(--clay-ink); }
+.folder-saved .link { background: none; border: 0; padding: 8px 2px; font: inherit; font-weight: 700; color: inherit; text-decoration: underline; cursor: pointer; }
+.folder-desk { display: grid; gap: 18px; grid-template-columns: minmax(0, 1.9fr) minmax(290px, 1fr); align-items: start; }
+.folder-desk > * { min-width: 0; }
+.folder-road { scroll-margin-top: 84px; }
+.folder-refused { margin-bottom: 14px; }
+.folder-next { display: flex; justify-content: flex-end; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.folder-print.ready { border-color: var(--sage); box-shadow: inset 0 0 0 1px var(--sage); }
+.folder-print .btn { white-space: normal; justify-content: center; }
+.folder-why { color: var(--clay-ink); font-weight: 600; margin: -8px 0 0; }
+
+/* A tela é da pasta: a lista de animais usa a altura que tiver. */
+.folder-animals .field > div:has(> .check) { max-height: min(56vh, 560px) !important; }
+.folder-desk .notice .btn { margin-top: 8px; }
+.folder-desk .notice li .btn { margin-top: 0; }
+.folder-out { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.folder-out li { display: flex; align-items: center; gap: 10px; }
+.folder-out span { flex: 1; min-width: 0; }
+.folder-paper { display: grid; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--field); }
+.folder-paper > :first-child { display: grid; gap: 6px; }
+.folder-count { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.folder-count strong { font-size: calc(20px * var(--fs)); }
+.folder-count .soft { flex: 1 1 200px; }
+.folder-checks { max-height: min(56vh, 560px); overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--field); }
+.folder-checks .check { align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.folder-checks .check:last-child { border-bottom: 0; }
+.folder-checks .check:has(:checked) { background: var(--sage-bg); }
+.folder-pending { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.folder-pending li { display: flex; align-items: flex-start; gap: 10px; }
+.folder-pending .badge { flex: none; }
+.folder-files { list-style: none; margin: 8px 0 0; padding: 0; }
+.folder-files li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.folder-files li > svg { flex: none; color: var(--sage); }
+.folder-files li > span { flex: 1; min-width: 0; }
+.folder-files li > span .small { display: block; }
+.folder-frame { width: 100%; height: 38vh; border: 1px solid var(--line); border-radius: var(--radius-s); }
+
+/* ---------- a estrada ---------- */
+.folder-road { padding: 16px 20px 14px; }
+.trail { position: relative; padding-top: 32px; --step: calc(100% / var(--steps)); }
+.trail ol { list-style: none; display: grid; grid-template-columns: repeat(var(--steps), minmax(0, 1fr)); margin: 0; padding: 0; }
+.trail-road { position: relative; height: 16px; border-radius: 8px; overflow: hidden; background: var(--pasture); }
+.trail-road::after { content: ''; position: absolute; inset: 7px 10px; background: repeating-linear-gradient(90deg, var(--tag) 0 14px, transparent 14px 26px); }
+/* O trecho já andado. */
+.trail-road i {
+  position: absolute; inset: 0; background: var(--sage); transform-origin: left;
+  transform: scaleX(calc((var(--at) + 0.5) / var(--steps))); transition: transform 600ms cubic-bezier(0.3, 0, 0.2, 1);
+}
+.trail-truck {
+  position: absolute; top: 0; left: 0; z-index: 1; width: var(--step); display: grid; justify-items: center; color: var(--ink); pointer-events: none;
+  transform: translateX(calc(var(--at) * 100%)); transition: transform 600ms cubic-bezier(0.3, 0, 0.2, 1);
+}
+.trail-step {
+  width: 100%; display: grid; justify-items: center; align-content: start; gap: 4px; padding: 10px 4px 8px; height: 100%;
+  background: none; border: 0; border-radius: var(--radius-s); color: inherit; font: inherit; text-align: center;
+}
+button.trail-step { cursor: pointer; }
+button.trail-step:hover { background: var(--row-hover); }
+.trail-step[aria-current] { background: var(--tag-bg); box-shadow: inset 0 -3px 0 var(--tag-deep); }
+.trail-stamp { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--field-line); background: var(--paper); color: var(--ink-soft); }
+.trail-step.now .trail-stamp { border-color: var(--tag-deep); color: var(--ink); }
+.trail-step.warn .trail-stamp { position: relative; border-color: var(--clay); }
+.trail-step.warn .trail-stamp::after { content: '!'; position: absolute; top: -5px; right: -7px; width: 18px; height: 18px; border-radius: 50%; background: var(--clay); color: #fff; font: 700 12px/18px var(--body); }
+.trail-step.off .trail-stamp { border-style: dashed; }
+/* Carimbo: anel duplo, um pouco torto, como quem bateu no papel. */
+.trail-step.done .trail-stamp { rotate: -9deg; border-color: var(--sage); background: var(--sage); color: var(--paper); box-shadow: inset 0 0 0 2px var(--sage), inset 0 0 0 3px var(--paper); }
+.trail-step.fresh .trail-stamp { animation: stamp 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+@keyframes stamp { from { opacity: 0; transform: scale(1.9) rotate(16deg); } 55% { opacity: 1; transform: scale(0.92); } to { transform: none; } }
+.trail-name { font-weight: 700; font-size: calc(15px * var(--fs)); line-height: 1.2; }
+.trail-detail { color: var(--ink-soft); font-size: calc(13px * var(--fs)); line-height: 1.25; overflow-wrap: anywhere; min-height: 1.25em; }
+
+@media (max-width: 960px) {
+  .folder-desk { grid-template-columns: minmax(0, 1fr); }
+  /* Sem destino e finalidade não sai: no celular isso vem antes. */
+  .folder-side.todo { order: -1; }
+}
+@media (max-width: 640px) {
+  .folder-road { padding: 10px 4px 8px; }
+  .trail-road { height: 12px; }
+  .trail-road::after { inset: 5px 8px; }
+  .trail-step { padding: 8px 0 6px; }
+  .trail-stamp { width: 40px; height: 40px; }
+  .trail-name { font-size: 10.5px; letter-spacing: -0.02em; }
+  .trail-detail { display: none; }
+  .folder-next .btn { width: 100%; justify-content: center; white-space: normal; }
+}
+@media print { .folder-back { display: none; } }

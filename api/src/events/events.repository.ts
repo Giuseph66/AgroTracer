@@ -236,14 +236,15 @@ export class EventsRepository {
   async shipmentState(shipmentId: string): Promise<{
     id: string;
     status: string;
+    departed: boolean;
     origin_property_id: string;
     destination_property_id: string | null;
     destination_partner_id: string | null;
     animal_ids: string[];
   } | undefined> {
     const { rows } = await this.pool.query(
-      `SELECT s.id, s.status, s.origin_property_id, s.destination_property_id,
-              s.destination_partner_id,
+      `SELECT s.id, s.status, s.dispatched_at IS NOT NULL AS departed,
+              s.origin_property_id, s.destination_property_id, s.destination_partner_id,
               COALESCE(array_agg(sa.animal_id) FILTER (WHERE sa.animal_id IS NOT NULL), '{}') AS animal_ids
          FROM core.shipment s
          LEFT JOIN core.shipment_animal sa ON sa.shipment_id = s.id
@@ -825,6 +826,9 @@ export class EventsRepository {
   ): Promise<void> {
     const shipmentId = str(e.payload['shipmentId']) ?? e.subjectId;
     const animalIds = [...new Set(stringArray(e.payload['animalIds']))];
+    const { rows: [folder] } = await client.query(
+      'SELECT status, origin_property_id FROM core.shipment WHERE id = $1 FOR UPDATE', [shipmentId]);
+    if (folder && (folder.status !== 'DRAFT' || folder.origin_property_id !== e.propertyId)) throw new MovementRace();
     // A regra conferiu antes da transação: aqui se trava e confere de novo, ou
     // dois embarques ao mesmo tempo levariam o mesmo animal.
     const { rowCount } = await client.query(
@@ -835,12 +839,24 @@ export class EventsRepository {
       [animalIds, e.propertyId],
     );
     if (rowCount !== animalIds.length) throw new MovementRace();
+    // A lista que vale é a do registro; a função só mexe em pasta em preparo.
+    if (folder) await client.query('SELECT core.set_draft_animals($1, $2::uuid[])', [shipmentId, animalIds]);
     await client.query(
-      `INSERT INTO core.shipment
+      `INSERT INTO core.shipment AS s
          (id, origin_property_id, destination_property_id, purpose,
           carrier_org_id, vehicle_plate, gta_number, gta_uf, expected_arrival,
           status, dispatched_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'DISPATCHED',$10)`,
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'DISPATCHED',$10)
+       -- saindo de uma pasta, fica dela o que o registro não disse
+       ON CONFLICT (id) DO UPDATE
+          SET destination_property_id = EXCLUDED.destination_property_id, purpose = EXCLUDED.purpose,
+              carrier_org_id = COALESCE(EXCLUDED.carrier_org_id, s.carrier_org_id),
+              vehicle_plate = COALESCE(EXCLUDED.vehicle_plate, s.vehicle_plate),
+              gta_number = COALESCE(EXCLUDED.gta_number, s.gta_number),
+              gta_uf = COALESCE(EXCLUDED.gta_uf, s.gta_uf),
+              expected_arrival = COALESCE(EXCLUDED.expected_arrival, s.expected_arrival),
+              status = 'DISPATCHED', dispatched_at = EXCLUDED.dispatched_at, updated_at = now()
+        WHERE s.status = 'DRAFT'`,
       [
         shipmentId,
         e.propertyId,
@@ -949,12 +965,14 @@ export class EventsRepository {
     number: string,
     uf: string | null,
   ): Promise<void> {
-    await client.query(
+    // Pasta descartada no mesmo instante: a guia ficaria presa a ela para sempre.
+    const { rowCount } = await client.query(
       `UPDATE core.shipment
           SET gta_number = $2, gta_uf = $3
-        WHERE id = $1`,
+        WHERE id = $1 AND status <> 'CANCELLED'`,
       [str(e.payload['shipmentId']) ?? e.subjectId, number, uf],
     );
+    if (!rowCount) throw new MovementRace();
   }
 
   async applyIdentifierLink(

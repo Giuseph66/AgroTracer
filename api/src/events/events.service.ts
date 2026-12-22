@@ -6,8 +6,9 @@ import { FARM_STAFF } from '../auth/require-role';
 import { payloadHash as computeHash } from './canonical';
 import { EventEnvelopeDto, EventType, EventVerdict } from './event.dto';
 import { CorrectionRace, EventsRepository, MovementRace, RecordingFarm, StoredVerdict } from './events.repository';
-import { checkDispatch, checkOperationRules, OFFICIAL_NUMBER, officialHint } from './operation-rules';
+import { checkDispatch, checkFolder, checkOperationRules, OFFICIAL_NUMBER, officialHint, SHIPMENT_PURPOSES } from './operation-rules';
 import { OperationsRepository } from './operations.repository';
+import { SettingsService } from '../settings/settings.service';
 
 /** Tolerância de relógio adiantado antes de marcar TIME_SUSPECT (Doc 8 §9). */
 const CLOCK_FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
@@ -85,15 +86,6 @@ const WITHOUT_ANIMAL = new Set<EventType>([
   EventType.TROUGH_READING,
 ]);
 
-/**
- * Finalidades de embarque. Lista fechada: a trava sanitária do abate (R18)
- * depende da palavra exata, e texto livre passaria por ela.
- */
-const SHIPMENT_PURPOSES = [
-  'ABATE', 'VENDA', 'MANEJO', 'ENGORDA', 'REPRODUCAO', 'LEILAO', 'EXPOSICAO',
-  'TRANSFERENCIA', 'OTHER',
-];
-
 /** Eventos aceitos mesmo com o ciclo do animal encerrado (R14). */
 const ALLOWED_AFTER_CLOSE = new Set<string>([
   'DOCUMENT_ATTACHED',
@@ -118,6 +110,7 @@ export class EventsService {
   constructor(
     private readonly repo: EventsRepository,
     private readonly operations: OperationsRepository,
+    private readonly settings: SettingsService,
   ) {}
 
   async ingestBatch(
@@ -554,7 +547,9 @@ export class EventsService {
         const dispatchFailure = await checkDispatch(e, this.operations);
         if (dispatchFailure) return dispatchFailure;
         const shipmentId = str(e.payload['shipmentId']) ?? e.subjectId;
-        if (await this.repo.shipmentState(shipmentId)) {
+        const folder = await this.repo.shipmentState(shipmentId);
+        // A pasta em preparo sai pelo próprio número, e só da fazenda que a montou.
+        if (folder && (folder.status !== 'DRAFT' || folder.origin_property_id !== e.propertyId)) {
           return {
             status: 'CONFLICT',
             code: 'ERR-MOV-006',
@@ -596,13 +591,14 @@ export class EventsService {
             };
           }
         }
-        return undefined;
+        return folder && checkFolder(e, shipmentId, animalIds, this.operations, await this.settings.get(e.organizationId));
       }
 
       case EventType.SHIPMENT_RECEIVED: {
         const shipmentId = str(e.payload['shipmentId']) ?? e.subjectId;
         const shipment = await this.repo.shipmentState(shipmentId);
-        if (!shipment) {
+        // O que não saiu é plano da origem: para o destino, não existe.
+        if (!shipment || (!shipment.departed && shipment.origin_property_id !== e.propertyId)) {
           return {
             status: 'CONFLICT',
             code: 'SUBJECT_UNKNOWN',
@@ -625,7 +621,8 @@ export class EventsService {
           return {
             status: 'CONFLICT',
             code: 'ERR-MOV-003',
-            detail: `embarque está ${shipment.status.toLowerCase()} e não pode ser recebido`,
+            detail: shipment.status === 'DRAFT' ? 'o embarque ainda não saiu'
+              : `embarque está ${shipment.status.toLowerCase()} e não pode ser recebido`,
           };
         }
         const readAnimalIds = Array.isArray(e.payload['readAnimalIds'])

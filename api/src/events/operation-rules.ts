@@ -1,5 +1,7 @@
 import { EventEnvelopeDto, EventType, EventVerdict } from './event.dto';
 import { OperationsRepository } from './operations.repository';
+import { loadingHolds, MISSING } from '../shipments/folder';
+import { Settings } from '../settings/settings.service';
 
 type Failure = Omit<EventVerdict, 'eventId'>;
 
@@ -11,6 +13,14 @@ export const EXAM_TYPES = [
 ];
 export const EXAM_RESULTS = ['PENDING', 'NEGATIVE', 'POSITIVE', 'INCONCLUSIVE'];
 export const CHECKPOINT_KINDS = ['PASSED', 'STOPPED', 'RESUMED', 'PROBLEM', 'NEAR', 'LOADED'];
+/**
+ * Finalidades de embarque. Lista fechada: a trava sanitária do abate (R18)
+ * depende da palavra exata, e texto livre passaria por ela.
+ */
+export const SHIPMENT_PURPOSES = [
+  'ABATE', 'VENDA', 'MANEJO', 'ENGORDA', 'REPRODUCAO', 'LEILAO', 'EXPOSICAO',
+  'TRANSFERENCIA', 'OTHER',
+];
 export const NOTICE_KINDS = [
   'SICK', 'FOUND_DEAD', 'MISSING', 'LOST_TAG', 'NO_WATER', 'BROKEN_FENCE', 'OTHER',
 ];
@@ -154,7 +164,9 @@ export async function checkOperationRules(
         return conflict('SUBJECT_UNKNOWN', 'embarque não saiu desta propriedade');
       }
       if (shipment.status !== 'DISPATCHED') {
-        return conflict('ERR-MOV-003', 'embarque já encerrado não pode ser cancelado');
+        return conflict('ERR-MOV-003', shipment.status === 'DRAFT'
+          ? 'o embarque ainda não saiu: descarte a pasta'
+          : 'embarque já encerrado não pode ser cancelado');
       }
       return str(e.payload['reason'])?.trim()
         ? undefined : rejected('ERR-EVT-DATA', 'informe o motivo do cancelamento');
@@ -164,21 +176,28 @@ export async function checkOperationRules(
       // O aviso é da viagem: com animal, entraria na ficha dele.
       if (e.animalId) return rejected('ERR-EVT-DATA', 'o aviso é da viagem, sem animal');
       const shipment = await repo.shipment(shipmentOf(e));
-      const here = !!shipment && (
-        [shipment.origin_property_id, shipment.destination_property_id].includes(e.propertyId ?? '') &&
-          await repo.worksInField(e.actorId, e.organizationId) ||
-        await repo.drives(shipmentOf(e), e.actorId, e.organizationId));
+      const loadingUp = e.payload['kind'] === 'LOADED';
+      // Antes de sair só existe para a origem, e o único aviso é o do carregamento.
+      const here = !!shipment && (shipment.departed
+        ? [shipment.origin_property_id, shipment.destination_property_id].includes(e.propertyId ?? '') &&
+            await repo.worksInField(e.actorId, e.organizationId) ||
+          await repo.drives(shipmentOf(e), e.actorId, e.organizationId)
+        : shipment.origin_property_id === e.propertyId &&
+          await repo.worksInField(e.actorId, e.organizationId));
       if (!shipment || !here) {
         return conflict('SUBJECT_UNKNOWN', 'embarque não é desta propriedade');
       }
-      if (shipment.status !== 'DISPATCHED') {
+      if (shipment.status === 'DRAFT' && !loadingUp) {
+        return conflict('ERR-MOV-003', 'o embarque ainda não saiu');
+      }
+      if (shipment.status !== 'DISPATCHED' && shipment.status !== 'DRAFT') {
         return conflict('ERR-MOV-003', 'a viagem já terminou');
       }
       if (!CHECKPOINT_KINDS.includes(str(e.payload['kind']) ?? '') ||
           !str(e.payload['place'])?.trim()) {
         return rejected('ERR-EVT-DATA', 'informe o que aconteceu e onde');
       }
-      if (e.payload['kind'] === 'LOADED') {
+      if (loadingUp) {
         const [loaded, expected] = [num(e.payload['loadedCount']), num(e.payload['expectedCount'])];
         if (shipment.origin_property_id !== e.propertyId ||
             !(await repo.worksInField(e.actorId, e.organizationId))) {
@@ -186,6 +205,15 @@ export async function checkOperationRules(
         }
         if (![loaded, expected].every((n) => Number.isInteger(n) && n! >= 0) || loaded! > expected!) {
           return rejected('ERR-EVT-DATA', 'informe quantos subiram e quantos eram');
+        }
+        if (e.payload['animalIds'] !== undefined) {
+          const up = [...new Set(strings(e.payload['animalIds']))];
+          if (!Array.isArray(e.payload['animalIds']) || up.length !== e.payload['animalIds'].length || up.length !== loaded) {
+            return rejected('ERR-EVT-DATA', 'a lista de quem subiu não bate com a contagem');
+          }
+          if (!(await repo.allInShipment(shipmentOf(e), up))) {
+            return conflict('ERR-MOV-010', 'um dos animais não está mais neste embarque: atualize a lista e confira de novo');
+          }
         }
       }
       const [lat, lon] = [e.payload['lat'], e.payload['lon']];
@@ -280,6 +308,23 @@ export async function checkDispatch(
     return rejected('ERR-MOV-004', 'GTA exige número e UF com duas letras');
   }
   return (await gtaInUse(e, repo)) ?? gtaDates(e) ?? document(e, repo);
+}
+
+/**
+ * Exigências que a organização ligou para a saída. Só valem para pasta em
+ * preparo: embarque registrado direto do curral, sem internet, já aconteceu.
+ */
+export async function checkFolder(
+  e: EventEnvelopeDto, id: string, animalIds: string[], repo: OperationsRepository, settings: Settings,
+): Promise<Failure | undefined> {
+  const folder = await repo.folder(id, [...new Set(animalIds)], e.occurredAt);
+  const missing = [
+    settings['shipment.requireGta'] === 'BLOCK' && !folder.gta && !str(e.payload['gtaNumber']) && MISSING.GTA,
+    settings['shipment.requireInvoice'] === 'BLOCK' && !folder.invoice && MISSING.INVOICE,
+    settings['shipment.requireLoaded'] === 'BLOCK' && !loadingHolds(folder.loading) && MISSING.LOADED,
+  ].filter(Boolean);
+  return missing.length
+    ? conflict('ERR-MOV-009', `Antes de sair, falta ${missing.join(', ')}.`) : undefined;
 }
 
 async function correctRegistration(e: EventEnvelopeDto, repo: OperationsRepository) {

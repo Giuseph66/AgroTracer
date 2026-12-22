@@ -229,6 +229,10 @@ export const PROBLEMS: Record<string, { title: string; fix: string }> = {
     title: 'Parceiro, veículo ou motorista fora do cadastro',
     fix: 'Confira em Parceiros e em Frota se ele está ativo.',
   },
+  'ERR-MOV-010': {
+    title: 'Um dos animais marcados não está mais na pasta',
+    fix: 'A lista mudou enquanto você conferia. Confira de novo.',
+  },
   'ERR-GTA-001': {
     title: 'Esta GTA já está em outro embarque',
     fix: 'Confira o número, a série e o estado na guia de papel.',
@@ -321,6 +325,8 @@ export const AUDIT: Record<string, string> = {
   DEVICE_UPDATED: 'alterou o aparelho',
   PROPERTY_CREATED: 'cadastrou a propriedade',
   CONFLICT_RESOLVED: 'resolveu a pendência',
+  SHIPMENT_DRAFT_CREATED: 'abriu a pasta do embarque',
+  SHIPMENT_DRAFT_DISCARDED: 'descartou a pasta do embarque',
   FIELD_NOTICE_RESOLVED: 'resolveu o aviso',
   PARTNER_CREATED: 'cadastrou o parceiro',
   PARTNER_UPDATED: 'alterou o parceiro',

@@ -72,7 +72,7 @@ const LEDGER = `
     UNION SELECT animal_id FROM read_model.animal_state WHERE current_property_id = $1
     UNION SELECT sa.animal_id FROM core.shipment s
             JOIN core.shipment_animal sa ON sa.shipment_id = s.id
-           WHERE $1 IN (s.origin_property_id, s.destination_property_id)
+           WHERE s.dispatched_at IS NOT NULL AND $1 IN (s.origin_property_id, s.destination_property_id)
   ), raw AS (
     SELECT e.animal_id, e.property_id AS place, a.birth_type AS kind,
            -- Quem nasceu conta desde o nascimento, mesmo anotado depois.
