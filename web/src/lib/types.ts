@@ -4,6 +4,9 @@ export type Numeric = string | number | null;
 export type Principal = {
   actorId: string;
   organizationId: string;
+  organizationName: string;
+  /** FOUNDATION é a própria plataforma. */
+  organizationType: string;
   propertyId: string;
   propertyName: string;
   timeZone: string;
@@ -11,6 +14,12 @@ export type Principal = {
   email: string | null;
   roles: string[];
   permissions: string[];
+  /** Fazendas marcadas para a pessoa; nulo = todas. */
+  propertyIds: string[] | null;
+  /** Senha criada por outra pessoa: o site pede a troca antes de abrir. */
+  mustChangePassword: boolean;
+  /** Administrador da plataforma dentro da conta de um cliente. */
+  support: { id: string; organizationName: string; reason: string; expiresAt: string } | null;
 };
 
 export type Animal = {
@@ -375,4 +384,43 @@ export type StoredDocument = {
   createdByName: string;
   createdAt: string;
   links: { subjectType: 'ANIMAL' | 'SHIPMENT' | 'PROPERTY'; subjectId: string; label: string }[];
+};
+
+export type Client = {
+  id: string;
+  legalName: string;
+  tradeName: string | null;
+  cnpj: string | null;
+  phone: string | null;
+  email: string | null;
+  municipality: string | null;
+  uf: string | null;
+  type: 'PRODUCER' | 'SLAUGHTERHOUSE';
+  status: 'ACTIVE' | 'SUSPENDED';
+  note: string | null;
+  suspendedAt: string | null;
+  suspendReason: string | null;
+  supportAllowed: boolean;
+  createdAt: string;
+  properties: number;
+  people: number;
+  animals: number;
+  lastRecordAt: string | null;
+};
+
+export type SupportSession = {
+  id: string;
+  organizationId: string;
+  organizationName: string;
+  adminName: string;
+  reason: string;
+  startedAt: string;
+  expiresAt: string;
+  endedAt: string | null;
+  open: boolean;
+};
+
+export type ClientDetail = Client & {
+  admins: { id: string; name: string; email: string | null; phone: string | null; status: 'ACTIVE' | 'SUSPENDED' }[];
+  support: SupportSession[];
 };

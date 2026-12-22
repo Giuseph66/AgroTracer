@@ -2,6 +2,9 @@
 
 const TOKEN_KEY = 'soberano.token';
 const PROPERTY_KEY = 'soberano.property';
+// Acesso de suporte vale só nesta aba; a fazenda escolhida nele fica separada da conta normal.
+const SUPPORT_KEY = 'soberano.support';
+const SUPPORT_PROPERTY_KEY = 'soberano.support.property';
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string, readonly code?: string) {
@@ -11,30 +14,59 @@ export class ApiError extends Error {
 
 export const session = {
   token: () => localStorage.getItem(TOKEN_KEY),
-  property: () => localStorage.getItem(PROPERTY_KEY),
+  support: () => sessionStorage.getItem(SUPPORT_KEY),
+  property: () => session.support()
+    ? sessionStorage.getItem(SUPPORT_PROPERTY_KEY)
+    : localStorage.getItem(PROPERTY_KEY),
   open(token: string) {
     localStorage.setItem(TOKEN_KEY, token);
   },
   setProperty(id: string) {
-    localStorage.setItem(PROPERTY_KEY, id);
+    if (session.support()) sessionStorage.setItem(SUPPORT_PROPERTY_KEY, id);
+    else localStorage.setItem(PROPERTY_KEY, id);
+  },
+  forgetProperty() {
+    if (session.support()) sessionStorage.removeItem(SUPPORT_PROPERTY_KEY);
+    else localStorage.removeItem(PROPERTY_KEY);
+  },
+  enterSupport(id: string) {
+    sessionStorage.removeItem(SUPPORT_PROPERTY_KEY);
+    sessionStorage.setItem(SUPPORT_KEY, id);
+  },
+  leaveSupport() {
+    sessionStorage.removeItem(SUPPORT_KEY);
+    sessionStorage.removeItem(SUPPORT_PROPERTY_KEY);
   },
   close() {
+    session.leaveSupport();
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(PROPERTY_KEY);
   },
 };
 
-/** O AuthProvider registra aqui o que fazer quando a sessão cai. */
+/** O AuthProvider registra aqui o que fazer quando a sessão, o suporte ou o cliente caem. */
 let onExpired = () => {};
+let onSupportEnded = () => {};
+let onSuspended = (_message: string) => {};
 export function whenSessionExpires(handler: () => void) {
   onExpired = handler;
+}
+export function whenSupportEnds(handler: () => void) {
+  onSupportEnded = handler;
+}
+export function whenSuspended(handler: (message: string) => void) {
+  onSuspended = handler;
 }
 
 async function request(path: string, init: RequestInit = {}): Promise<Response> {
   const token = session.token();
-  const property = session.property();
+  // A plataforma e a renovação da sessão são da própria pessoa, nunca do cliente.
+  const own = path.startsWith('/platform/') || path === '/auth/refresh';
+  const support = own ? null : session.support();
+  const property = own ? null : session.property();
   const headers = new Headers(init.headers);
   if (token) headers.set('authorization', `Bearer ${token}`);
+  if (token && support) headers.set('x-support-session', support);
   if (token && property) headers.set('x-property-id', property);
   if (init.body && !headers.has('content-type')) headers.set('content-type', 'application/json');
 
@@ -47,8 +79,14 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   if (response.ok) return response;
 
   const body = await response.json().catch(() => ({}));
-  if (response.status === 401 && token) onExpired();
-  throw new ApiError(response.status, messageFor(response.status, body.message), body.code);
+  const message = messageFor(response.status, body.message);
+  // Só vale para a sessão que fez o pedido: resposta atrasada não derruba a nova.
+  if (token && token === session.token()) {
+    if (response.status === 401) onExpired();
+    else if (body.code === 'ERR-SUPPORT-ENDED' && support === session.support()) onSupportEnded();
+    else if (body.code === 'ERR-ORG-SUSPENDED') onSuspended(message);
+  }
+  throw new ApiError(response.status, message, body.code);
 }
 
 function messageFor(status: number, message: unknown): string {

@@ -1,9 +1,9 @@
 import {
-  Baby, Beef, Boxes, Building2, CalendarDays, ClipboardList, Drumstick, FileSpreadsheet, FileText, FlaskConical, Handshake, MapPinned, ScrollText, FileBarChart, Fence, House, LayoutDashboard, LogOut, Menu, Search, Settings, ShieldCheck,
-  Smartphone, Syringe, TriangleAlert, Truck, UserRoundCog, Users, type LucideIcon,
+  Baby, Beef, Boxes, Building2, CalendarDays, ChevronDown, ClipboardList, Drumstick, FileSpreadsheet, FileText, FlaskConical, Handshake, History, MapPinned, ScrollText, FileBarChart, Fence, House, LayoutDashboard, LogOut, Menu, Search, Settings, ShieldCheck,
+  Smartphone, Syringe, TriangleAlert, Truck, UserRoundCog, Users, X, type LucideIcon,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
-import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 
 import { AuthGate, useAuth } from './lib/auth';
 import { kg } from './lib/format';
@@ -11,15 +11,16 @@ import { useAnimals, useConflicts, useProperties } from './lib/queries';
 import { LoginPage } from './pages/login';
 import { useAppearanceOwner } from './lib/appearance';
 import { NoticeBell } from './ui/attention';
-import { Button, EarTag, Empty, messageOf } from './ui/kit';
+import { Button, Card, EarTag, Empty, messageOf } from './ui/kit';
+import { PasswordForm } from './ui/password';
 
 type Page = {
   path: string;
   label: string;
   icon: LucideIcon;
   group: string;
-  /** Papéis que enxergam (Doc 7 §3); vazio = todos com sessão. */
-  roles?: string[];
+  /** Papéis que enxergam (Doc 7 §3 e o que a API deixa ler). */
+  roles: string[];
   screen: ComponentType;
 };
 
@@ -56,38 +57,54 @@ const ImportPage = page(() => import('./pages/import'), 'ImportPage');
 const OrganizationPage = page(() => import('./pages/organization'), 'OrganizationPage');
 
 const SettingsPage = page(() => import('./pages/settings'), 'SettingsPage');
+const ClientsPage = page(() => import('./pages/clients'), 'ClientsPage');
+const ClientPage = page(() => import('./pages/clients'), 'ClientPage');
+const SupportPage = page(() => import('./pages/support'), 'SupportPage');
 
 const HERD = 'Rebanho e sanidade';
 const MOVE = 'Embarque e operação';
 const BASE = 'Cadastros';
 const PROOF = 'Comprovação';
 
+/** Gente de dentro da fazenda; o transportador só vê as viagens dele. */
+const STAFF = ['OPER', 'PROD', 'TECN', 'VETE', 'CERT', 'FRIG', 'AUDI', 'ADMO', 'ADMP'];
+const FARM = STAFF.filter((role) => role !== 'FRIG');
+const ROAD = [...STAFF, 'TRAN'];
+
 const PAGES: Page[] = [
-  { path: '/', label: 'Painel', icon: LayoutDashboard, group: '', screen: DashboardPage },
-  { path: '/rebanho', label: 'Animais', icon: Beef, group: HERD, screen: HerdPage },
-  { path: '/pastos', label: 'Pastos', icon: Fence, group: HERD, screen: PaddocksPage },
-  { path: '/lotes', label: 'Lotes', icon: Boxes, group: HERD, screen: LotsPage },
-  { path: '/sanidade', label: 'Vacinas e remédios', icon: Syringe, group: HERD, screen: HealthPage },
-  { path: '/calendario', label: 'Calendário', icon: CalendarDays, group: HERD, screen: CalendarPage },
-  { path: '/exames', label: 'Exames', icon: FlaskConical, group: HERD, screen: ExamsPage },
-  { path: '/reproducao', label: 'Reprodução', icon: Baby, group: HERD, roles: ['OPER', 'PROD', 'TECN', 'VETE', 'CERT', 'AUDI', 'ADMO', 'ADMP'], screen: ReproductionPage },
-  { path: '/embarques', label: 'Embarques', icon: Truck, group: MOVE, screen: ShipmentsPage },
-  { path: '/viagens', label: 'Viagens', icon: MapPinned, group: MOVE, screen: RoutesPage },
-  { path: '/gta', label: 'GTA', icon: ScrollText, group: MOVE, screen: GtaPage },
+  { path: '/', label: 'Painel', icon: LayoutDashboard, group: '', roles: STAFF, screen: DashboardPage },
+  { path: '/rebanho', label: 'Animais', icon: Beef, group: HERD, roles: STAFF, screen: HerdPage },
+  { path: '/pastos', label: 'Pastos', icon: Fence, group: HERD, roles: FARM, screen: PaddocksPage },
+  { path: '/lotes', label: 'Lotes', icon: Boxes, group: HERD, roles: FARM, screen: LotsPage },
+  { path: '/sanidade', label: 'Vacinas e remédios', icon: Syringe, group: HERD, roles: FARM, screen: HealthPage },
+  { path: '/calendario', label: 'Calendário', icon: CalendarDays, group: HERD, roles: FARM, screen: CalendarPage },
+  { path: '/exames', label: 'Exames', icon: FlaskConical, group: HERD, roles: FARM, screen: ExamsPage },
+  { path: '/reproducao', label: 'Reprodução', icon: Baby, group: HERD, roles: FARM, screen: ReproductionPage },
+  { path: '/embarques', label: 'Embarques', icon: Truck, group: MOVE, roles: STAFF, screen: ShipmentsPage },
+  { path: '/viagens', label: 'Viagens', icon: MapPinned, group: MOVE, roles: ROAD, screen: RoutesPage },
+  { path: '/gta', label: 'GTA', icon: ScrollText, group: MOVE, roles: ROAD, screen: GtaPage },
   { path: '/abate', label: 'Abate', icon: Drumstick, group: MOVE, roles: ['PROD', 'TECN', 'VETE', 'FRIG', 'CERT', 'AUDI', 'ADMO', 'ADMP'], screen: SlaughterPage },
-  { path: '/registros', label: 'Registros do campo', icon: ClipboardList, group: MOVE, screen: JournalPage },
-  { path: '/pendencias', label: 'Pendências', icon: TriangleAlert, group: MOVE, screen: ConflictsPage },
+  { path: '/registros', label: 'Registros do campo', icon: ClipboardList, group: MOVE, roles: FARM, screen: JournalPage },
+  { path: '/pendencias', label: 'Pendências', icon: TriangleAlert, group: MOVE, roles: STAFF.filter((role) => role !== 'CERT'), screen: ConflictsPage },
   { path: '/pessoas', label: 'Pessoas', icon: Users, group: BASE, roles: ['ADMO', 'ADMP'], screen: PeoplePage },
   { path: '/aparelhos', label: 'Aparelhos', icon: Smartphone, group: BASE, roles: ['PROD', 'TECN', 'ADMO', 'ADMP', 'AUDI'], screen: DevicesPage },
-  { path: '/propriedades', label: 'Propriedades', icon: House, group: BASE, screen: PropertiesPage },
-  { path: '/parceiros', label: 'Parceiros', icon: Handshake, group: BASE, screen: PartnersPage },
-  { path: '/frota', label: 'Frota', icon: Truck, group: BASE, screen: FleetPage },
-  { path: '/documentos', label: 'Documentos', icon: FileText, group: BASE, screen: DocumentsPage },
+  { path: '/propriedades', label: 'Propriedades', icon: House, group: BASE, roles: STAFF, screen: PropertiesPage },
+  { path: '/parceiros', label: 'Parceiros', icon: Handshake, group: BASE, roles: STAFF, screen: PartnersPage },
+  { path: '/frota', label: 'Frota', icon: Truck, group: BASE, roles: STAFF, screen: FleetPage },
+  { path: '/documentos', label: 'Documentos', icon: FileText, group: BASE, roles: STAFF, screen: DocumentsPage },
   { path: '/organizacao', label: 'Organização', icon: Building2, group: BASE, roles: ['PROD', 'ADMO', 'ADMP'], screen: OrganizationPage },
   { path: '/importar', label: 'Trazer planilha', icon: FileSpreadsheet, group: BASE, roles: ['OPER', 'PROD', 'TECN'], screen: ImportPage },
   { path: '/relatorios', label: 'Relatórios', icon: FileBarChart, group: PROOF, roles: ['PROD', 'TECN', 'VETE', 'CERT', 'FRIG', 'AUDI', 'ADMO', 'ADMP'], screen: ReportsPage },
-  { path: '/provas', label: 'Provas', icon: ShieldCheck, group: PROOF, screen: ProofsPage },
+  { path: '/provas', label: 'Provas', icon: ShieldCheck, group: PROOF, roles: STAFF, screen: ProofsPage },
   { path: '/auditoria', label: 'Quem mexeu', icon: UserRoundCog, group: PROOF, roles: ['PROD', 'AUDI', 'ADMO', 'ADMP'], screen: AuditPage },
+];
+
+/** Quem é da plataforma, fora do suporte, não tem fazenda: cuida dos clientes. */
+const PLATFORM_PAGES: Page[] = [
+  { path: '/clientes', label: 'Clientes', icon: Building2, group: '', roles: ['ADMP'], screen: ClientsPage },
+  { path: '/suporte', label: 'Acessos do suporte', icon: History, group: '', roles: ['ADMP'], screen: SupportPage },
+  { path: '/pessoas', label: 'Equipe', icon: Users, group: '', roles: ['ADMO', 'ADMP'], screen: PeoplePage },
+  { path: '/auditoria', label: 'Quem mexeu', icon: UserRoundCog, group: '', roles: ['PROD', 'AUDI', 'ADMO', 'ADMP'], screen: AuditPage },
 ];
 
 export function App() {
@@ -113,6 +130,22 @@ function Private() {
           </div>
         )}>{messageOf(error)}</Empty>
       )}
+      suspended={(message, signOut) => (
+        <main className="gate">
+          <Empty title="Acesso suspenso" action={<Button variant="primary" icon={LogOut} onClick={signOut}>Sair</Button>}>{message}</Empty>
+        </main>
+      )}
+      newPassword={(onDone, signOut) => (
+        <main className="gate">
+          <Card title="Crie a sua senha">
+            <div className="stack">
+              <p>A senha que você usou foi criada por outra pessoa. Troque agora para continuar.</p>
+              <PasswordForm onDone={onDone} />
+              <div><Button variant="quiet" icon={LogOut} onClick={signOut}>Sair</Button></div>
+            </div>
+          </Card>
+        </main>
+      )}
     >
       <Shell />
     </AuthGate>
@@ -124,31 +157,66 @@ function Shell() {
   useAppearanceOwner(user.actorId);
   const [open, setOpen] = useState(false);
   const location = useLocation();
+  const content = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     setOpen(false);
     window.scrollTo(0, 0);
   }, [location.pathname]);
-  const pages = PAGES.filter((item) => !item.roles || hasRole(...item.roles));
+
+  // Gaveta do celular: o resto da tela sai de alcance até ela fechar.
+  useEffect(() => {
+    if (!open) return;
+    const behind = content.current;
+    const close = () => setOpen(false);
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') close(); };
+    const desktop = window.matchMedia('(min-width: 961px)');
+    if (behind) behind.inert = true;
+    document.addEventListener('keydown', escape);
+    desktop.addEventListener('change', close);
+    return () => {
+      if (behind) behind.inert = false;
+      document.removeEventListener('keydown', escape);
+      desktop.removeEventListener('change', close);
+      toggle.current?.focus();
+    };
+  }, [open]);
+
+  const platform = user.organizationType === 'FOUNDATION' && !user.support;
+  const driver = !hasRole(...STAFF);
+  // Quem tem fazendas marcadas não vê o histórico da conta inteira (a API recusa).
+  const pages = (platform ? PLATFORM_PAGES : PAGES)
+    .filter((item) => hasRole(...item.roles) && !(item.path === '/auditoria' && user.propertyIds));
+  const has = (path: string) => pages.some((item) => item.path === path);
+  const home = pages[0]?.path ?? '/ajustes';
 
   return (
     <div className="shell">
-      <Sidebar pages={pages} open={open} />
-      {open && <button type="button" className="scrim" aria-label="Fechar menu" onClick={() => setOpen(false)} />}
-      <div>
-        <div className="topbar">
-          <Button className="menu-toggle" icon={Menu} aria-label="Abrir menu" onClick={() => setOpen(true)} />
-          <PropertySelect />
-          <GlobalSearch />
-          <NoticeBell />
+      <Sidebar pages={pages} open={open} onClose={() => setOpen(false)} />
+      {open && <button type="button" className="scrim" tabIndex={-1} aria-label="Fechar menu" onClick={() => setOpen(false)} />}
+      <div ref={content}>
+        <div className="top">
+          {user.support && <SupportBar />}
+          <div className="topbar">
+            <button ref={toggle} type="button" className="btn menu-toggle" aria-label="Abrir menu" aria-expanded={open} onClick={() => setOpen(true)}>
+              <Menu size={18} aria-hidden />
+            </button>
+            {platform ? <strong className="topbar-name">{user.organizationName}</strong> : <PropertySelect />}
+            {has('/rebanho') && <GlobalSearch />}
+            {/* Os avisos contam a fazenda inteira: não servem à plataforma nem ao motorista. */}
+            {!platform && !driver && <NoticeBell />}
+          </div>
         </div>
         <main className="page">
           <Suspense fallback={<div className="skeleton"><i /><i /></div>}>
             <Routes>
               {pages.map((item) => <Route key={item.path} path={item.path} element={<item.screen />} />)}
+              {!has('/') && <Route path="/" element={<Navigate to={home} replace />} />}
               <Route path="/ajustes" element={<SettingsPage />} />
-              <Route path="/rebanho/:animalId" element={<AnimalPage />} />
+              {has('/rebanho') && <Route path="/rebanho/:animalId" element={<AnimalPage />} />}
+              {has('/clientes') && <Route path="/clientes/:id" element={<ClientPage />} />}
               <Route path="*" element={(
-                <Empty title="Página não encontrada" action={<Link className="btn primary" to="/">Voltar ao painel</Link>}>
+                <Empty title="Página não encontrada" action={<Link className="btn primary" to="/">Voltar ao começo</Link>}>
                   O endereço mudou ou seu acesso não inclui esta parte.
                 </Empty>
               )} />
@@ -160,31 +228,114 @@ function Shell() {
   );
 }
 
-function Sidebar({ pages, open }: { pages: Page[]; open: boolean }) {
-  const { user, signOut } = useAuth();
-  const conflicts = useConflicts().data?.length ?? 0;
-  const groups = [...new Set(pages.map((item) => item.group))];
+function SupportBar() {
+  const { user, exitSupport } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const support = user.support!;
+  const until = new Date(support.expiresAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   return (
-    <aside className={`side ${open ? 'open' : ''}`}>
-      <Link className="brand" to="/"><img src="/favicon.svg" alt="" /><strong>Soberano</strong></Link>
-      <nav aria-label="Principal">
-        {groups.map((group) => (
-          <div key={group} className="nav-group">
-            {group && <span>{group}</span>}
-            {pages.filter((item) => item.group === group).map((item) => (
-              <NavLink key={item.path} to={item.path} end={item.path === '/'} className="nav-link">
-                <item.icon size={20} aria-hidden />
-                {item.label}
-                {item.path === '/pendencias' && conflicts > 0 && <span className="nav-count">{conflicts}</span>}
-              </NavLink>
-            ))}
-          </div>
-        ))}
+    <div className="support-bar" role="region" aria-label="Modo suporte">
+      <p>Suporte em <strong>{support.organizationName}</strong> · até {until} · tudo fica registrado no seu nome</p>
+      <Button small busy={busy} onClick={() => { setBusy(true); void exitSupport().finally(() => setBusy(false)); }}>Sair do suporte</Button>
+    </div>
+  );
+}
+
+const MENU_KEY = 'soberano.menu';
+
+function savedGroups(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(MENU_KEY) ?? '[]');
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+}
+
+/** E-mail longo quebra no @, não no meio do endereço. */
+function Email({ value }: { value: string }) {
+  const [name, host] = value.split('@');
+  return <>{name}@<wbr />{host}</>;
+}
+
+function PendingCount() {
+  const count = useConflicts().data?.length ?? 0;
+  return count > 0 ? <span className="nav-count">{count}<span className="sr-only"> pendências</span></span> : null;
+}
+
+function Sidebar({ pages, open, onClose }: { pages: Page[]; open: boolean; onClose: () => void }) {
+  const { user, signOut } = useAuth();
+  const { pathname } = useLocation();
+  const nav = useRef<HTMLElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const [opened, setOpened] = useState(savedGroups);
+  /** O grupo da página atual abre sozinho; fechá-lo vale até a pessoa mudar de página. */
+  const [shut, setShut] = useState('');
+  const current = pages.find((item) => item.path !== '/' && (pathname === item.path || pathname.startsWith(`${item.path}/`)))?.group;
+  const groups = [...new Set(pages.map((item) => item.group))];
+
+  useEffect(() => setShut(''), [pathname]);
+  useEffect(() => { nav.current?.querySelector('.active')?.scrollIntoView({ block: 'nearest' }); }, [pathname, open]);
+  useEffect(() => { if (open) closeButton.current?.focus(); }, [open]);
+
+  /** Grupo aberto lá embaixo rola até aparecer. */
+  const reveal = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    reveal.current?.scrollIntoView({ block: 'nearest' });
+    reveal.current = null;
+  });
+
+  const flip = (group: string, show: boolean) => {
+    const next = show ? [...opened.filter((name) => name !== group), group] : opened.filter((name) => name !== group);
+    setOpened(next);
+    setShut(!show && group === current ? group : '');
+    try {
+      localStorage.setItem(MENU_KEY, JSON.stringify(next));
+    } catch { /* sem armazenamento, vale só enquanto a aba estiver aberta */ }
+  };
+
+  const link = (item: Page) => (
+    <NavLink key={item.path} to={item.path} end={item.path === '/'} className="nav-link" onClick={onClose}>
+      <item.icon size={20} aria-hidden />
+      {item.label}
+      {item.path === '/pendencias' && <PendingCount />}
+    </NavLink>
+  );
+
+  return (
+    <aside className={`side ${open ? 'open' : ''}`} role={open ? 'dialog' : undefined} aria-modal={open || undefined} aria-label="Menu">
+      <div className="side-head">
+        <Link className="brand" to="/" onClick={onClose}><img src="/favicon.svg" alt="" /><strong>Soberano</strong></Link>
+        <button ref={closeButton} type="button" className="side-close" aria-label="Fechar menu" onClick={onClose}><X size={22} aria-hidden /></button>
+      </div>
+      {user.support && <p className="side-support">Suporte em {user.support.organizationName}</p>}
+      <nav ref={nav} aria-label="Principal">
+        {groups.map((group, index) => {
+          const items = pages.filter((item) => item.group === group);
+          if (!group) return <div key={group}>{items.map(link)}</div>;
+          const shown = group === current ? shut !== group : opened.includes(group);
+          return (
+            <div key={group} className="nav-group">
+              <button
+                type="button" aria-expanded={shown} aria-controls={`menu-${index}`}
+                onClick={(event) => {
+                  if (!shown) reveal.current = event.currentTarget.parentElement;
+                  flip(group, !shown);
+                }}
+              >
+                <span>{group}</span>
+                {!shown && items.some((item) => item.path === '/pendencias') && <PendingCount />}
+                <ChevronDown size={18} aria-hidden />
+              </button>
+              <div id={`menu-${index}`} hidden={!shown}>{shown && items.map(link)}</div>
+            </div>
+          );
+        })}
       </nav>
       <div className="side-bottom">
-        <NavLink to="/ajustes" className="nav-link"><Settings size={20} aria-hidden />Ajustes</NavLink>
+        <NavLink to="/ajustes" className="nav-link" onClick={onClose}><Settings size={20} aria-hidden />Ajustes</NavLink>
         <div className="side-foot">
-          <div><strong>{user.name}</strong><small>{user.email ?? 'Entrada por código'}</small></div>
+          <div><strong>{user.name}</strong><small>{user.email ? <Email value={user.email} /> : 'Entrada por código'}</small></div>
           <button type="button" onClick={signOut} aria-label="Sair" title="Sair"><LogOut size={20} aria-hidden /></button>
         </div>
       </div>
@@ -195,7 +346,7 @@ function Sidebar({ pages, open }: { pages: Page[]; open: boolean }) {
 function PropertySelect() {
   const { user, chooseProperty } = useAuth();
   const properties = (useProperties().data ?? []).filter((item) => item.active || item.id === user.propertyId);
-  if (properties.length < 2) return <strong>{user.propertyName}</strong>;
+  if (properties.length < 2) return <strong className="topbar-name">{user.propertyName}</strong>;
   return (
     <select aria-label="Propriedade" value={user.propertyId} onChange={(event) => chooseProperty(event.target.value)}>
       {properties.map((property) => <option key={property.id} value={property.id}>{property.name}</option>)}
@@ -210,11 +361,15 @@ function GlobalSearch() {
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
+  /** No celular a busca fica recolhida num botão. */
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => { if (expanded) input.current?.focus(); }, [expanded]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
+        setExpanded(true);
         input.current?.focus();
       }
     };
@@ -232,29 +387,38 @@ function GlobalSearch() {
 
   const open = (animalId: string) => {
     setQuery('');
+    setExpanded(false);
     input.current?.blur();
     navigate(`/rebanho/${animalId}`);
   };
 
   return (
-    <div className="search" role="search">
+    <div className={`search ${expanded ? 'expanded' : ''}`} role="search">
+      <button type="button" className="btn search-open" aria-label="Procurar animal" onClick={() => setExpanded(true)}><Search size={18} aria-hidden /></button>
       <Search size={18} aria-hidden />
       <input
         ref={input}
         type="search"
         aria-label="Procurar animal pelo brinco"
-        placeholder="Procurar brinco (Ctrl K)"
+        placeholder="Procurar brinco"
+        title="Atalho: Ctrl K"
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
           setCursor(0);
         }}
-        onBlur={() => setTimeout(() => setQuery(''), 150)}
+        onBlur={() => setTimeout(() => {
+          setQuery('');
+          setExpanded(false);
+        }, 150)}
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown') setCursor((value) => Math.min(value + 1, found.length - 1));
           else if (event.key === 'ArrowUp') setCursor((value) => Math.max(value - 1, 0));
           else if (event.key === 'Enter' && found[cursor]) open(found[cursor].animalId);
-          else if (event.key === 'Escape') setQuery('');
+          else if (event.key === 'Escape') {
+            setQuery('');
+            setExpanded(false);
+          }
         }}
       />
       {term && animals && (
