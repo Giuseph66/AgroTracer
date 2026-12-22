@@ -128,6 +128,7 @@ button { cursor: pointer; }
   width: 100%; min-height: 42px; padding: 8px 10px 8px 37px; border: 1px solid var(--pasture-line); border-radius: var(--radius-s);
   background: var(--pasture-deep); color: var(--paper-ink);
 }
+.side-search input::-webkit-search-cancel-button { appearance: none; width: 18px; height: 18px; background: var(--paper-ink); clip-path: polygon(15% 5%, 50% 40%, 85% 5%, 95% 15%, 60% 50%, 95% 85%, 85% 95%, 50% 60%, 15% 95%, 5% 85%, 40% 50%, 5% 15%); cursor: pointer; }
 .side-search input::placeholder { color: var(--paper-ink-soft); opacity: 1; }
 .side-found .nav-link { width: 100%; background: none; border: 0; text-align: left; }
 .side-found .nav-link.on, .side-found .nav-link:hover { background: var(--pasture-deep); }
