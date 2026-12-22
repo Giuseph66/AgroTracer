@@ -5,13 +5,12 @@ import { Link } from 'react-router-dom';
 
 import { send } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { dateTime, plural } from '../lib/format';
+import { dateTime, plural, phoneText } from '../lib/format';
 import { useList, useProperties } from '../lib/queries';
 import { inSupport } from '../lib/support';
 import type { Person, Principal, Role } from '../lib/types';
-import { Badge, Button, Card, Choice, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
+import { Badge, Button, Card, Choice, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, PasswordInput, useToast } from '../ui/kit';
 import { DataTable } from '../ui/table';
-import './stacked.css';
 
 type Member = Person & {
   /** Só algarismos, com DDD. */
@@ -57,7 +56,6 @@ const ROLE_GROUPS: { title: string; roles: Record<string, string> }[] = [
 ];
 
 const digits = (value: string) => value.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
-const phoneText = (value: string) => value.replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3');
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((item) => b.includes(item));
 const isPlatform = (user: Principal) => user.organizationType === 'FOUNDATION';
 
@@ -113,7 +111,7 @@ export function PeoplePage() {
           <Loaded query={people}>{(rows) => rows.length === 0
             ? <Empty title="Ninguém cadastrado">Cadastre a primeira pessoa que vai registrar no campo.</Empty>
             : (
-              <div className="stacked">
+              <div>
                 <DataTable
                   rows={rows}
                   rowKey={(person) => person.id}
@@ -334,13 +332,13 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
                 label={person?.email ? 'Nova senha provisória' : 'Senha provisória'}
                 hint={`${person?.email ? 'Vazio mantém a atual.' : 'No mínimo 8.'} A pessoa troca na primeira entrada.`}
               >
-                <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" />
+                <PasswordInput value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" />
               </Field>
             )}
           </div>
         )}
         {self && (
-          <p className="soft small">Sua senha e a verificação em duas etapas mudam em <Link to="/ajustes?aba=seguranca">Ajustes</Link>.</p>
+          <p className="soft small">Sua senha e a verificação em duas etapas mudam em <Link to="/perfil">Meu perfil</Link>.</p>
         )}
         <Loaded query={roles}>{(list) => {
           const grouped = ROLE_GROUPS.flatMap((group) => Object.keys(group.roles));

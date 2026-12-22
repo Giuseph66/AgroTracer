@@ -7,9 +7,10 @@ import {
   useRef,
   useState,
   type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
   type ReactNode,
 } from 'react';
-import { CircleAlert, CircleCheck, Info, LoaderCircle, WifiOff, X, type LucideIcon } from 'lucide-react';
+import { CircleAlert, CircleCheck, Eye, EyeOff, Info, LoaderCircle, WifiOff, X, type LucideIcon } from 'lucide-react';
 
 import { ApiError } from '../lib/api';
 
@@ -26,6 +27,13 @@ export function EarTag({ number, size = 44 }: { number: string | null | undefine
       <text x="40" y={57 + fontSize * 0.36} textAnchor="middle" fontSize={fontSize}>{text}</text>
     </svg>
   );
+}
+
+/** Iniciais da pessoa. O brinco é só de bicho. */
+export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
+  const words = name.replace(/[^\p{L}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+  const letters = ((words[0]?.[0] ?? name[0] ?? '?') + (words.length > 1 ? words.at(-1)![0] : '')).toUpperCase();
+  return <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.38 }} aria-hidden>{letters}</span>;
 }
 
 export function PageHead({ title, children, actions }: { title: string; children?: ReactNode; actions?: ReactNode }) {
@@ -89,6 +97,20 @@ export function Field({ label, hint, children, className = '' }: { label: string
       {children}
       {hint && <small>{hint}</small>}
     </label>
+  );
+}
+
+/** Senha com o olho para conferir o que foi digitado. */
+export function PasswordInput(props: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
+  const [shown, setShown] = useState(false);
+  const name = shown ? 'Esconder a senha' : 'Mostrar a senha';
+  return (
+    <span className="reveal">
+      <input {...props} type={shown ? 'text' : 'password'} autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+      <button type="button" aria-label={name} title={name} onClick={() => setShown(!shown)}>
+        {shown ? <EyeOff size={22} aria-hidden /> : <Eye size={22} aria-hidden />}
+      </button>
+    </span>
   );
 }
 

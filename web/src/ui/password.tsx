@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { send, session } from '../lib/api';
-import { Button, Field, messageOf, Notice, useToast } from './kit';
+import { Button, Field, messageOf, Notice, PasswordInput, useToast } from './kit';
 
 /** Troca a própria senha. A sessão antiga cai na hora: a nova é guardada antes de mais nada. */
 export function PasswordForm({ onDone }: { onDone?: () => void }) {
@@ -40,13 +40,13 @@ export function PasswordForm({ onDone }: { onDone?: () => void }) {
     >
       {error && <Notice tone="warn">{error}</Notice>}
       <Field label="Senha atual">
-        <input type="password" required maxLength={200} autoComplete="current-password" value={current} onChange={(event) => setCurrent(event.target.value)} />
+        <PasswordInput required maxLength={200} autoComplete="current-password" value={current} onChange={(event) => setCurrent(event.target.value)} />
       </Field>
       <Field label="Senha nova" hint="Pelo menos 8 caracteres">
-        <input type="password" required maxLength={200} autoComplete="new-password" value={next} onChange={(event) => setNext(event.target.value)} />
+        <PasswordInput required maxLength={200} autoComplete="new-password" value={next} onChange={(event) => setNext(event.target.value)} />
       </Field>
       <Field label="Repita a senha nova">
-        <input type="password" required maxLength={200} autoComplete="new-password" value={again} onChange={(event) => setAgain(event.target.value)} />
+        <PasswordInput required maxLength={200} autoComplete="new-password" value={again} onChange={(event) => setAgain(event.target.value)} />
       </Field>
       <div>
         <Button type="submit" variant="primary" busy={change.isPending}>Trocar senha</Button>

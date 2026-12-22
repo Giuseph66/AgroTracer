@@ -100,3 +100,6 @@ export function occurredAt(day: string): string {
 export function plural(count: number, one: string, many: string): string {
   return `${number(count)} ${count === 1 ? one : many}`;
 }
+
+/** Telefone guardado só com algarismos, como se escreve. */
+export const phoneText = (value: string) => value.replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3');
