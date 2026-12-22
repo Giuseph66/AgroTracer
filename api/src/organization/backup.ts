@@ -39,7 +39,7 @@ const SECTIONS: [string, string][] = [
   ['motoristas', `SELECT id, name, phone, license_category, license_valid_until, autonomous, rntrc,
        carrier_partner_id, notes, active, created_at, updated_at
      FROM core.driver WHERE organization_id = $org ORDER BY created_at`],
-  ['produtos', `SELECT code, name, kind, active_ingredient, withdrawal_slaughter_days,
+  ['produtos', `SELECT code, name, kind, target, active_ingredient, withdrawal_slaughter_days,
        withdrawal_milk_days, active, created_at
      FROM core.vet_product WHERE organization_id = $org ORDER BY code`],
   ['calendario', `SELECT id, property_id, name, product_code, sex, min_age_months, max_age_months,
@@ -62,6 +62,10 @@ const SECTIONS: [string, string][] = [
        e.corrected, e.payload_hash, p.canonical_json AS payload
      FROM core.event e LEFT JOIN core.event_payload p ON p.event_id = e.id
      WHERE e.organization_id = $org ORDER BY e.occurred_at, e.id`],
+  // O aviso está em "fatos"; a resolução é anotação e não sai de nenhum evento.
+  ['avisosResolvidos', `SELECT r.notice_id, r.resolved_by, r.resolved_at, r.note
+     FROM core.notice_resolution r JOIN core.event e ON e.id = r.notice_id
+     WHERE e.organization_id = $org ORDER BY r.resolved_at, r.notice_id`],
   ['embarques', `SELECT s.id, s.origin_property_id, o.name AS origin_name, s.destination_property_id,
        d.name AS destination_name, s.destination_partner_id, s.carrier_partner_id, s.vehicle_id,
        s.driver_id, s.vehicle_plate, s.purpose, s.status, s.gta_number, s.gta_uf, s.expected_arrival,

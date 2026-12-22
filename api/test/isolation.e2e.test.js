@@ -341,3 +341,30 @@ test('registro ruim de um cliente não derruba o relatório do outro', async () 
   for (const report of ['stock', 'movements']) await read(a, `/reports/tables/${report}`);
   await db.query('UPDATE core.animal SET birth_date = NULL WHERE id = $1', [lost]);
 });
+
+test('uma organização não lê nem resolve o aviso do campo de outra', async () => {
+  // Aviso só nasce no aparelho do campo.
+  const phone = await login('joao@santarita.example', 'campo-joao', { installationId: randomUUID() });
+  const { principal } = phone;
+  const payload = { kind: 'NO_WATER', note: 'só da fazenda A' };
+  const now = new Date().toISOString();
+  const { body: sent } = await call('/events', { token: phone.accessToken, body: {
+    eventId: uuidv7(), schemaVersion: '1.0', eventType: 'FIELD_NOTICE',
+    subjectType: 'PROPERTY', subjectId: PROPERTY_A, occurredAt: now, recordedAt: now,
+    organizationId: principal.organizationId, actorId: principal.actorId, deviceId: principal.deviceId,
+    deviceSequence: 1, appVersion: '1.0.0', propertyId: PROPERTY_A, signature: 'sig-stub-dev',
+    sourceSystem: 'MOBILE_OFFLINE', payload, payloadHash: payloadHash(payload),
+  } });
+  assert.equal(sent.status, 'ACCEPTED', JSON.stringify(sent));
+  const open = async (session) => (await call('/notices', { token: session.accessToken })).body.data;
+  const { id } = (await open(a)).find((item) => item.note === 'só da fazenda A');
+  assert.deepEqual(await open(b), []);
+  const resolve = (session) => call(`/notices/${id}/resolve`, { token: session.accessToken, body: { note: 'feito' } });
+  assert.equal((await resolve(b)).status, 404);
+  assert.equal((await resolve(a)).status, 200);
+
+  // A resolução não nasce de evento: sem isto ela sumia da cópia do cliente.
+  const backup = async (email) => (await call('/organization/backup', { token: (await login(email, 'campo-joao', { web: true })).accessToken })).body;
+  const copy = await backup('joao@santarita.example');
+  assert.equal(copy.avisosResolvidos?.find((item) => item.notice_id === id)?.note, 'feito', JSON.stringify(copy).slice(0, 200));
+});
