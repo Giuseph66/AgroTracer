@@ -48,16 +48,21 @@ export class ReproductionController {
               to_char(r.expected_calving, 'YYYY-MM-DD') AS "expectedCalving",
               to_char(r.occurred_at AT TIME ZONE $2, 'YYYY-MM-DD') AS day,
               to_char((r.occurred_at AT TIME ZONE $2)::date + ${GESTATION_DAYS}, 'YYYY-MM-DD') AS "dueByService",
-              CASE WHEN bull.id IS NULL THEN r.sire_ref
+              CASE WHEN bull.id IS NULL AND r.sire_ref ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F-]{27}$' THEN 'touro de outra fazenda'
+                   WHEN bull.id IS NULL THEN r.sire_ref
                    ELSE COALESCE(tag.visual_tag_number, 'sem brinco') END AS sire
          FROM read_model.reproduction_record r
          JOIN core.event e ON e.id = r.event_id
-         LEFT JOIN core.animal bull ON bull.id::text = r.sire_ref
+         LEFT JOIN core.animal bull ON bull.id::text = r.sire_ref AND EXISTS (
+           SELECT 1 FROM core.event o WHERE o.animal_id = bull.id AND o.organization_id = $3
+           UNION ALL
+           SELECT 1 FROM read_model.animal_state bs JOIN core.property bp ON bp.id = bs.current_property_id
+            WHERE bs.animal_id = bull.id AND bp.organization_id = $3)
          LEFT JOIN core.animal_identifier tag
            ON tag.animal_id = bull.id AND tag.active AND tag.identifier_type = 'VISUAL'
         WHERE r.animal_id = ANY($1::uuid[])
         ORDER BY r.occurred_at DESC, e.received_at DESC, e.id DESC`,
-      [females.rows.map((row) => row.animalId), timeZone]);
+      [females.rows.map((row) => row.animalId), timeZone, organizationId]);
 
     const history = new Map<string, Row[]>();
     for (const row of records.rows) {

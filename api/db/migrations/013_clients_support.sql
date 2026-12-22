@@ -75,6 +75,10 @@ CREATE TABLE IF NOT EXISTS core.api_key (
   revoked_at       timestamptz
 );
 
-GRANT SELECT, INSERT, UPDATE ON
+-- Encerrar é a única mudança permitida: motivo, dono e prazo não se reescrevem.
+GRANT SELECT, INSERT ON
   core.user_property_binding, core.support_session, core.api_key TO traceagro_app;
+GRANT UPDATE (valid_to) ON core.user_property_binding TO traceagro_app;
+GRANT UPDATE (ended_at) ON core.support_session TO traceagro_app;
+GRANT UPDATE (last_used_at, revoked_at) ON core.api_key TO traceagro_app;
 GRANT SELECT, INSERT, UPDATE ON core.organization, core.app_user TO traceagro_app;

@@ -27,10 +27,15 @@ Conferidos em dezembro de 2026. Confirme com o órgão do estado antes de agir.
 - [ ] **Um servidor, um banco.** Se cair, cai para todos os clientes. Decidir quando separar.
 - [ ] **Arquivos ficam no banco**, até 8 MB cada. Acompanhar o tamanho; passando de alguns gigabytes, mudar para armazenamento de arquivos.
 - [ ] **Limite de tentativas fica na memória da API.** Reiniciar zera a contagem, e com duas cópias da API cada uma conta a sua.
-- [ ] **Trocar a senha não desliga o celular.** Aparelho perdido se bloqueia em Aparelhos.
+- [ ] **Trocar a senha não desliga o celular que entrou por código.** Aparelho perdido se bloqueia em Aparelhos.
+- [ ] **A plataforma pode criar senha provisória para o dono da conta** que perdeu a dele. Fica registrado dos dois lados, mas é poder grande: só depois de confirmar por telefone que é a pessoa.
+- [ ] **Publicar banco e API juntos.** Entre a migração 013 e a API nova, cadastrar fazenda dá erro.
 
 ## Decisões que valem confirmar
 
 - [ ] **Suporte não registra vacina, peso nem embarque.** Ele vê e arruma cadastro. Foi decidido assim para o histórico do gado ter só quem estava lá (Doc 7 §4).
+- [ ] **Quem comprou o animal vê a história inteira dele**, inclusive peso e vacina da fazenda anterior, sem os nomes de quem registrou. Quem vendeu deixa de ver o que o dono novo registra.
+- [ ] **Número de GTA vale para a plataforma toda.** Duas contas não usam a mesma guia. Se um cliente digitar errado o número de outro, o segundo é recusado.
+- [ ] **CNPJ repetido é recusado**, e o aviso revela que já existe cadastro com ele.
 - [ ] **Fazenda de outro cliente só aparece pelo código oficial inteiro** na hora de embarcar. Procurar por nome mostraria a lista de clientes.
 - [ ] **Quem vê as pendências:** hoje, todos da fazenda, menos o motorista.

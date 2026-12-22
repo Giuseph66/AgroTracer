@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { Pool, PoolClient } from 'pg';
 import { v5 as uuidv5 } from 'uuid';
 
+import { MovementRace } from './events.repository';
 import { PG_POOL } from '../database/database.module';
 import { EventEnvelopeDto, EventType } from './event.dto';
 import { conditionOf, num, shipmentOf, str, strings } from './operation-rules';
@@ -93,7 +94,10 @@ export class OperationsRepository {
   }
 
   propertyActive(id: string) {
-    return this.exists('SELECT 1 FROM core.property WHERE id = $1 AND active', [id]);
+    // Cliente suspenso não teria quem recebesse.
+    return this.exists(
+      `SELECT 1 FROM core.property p JOIN core.organization o ON o.id = p.organization_id
+        WHERE p.id = $1 AND p.active AND o.status = 'ACTIVE'`, [id]);
   }
 
   propertyOwned(id: string, organizationId: string) {
@@ -221,16 +225,18 @@ export class OperationsRepository {
 
       case EventType.SHIPMENT_CANCELLED: {
         const id = shipmentOf(e);
-        await client.query(
+        const cancelled = await client.query(
           `UPDATE core.shipment SET status = 'CANCELLED', cancelled_at = $2, cancel_reason = $3
-            WHERE id = $1`, [id, e.occurredAt, str(p['reason'])]);
+            WHERE id = $1 AND status = 'DISPATCHED'`, [id, e.occurredAt, str(p['reason'])]);
+        if (!cancelled.rowCount) throw new MovementRace();
         await client.query(
           `UPDATE read_model.animal_state s
               SET lifecycle_status = CASE WHEN s.quarantined THEN 'QUARANTINED' ELSE 'ACTIVE' END,
                   updated_at = now()
              FROM core.shipment_animal sa
             WHERE sa.shipment_id = $1 AND sa.animal_id = s.animal_id
-              AND s.lifecycle_status = 'IN_TRANSIT'`, [id]);
+              AND s.lifecycle_status = 'IN_TRANSIT' AND s.current_property_id = $2`,
+          [id, e.propertyId]);
         // A guia volta a valer para o embarque que substituir este.
         await client.query(
           'UPDATE read_model.gta_record SET active = false WHERE shipment_id = $1', [id]);

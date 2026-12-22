@@ -66,7 +66,14 @@ const identifier = (alias: string, type: string, animal = 'a.id') =>
  * daqui, então a conta sempre fecha. $1 = fazenda, $2 = fuso.
  */
 const LEDGER = `
-  WITH raw AS (
+  WITH mine AS (
+    -- só quem passou por esta fazenda: registro de outro cliente não entra na conta
+    SELECT animal_id FROM core.event WHERE property_id = $1 AND animal_id IS NOT NULL
+    UNION SELECT animal_id FROM read_model.animal_state WHERE current_property_id = $1
+    UNION SELECT sa.animal_id FROM core.shipment s
+            JOIN core.shipment_animal sa ON sa.shipment_id = s.id
+           WHERE $1 IN (s.origin_property_id, s.destination_property_id)
+  ), raw AS (
     SELECT e.animal_id, e.property_id AS place, a.birth_type AS kind,
            -- Quem nasceu conta desde o nascimento, mesmo anotado depois.
            CASE WHEN a.birth_type = 'BORN_ON_PROPERTY'
@@ -74,7 +81,7 @@ const LEDGER = `
                 ELSE e.occurred_at END AS at,
            0 AS step, NULL::uuid AS other
       FROM core.event e JOIN core.animal a ON a.id = e.animal_id
-     WHERE e.event_type = 'REGISTER_ANIMAL'
+     WHERE e.event_type = 'REGISTER_ANIMAL' AND e.animal_id IN (SELECT animal_id FROM mine)
     UNION ALL
     -- Carga antiga, direto no banco, sem registro de cadastro: conta desde o
     -- primeiro registro que tiver, na fazenda de onde saiu pela primeira vez.
@@ -82,6 +89,7 @@ const LEDGER = `
            COALESCE((SELECT f.origin_property_id FROM core.shipment f
                        JOIN core.shipment_animal fa ON fa.shipment_id = f.id
                       WHERE fa.animal_id = a.id AND fa.received
+                        AND fa.discrepancy IS DISTINCT FROM 'EXCESS'
                       ORDER BY f.received_at LIMIT 1), s.current_property_id),
            'IMPORTED_RECORD',
            LEAST(a.created_at, (SELECT min(e.occurred_at) FROM core.event e WHERE e.animal_id = a.id)),
@@ -89,19 +97,21 @@ const LEDGER = `
       FROM core.animal a JOIN read_model.animal_state s ON s.animal_id = a.id
      WHERE NOT EXISTS (SELECT 1 FROM core.event e
                         WHERE e.animal_id = a.id AND e.event_type = 'REGISTER_ANIMAL')
+       AND a.id IN (SELECT animal_id FROM mine)
     UNION ALL
-    SELECT e.animal_id, COALESCE((c.canonical_json->>'propertyId')::uuid, e.property_id),
-           'ENTRY', e.occurred_at, 1, NULL
-      FROM core.event e LEFT JOIN core.event_payload c ON c.event_id = e.id
-     WHERE e.event_type = 'PROPERTY_ENTRY'
+    SELECT e.animal_id, e.property_id, 'ENTRY', e.occurred_at, 1, NULL
+      FROM core.event e
+     WHERE e.event_type = 'PROPERTY_ENTRY' AND e.animal_id IN (SELECT animal_id FROM mine)
     UNION ALL
     SELECT sa.animal_id, s.destination_property_id, 'SHIPMENT', s.received_at, 1,
            s.id
       FROM core.shipment s JOIN core.shipment_animal sa ON sa.shipment_id = s.id
      WHERE s.received_at IS NOT NULL AND sa.received AND sa.discrepancy IS DISTINCT FROM 'EXCESS'
+       AND sa.animal_id IN (SELECT animal_id FROM mine)
     UNION ALL
     SELECT e.animal_id, NULL, e.event_type, e.occurred_at, 2, NULL
       FROM core.event e WHERE e.event_type IN ('DEATH', 'SLAUGHTER')
+       AND e.animal_id IN (SELECT animal_id FROM mine)
   ), timed AS (
     -- Cadastro anotado depois de um fato com data antiga (entrega, morte): o
     -- animal já estava ali antes dele, então o cadastro nunca vem por último.

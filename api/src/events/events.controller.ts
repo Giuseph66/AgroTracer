@@ -1,7 +1,11 @@
 import { Body, Controller, ForbiddenException, Get, Post, Req } from '@nestjs/common';
 
 import { EventEnvelopeDto, SyncBatchDto } from './event.dto';
+import { RecordingFarm } from './events.repository';
 import { EventsService } from './events.service';
+
+/** Relógio de celular atrasa: folga na data em que o acesso começou. */
+const CLOCK_SLACK_MS = 24 * 60 * 60 * 1000;
 import { AuthPrincipal } from '../auth/auth.types';
 import { FARM_STAFF, refuseSupport, requireRole } from '../auth/require-role';
 
@@ -13,7 +17,9 @@ export class EventsController {
   @Post('events')
   async ingestOne(@Body() dto: EventEnvelopeDto, @Req() request: { user: AuthPrincipal }) {
     const farms = await this.events.recordingProperties(request.user);
-    return this.events.ingestOne(scopeEvent(dto, request.user, farms));
+    return this.events.ingestOne(scopeEvent(dto, request.user, farms), {
+      farms: request.user.propertyIds ?? undefined,
+    });
   }
 
   /**
@@ -29,6 +35,7 @@ export class EventsController {
       deviceOf(user),
       dto.events.map((event) => scopeEvent(event, user, farms)),
       dto.clockSkewMs,
+      user.propertyIds ?? undefined,
     );
     return { batchId: dto.batchId, syncJobId, results };
   }
@@ -43,18 +50,21 @@ export class EventsController {
 
 /**
  * Dono do registro sai da sessão, nunca do que o aparelho declara. A fazenda é
- * a do registro, quando a pessoa trabalha nela: a fila pode subir depois de ela
- * ter trocado de fazenda no celular.
+ * a do registro, quando a pessoa trabalhava nela naquele dia: a fila pode subir
+ * depois de ela ter trocado de fazenda no celular.
  */
 function scopeEvent(
-  event: EventEnvelopeDto, user: AuthPrincipal, farms: Set<string>,
+  event: EventEnvelopeDto, user: AuthPrincipal, farms: RecordingFarm[],
 ): EventEnvelopeDto {
+  const at = Date.parse(event.occurredAt);
+  const mine = farms.some((farm) => farm.id === event.propertyId &&
+    (!farm.to || (at <= farm.to.getTime() && at >= farm.from!.getTime() - CLOCK_SLACK_MS)));
   return {
     ...event,
     actorId: user.actorId,
     organizationId: user.organizationId,
     deviceId: deviceOf(user),
-    propertyId: event.propertyId && farms.has(event.propertyId) ? event.propertyId : user.propertyId,
+    propertyId: mine ? event.propertyId : user.propertyId,
   };
 }
 

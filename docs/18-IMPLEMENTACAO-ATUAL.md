@@ -25,7 +25,7 @@ Resultados de teste na data de referência:
 | Suíte | Resultado |
 |-------|-----------|
 | `api npm test` (canonicalização, gateway, assinatura, fuso da fazenda) | 9/9 |
-| `api npm run test:e2e` (ingestão, autenticação, RBAC, administração e fluxo de campo contra Postgres real) | 97/97 |
+| `api npm run test:e2e` (ingestão, autenticação, RBAC, administração e fluxo de campo contra Postgres real) | 116/116 |
 | `web npm test` + `npm run typecheck` | 5/5, limpo |
 | `app flutter test` (canonical, outbox, sessão, perfis de interface, estilos visuais, Início por perfil, widgets, tarefas guiadas, teclado, treino, entrada por código, tablet, fila com registro travado) | 283/283 |
 | `flutter analyze` | sem erro nem aviso; restam só `info` de API do Flutter marcada para troca |
@@ -223,6 +223,13 @@ produção.
 | 19 | Um registro que o servidor não processa travava a fila inteira do celular | O lote voltava todo para a fila e era reenviado para sempre | Lote recusado com 400, 413, 422 ou 500 é partido até isolar o registro; os outros sobem, e o que depende de um cadastro travado espera junto | `field_rules_test.dart` |
 | 20 | Nascimento com mãe respondia 500 e prendia a fila do celular | O vínculo da cria atualizava `core.animal` direto, o que o papel da aplicação não pode | Função `SECURITY DEFINER` estreita só para o vínculo | `operations.e2e.test.js` "nascimento com mãe grava o vínculo" |
 | 21 | Senha podia ser tentada sem limite | O login não contava erros | 10 erros por e-mail e endereço em 15 min respondem 429 | `auth.e2e.test.js` |
+| 22 | Um registro de um cliente derrubava o relatório de todos | A conta do saldo lia a base inteira e convertia texto do registro em data e id | A conta lê só animais que passaram pela fazenda; data de nascimento e fazenda conferidas na entrada | `isolation.e2e.test.js` "não derruba o relatório do outro" |
+| 23 | Gado dado por falta e revendido podia ser tomado por quem o esperava antes; dois embarques simultâneos levavam o mesmo animal | A falta antiga valia para sempre; a conferência era feita antes da transação | Vale só na última viagem e enquanto o animal é de quem embarcou; embarque, chegada e cancelamento travam e conferem de novo | `isolation.e2e.test.js` |
+| 24 | O aviso de chip em uso entregava o id do animal de outro cliente, e com ele se abria brinco e situação pela chegada | Mensagem com o id; animal lido a mais entrava completo no embarque | Id só para o dono; o lido a mais de outro cliente sai sem dados; mãe precisa ser da organização | `isolation.e2e.test.js` "o chip em uso não conta" |
+| 25 | Quem vendeu seguia lendo o que o dono novo registrava | Um evento antigo dava acesso à ficha inteira | Animal de outro cliente só mostra os registros próprios | `isolation.e2e.test.js` "quem vendeu vê" |
+| 26 | Suporte podia gerar credencial de uma pessoa e agir sem a marca | O limite cobria fatos e cópia, não credenciais | `refuseSupport` em senha, e-mail, código e papel ADMO | `platform.e2e.test.js` |
+| 27 | `DATA_SECRET=` vazio cifrava com chave vazia | `??` não trata texto vazio | Vazio vale como ausente; curto impede a subida em produção | `totp.test.js` |
+| 28 | Planilha ou dossiê recusado respondia 500 | O tipo do arquivo era posto antes da recusa | O tipo vai junto do arquivo | `platform.e2e.test.js` |
 
 Nenhum bug conhecido em aberto na data de referência. Pontos menores e o que
 depende de terceiros estão em `docs/afazeres/`.

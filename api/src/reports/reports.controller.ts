@@ -1,11 +1,15 @@
-import { Controller, Get, Header, Inject, NotFoundException, Param, ParseUUIDPipe, Query, Req } from '@nestjs/common';
+import {
+  Controller, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Query, Req, StreamableFile,
+} from '@nestjs/common';
 import { Pool } from 'pg';
 
 import { ApiKeyReadable } from '../auth/api-key';
 import { AuthPrincipal } from '../auth/auth.types';
 import { farmZone } from '../auth/farm-zone';
 import { RequirePermission } from '../auth/permission.decorator';
+import { refuseSupport } from '../auth/require-role';
 import { PG_POOL } from '../database/database.module';
+import { actorName } from '../events/events.repository';
 import { breedLabel, day, decimal, eventLabel, moment, sexLabel, statusLabel } from './labels';
 import { Column, csvFile, Period, TABLES } from './tables';
 
@@ -26,14 +30,14 @@ export class ReportsController {
   }
 
   @Get('sheets/:report')
-  @Header('Content-Type', 'text/csv; charset=utf-8')
   async sheet(
     @Param('report') report: string,
     @Query() query: Period,
     @Req() request: { user: AuthPrincipal },
   ) {
+    refuseSupport(request.user, 'baixar planilha');
     const table = await this.build(report, query, request.user);
-    return csvFile(table.columns, table.rows);
+    return csv(csvFile(table.columns, table.rows));
   }
 
   private build(report: string, query: Period, user: AuthPrincipal) {
@@ -44,11 +48,11 @@ export class ReportsController {
   }
 
   @Get('animals.csv')
-  @Header('Content-Type', 'text/csv; charset=utf-8')
   async animalsCsv(
     @Query('propertyId') propertyId: string | undefined,
     @Req() request: { user?: AuthPrincipal },
   ) {
+    if (request.user) refuseSupport(request.user, 'baixar planilha');
     const scopedProperty = request.user?.propertyId ?? propertyId ?? null;
     const { rows } = await this.pool.query(
       `SELECT visual.visual_tag_number AS visual,
@@ -90,10 +94,10 @@ export class ReportsController {
       ['Ganho por dia (kg)', (row) => decimal(row.gmd_kg_day, 2)],
       ['Carência até', (row) => day(row.withdrawal_until, zone)],
     ];
-    return csvFile(
+    return csv(csvFile(
       columns.map(([label, , kind]) => ({ label, kind })),
       rows.map((row) => columns.map(([, read]) => read(row))),
-    );
+    ));
   }
 
   @Get('animals/:animalId.json')
@@ -101,17 +105,15 @@ export class ReportsController {
     @Param('animalId', new ParseUUIDPipe()) animalId: string,
     @Req() request: { user?: AuthPrincipal },
   ) {
-    return this.dossier(animalId, request.user?.propertyId);
+    return this.dossier(animalId, request.user!);
   }
 
   @Get('animals/:animalId.pdf')
-  @Header('Content-Type', 'application/pdf')
-  @Header('Content-Disposition', 'attachment; filename="soberano-dossie.pdf"')
   async animalDossierPdf(
     @Param('animalId', new ParseUUIDPipe()) animalId: string,
     @Req() request: { user?: AuthPrincipal },
   ) {
-    const dossier = await this.dossier(animalId, request.user?.propertyId);
+    const dossier = await this.dossier(animalId, request.user!);
     const animal = dossier.animal as Record<string, unknown>;
     const or = (value: string, empty = 'não informado') => value || empty;
     const zone = request.user?.timeZone ?? farmZone(null);
@@ -136,10 +138,12 @@ export class ReportsController {
         `Prova na rede: ${event.txId ?? 'ainda não confirmada'}`,
       ]),
     ];
-    return buildPdf(lines);
+    return new StreamableFile(buildPdf(lines), {
+      type: 'application/pdf', disposition: 'attachment; filename="soberano-dossie.pdf"',
+    });
   }
 
-  private async dossier(animalId: string, propertyId?: string) {
+  private async dossier(animalId: string, user: AuthPrincipal) {
     const animal = await this.pool.query(
       `SELECT visual.visual_tag_number AS visual,
               rfid.rfid_code AS rfid,
@@ -157,28 +161,29 @@ export class ReportsController {
          LEFT JOIN core.animal_identifier rfid
            ON rfid.animal_id = a.id AND rfid.active AND rfid.identifier_type = 'RFID'
         WHERE a.id = $1
-          AND ($2::uuid IS NULL OR s.current_property_id = $2)
+          AND s.current_property_id = $2
         LIMIT 1`,
-      [animalId, propertyId ?? null],
+      [animalId, user.propertyId],
     );
-    if (animal.rows.length === 0) throw new NotFoundException('animal not found');
+    if (animal.rows.length === 0) throw new NotFoundException('animal não encontrado nesta fazenda');
 
     const events = await this.pool.query(
       `SELECT e.id AS "eventId", e.event_type AS "eventType",
               e.occurred_at AS "occurredAt", e.recorded_at AS "recordedAt",
               e.payload_hash AS "payloadHash", e.sync_status AS "syncStatus",
-              e.corrected, u.name AS "actorName",
+              e.corrected, ${actorName('$2')} AS "actorName",
               a.tx_id AS "txId", a.block_number AS "blockNumber",
               p.canonical_json AS payload
          FROM core.event e
          JOIN core.app_user u ON u.id = e.actor_id
+         JOIN core.organization o ON o.id = e.organization_id
          LEFT JOIN core.event_payload p ON p.event_id = e.id
          LEFT JOIN core.blockchain_anchor a
            ON a.subject_id = e.id AND a.subject_type = 'EVENT'
         WHERE e.animal_id = $1
         ORDER BY e.occurred_at ASC
         LIMIT 500`,
-      [animalId],
+      [animalId, user.organizationId],
     );
     return {
       generatedAt: new Date().toISOString(),
@@ -188,6 +193,10 @@ export class ReportsController {
     };
   }
 }
+
+/** O tipo vai junto do arquivo: posto na rota, a recusa sairia como erro 500. */
+const csv = (text: string) =>
+  new StreamableFile(Buffer.from(text, 'utf8'), { type: 'text/csv; charset=utf-8' });
 
 const PDF_LINES_PER_PAGE = 53;
 const PDF_CHARS_PER_LINE = 112;

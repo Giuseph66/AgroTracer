@@ -125,15 +125,26 @@ Um só sistema hospedado atende muitos clientes. Cada cliente é uma
   continua sendo o do administrador; só a organização muda. Início, fim e cada
   mudança ficam na auditoria do cliente com a marca de suporte.
 - **DECISÃO — limites do suporte.** Lê tudo do cliente e arruma cadastro. Não
-  registra evento de domínio, não baixa a cópia de segurança, não cria chave de
-  integração e não muda a própria permissão. Documento aberto em suporte é
-  anotado.
+  registra evento de domínio, não baixa cópia nem planilha, não cria chave de
+  integração e não muda a própria permissão. Também não cria senha, não troca
+  e-mail, não gera código de celular e não dá papel ADMO: com a credencial de
+  alguém, agiria depois sem a marca. Documento aberto em suporte é anotado.
+- **DECISÃO — dono sem senha.** A plataforma cria uma senha provisória para um
+  ADMO do cliente (`CLIENT_ADMIN_PASSWORD_RESET`, na auditoria dos dois lados).
+  Derruba as sessões abertas por senha e obriga a troca na entrada.
 - **DECISÃO — consentimento por chave.** O acesso nasce permitido e o cliente
   fecha em Organização; fechar derruba quem estiver dentro.
 - **DECISÃO — cliente suspenso.** Login, sessão, código e chave de integração são
   recusados com `ERR-ORG-SUSPENDED`. O celular continua guardando o que for
   registrado e envia quando o acesso voltar.
 - **Fazendas por pessoa.** `core.user_property_binding` sem linha vigente quer
-  dizer todas. Quem tem ADMO alcança todas.
+  dizer todas. Quem tem ADMO alcança todas. O limite vale para ler e para
+  registrar; registro atrasado do celular entra na fazenda antiga só se for de
+  quando a pessoa trabalhava nela. O que é da conta inteira (cópia, auditoria,
+  fazenda nova, regra sanitária geral) fica fora do alcance.
+- **DECISÃO — animal vendido.** O dono novo lê a história inteira, sem nome de
+  gente da fazenda anterior. O antigo lê só o que ele mesmo registrou.
+- **Código e duas etapas.** Quem ligou as duas etapas não entra por código. Trocar
+  a senha derruba quem entrou com ela; celular que entrou por código segue.
 - **Chave de integração.** Só leitura, só nas rotas marcadas com
   `@ApiKeyReadable()`; o banco guarda o hash.

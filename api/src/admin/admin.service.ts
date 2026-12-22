@@ -11,6 +11,7 @@ import { Pool, PoolClient } from 'pg';
 
 import { AuthPrincipal } from '../auth/auth.types';
 import { hashPassword } from '../auth/password';
+import { refuseSupport } from '../auth/require-role';
 import { PolicyService } from '../auth/policy.service';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
@@ -76,6 +77,8 @@ export class AdminService {
 
   async create(principal: AuthPrincipal, input: CreateUserInput) {
     this.assertAssignableRoles(principal, input.roles);
+    if (input.password !== undefined) refuseSupport(principal, 'criar a senha de alguém');
+    if (input.roles.includes('ADMO')) refuseSupport(principal, 'dar o papel de administrador');
     return this.transaction(async (client) => {
       const id = uuidv7();
       try {
@@ -120,6 +123,10 @@ export class AdminService {
     input: UpdateUserInput,
   ) {
     if (input.roles) this.assertAssignableRoles(principal, input.roles);
+    // Com a senha ou o código de alguém, o suporte agiria sem a marca dele.
+    if (input.password !== undefined || input.email !== undefined) {
+      refuseSupport(principal, 'trocar a senha ou o e-mail de alguém');
+    }
     if (userId === principal.actorId && input.status === 'SUSPENDED') {
       throw new BadRequestException({
         code: 'ERR-AUTH-SELF',
@@ -154,6 +161,9 @@ export class AdminService {
       // Trocar a senha ou o e-mail de alguém é entrar no lugar dele: vale a
       // mesma barreira de conceder o papel.
       this.assertAssignableRoles(principal, target.roles);
+      if (input.roles?.includes('ADMO') && !target.roles.includes('ADMO')) {
+        refuseSupport(principal, 'dar o papel de administrador');
+      }
 
       if (input.name !== undefined || input.email !== undefined ||
           input.password !== undefined || input.status !== undefined ||
@@ -251,6 +261,7 @@ export class AdminService {
   }
 
   async pairingCode(principal: AuthPrincipal, userId: string) {
+    refuseSupport(principal, 'gerar o código do celular');
     const target = await this.transaction((client) =>
       this.user(client, principal.organizationId, userId));
     if (!target || target.status !== 'ACTIVE') {
@@ -261,6 +272,11 @@ export class AdminService {
     }
     // O código abre a sessão da pessoa: não pode servir para subir de papel.
     this.assertAssignableRoles(principal, target.roles);
+    // O código entraria sem o segundo passo que a pessoa escolheu ter.
+    if (target.twoStep) {
+      throw new BadRequestException(
+        'esta pessoa usa verificação em duas etapas; ela entra com e-mail, senha e o código do aplicativo');
+    }
     const code = await this.devices.createCode(
       principal.organizationId, userId, principal.actorId,
     );

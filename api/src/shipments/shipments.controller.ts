@@ -65,6 +65,14 @@ const SHIPMENT = `
     LEFT JOIN core.driver driver ON driver.id = s.driver_id
     LEFT JOIN read_model.gta_record g ON g.shipment_id = s.id AND g.active`;
 
+/**
+ * Lido a mais na chegada pode ser gado de outro cliente: dele não sai brinco,
+ * chip, peso nem situação.
+ */
+const known = (organization: string) => `(sa.discrepancy IS DISTINCT FROM 'EXCESS' OR EXISTS (
+  SELECT 1 FROM read_model.animal_state k JOIN core.property kp ON kp.id = k.current_property_id
+   WHERE k.animal_id = sa.animal_id AND kp.organization_id = ${organization}))`;
+
 @Controller('shipments')
 export class ShipmentsController {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
@@ -86,7 +94,7 @@ export class ShipmentsController {
                    AND st.lifecycle_status = 'IN_TRANSIT')::int AS "missingCount",
                  sum(st.last_weight_kg) AS "totalWeightKg"
             FROM core.shipment_animal sa
-            LEFT JOIN read_model.animal_state st ON st.animal_id = sa.animal_id
+            LEFT JOIN read_model.animal_state st ON st.animal_id = sa.animal_id AND ${known('$2')}
            WHERE sa.shipment_id = t."shipmentId") n
         ORDER BY t."dispatchedAt" DESC NULLS LAST`,
       [mine.id, organizationId, timeZone, typeof status === 'string' ? status : null],
@@ -190,18 +198,18 @@ export class ShipmentsController {
                 visual.visual_tag_number AS "visualTagNumber",
                 rfid.rfid_code AS "rfidCode", chip2.rfid_code AS "secondaryRfidCode"
            FROM core.shipment_animal sa
-           LEFT JOIN read_model.animal_state st ON st.animal_id = sa.animal_id
+           LEFT JOIN read_model.animal_state st ON st.animal_id = sa.animal_id AND ${known('$2')}
            LEFT JOIN core.animal_identifier visual
-             ON visual.animal_id = sa.animal_id
+             ON visual.animal_id = st.animal_id
             AND visual.active AND visual.identifier_type = 'VISUAL'
            LEFT JOIN core.animal_identifier rfid
-             ON rfid.animal_id = sa.animal_id
+             ON rfid.animal_id = st.animal_id
             AND rfid.active AND rfid.identifier_type = 'RFID'
            LEFT JOIN core.animal_identifier chip2
-             ON chip2.animal_id = sa.animal_id
+             ON chip2.animal_id = st.animal_id
             AND chip2.active AND chip2.identifier_type = 'RFID_SECONDARY'
           WHERE sa.shipment_id = $1 ORDER BY visual.visual_tag_number, sa.animal_id`,
-        [shipmentId]),
+        [shipmentId, organizationId]),
     ]);
     return { ...shipment.rows[0], ...points.rows[0], checkpoints: checkpoints.rows, animals: animals.rows };
   }

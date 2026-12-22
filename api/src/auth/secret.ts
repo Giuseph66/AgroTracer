@@ -4,7 +4,7 @@ const LAB_SECRET = 'traceagro-dev-secret-change-me';
 
 /** Assina sessão e código de entrada. O valor de laboratório é público. */
 export function appSecret(): string {
-  return process.env.AUTH_JWT_SECRET ?? LAB_SECRET;
+  return process.env.AUTH_JWT_SECRET || LAB_SECRET;
 }
 
 /** Publicado com o segredo do repositório, qualquer um forjaria uma sessão. */
@@ -14,10 +14,14 @@ export function assertProductionSecret() {
   if (secret === LAB_SECRET || secret.length < 32) {
     throw new Error('defina AUTH_JWT_SECRET com 32 caracteres ou mais antes de publicar');
   }
+  // Linha vazia no .env vale como ausente; uma chave curta, não.
+  if (process.env.DATA_SECRET && process.env.DATA_SECRET.length < 32) {
+    throw new Error('DATA_SECRET precisa ter 32 caracteres ou mais, ou ficar vazio');
+  }
 }
 
 const dataKey = () =>
-  Buffer.from(hkdfSync('sha256', process.env.DATA_SECRET ?? appSecret(), '', 'soberano:data', 32));
+  Buffer.from(hkdfSync('sha256', process.env.DATA_SECRET || appSecret(), '', 'soberano:data', 32));
 
 /** AES-256-GCM: iv, etiqueta e texto cifrado, em base64url. */
 export function seal(text: string): string {

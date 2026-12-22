@@ -17,6 +17,12 @@ export type StoredVerdict = EventVerdict & { conflictId?: string };
 /** Outra correção do mesmo evento venceu a corrida. */
 export class CorrectionRace extends Error {}
 
+/** Embarque, chegada ou cancelamento perdeu a corrida para outro registro. */
+export class MovementRace extends Error {}
+
+/** Fazenda em que a pessoa registra, e quando. Sem datas = sempre. */
+export type RecordingFarm = { id: string; from: Date | null; to: Date | null };
+
 @Injectable()
 export class EventsRepository {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
@@ -99,14 +105,20 @@ export class EventsRepository {
     );
   }
 
-  /** Fato novo só sobre animal que está em propriedade da organização (Doc 7). */
-  async animalWritable(animalId: string, organizationId: string): Promise<boolean> {
+  /**
+   * Fato novo só sobre animal que está em propriedade da organização (Doc 7) e,
+   * para quem tem fazendas marcadas, numa delas.
+   */
+  async animalWritable(
+    animalId: string, organizationId: string, farms: string[] | undefined,
+  ): Promise<boolean> {
     const { rowCount } = await this.pool.query(
       `SELECT 1 FROM core.animal a
          LEFT JOIN read_model.animal_state s ON s.animal_id = a.id
          LEFT JOIN core.property p ON p.id = s.current_property_id
-        WHERE a.id = $1 AND (p.id IS NULL OR p.organization_id = $2)`,
-      [animalId, organizationId],
+        WHERE a.id = $1 AND (p.id IS NULL OR (p.organization_id = $2
+              AND ($3::text[] IS NULL OR p.id::text = ANY($3::text[]))))`,
+      [animalId, organizationId, farms ?? null],
     );
     return (rowCount ?? 0) > 0;
   }
@@ -129,7 +141,14 @@ export class EventsRepository {
           -- parceiro não lança entrada: o que não chegou volta para a origem
           AND (s.destination_property_id = $2
                OR (s.destination_partner_id IS NOT NULL AND s.origin_property_id = $2))
-          AND st.lifecycle_status = 'IN_TRANSIT' LIMIT 1`,
+          AND st.lifecycle_status = 'IN_TRANSIT'
+          -- ainda é de quem o embarcou, e nesta viagem: revendido, não volta
+          AND st.current_property_id = s.origin_property_id
+          AND NOT EXISTS (
+            SELECT 1 FROM core.shipment_animal la JOIN core.shipment l ON l.id = la.shipment_id
+             WHERE la.animal_id = sa.animal_id AND la.discrepancy IS DISTINCT FROM 'EXCESS'
+               AND l.status <> 'CANCELLED' AND l.dispatched_at > s.dispatched_at)
+        LIMIT 1`,
       [animalId, propertyId],
     );
     return (rowCount ?? 0) > 0;
@@ -176,13 +195,18 @@ export class EventsRepository {
   }
 
   /** R3: animal que detém este RFID ativo, se houver. */
-  async animalHoldingRfid(rfid: string): Promise<string | undefined> {
+  async animalHoldingRfid(
+    rfid: string,
+  ): Promise<{ id: string; organizationId: string | null } | undefined> {
     const { rows } = await this.pool.query(
-      `SELECT animal_id FROM core.animal_identifier
-        WHERE rfid_code = $1 AND active AND identifier_type IN ('RFID', 'RFID_SECONDARY')`,
+      `SELECT i.animal_id AS id, p.organization_id AS "organizationId"
+         FROM core.animal_identifier i
+         LEFT JOIN read_model.animal_state s ON s.animal_id = i.animal_id
+         LEFT JOIN core.property p ON p.id = s.current_property_id
+        WHERE i.rfid_code = $1 AND i.active AND i.identifier_type IN ('RFID', 'RFID_SECONDARY')`,
       [rfid],
     );
-    return rows[0]?.animal_id;
+    return rows[0];
   }
 
   async vetProduct(code: string, organizationId: string): Promise<{
@@ -255,10 +279,6 @@ export class EventsRepository {
       [id, animalId],
     );
     return rows[0];
-  }
-
-  async resolveAnimalByRfid(rfid: string): Promise<string | undefined> {
-    return this.animalHoldingRfid(rfid);
   }
 
   async insertEvent(
@@ -410,19 +430,22 @@ export class EventsRepository {
 
   /**
    * Sem fazenda marcada, todas da organização. Com marca, também as que já
-   * saíram do acesso: a fila offline pode trazer registro de quando valia (R28).
+   * saíram do acesso, com a data: a fila offline pode trazer registro de quando
+   * valia (R28), e só de quando valia.
    */
-  async recordingProperties(userId: string, organizationId: string): Promise<Set<string>> {
+  async recordingProperties(
+    user: { actorId: string; organizationId: string; propertyIds: string[] | null },
+  ): Promise<RecordingFarm[]> {
     const { rows } = await this.pool.query(
-      `SELECT p.id FROM core.property p
-        WHERE p.organization_id = $2
-          AND (NOT EXISTS (SELECT 1 FROM core.user_property_binding b
-                            WHERE b.user_id = $1 AND b.valid_to IS NULL)
-               OR EXISTS (SELECT 1 FROM core.user_property_binding b
-                           WHERE b.user_id = $1 AND b.property_id = p.id))`,
-      [userId, organizationId],
+      user.propertyIds === null
+        ? `SELECT id, NULL AS "from", NULL AS "to" FROM core.property
+            WHERE organization_id = $2 AND $1::uuid IS NOT NULL`
+        : `SELECT b.property_id AS id, b.valid_from AS "from", b.valid_to AS "to"
+             FROM core.user_property_binding b
+            WHERE b.user_id = $1 AND b.organization_id = $2`,
+      [user.actorId, user.organizationId],
     );
-    return new Set(rows.map((row) => row.id));
+    return rows;
   }
 
   /** Animal hoje em propriedade da organização, ou com evento dela na história. */
@@ -462,13 +485,15 @@ export class EventsRepository {
     return rows[0];
   }
 
-  async weights(animalId: string): Promise<unknown[]> {
+  async weights(animalId: string, organizationId: string, past: boolean): Promise<unknown[]> {
     const { rows } = await this.pool.query(
-      `SELECT event_id AS "eventId", weight_kg AS "weightKg",
-              weight_source AS "weightSource", occurred_at AS "occurredAt", valid
-         FROM read_model.weight_record
-        WHERE animal_id = $1 ORDER BY occurred_at`,
-      [animalId],
+      `SELECT w.event_id AS "eventId", w.weight_kg AS "weightKg",
+              w.weight_source AS "weightSource", w.occurred_at AS "occurredAt", w.valid
+         FROM read_model.weight_record w
+        WHERE w.animal_id = $1 AND (NOT $3::boolean OR EXISTS (
+                SELECT 1 FROM core.event e WHERE e.id = w.event_id AND e.organization_id = $2))
+        ORDER BY w.occurred_at`,
+      [animalId, organizationId, past],
     );
     return rows;
   }
@@ -796,7 +821,17 @@ export class EventsRepository {
     e: EventEnvelopeDto,
   ): Promise<void> {
     const shipmentId = str(e.payload['shipmentId']) ?? e.subjectId;
-    const animalIds = stringArray(e.payload['animalIds']);
+    const animalIds = [...new Set(stringArray(e.payload['animalIds']))];
+    // A regra conferiu antes da transação: aqui se trava e confere de novo, ou
+    // dois embarques ao mesmo tempo levariam o mesmo animal.
+    const { rowCount } = await client.query(
+      `SELECT 1 FROM read_model.animal_state
+        WHERE animal_id = ANY($1::uuid[]) AND current_property_id = $2
+          AND lifecycle_status IN ('ACTIVE', 'QUARANTINED')
+        ORDER BY animal_id FOR UPDATE`,
+      [animalIds, e.propertyId],
+    );
+    if (rowCount !== animalIds.length) throw new MovementRace();
     await client.query(
       `INSERT INTO core.shipment
          (id, origin_property_id, destination_property_id, purpose,
@@ -838,10 +873,12 @@ export class EventsRepository {
     const shipmentId = str(e.payload['shipmentId']) ?? e.subjectId;
     const readIds = stringArray(e.payload['readAnimalIds']);
     const shipment = await client.query(
-      `SELECT destination_property_id, destination_partner_id
-         FROM core.shipment WHERE id = $1`,
+      `SELECT status, origin_property_id, destination_property_id, destination_partner_id
+         FROM core.shipment WHERE id = $1 FOR UPDATE`,
       [shipmentId],
     );
+    if (shipment.rows[0]?.status !== 'DISPATCHED') throw new MovementRace();
+    const origin = shipment.rows[0].origin_property_id;
     const destination = shipment.rows[0]?.destination_property_id;
     const toPartner = !!shipment.rows[0]?.destination_partner_id;
     if (!destination && !toPartner) throw new Error('embarque sem destino');
@@ -883,8 +920,9 @@ export class EventsRepository {
       await client.query(
         `UPDATE read_model.animal_state
             SET lifecycle_status = 'CLOSED', current_paddock_id = NULL, updated_at = now()
-          WHERE animal_id = ANY($1::uuid[]) AND lifecycle_status = 'IN_TRANSIT'`,
-        [readIds.filter((id) => expectedIds.includes(id))],
+          WHERE animal_id = ANY($1::uuid[]) AND lifecycle_status = 'IN_TRANSIT'
+            AND current_property_id = $2`,
+        [readIds.filter((id) => expectedIds.includes(id)), origin],
       );
       return;
     }
@@ -896,8 +934,9 @@ export class EventsRepository {
                 THEN 'QUARANTINED' ELSE 'ACTIVE' END,
               current_property_id = $2, current_paddock_id = NULL,
               updated_at = now()
-        WHERE s.animal_id = ANY($1::uuid[]) AND s.lifecycle_status = 'IN_TRANSIT'`,
-      [readIds.filter((id) => expectedIds.includes(id)), destination],
+        WHERE s.animal_id = ANY($1::uuid[]) AND s.lifecycle_status = 'IN_TRANSIT'
+          AND s.current_property_id = $3`,
+      [readIds.filter((id) => expectedIds.includes(id)), destination, origin],
     );
   }
 
@@ -953,23 +992,25 @@ export class EventsRepository {
 
   // ------------------------------------------------------------- consultas
 
-  async timeline(animalId: string): Promise<unknown[]> {
+  /** `past`: o animal já é de outro cliente, e só sai o que este registrou. */
+  async timeline(animalId: string, organizationId: string, past: boolean): Promise<unknown[]> {
     const { rows } = await this.pool.query(
       `SELECT e.id AS "eventId", e.event_type AS "eventType",
               e.occurred_at AS "occurredAt", e.recorded_at AS "recordedAt",
               e.sync_status AS "syncStatus", e.blockchain_tx_id AS "blockchainTxId",
               e.payload_hash AS "payloadHash", e.corrected,
               e.correction_of AS "correctionOf",
-              u.name AS "actorName", p.canonical_json AS payload,
+              ${actorName('$2')} AS "actorName", p.canonical_json AS payload,
               a.status AS "anchorStatus"
          FROM core.event e
          JOIN core.app_user u ON u.id = e.actor_id
+         JOIN core.organization o ON o.id = e.organization_id
          LEFT JOIN core.event_payload p ON p.event_id = e.id
          LEFT JOIN core.blockchain_anchor a
                 ON a.subject_id = e.id AND a.subject_type = 'EVENT'
-        WHERE e.animal_id = $1
+        WHERE e.animal_id = $1 AND (NOT $3::boolean OR e.organization_id = $2)
         ORDER BY e.occurred_at DESC`,
-      [animalId],
+      [animalId, organizationId, past],
     );
     return rows;
   }
@@ -1008,22 +1049,26 @@ export class EventsRepository {
     return rows;
   }
 
-  async identifiers(animalId: string): Promise<unknown[]> {
+  async identifiers(animalId: string, organizationId: string, past: boolean): Promise<unknown[]> {
     const { rows } = await this.pool.query(
       `SELECT id, identifier_type AS "type", rfid_code AS "rfidCode",
               visual_tag_number AS "visualTagNumber",
               official_number AS "officialNumber", active,
               linked_at AS "linkedAt", unlinked_at AS "unlinkedAt",
               unlink_reason AS "unlinkReason"
-         FROM core.animal_identifier
-        WHERE animal_id = $1
+         FROM core.animal_identifier i
+        WHERE animal_id = $1 AND (NOT $3::boolean OR EXISTS (
+                SELECT 1 FROM core.event e WHERE e.id = i.link_event_id AND e.organization_id = $2))
         ORDER BY linked_at DESC`,
-      [animalId],
+      [animalId, organizationId, past],
     );
     return rows;
   }
 
-  async relations(animalId: string): Promise<unknown[]> {
+  async relations(animalId: string, organizationId: string, past: boolean): Promise<unknown[]> {
+    // Cria nascida depois da venda é do dono novo.
+    const known = (alias: string) => `(NOT $3::boolean OR EXISTS (
+      SELECT 1 FROM core.event e WHERE e.animal_id = ${alias}.id AND e.organization_id = $2))`;
     const { rows } = await this.pool.query(
       `SELECT 'DAM' AS relation, parent.id AS "animalId",
               visual.visual_tag_number AS "visualTagNumber",
@@ -1033,7 +1078,7 @@ export class EventsRepository {
          LEFT JOIN core.animal_identifier visual
            ON visual.animal_id = parent.id AND visual.active
           AND visual.identifier_type = 'VISUAL'
-        WHERE child.id = $1
+        WHERE child.id = $1 AND ${known('parent')}
        UNION ALL
        SELECT 'OFFSPRING' AS relation, child.id AS "animalId",
               visual.visual_tag_number AS "visualTagNumber",
@@ -1042,13 +1087,17 @@ export class EventsRepository {
          LEFT JOIN core.animal_identifier visual
            ON visual.animal_id = child.id AND visual.active
           AND visual.identifier_type = 'VISUAL'
-        WHERE child.dam_id = $1
+        WHERE child.dam_id = $1 AND ${known('child')}
         ORDER BY relation, "visualTagNumber"`,
-      [animalId],
+      [animalId, organizationId, past],
     );
     return rows;
   }
 }
+
+/** Nome de gente fica dentro do cliente dela (AGENTS §3.6); fora, a fazenda. */
+export const actorName = (organization: string) =>
+  `CASE WHEN e.organization_id = ${organization} THEN u.name ELSE COALESCE(o.trade_name, 'Outra fazenda') END`;
 
 /** Mapa evento → função de chaincode (Doc 10 §6). */
 export function chaincodeFnFor(eventType: string): string {

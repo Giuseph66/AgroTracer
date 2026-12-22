@@ -35,10 +35,11 @@ export class AnchorController {
         WHERE subject_id = $1
           AND EXISTS (SELECT 1 FROM core.event e
                        WHERE e.id = blockchain_anchor.subject_id
-                         AND e.organization_id = $2)
+                         AND e.organization_id = $2
+                         AND ($3::uuid[] IS NULL OR e.property_id = ANY($3::uuid[])))
         ORDER BY created_at DESC
         LIMIT 1`,
-      [subjectId, request.user.organizationId],
+      [subjectId, request.user.organizationId, request.user.propertyIds],
     );
     if (rows.length === 0) throw new NotFoundException();
     return { ...rows[0], network: this.networkKind(rows[0].endorsingOrgs) };
@@ -75,6 +76,7 @@ export class AnchorController {
     @Req() request: { user: AuthPrincipal },
     @Query('limit') rawLimit?: string,
   ) {
+    requireRole(request.user, FARM_STAFF);
     const parsed = Number(rawLimit);
     const limit = Number.isInteger(parsed)
       ? Math.max(1, Math.min(parsed, 100))
@@ -89,10 +91,11 @@ export class AnchorController {
          FROM core.blockchain_anchor
         WHERE EXISTS (SELECT 1 FROM core.event e
                        WHERE e.id = blockchain_anchor.subject_id
-                         AND e.organization_id = $2)
+                         AND e.organization_id = $2
+                         AND ($3::uuid[] IS NULL OR e.property_id = ANY($3::uuid[])))
         ORDER BY created_at DESC
         LIMIT $1`,
-      [limit, request.user.organizationId],
+      [limit, request.user.organizationId, request.user.propertyIds],
     );
     return {
       data: rows.map((row) => ({

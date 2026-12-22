@@ -5,7 +5,7 @@ import { AuthPrincipal } from '../auth/auth.types';
 import { FARM_STAFF } from '../auth/require-role';
 import { payloadHash as computeHash } from './canonical';
 import { EventEnvelopeDto, EventType, EventVerdict } from './event.dto';
-import { CorrectionRace, EventsRepository, StoredVerdict } from './events.repository';
+import { CorrectionRace, EventsRepository, MovementRace, RecordingFarm, StoredVerdict } from './events.repository';
 import { checkDispatch, checkOperationRules, OFFICIAL_NUMBER, officialHint } from './operation-rules';
 import { OperationsRepository } from './operations.repository';
 
@@ -98,6 +98,14 @@ const ALLOWED_AFTER_CLOSE = new Set<string>([
   'RECORD_CLOSED',
 ]);
 
+type IngestContext = {
+  syncJobId?: string;
+  clockSkewMs?: number;
+  serverSigned?: boolean;
+  /** Fazendas de quem tem acesso marcado; ausente = todas. */
+  farms?: string[];
+};
+
 @Injectable()
 export class EventsService {
   private readonly log = new Logger(EventsService.name);
@@ -111,6 +119,7 @@ export class EventsService {
     deviceId: string,
     events: EventEnvelopeDto[],
     clockSkewMs?: number,
+    farms?: string[],
   ): Promise<{ syncJobId: string; results: EventVerdict[] }> {
     const syncJobId = await this.repo.createSyncJob(
       deviceId,
@@ -125,7 +134,7 @@ export class EventsService {
 
     const results: EventVerdict[] = [];
     for (const e of ordered) {
-      results.push(await this.ingestOne(e, { syncJobId, clockSkewMs }));
+      results.push(await this.ingestOne(e, { syncJobId, clockSkewMs, farms }));
     }
 
     await this.repo.closeSyncJob(syncJobId, {
@@ -150,7 +159,7 @@ export class EventsService {
    */
   async ingestOne(
     e: EventEnvelopeDto,
-    ctx: { syncJobId?: string; clockSkewMs?: number; serverSigned?: boolean } = {},
+    ctx: IngestContext = {},
   ): Promise<EventVerdict> {
     // 1. Dedup primário por eventId (R22): reenvio devolve o original.
     const seen = await this.repo.findVerdict(e.eventId);
@@ -166,6 +175,13 @@ export class EventsService {
           detail: 'evento já corrigido; corrija a correção mais recente',
         });
       }
+      if (error instanceof MovementRace) {
+        return this.reject(e, ctx, {
+          status: 'CONFLICT',
+          code: 'ERR-MOV-003',
+          detail: 'outro registro mudou este gado ou este embarque ao mesmo tempo; confira e registre de novo',
+        });
+      }
       const failure = dataFailure(error);
       // Dado que o banco recusa recusaria sempre: sem veredicto, o lote inteiro
       // cairia em 500 e a fila do aparelho repetiria para sempre.
@@ -176,7 +192,7 @@ export class EventsService {
 
   private async process(
     e: EventEnvelopeDto,
-    ctx: { syncJobId?: string; clockSkewMs?: number; serverSigned?: boolean },
+    ctx: IngestContext,
   ): Promise<EventVerdict> {
     // 2. Dispositivo registrado e ativo (R25, R40).
     const device = await this.repo.findDevice(e.deviceId);
@@ -242,7 +258,8 @@ export class EventsService {
       });
     }
     if (e.animalId && e.eventType !== EventType.REGISTER_ANIMAL) {
-      const exists = await this.repo.animalWritable(e.animalId, e.organizationId) ||
+      const exists = await this.repo.animalWritable(
+        e.animalId, e.organizationId, ctx.farms && [...ctx.farms, e.propertyId ?? '']) ||
         // O animal vendido que faltou ainda consta na origem; quem o esperava
         // pode dizer que apareceu.
         (e.eventType === EventType.PROPERTY_ENTRY && !!e.propertyId &&
@@ -305,7 +322,7 @@ export class EventsService {
       // único resolve, e a resposta idempotente é a do vencedor.
       const existing = await this.repo.findVerdict(e.eventId);
       if (existing) return { ...stripInternal(existing), duplicate: true };
-      if (!(err instanceof CorrectionRace) && !dataFailure(err)) {
+      if (!(err instanceof CorrectionRace || err instanceof MovementRace) && !dataFailure(err)) {
         this.log.error(`falha ao persistir evento ${e.eventId}`, err as Error);
       }
       throw err;
@@ -350,12 +367,21 @@ export class EventsService {
             detail: 'birthType obrigatório',
           };
         }
-        const birthDate = str(e.payload['birthDate']);
-        if (birthDate && new Date(birthDate).getTime() > Date.now()) {
+        if (e.payload['birthDate'] !== undefined && e.payload['birthDate'] !== null &&
+            !plausibleBirth(e.payload['birthDate'])) {
           return {
             status: 'REJECTED',
             code: 'ERR-ANI-003',
-            detail: 'data de nascimento futura',
+            detail: 'data de nascimento inválida ou futura',
+          };
+        }
+        // Mãe de outro cliente ligaria o gado dele a esta ficha.
+        const dam = str(e.payload['damId']);
+        if (dam && !(UUID.test(dam) && await this.repo.animalInOrganization(dam, e.organizationId, null))) {
+          return {
+            status: 'REJECTED',
+            code: 'ERR-EVT-DATA',
+            detail: 'mãe não encontrada na sua organização',
           };
         }
         const official = str(e.payload['officialAnimalId']);
@@ -389,7 +415,7 @@ export class EventsService {
             return {
               status: 'CONFLICT',
               code: 'IDENTIFIER_TAKEN',
-              detail: `RFID ${rfid} já ativo no animal ${owner}`,
+              detail: takenHint(rfid, owner, e.organizationId),
             };
           }
         }
@@ -409,11 +435,11 @@ export class EventsService {
         // chips do brinco de dupla frequência.
         for (const chip of [rfid, str(nextRecord['secondaryRfidCode'])]) {
           const owner = chip ? await this.repo.animalHoldingRfid(chip) : undefined;
-          if (owner && owner !== e.animalId) {
+          if (owner && owner.id !== e.animalId) {
             return {
               status: 'CONFLICT',
               code: 'IDENTIFIER_TAKEN',
-              detail: `RFID ${chip} já ativo no animal ${owner}`,
+              detail: takenHint(chip!, owner, e.organizationId),
             };
           }
         }
@@ -469,7 +495,7 @@ export class EventsService {
 
       case EventType.PROPERTY_ENTRY:
         // Ninguém põe animal na propriedade alheia: transferência é embarque.
-        if ((str(e.payload['propertyId']) ?? e.propertyId) !== e.propertyId) {
+        if ((e.payload['propertyId'] ?? e.propertyId) !== e.propertyId) {
           return {
             status: 'REJECTED',
             code: 'ERR-MOV-005',
@@ -958,37 +984,42 @@ export class EventsService {
 
   /** Leitura por animal só dentro da própria organização (Doc 7 — ABAC). */
   /** Fazendas em que o registro desta pessoa pode ter sido feito. */
-  recordingProperties(user: AuthPrincipal): Promise<Set<string>> {
-    return this.repo.recordingProperties(user.actorId, user.organizationId);
+  recordingProperties(user: AuthPrincipal): Promise<RecordingFarm[]> {
+    return this.repo.recordingProperties(user);
   }
 
   async timeline(animalId: string, user: AuthPrincipal) {
-    await this.assertVisible(animalId, user);
-    return this.repo.timeline(animalId);
+    const past = await this.assertVisible(animalId, user);
+    return this.repo.timeline(animalId, user.organizationId, past);
   }
 
   async identifiers(animalId: string, user: AuthPrincipal) {
-    await this.assertVisible(animalId, user);
-    return this.repo.identifiers(animalId);
+    const past = await this.assertVisible(animalId, user);
+    return this.repo.identifiers(animalId, user.organizationId, past);
   }
 
   async relations(animalId: string, user: AuthPrincipal) {
-    await this.assertVisible(animalId, user);
-    return this.repo.relations(animalId);
+    const past = await this.assertVisible(animalId, user);
+    return this.repo.relations(animalId, user.organizationId, past);
   }
 
   async weights(animalId: string, user: AuthPrincipal) {
-    await this.assertVisible(animalId, user);
-    return this.repo.weights(animalId);
+    const past = await this.assertVisible(animalId, user);
+    return this.repo.weights(animalId, user.organizationId, past);
   }
 
-  /** Animal da organização e, para quem tem fazendas marcadas, de uma delas. */
-  private async assertVisible(animalId: string, user: AuthPrincipal) {
+  /**
+   * Animal da organização e, para quem tem fazendas marcadas, de uma delas.
+   * Responde `true` quando o animal já é de outro cliente: quem vendeu segue
+   * vendo o que registrou, nunca o que o dono novo registra.
+   */
+  private async assertVisible(animalId: string, user: AuthPrincipal): Promise<boolean> {
     if (!FARM_STAFF.some((role) => user.roles.includes(role)) || !UUID.test(animalId) ||
         !(await this.repo.animalInOrganization(
           animalId, user.organizationId, user.propertyIds))) {
       throw new NotFoundException('animal não encontrado');
     }
+    return !(await this.repo.animalWritable(animalId, user.organizationId, undefined));
   }
 
   animals(propertyId: string) {
@@ -998,6 +1029,23 @@ export class EventsService {
   conflicts(organizationId: string) {
     return this.repo.openConflicts(organizationId);
   }
+}
+
+/** Dia válido, com hora ou sem, de um boi que ainda pode estar vivo ou no papel. */
+function plausibleBirth(value: unknown): boolean {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/.test(value)) return false;
+  const day = value.slice(0, 10);
+  const at = Date.parse(value);
+  const real = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(at) && !Number.isNaN(real.getTime()) &&
+    real.toISOString().slice(0, 10) === day && day >= '1970-01-01' && at <= Date.now();
+}
+
+/** O id do outro animal só aparece para quem é dono dele. */
+function takenHint(chip: string, owner: { id: string; organizationId: string | null }, organizationId: string) {
+  return owner.organizationId === organizationId
+    ? `RFID ${chip} já ativo no animal ${owner.id}`
+    : `RFID ${chip} já está ativo em outro animal`;
 }
 
 /** Recusas permanentes do Postgres: dado inválido (22) ou restrição (23). */

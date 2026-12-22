@@ -15,7 +15,7 @@ import { Readable } from 'node:stream';
 import { Pool } from 'pg';
 
 import { AuthPrincipal } from '../auth/auth.types';
-import { refuseSupport, requireRole } from '../auth/require-role';
+import { refuseSupport, requireAllFarms, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
 import { backup } from './backup';
@@ -123,6 +123,7 @@ export class OrganizationController {
   async backup(@Req() request: Scoped) {
     requireRole(request.user, ['PROD', 'ADMO']);
     refuseSupport(request.user, 'baixar a cópia dos dados');
+    requireAllFarms(request.user);
     const id = request.user.organizationId;
     await audit(this.pool, request.user, 'BACKUP_EXPORTED', 'ORGANIZATION', id);
     return new StreamableFile(Readable.from(backup(this.pool, id)), {

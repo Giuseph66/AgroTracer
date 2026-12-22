@@ -234,9 +234,9 @@ test('cada aviso conta o que deve e só isso', async () => {
 });
 
 test('cada papel vê o que pode e outra organização não vê nada daqui', async () => {
-  const shipments = ['late-shipment', 'no-gta', 'gta-expiring', 'missing-arrival'];
-  const driver = [...(await byKey(carrier)).keys()];
-  assert.deepEqual(driver.sort(), [...shipments].sort());
+  // Motorista sem viagem no nome dele não é avisado da viagem dos outros
+  // (com viagem: platform.e2e).
+  assert.deepEqual([...(await byKey(carrier)).keys()], []);
   const corral = await byKey(oper);
   assert.ok(corral.has('late-vaccine'));
   assert.ok(!corral.has('silent-devices'));

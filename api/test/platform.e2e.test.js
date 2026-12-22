@@ -153,9 +153,18 @@ test('suporte: vê, arruma cadastro, assina com o próprio nome e não registra 
     ['/organization/api-keys', { name: 'espiar' }],
     ['/auth/password', { currentPassword: platform.password, newPassword: 'outra-senha-nova' }],
     ['/admin/users', { name: 'Chefe', roles: ['ADMP'] }],
+    // Com senha, código ou papel de alguém, agiria depois sem a marca.
+    ['/admin/users', { name: 'Porta', roles: ['PROD'], email: `porta-${stamp}@x.example`, password: 'senha-porta' }],
+    ['/admin/users', { name: 'Porta', roles: ['ADMO'] }],
+    [`/admin/users/${made.id}/pairing-code`, {}],
   ];
   for (const [path, body] of denied) assert.equal((await call(path, { token: platform.token, support, body })).status, 403, path);
-  assert.equal((await call('/organization/backup', { token: platform.token, support })).status, 403);
+  for (const body of [{ password: 'senha-porta' }, { email: `porta-${stamp}@x.example` }, { roles: ['ADMO'] }]) {
+    assert.equal((await call(`/admin/users/${made.id}`, { token: platform.token, support, method: 'PATCH', body })).status, 403);
+  }
+  for (const path of ['/organization/backup', '/reports/animals.csv', '/reports/sheets/stock']) {
+    assert.equal((await call(path, { token: platform.token, support })).status, 403, path);
+  }
   assert.equal((await call('/organization/support', { token: platform.token, support, method: 'PATCH', body: { allowed: true } })).status, 403);
 
   const seen = ok(await call('/organization/support', { token: x.token }));
@@ -176,16 +185,21 @@ test('suporte: vê, arruma cadastro, assina com o próprio nome e não registra 
 
 test('cliente suspenso não entra em lugar nenhum, e volta', async () => {
   const change = (body) => call(`/platform/clients/${y.id}`, { token: platform.token, method: 'PATCH', body });
+  const { code } = ok(await call(`/admin/users/${y.userId}/pairing-code`, { token: y.token, method: 'POST' }), 201);
   assert.equal(ok(await change({ status: 'SUSPENDED', suspendReason: 'teste' })).status, 'SUSPENDED');
   const blocked = await call('/auth/me', { token: y.token });
   assert.deepEqual([blocked.status, blocked.body.code], [403, 'ERR-ORG-SUSPENDED']);
   assert.equal((await call('/auth/dev-login', { body: { email: y.email, password: y.password } })).status, 403);
   assert.equal((await call('/auth/dev-login', { body: { email: y.email, password: 'errada' } })).status, 401);
+  // O código não se gasta enquanto a conta está fechada.
+  const refused = await call('/auth/pair', { body: { code, installationId: randomUUID() } });
+  assert.deepEqual([refused.status, refused.body.code], [403, 'ERR-ORG-SUSPENDED']);
   // O suporte ainda entra, para resolver.
   const { id: support } = ok(await call(`/platform/clients/${y.id}/support`, { token: platform.token, body: { reason: 'cliente suspenso' } }), 201);
   ok(await call('/auth/me', { token: platform.token, support }));
   ok(await change({ status: 'ACTIVE' }));
   ok(await call('/auth/me', { token: y.token }));
+  assert.equal((await call('/auth/pair', { body: { code, installationId: randomUUID() } })).status, 200);
 });
 
 test('funcionário com fazenda marcada só alcança aquela', async () => {
@@ -203,6 +217,13 @@ test('funcionário com fazenda marcada só alcança aquela', async () => {
   const verdict = await call('/events/web', { token: x.token, property: farm, body: { eventType: 'REGISTER_ANIMAL', animalId, payload: { speciesCode: 'BOVINE', sex: 'F', birthType: 'PURCHASED' } } });
   assert.equal(verdict.body.status, 'ACCEPTED', JSON.stringify(verdict.body));
   assert.equal((await call(`/animals/${animalId}/timeline`, { token })).status, 404);
+  // Nem registra em animal de outra fazenda, nem mexe na conta inteira.
+  const reach = await call('/events/web', { token, body: { eventType: 'LOT_CHANGE', animalId, payload: { herdLot: 'Tomado' } } });
+  assert.equal(reach.body.code, 'SUBJECT_UNKNOWN', JSON.stringify(reach.body));
+  assert.equal((await call(`/properties/${farm}`, { token, method: 'PATCH', body: { name: 'Tomada' } })).status, 404);
+  assert.equal((await call('/properties', { token, body: { name: 'Outra', municipality: 'Jataí', uf: 'GO' } })).status, 403);
+  assert.equal((await call('/health/protocols', { token, body: { name: 'Geral', productCode: 'X', repeatDays: 30 } })).status, 403);
+  for (const path of ['/organization/backup', '/audit']) assert.equal((await call(path, { token })).status, 403, path);
   ok(await call(`/animals/${animalId}/timeline`, { token: x.token }));
 
   const foreign = await call(`/admin/users/${person.id}`, { token: x.token, method: 'PATCH', body: { propertyIds: ['66666666-6666-4666-8666-666666666666'] } });
@@ -233,6 +254,30 @@ test('registro do celular fica na fazenda em que foi feito', async () => {
   assert.deepEqual(rows.map((row) => row.property_id), [target, farm], 'fazenda alheia volta para a da sessão');
 });
 
+test('registro atrasado vale na fazenda antiga só até o dia em que a pessoa saiu', async () => {
+  const other = ok(await call('/properties', { token: x.token })).find((item) => item.id !== farm).id;
+  const email = `mudou-${stamp}@cliente.example`;
+  const person = ok(await call('/admin/users', { token: x.token, body: { name: 'Mudou', roles: ['OPER'], email, password: 'senha-mudou', propertyIds: [farm] } }), 201);
+  ok(await call(`/admin/users/${person.id}`, { token: x.token, method: 'PATCH', body: { propertyIds: [other] } }));
+  await db.query(`UPDATE core.user_property_binding SET valid_from = now() - interval '9 days', valid_to = now() - interval '2 days' WHERE user_id = $1 AND property_id = $2`, [person.id, farm]);
+  const session = (await call('/auth/dev-login', { body: { email, password: 'senha-mudou', installationId: randomUUID() } })).body;
+  const events = [3, 0].map((days, index) => {
+    const animalId = uuidv7();
+    const payload = { speciesCode: 'BOVINE', sex: 'M', birthType: 'PURCHASED' };
+    const at = new Date(Date.now() - days * 86_400_000).toISOString();
+    return {
+      eventId: uuidv7(), schemaVersion: '1.0', eventType: 'REGISTER_ANIMAL', subjectType: 'ANIMAL', subjectId: animalId, animalId,
+      occurredAt: at, recordedAt: at, organizationId: x.id, actorId: person.id, deviceId: session.principal.deviceId,
+      deviceSequence: index + 1, appVersion: 'teste', propertyId: farm, payload, payloadHash: payloadHash(payload),
+      signature: 'A'.repeat(88), sourceSystem: 'MOBILE_OFFLINE',
+    };
+  });
+  const sent = await call('/sync/batches', { token: session.accessToken, body: { batchId: uuidv7(), deviceId: session.principal.deviceId, events } });
+  assert.deepEqual(sent.body.results?.map((item) => item.status), ['ACCEPTED', 'ACCEPTED'], JSON.stringify(sent.body));
+  const { rows } = await db.query('SELECT property_id FROM core.event WHERE id = ANY($1::uuid[]) ORDER BY device_sequence', [events.map((item) => item.eventId)]);
+  assert.deepEqual(rows.map((row) => row.property_id), [farm, other]);
+});
+
 test('motorista vê e avisa só da própria viagem', async () => {
   const token = x.token;
   const record = (session, eventType, fields) => call('/events/web', { token: session, property: session === token ? farm : undefined, body: { eventType, ...fields } });
@@ -257,12 +302,17 @@ test('motorista vê e avisa só da própria viagem', async () => {
   assert.deepEqual(ok(await call('/shipments', { token: people[0].token })).map((item) => item.shipmentId), [shipmentId]);
   assert.deepEqual(ok(await call('/shipments', { token: people[1].token })), []);
   assert.equal((await call(`/shipments/${shipmentId}`, { token: people[1].token })).status, 404);
-  for (const path of ['/animals', '/dashboard', '/registry/partners', '/documents', '/sync/conflicts', '/reports/tables/herd']) {
+  for (const path of ['/animals', '/dashboard', '/registry/partners', '/documents', '/sync/conflicts', '/reports/tables/stock', '/anchors/recent', '/properties/search?q=Faz']) {
     assert.equal((await call(path, { token: people[0].token })).status, 403, path);
   }
+  assert.deepEqual(ok(await call('/properties', { token: people[0].token })), [], 'coordenada não é para motorista');
+  // A viagem saiu sem guia: só quem a leva é avisado.
+  assert.deepEqual(ok(await call('/alerts', { token: people[0].token })).map((item) => item.key), ['no-gta']);
+  assert.deepEqual(ok(await call('/alerts', { token: people[1].token })), []);
   const notice = { subjectId: shipmentId, payload: { shipmentId, kind: 'PASSED', place: 'Posto Rio Verde' } };
   assert.equal((await record(people[0].token, 'SHIPMENT_CHECKPOINT', notice)).body.status, 'ACCEPTED');
   assert.equal((await record(people[1].token, 'SHIPMENT_CHECKPOINT', notice)).body.status, 'CONFLICT');
+  assert.equal((await record(people[0].token, 'SHIPMENT_CHECKPOINT', { animalId, payload: notice.payload })).body.status, 'REJECTED');
 });
 
 test('produtor vacina e administrador anexa; operador vacina só pelo celular', async () => {
@@ -308,10 +358,17 @@ test('conta: perfil, sessões e verificação em duas etapas', async () => {
   // Trocar a senha derruba o outro computador e mantém este. O relógio do
   // token é em segundos: espera virar para as duas sessões serem distintas.
   const other = await login(email, 'senha-inicial');
+  const phone = (await call('/auth/dev-login', { body: { email, password: 'senha-inicial', installationId: randomUUID() } })).body.accessToken;
+  const pairing = () => call(`/admin/users/${person.id}/pairing-code`, { token: x.token, method: 'POST' });
+  const byCode = async (code) => (await call('/auth/pair', { body: { code, installationId: randomUUID() } }));
+  let field = (await byCode(ok(await pairing(), 201).code)).body.accessToken;
+  field = (await call('/auth/refresh', { token: field, method: 'POST' })).body.accessToken;
   await new Promise((resolve) => setTimeout(resolve, 1100));
   const changed = ok(await call('/auth/password', { token, body: { currentPassword: 'senha-inicial', newPassword: 'senha-escolhida' } }));
   token = changed.accessToken;
   assert.equal((await call('/auth/me', { token: other })).status, 401);
+  assert.equal((await call('/auth/me', { token: phone })).status, 401, 'celular que entrou com a senha antiga');
+  assert.equal((await call('/auth/me', { token: field })).status, 200, 'celular que entrou por código segue');
   assert.equal(ok(await call('/auth/me', { token })).mustChangePassword, false);
 
   // Mudar o e-mail não derruba quem está dentro.
@@ -321,11 +378,15 @@ test('conta: perfil, sessões e verificação em duas etapas', async () => {
   assert.equal((await call('/auth/two-step/start', { token, body: { password: 'errada' } })).status, 400);
   const { secret, uri } = ok(await call('/auth/two-step/start', { token, body: { password: 'senha-escolhida' } }));
   assert.match(uri, /^otpauth:\/\/totp\//);
+  const early = ok(await pairing(), 201).code;
   const step = Math.floor(Date.now() / 30_000);
   assert.equal((await call('/auth/two-step/confirm', { token, body: { code: '000000' } })).status, 400);
   ok(await call('/auth/two-step/confirm', { token, body: { code: totpCode(secret, step) } }));
   const enter = (extra) => call('/auth/dev-login', { body: { email: `nova-${email}`, password: 'senha-escolhida', web: true, ...extra } });
   assert.equal((await enter()).body.code, 'ERR-AUTH-2STEP');
+  // O código do celular não pula o segundo passo, nem o gerado antes.
+  assert.equal((await pairing()).status, 400);
+  assert.equal((await byCode(early)).status, 401);
   assert.equal((await enter({ twoStepCode: totpCode(secret, step) })).body.code, 'ERR-AUTH-2STEP-WRONG', 'código usado não repete');
   assert.equal((await enter({ twoStepCode: totpCode(secret, step + 1) })).status, 201);
   const stored = await db.query('SELECT totp_secret FROM core.app_user WHERE id = $1', [person.id]);
@@ -346,4 +407,19 @@ test('a plataforma vê contagem do cliente, não o conteúdo', async () => {
   assert.deepEqual(ok(await call('/animals', { token: platform.token })), []);
   const repeated = await call('/platform/clients', { token: platform.token, body: { legalName: 'Outro', type: 'PRODUCER', admin: { name: 'Dono', email: x.email } } });
   assert.equal(repeated.status, 409);
+});
+
+test('dono sem senha recebe uma provisória, à vista dos dois lados', async () => {
+  const z = await newClient('z');
+  const path = `/platform/clients/${z.id}/admins/${z.userId}/reset-password`;
+  assert.equal((await call(path, { token: x.token, method: 'POST' })).status, 403);
+  assert.equal((await call(`/platform/clients/${z.id}/admins/${x.userId}/reset-password`, { token: platform.token, method: 'POST' })).status, 404);
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+  const { email, temporaryPassword } = ok(await call(path, { token: platform.token, method: 'POST' }));
+  assert.equal((await call('/auth/me', { token: z.token })).status, 401);
+  const token = await login(email, temporaryPassword);
+  assert.equal(ok(await call('/auth/me', { token })).mustChangePassword, true);
+  const entry = ok(await call('/audit', { token })).find((item) => item.action === 'CLIENT_ADMIN_PASSWORD_RESET');
+  assert.equal(entry.bySupport, true);
+  assert.ok(!JSON.stringify(entry).includes(temporaryPassword));
 });

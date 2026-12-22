@@ -6,7 +6,7 @@
 - [ ] **Emitir GTA pelo sistema.** Quem emite é o órgão do estado. Falta convênio e credencial. Hoje se guarda o número e o arquivo da guia já emitida.
 - [ ] **SISBOV e PNIB.** Falta certificadora e credencial. O número oficial é guardado, mas não conferido no órgão.
 - [ ] **WhatsApp automático.** O site abre a conversa com o texto pronto e a pessoa envia. Para o sistema mandar aviso sozinho é preciso conta do WhatsApp Business e modelo de mensagem aprovado pela Meta.
-- [ ] **Recuperar senha por e-mail.** Falta serviço de envio de e-mail. Hoje o administrador do cliente (ou o suporte) põe uma senha provisória.
+- [ ] **Recuperar senha por e-mail.** Falta serviço de envio de e-mail. Hoje o administrador do cliente põe uma senha provisória; se for ele quem esqueceu, a plataforma cria uma.
 - [ ] **Rastreador no caminhão.** Falta contratar o serviço. Hoje a viagem mostra só o que alguém avisou.
 - [ ] **Blockchain com parceiros de verdade.** Falta parceiro, regra entre eles e certificados. Hoje a prova roda simulada ou em laboratório.
 - [ ] **Acesso próprio da certificadora e do responsável técnico de fora.** Falta definir o que cada um pode ver e assinar.
@@ -29,4 +29,5 @@
 - [ ] **Baixar só o que mudou** ao sincronizar o celular. Hoje baixa a lista inteira da fazenda.
 - [ ] **Mesma pessoa em dois clientes.** Um e-mail pertence a um cliente só. Veterinário que atende várias fazendas precisa hoje de um e-mail por cliente.
 - [ ] **Permissão sob medida.** Os papéis são fixos. Falta deixar o produtor ligar e desligar uma ação para uma pessoa.
-- [ ] **Limite por fazenda nos documentos.** Quem trabalha numa fazenda só ainda vê a lista de documentos da organização toda.
+- [ ] **Limite por fazenda no que sobrou.** Quem trabalha numa fazenda só ainda vê a lista de documentos, aparelhos, pendências e abates da organização toda.
+- [ ] **Obrigar a troca da senha provisória também no aplicativo.** Hoje só o site obriga.

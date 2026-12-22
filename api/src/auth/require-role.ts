@@ -25,6 +25,16 @@ export function refuseSupport(user: AuthPrincipal, action: string) {
   }
 }
 
+/** Ação que vale para a conta inteira: quem tem fazendas marcadas não faz. */
+export function requireAllFarms(user: AuthPrincipal) {
+  if (user.propertyIds) {
+    throw new ForbiddenException({
+      code: 'ERR-AUTH-403',
+      message: 'seu acesso é só de algumas fazendas; peça para quem administra a conta',
+    });
+  }
+}
+
 /** Quem só dirige vê e avisa apenas das próprias viagens. */
 export function onlyDrives(user: AuthPrincipal): boolean {
   return user.roles.includes('TRAN') &&

@@ -244,6 +244,38 @@ export class PlatformController {
     });
   }
 
+  /**
+   * Dono que perdeu a senha e não tem outro administrador para trocar. A
+   * plataforma não usa esta senha: entrega, e a pessoa troca na entrada. Fica
+   * à vista do cliente em "Quem mexeu".
+   */
+  @Post('clients/:id/admins/:userId/reset-password')
+  @HttpCode(200)
+  async resetAdminPassword(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('userId', new ParseUUIDPipe()) userId: string, @Req() request: Scoped,
+  ) {
+    return this.transaction(async (client) => {
+      const target = await this.find(client, id);
+      const password = temporaryPassword();
+      const { rows } = await client.query(
+        `UPDATE core.app_user u
+            SET password_hash = $3, must_change_password = true,
+                sessions_valid_from = date_trunc('second', now())
+          WHERE u.id = $2 AND u.organization_id = $1 AND u.status = 'ACTIVE'
+            AND u.email IS NOT NULL AND EXISTS (
+              SELECT 1 FROM core.user_role_binding b
+               WHERE b.user_id = u.id AND b.organization_id = u.organization_id
+                 AND b.role_code = 'ADMO' AND b.valid_from <= now()
+                 AND (b.valid_to IS NULL OR b.valid_to > now()))
+          RETURNING u.name, u.email`, [id, userId, hashPassword(password)]);
+      if (!rows[0]) throw new NotFoundException('administrador não encontrado neste cliente');
+      await this.log(client, request.user, id, 'CLIENT_ADMIN_PASSWORD_RESET',
+        { name: target.legalName, person: rows[0].name });
+      return { data: { email: rows[0].email, temporaryPassword: password } };
+    });
+  }
+
   /** Abre o acesso: motivo obrigatório, prazo curto, à vista do cliente. */
   @Post('clients/:id/support')
   async startSupport(

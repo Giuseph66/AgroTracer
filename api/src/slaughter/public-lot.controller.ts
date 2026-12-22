@@ -53,7 +53,7 @@ export class PublicLotController {
            SELECT p.municipality, p.uf FROM core.shipment_animal sa
              JOIN core.shipment s ON s.id = sa.shipment_id
              JOIN core.property p ON p.id = s.origin_property_id
-            WHERE sa.animal_id = a.id AND sa.received
+            WHERE sa.animal_id = a.id AND sa.received AND sa.discrepancy IS DISTINCT FROM 'EXCESS'
             ORDER BY s.received_at DESC LIMIT 1) sent ON true
          LEFT JOIN LATERAL (
            SELECT p.municipality, p.uf FROM core.event e

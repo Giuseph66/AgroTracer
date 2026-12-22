@@ -2,6 +2,7 @@ import { Controller, Get, Inject, Req } from '@nestjs/common';
 import { Pool } from 'pg';
 
 import { AuthPrincipal } from '../auth/auth.types';
+import { onlyDrives } from '../auth/require-role';
 import { PG_POOL } from '../database/database.module';
 
 type Tone = 'urgent' | 'warn' | 'info';
@@ -19,7 +20,7 @@ type Rule = {
   /** Depois do número: [um, vários]. */
   title: [string, string];
   detail: string;
-  /** Devolve (id, name, n, late). `p` traz organização, fazenda, fuso e hoje. */
+  /** Devolve (id, name, n, late). `p` traz organização, fazenda, fuso, pessoa e hoje. */
   sql: string;
 };
 
@@ -33,6 +34,11 @@ const count = (from: string, late = '0') =>
   `SELECT NULL::text AS id, NULL::text AS name, count(*)::int AS n, ${late}::int AS late FROM p ${from}`;
 
 const SHIPMENTS = 'JOIN core.shipment s ON p.prop IN (s.origin_property_id, s.destination_property_id)';
+
+/** Quem só dirige é avisado apenas das próprias viagens. */
+const DRIVES = `JOIN core.driver m ON m.user_id = p.actor AND m.organization_id = p.org AND m.active
+  JOIN core.shipment s ON s.driver_id = m.id`;
+const DRIVER_RULES = ['late-shipment', 'no-gta', 'gta-expiring'];
 
 /** Animais da fazenda em foco que ainda fazem parte do rebanho. */
 const HERD = `JOIN read_model.animal_state s ON s.current_property_id = p.prop
@@ -215,12 +221,15 @@ export class AlertsController {
   @Get()
   async list(@Req() request: { user: AuthPrincipal }) {
     const { organizationId, propertyId, timeZone, roles } = request.user;
-    const rules = RULES.filter((rule) => rule.roles.some((role) => roles.includes(role)));
+    const rules = onlyDrives(request.user)
+      ? RULES.filter((rule) => DRIVER_RULES.includes(rule.key))
+        .map((rule) => ({ ...rule, sql: rule.sql.replace(SHIPMENTS, DRIVES) }))
+      : RULES.filter((rule) => rule.roles.some((role) => roles.includes(role)));
     if (rules.length === 0) return { data: [] };
 
     const { rows } = await this.pool.query<Row>(
       `WITH p AS (
-         SELECT $1::uuid AS org, $2::uuid AS prop, $3::text AS tz,
+         SELECT $1::uuid AS org, $2::uuid AS prop, $3::text AS tz, $4::uuid AS actor,
                 (now() AT TIME ZONE $3::text)::date AS today
        ), dose AS (
          SELECT h.animal_id, h.product_ref, max((h.occurred_at AT TIME ZONE p.tz)::date) AS day
@@ -232,7 +241,7 @@ export class AlertsController {
        )
        ${rules.map((rule) => `SELECT '${rule.key}' AS key, q.* FROM (${rule.sql}) AS q(id, name, n, late)`)
     .join('\nUNION ALL\n')}`,
-      [organizationId, propertyId, timeZone],
+      [organizationId, propertyId, timeZone, request.user.actorId],
     );
 
     const data: Alert[] = rows.filter((row) => row.n > 0).map((row) => {

@@ -33,7 +33,7 @@ import { v7 as uuidv7 } from 'uuid';
 
 import { ApiKeyReadable } from '../auth/api-key';
 import { AuthPrincipal } from '../auth/auth.types';
-import { requireRole } from '../auth/require-role';
+import { FARM_STAFF, requireAllFarms, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
 import { EventType } from '../events/event.dto';
@@ -313,6 +313,7 @@ export class ManagementController {
   @Get('audit')
   async audit(@Req() request: Scoped) {
     requireRole(request.user, ['PROD', 'AUDI', 'ADMO', 'ADMP']);
+    requireAllFarms(request.user);
     const { rows } = await this.pool.query(
       `SELECT l.id, l.action, l.target_type AS "targetType",
               l.target_id AS "targetId", l.detail, l.at,
@@ -336,6 +337,8 @@ export class ManagementController {
   @Get('properties')
   @ApiKeyReadable()
   async properties(@Req() request: Scoped) {
+    // Traz a coordenada da fazenda (P3): motorista e consulta pública não veem.
+    if (!FARM_STAFF.some((role) => request.user.roles.includes(role))) return { data: [] };
     const { rows } = await this.pool.query(
       `SELECT p.id, p.name, p.municipality, p.uf,
               p.state_registration AS "stateRegistration",
@@ -359,6 +362,7 @@ export class ManagementController {
    */
   @Get('properties/search')
   async searchProperties(@Req() request: Scoped, @Query('q') q = '') {
+    requireRole(request.user, FARM_STAFF);
     const term = text(q);
     if (term.length < 2) return { data: [] };
     const { rows } = await this.pool.query(
@@ -378,6 +382,7 @@ export class ManagementController {
   @Post('properties')
   async createProperty(@Body() body: CreatePropertyDto, @Req() request: Scoped) {
     requireRole(request.user, ['PROD', 'ADMO']);
+    requireAllFarms(request.user);
     const id = uuidv7();
     const { rows } = await this.pool.query(
       `INSERT INTO core.property
@@ -428,7 +433,9 @@ export class ManagementController {
         [request.user.organizationId],
       );
       const target = mine.find((row) => row.id === id.toLowerCase());
-      if (!target) throw new NotFoundException('fazenda não encontrada');
+      if (!target || (request.user.propertyIds && !request.user.propertyIds.includes(target.id))) {
+        throw new NotFoundException('fazenda não encontrada');
+      }
       if (body.active === false && target.active) {
         if (!mine.some((row) => row.active && row.id !== target.id)) {
           throw new ConflictException('esta é a única fazenda em uso. Cadastre ou reative outra antes.');

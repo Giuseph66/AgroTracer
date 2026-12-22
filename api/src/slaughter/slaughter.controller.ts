@@ -38,7 +38,7 @@ export class SlaughterController {
            JOIN core.animal a ON a.id = sa.animal_id
            JOIN read_model.animal_state st ON st.animal_id = a.id
            ${VISUAL}
-          WHERE sa.received AND p.organization_id = $1 AND p.id = $2
+          WHERE sa.received AND sa.discrepancy IS DISTINCT FROM 'EXCESS' AND p.organization_id = $1 AND p.id = $2
             AND st.lifecycle_status = 'CLOSED'
           ORDER BY a.id, sh.received_at DESC`,
         [organizationId, propertyId, timeZone]),
@@ -53,7 +53,7 @@ export class SlaughterController {
            JOIN read_model.animal_state st ON st.animal_id = a.id
            JOIN core.property p ON p.id = st.current_property_id
            ${VISUAL}
-          WHERE sa.received AND sh.destination_property_id = p.id
+          WHERE sa.received AND sa.discrepancy IS DISTINCT FROM 'EXCESS' AND sh.destination_property_id = p.id
             AND p.organization_id = $1 AND p.id = $2
             AND st.lifecycle_status IN ('ACTIVE', 'QUARANTINED')
           ORDER BY a.id, sh.received_at DESC`,

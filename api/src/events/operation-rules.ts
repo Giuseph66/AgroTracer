@@ -103,6 +103,8 @@ export async function checkOperationRules(
     }
 
     case EventType.SHIPMENT_CHECKPOINT: {
+      // O aviso é da viagem: com animal, entraria na ficha dele.
+      if (e.animalId) return rejected('ERR-EVT-DATA', 'o aviso é da viagem, sem animal');
       const shipment = await repo.shipment(shipmentOf(e));
       const here = !!shipment && (
         [shipment.origin_property_id, shipment.destination_property_id].includes(e.propertyId ?? '') &&
@@ -233,7 +235,7 @@ async function correctRegistration(e: EventEnvelopeDto, repo: OperationsReposito
   const birth = str(next['birthDate']);
   if (birth) {
     const at = Date.parse(birth);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(birth) || Number.isNaN(at) || at > Date.now()) {
+    if (!isDay(birth) || birth < '1970-01-01' || at > Date.now()) {
       return rejected('ERR-ANI-003', 'data de nascimento inválida ou futura');
     }
   }

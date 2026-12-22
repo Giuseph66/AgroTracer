@@ -238,3 +238,106 @@ test('correções simultâneas: só uma vale', async () => {
   assert.equal(verdicts.filter((verdict) => verdict.status === 'ACCEPTED').length, 1);
   assert.equal(verdicts.filter((verdict) => verdict.code === 'ERR-COR-002').length, 3);
 });
+
+const sell = async (from, animalIds, to, seen = animalIds) => {
+  const shipmentId = uuidv7();
+  const sent = await record(from.session, 'SHIPMENT_DISPATCHED', {
+    subjectId: shipmentId, payload: { shipmentId, animalIds, destinationPropertyId: to.property, purpose: 'VENDA' },
+  });
+  assert.equal(sent.status, 'ACCEPTED', JSON.stringify(sent));
+  const got = await record(to.session, 'SHIPMENT_RECEIVED', {
+    subjectId: shipmentId, payload: { shipmentId, readAnimalIds: seen },
+  });
+  assert.equal(got.status, 'ACCEPTED', JSON.stringify(got));
+  return shipmentId;
+};
+const read = async (session, path) => {
+  const { status, body } = await call(path, { token: session.accessToken });
+  assert.equal(status, 200, `${path} ${JSON.stringify(body)}`);
+  return body.data ?? body;
+};
+
+test('quem vendeu vê o que registrou, nunca o que o dono novo registra', async () => {
+  const animalId = await newAnimal(a);
+  await record(a, 'WEIGHING', { animalId, payload: { weightKg: 300, weightSource: 'MANUAL' } });
+  await sell({ session: a }, [animalId], { session: b, property: other.property });
+  await record(b, 'WEIGHING', { animalId, payload: { weightKg: 333, weightSource: 'MANUAL' } });
+  await record(b, 'LINK_IDENTIFIER', { animalId, payload: { visualTagNumber: `NOVO-${Date.now()}` } });
+
+  const past = await read(a, `/animals/${animalId}/timeline`);
+  assert.ok(past.length >= 2 && !JSON.stringify(past).includes('333') && !JSON.stringify(past).includes('Pessoa B'));
+  assert.deepEqual((await read(a, `/animals/${animalId}/weights`)).map((item) => Number(item.weightKg)), [300]);
+  assert.ok(!JSON.stringify(await read(a, `/animals/${animalId}/identifiers`)).includes('NOVO-'));
+
+  // Quem comprou recebe a história inteira, sem o nome de quem trabalha na outra.
+  const full = await read(b, `/animals/${animalId}/timeline`);
+  assert.ok(JSON.stringify(full).includes('333') && full.some((item) => item.payload?.weightKg === 300));
+  assert.ok(!JSON.stringify(full).includes('João') && full.some((item) => item.actorName === 'Pessoa B'));
+});
+
+test('gado dado por falta e revendido não volta para quem o esperava', async () => {
+  const [ok, lost] = [await newAnimal(a), await newAnimal(a)];
+  await sell({ session: a }, [ok, lost], { session: b, property: other.property }, [ok]);
+  // Apareceu na origem, que o vendeu de novo, para dentro da própria conta.
+  assert.equal((await record(a, 'PROPERTY_ENTRY', { animalId: lost, payload: {} })).status, 'ACCEPTED');
+  const shipmentId = uuidv7();
+  await record(a, 'SHIPMENT_DISPATCHED', {
+    subjectId: shipmentId, payload: { shipmentId, animalIds: [lost], destinationPropertyId: PROPERTY_A, purpose: 'MANEJO' },
+  });
+  await record(a, 'SHIPMENT_RECEIVED', { subjectId: shipmentId, payload: { shipmentId, readAnimalIds: [] } });
+  const taken = await record(b, 'PROPERTY_ENTRY', { animalId: lost, payload: {} });
+  assert.equal(taken.code, 'SUBJECT_UNKNOWN');
+});
+
+test('dois embarques ao mesmo tempo não levam o mesmo animal', async () => {
+  const animalId = await newAnimal(a);
+  const verdicts = await Promise.all([1, 2, 3, 4].map(() => {
+    const shipmentId = uuidv7();
+    return record(a, 'SHIPMENT_DISPATCHED', {
+      subjectId: shipmentId, payload: { shipmentId, animalIds: [animalId], destinationPropertyId: other.property, purpose: 'VENDA' },
+    });
+  }));
+  assert.equal(verdicts.filter((item) => item.status === 'ACCEPTED').length, 1, JSON.stringify(verdicts));
+});
+
+test('o chip em uso não conta qual é o animal do outro cliente', async () => {
+  const [mine, theirs] = [await newAnimal(a), await newAnimal(b)];
+  const rfidCode = `9${String(Date.now()).padStart(14, '0')}`;
+  assert.equal((await record(a, 'LINK_IDENTIFIER', { animalId: mine, payload: { rfidCode } })).status, 'ACCEPTED');
+  const hidden = await record(b, 'LINK_IDENTIFIER', { animalId: theirs, payload: { rfidCode } });
+  assert.equal(hidden.code, 'IDENTIFIER_TAKEN');
+  assert.ok(!hidden.detail.includes(mine));
+  const own = await record(a, 'LINK_IDENTIFIER', { animalId: await newAnimal(a), payload: { rfidCode } });
+  assert.ok(own.detail.includes(mine));
+
+  // Mesmo sabendo o código, ler a mais na chegada não abre a ficha dele.
+  const shipmentId = await sell({ session: b }, [theirs], { session: b, property: other.property }, [theirs, mine]);
+  const extra = (await read(b, `/shipments/${shipmentId}`)).animals.find((item) => item.animalId === mine);
+  assert.deepEqual([extra.discrepancy, extra.rfidCode, extra.lifecycleStatus], ['EXCESS', null, null]);
+
+  const calf = await record(b, 'REGISTER_ANIMAL', {
+    animalId: uuidv7(), payload: { speciesCode: 'BOVINE', sex: 'F', birthType: 'BORN_ON_PROPERTY', damId: mine },
+  });
+  assert.equal(calf.code, 'ERR-EVT-DATA');
+});
+
+test('registro ruim de um cliente não derruba o relatório do outro', async () => {
+  for (const birthDate of ['infinity', '0001-01-01', '2026-02-31', '9999-01-01', 5]) {
+    const verdict = await record(b, 'REGISTER_ANIMAL', {
+      animalId: uuidv7(), payload: { speciesCode: 'BOVINE', sex: 'F', birthType: 'BORN_ON_PROPERTY', birthDate },
+    });
+    assert.equal(verdict.code, 'ERR-ANI-003', String(birthDate));
+  }
+  // O aplicativo manda o nascimento com hora.
+  assert.equal((await record(b, 'REGISTER_ANIMAL', {
+    animalId: uuidv7(), payload: { speciesCode: 'BOVINE', sex: 'F', birthType: 'BORN_ON_PROPERTY', birthDate: '2026-01-10T07:30:00.000' },
+  })).status, 'ACCEPTED');
+
+  const lost = await newAnimal(b);
+  await sell({ session: b }, [lost], { session: b, property: other.property }, []);
+  assert.equal((await record(b, 'PROPERTY_ENTRY', { animalId: lost, payload: { propertyId: 7 } })).status, 'REJECTED');
+  // Mesmo que já estivesse gravado assim no banco.
+  await db.query(`UPDATE core.animal SET birth_type = 'BORN_ON_PROPERTY', birth_date = 'infinity' WHERE id = $1`, [lost]);
+  for (const report of ['stock', 'movements']) await read(a, `/reports/tables/${report}`);
+  await db.query('UPDATE core.animal SET birth_date = NULL WHERE id = $1', [lost]);
+});

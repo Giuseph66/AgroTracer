@@ -30,7 +30,7 @@ import { Pool } from 'pg';
 import { v7 as uuidv7 } from 'uuid';
 
 import { AuthPrincipal } from '../auth/auth.types';
-import { requireRole } from '../auth/require-role';
+import { requireAllFarms, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
 
@@ -270,6 +270,9 @@ export class HealthController {
     const current = (await this.pool.query<Protocol>(
       `${PROTOCOLS} AND p.id = $2`, [request.user.organizationId, id])).rows[0];
     if (!current) throw new NotFoundException('regra não encontrada');
+    if (!current.propertyId || !request.user.propertyIds?.includes(current.propertyId)) {
+      requireAllFarms(request.user);
+    }
     // Ausente mantém; `null` limpa.
     const changes = Object.fromEntries(
       Object.entries(body).filter(([, value]) => value !== undefined));
@@ -359,6 +362,8 @@ export class HealthController {
   }
 
   private async check(user: AuthPrincipal, rule: Protocol, newProduct: boolean) {
+    // Regra sem fazenda vale para todas: quem tem fazendas marcadas não mexe nela.
+    if (!rule.propertyId || !user.propertyIds?.includes(rule.propertyId)) requireAllFarms(user);
     if (rule.minAgeMonths !== null && rule.maxAgeMonths !== null &&
         rule.maxAgeMonths < rule.minAgeMonths) {
       throw new BadRequestException('a idade máxima não pode ser menor que a mínima');

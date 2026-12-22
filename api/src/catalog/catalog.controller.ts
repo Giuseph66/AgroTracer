@@ -27,6 +27,7 @@ import { randomBytes } from 'node:crypto';
 import { Pool } from 'pg';
 
 import { AuthPrincipal } from '../auth/auth.types';
+import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
 
 class CreateProductDto {
@@ -107,6 +108,7 @@ export class CatalogController {
         request.user.organizationId,
       ],
     );
+    await audit(this.pool, request.user, 'CATALOG_PRODUCT_CREATED', 'VET_PRODUCT', code, { name });
     return { data: rows[0] };
   }
 
@@ -124,6 +126,8 @@ export class CatalogController {
       [code, request.user.organizationId, body.active],
     );
     if (!rows[0]) throw new NotFoundException('produto não encontrado entre os seus');
+    await audit(this.pool, request.user, 'CATALOG_PRODUCT_UPDATED', 'VET_PRODUCT', code,
+      { name: rows[0].name, active: body.active });
     return { data: rows[0] };
   }
 }

@@ -113,9 +113,13 @@ export class DeviceIdentityService {
     try {
       await client.query('BEGIN');
       const { rows } = await client.query(
-        `SELECT c.id, c.user_id AS "userId", c.organization_id AS "organizationId"
+        `SELECT c.id, c.user_id AS "userId", c.organization_id AS "organizationId",
+                o.status AS "organizationStatus"
            FROM core.pairing_code c
+           JOIN core.organization o ON o.id = c.organization_id
+           -- quem ligou as duas etapas depois do código não entra por ele
            JOIN core.app_user u ON u.id = c.user_id AND u.status = 'ACTIVE'
+                               AND u.totp_enabled_at IS NULL
           WHERE c.code_hash = $1 AND c.used_at IS NULL
             AND c.revoked_at IS NULL AND c.expires_at > now()
           FOR UPDATE OF c`,
@@ -128,6 +132,8 @@ export class DeviceIdentityService {
           message: 'código não confere ou já venceu',
         });
       }
+      // Antes de gastar o código: quando a conta voltar, ele ainda vale.
+      if (found.organizationStatus !== 'ACTIVE') throw organizationSuspended();
       const deviceId = await this.deviceFor(
         found.organizationId, found.userId, info, client,
       );
@@ -179,6 +185,11 @@ export class DeviceIdentityService {
     return attempt;
   }
 }
+
+export const organizationSuspended = () => new ForbiddenException({
+  code: 'ERR-ORG-SUSPENDED',
+  message: 'o acesso desta fazenda está suspenso; fale com o suporte',
+});
 
 function hashCode(code: string): string {
   return createHmac('sha256', appSecret()).update(`pair:${code}`).digest('hex');

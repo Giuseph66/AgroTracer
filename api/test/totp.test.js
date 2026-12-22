@@ -39,3 +39,25 @@ test('publicado com o segredo do repositório, a API não sobe', () => {
   assertProductionSecret();
   process.env = before;
 });
+
+test('DATA_SECRET vazio vale como ausente; curto não publica', () => {
+  const { DATA_SECRET, AUTH_JWT_SECRET, NODE_ENV } = process.env;
+  try {
+    process.env.AUTH_JWT_SECRET = 'a'.repeat(40);
+    delete process.env.DATA_SECRET;
+    const sealed = seal('segredo');
+    process.env.DATA_SECRET = '';
+    assert.equal(unseal(sealed), 'segredo', 'a mesma chave, e não a chave vazia');
+    process.env.NODE_ENV = 'production';
+    assertProductionSecret();
+    process.env.DATA_SECRET = 'curta';
+    assert.throws(assertProductionSecret);
+    process.env.DATA_SECRET = 'b'.repeat(40);
+    assertProductionSecret();
+    assert.throws(() => unseal(sealed), 'outra chave não abre');
+  } finally {
+    for (const [key, value] of Object.entries({ DATA_SECRET, AUTH_JWT_SECRET, NODE_ENV })) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  }
+});

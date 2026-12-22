@@ -176,7 +176,7 @@ export class WebEventsController {
       signature: 'server',
       sourceSystem: SourceSystem.WEB,
       correctionOf: body.correctionOf,
-    }, { serverSigned: true });
+    }, { serverSigned: true, farms: user.propertyIds ?? undefined });
   }
 }
 

@@ -11,7 +11,7 @@ import { Pool } from 'pg';
 
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
-import { DeviceIdentityService, DeviceInfo } from '../devices/device-identity.service';
+import { DeviceIdentityService, DeviceInfo, organizationSuspended } from '../devices/device-identity.service';
 import { PolicyService } from './policy.service';
 import { farmZone } from './farm-zone';
 import { refuseSupport } from './require-role';
@@ -41,6 +41,12 @@ const MAX_PASSWORD_FAILURES = 10;
 
 /** Como achar a pessoa: cada entrada usa um só, nunca "qualquer um que case". */
 type Lookup = { id: string } | { email: string; password: string } | { subject: string };
+
+/** Quando e como a pessoa entrou; renovar a sessão não muda isso. */
+type Entry = { enteredAt?: number; byCode?: boolean };
+
+/** Conferida quando o e-mail não existe: a demora não conta se ele existe. */
+const NOBODY = hashPassword('ninguém');
 
 /** Organização sem propriedade: id que não casa com nenhuma linha. */
 const NO_PROPERTY = '00000000-0000-4000-8000-000000000000';
@@ -92,7 +98,7 @@ export class AuthService {
     const { userId, deviceId } = await this.devices.redeem(code, device, ip);
     const principal = await this.findPrincipal({ id: userId });
     if (!principal) throw new UnauthorizedException('usuário não cadastrado');
-    return this.session(principal, deviceId ?? null);
+    return this.session(principal, deviceId ?? null, { byCode: true });
   }
 
   /** Renova o prazo de quem está usando, sem pedir senha de novo. */
@@ -104,7 +110,8 @@ export class AuthService {
     if (!(enteredAt * 1000 > Date.now() - SESSION_MAX_AGE_MS)) {
       throw new UnauthorizedException('sessão antiga demais; entre de novo');
     }
-    return this.session(principal, stringValue(claims.device_id) ?? null, enteredAt);
+    return this.session(
+      principal, stringValue(claims.device_id) ?? null, { enteredAt, byCode: claims.by_code === true });
   }
 
   /** Quem entra só pelo código do celular não tem senha. */
@@ -138,7 +145,7 @@ export class AuthService {
     this.passwordFailures.delete(user.actorId);
   }
 
-  /** Troca a própria senha e derruba as outras sessões do site. */
+  /** Troca a própria senha e derruba quem entrou com a antiga. */
   async changePassword(user: AuthPrincipal, current: string, next: string) {
     refuseSupport(user, 'mudar a própria conta por aqui');
     await this.confirmPassword(user, current);
@@ -149,7 +156,7 @@ export class AuthService {
     return { data: { changed: true, ...this.session(user, user.deviceId) } };
   }
 
-  /** Encerra o site aberto em outros computadores; celular se bloqueia em Aparelhos. */
+  /** Encerra as outras entradas por senha; a do código se bloqueia em Aparelhos. */
   async endOtherSessions(user: AuthPrincipal) {
     refuseSupport(user, 'mudar a própria conta por aqui');
     await this.updateSelf(user, 'SESSIONS_ENDED',
@@ -378,10 +385,10 @@ export class AuthService {
     }
   }
 
-  private session(principal: AuthPrincipal, deviceId: string | null, enteredAt?: number) {
+  private session(principal: AuthPrincipal, deviceId: string | null, entry: Entry = {}) {
     const scoped = { ...principal, deviceId: deviceId ?? principal.deviceId };
     return {
-      accessToken: this.signDevToken(scoped, deviceId, enteredAt),
+      accessToken: this.signDevToken(scoped, deviceId, entry),
       tokenType: 'Bearer',
       expiresIn: this.tokenTtlSeconds(),
       principal: scoped,
@@ -413,7 +420,9 @@ export class AuthService {
     if (!principal) throw new UnauthorizedException('usuário não cadastrado');
     const deviceId = stringValue(claims.device_id);
     if (deviceId) await this.devices.assertUsable(deviceId);
-    else if (principal.sessionsValidFrom && Number(claims.iat) * 1000 < principal.sessionsValidFrom) {
+    // Trocar a senha derruba quem entrou com ela, no site ou no celular. Quem
+    // entrou por código segue: a fila do curral não pode parar por isso.
+    if (claims.by_code !== true && principal.sessionsValidFrom && Number(claims.iat) * 1000 < principal.sessionsValidFrom) {
       throw new UnauthorizedException('sessão encerrada; entre de novo');
     }
     const { sessionsValidFrom, ...user } = principal;
@@ -465,17 +474,14 @@ export class AuthService {
       [value, process.env.AUTH_PROPERTY_ID ?? DEV_PROPERTY_ID],
     );
     const row = rows[0];
-    if (!row || row.status !== 'ACTIVE') return undefined;
-    if ('password' in who &&
-        (!row.passwordHash || !verifyPassword(who.password, row.passwordHash))) {
+    if ('password' in who && !(verifyPassword(who.password, row?.passwordHash ?? NOBODY) &&
+        row?.passwordHash)) {
       return undefined;
     }
+    if (!row || row.status !== 'ACTIVE') return undefined;
     // Depois da senha: quem erra não descobre a situação do cliente.
     if (row.organizationStatus !== 'ACTIVE') {
-      throw new ForbiddenException({
-        code: 'ERR-ORG-SUSPENDED',
-        message: 'o acesso desta fazenda está suspenso; fale com o suporte',
-      });
+      throw organizationSuspended();
     }
     const roles: string[] = row.roles;
     return {
@@ -504,7 +510,7 @@ export class AuthService {
   }
 
   private signDevToken(
-    principal: AuthPrincipal, deviceId: string | null, enteredAt?: number,
+    principal: AuthPrincipal, deviceId: string | null, { enteredAt, byCode }: Entry,
   ): string {
     const now = Math.floor(Date.now() / 1000);
     const header = encode({ alg: 'HS256', typ: 'JWT' });
@@ -520,6 +526,7 @@ export class AuthService {
       roles: principal.roles,
       iat: now,
       entered_at: enteredAt ?? now,
+      ...(byCode ? { by_code: true } : {}),
       exp: now + this.tokenTtlSeconds(),
     });
     const input = `${header}.${payload}`;
