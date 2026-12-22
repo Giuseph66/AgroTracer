@@ -32,7 +32,7 @@ import { Pool } from 'pg';
 import { v7 as uuidv7 } from 'uuid';
 
 import { ApiKeyReadable } from '../auth/api-key';
-import { hiddenEvents } from '../auth/access';
+import { hiddenEvents, rolesIn } from '../auth/access';
 import { AuthPrincipal } from '../auth/auth.types';
 import { conflictInFarms, deviceInFarms } from '../auth/farm-scope';
 import { FARM_STAFF, requireAllFarms, requireRole } from '../auth/require-role';
@@ -363,6 +363,10 @@ export class ManagementController {
         GROUP BY p.id ORDER BY p.created_at, p.name`,
       [request.user.organizationId, request.user.propertyIds],
     );
+    // A lista escolhe a fazenda em foco; o ponto exato é do cadastro (P3).
+    if (rolesIn(request.user.grants, 'REGISTRY', 'READ').length === 0) {
+      return { data: rows.map((row) => ({ ...row, lat: null, lon: null })) };
+    }
     return { data: rows };
   }
 

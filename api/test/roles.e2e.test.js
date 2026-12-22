@@ -327,3 +327,13 @@ test('chave de integração diz o que alcança e só quem alcança tudo cria', a
   const lia = await person('Lia', { customRoleIds: [partial.id] });
   refused(await call('/organization/api-keys', { token: lia.token, body: { name: 'Fuga' } }), 403, 'ERR-AUTH-AREA');
 });
+
+test('sem o cadastro a fazenda aparece, mas não o ponto exato dela', async () => {
+  ok(await call(`/properties/${farm}`, { token: owner.token, method: 'PATCH', body: { lat: -17.5, lon: -53.2 } }));
+  const spot = async (token) => ok(await call('/properties', { token })).find((item) => item.id === farm);
+  assert.deepEqual([(await spot(owner.token)).lat, (await spot(owner.token)).lon], [-17.5, -53.2]);
+  const blind = await role('Sem cadastro', ['OPER'], { REGISTRY: 'NONE' });
+  const nina = await person('Nina', { customRoleIds: [blind.id] });
+  const seen = await spot(nina.token);
+  assert.deepEqual([seen.id, seen.lat, seen.lon], [farm, null, null]);
+});
