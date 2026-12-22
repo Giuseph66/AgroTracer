@@ -92,19 +92,19 @@ export function JournalPage() {
                     <tbody>
                       {result.data.map((row) => (
                         <tr key={row.eventId}>
-                          <td style={{ whiteSpace: 'nowrap' }}>{dateTime(row.occurredAt)}</td>
-                          <td>
+                          <td data-label="Quando" style={{ whiteSpace: 'nowrap' }}><div>{dateTime(row.occurredAt)}</div></td>
+                          <td data-label="O quê"><div>
                             {label(EVENTS, row.eventType)}
                             {row.corrected && <> <Badge>Corrigido</Badge></>}
-                          </td>
-                          <td>
+                          </div></td>
+                          <td data-label="Animal"><div>
                             {row.animalId
                               ? <Link to={`/rebanho/${row.animalId}`} aria-label={`Abrir ficha do animal ${row.visualTagNumber ?? 'sem brinco'}`}><EarTag number={row.visualTagNumber} size={34} /></Link>
                               : NONE}
-                          </td>
-                          <td style={{ minWidth: 180 }}>{describe(row.eventType, row.payload, names)}</td>
-                          <td>{row.actorName}</td>
-                          <td>{row.sourceSystem === 'WEB' ? 'Site' : row.deviceLabel || 'Aparelho sem nome'}</td>
+                          </div></td>
+                          <td data-label="Detalhe" style={{ minWidth: 180 }}><div>{describe(row.eventType, row.payload, names)}</div></td>
+                          <td data-label="Quem"><div>{row.actorName}</div></td>
+                          <td data-label="Por onde"><div>{row.sourceSystem === 'WEB' ? 'Site' : row.deviceLabel || 'Aparelho sem nome'}</div></td>
                         </tr>
                       ))}
                     </tbody>

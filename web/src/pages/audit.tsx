@@ -1,13 +1,12 @@
 import { useState } from 'react';
 
 import { useAuth } from '../lib/auth';
-import { dateTime, plural } from '../lib/format';
+import { dateTime, plural, NONE } from '../lib/format';
 import { AUDIT, label, NOTICE_KINDS, PROBLEMS, ROLES } from '../lib/labels';
 import { useList } from '../lib/queries';
 import type { AuditEntry } from '../lib/types';
 import { Badge, Card, Empty, Field, Loaded, PageHead } from '../ui/kit';
 import { DataTable } from '../ui/table';
-import './stacked.css';
 
 const ACTIONS: Record<string, string> = {
   PARTNER_CREATED: 'Cadastro de parceiro',
@@ -181,7 +180,7 @@ function Entries({ entries }: { entries: Entry[] }) {
       {rows.length === 0
         ? <Empty title="Nada com esse filtro">{support && !entries.some((entry) => entry.bySupport) ? 'O suporte não mexeu em nada.' : 'Mude a busca ou escolha Tudo.'}</Empty>
         : (
-          <div className="stacked">
+          <div>
           <DataTable
             rows={rows}
             rowKey={(entry) => entry.id}
@@ -190,15 +189,17 @@ function Entries({ entries }: { entries: Entry[] }) {
               { id: 'at', label: 'Quando', sort: (entry) => entry.at, render: (entry) => <span style={{ whiteSpace: 'nowrap' }}>{dateTime(entry.at)}</span> },
               {
                 id: 'what',
+                wide: true,
                 label: 'O que aconteceu',
                 render: (entry) => <>{sentence(entry)} {entry.bySupport && <Badge tone="tag">Suporte</Badge>}</>,
               },
               {
                 id: 'detail',
+                wide: true,
                 label: 'Detalhes',
                 render: (entry) => {
                   const list = details(entry);
-                  return list.length === 0 ? <span className="no-detail">—</span> : list.map((item) => <div key={item} className="small break">{item}</div>);
+                  return list.length === 0 ? NONE : list.map((item) => <div key={item} className="small break">{item}</div>);
                 },
               },
             ]}

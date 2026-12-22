@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { number } from '../lib/format';
+import { NONE, number } from '../lib/format';
 import { Button } from './kit';
 
 export type Column<T> = {
@@ -11,9 +11,19 @@ export type Column<T> = {
   /** Presente = coluna ordenável. */
   sort?: (row: T) => string | number | null;
   numeric?: boolean;
+  /** Texto comprido: na ficha do celular ocupa a largura toda, sem o nome da coluna. */
+  wide?: boolean;
+  /** Fica de fora da ficha do celular; aparece ao abrir o item. */
+  minor?: boolean;
 };
 
-/** Tabela com ordenação e paginação no navegador; clique na linha abre o item. */
+/** Nada a dizer nesta coluna: no celular, a ficha pula a linha. */
+const blank = (value: ReactNode) => value === NONE || value === '' || value === null || value === undefined || value === false;
+
+/**
+ * Tabela com ordenação e paginação no navegador; clique na linha abre o item.
+ * No celular cada linha vira uma ficha, com o nome da coluna ao lado do dado.
+ */
 export function DataTable<T>({ rows, columns, rowKey, onOpen, pageSize = 25, noun = ['registro', 'registros'] }: {
   rows: T[];
   columns: Column<T>[];
@@ -45,8 +55,29 @@ export function DataTable<T>({ rows, columns, rowKey, onOpen, pageSize = 25, nou
   const current = Math.min(page, pages - 1);
   const visible = sorted.slice(current * pageSize, (current + 1) * pageSize);
 
+  const sortable = columns.filter((column) => column.sort);
   return (
     <>
+      {sortable.length > 0 && rows.length > 1 && (
+        <div className="table-sort">
+          <label>
+            <span>Ordenar por</span>
+            <select
+              value={sort ? `${sort.id}:${sort.down ? 1 : 0}` : ''}
+              onChange={(event) => {
+                const [id, down] = event.target.value.split(':');
+                setSort(id ? { id, down: down === '1' } : null);
+              }}
+            >
+              <option value="">Como veio</option>
+              {sortable.map((column) => [
+                <option key={column.id} value={`${column.id}:0`}>{column.label}, crescente</option>,
+                <option key={`${column.id}-`} value={`${column.id}:1`}>{column.label}, decrescente</option>,
+              ])}
+            </select>
+          </label>
+        </div>
+      )}
       <div className="table-wrap">
         <table>
           <thead>
@@ -79,9 +110,14 @@ export function DataTable<T>({ rows, columns, rowKey, onOpen, pageSize = 25, nou
                   if (event.key === 'Enter' && event.target === event.currentTarget) onOpen(row);
                 })}
               >
-                {columns.map((column) => (
-                  <td key={column.id} className={column.numeric ? 'num' : ''}>{column.render(row)}</td>
-                ))}
+                {columns.map((column) => {
+                  const value = column.render(row);
+                  return (
+                    <td key={column.id} className={[column.numeric && 'num', column.wide && 'wide', (column.minor || blank(value)) && 'blank'].filter(Boolean).join(' ')} data-label={column.label || undefined}>
+                      <div>{value}</div>
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>

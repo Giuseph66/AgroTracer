@@ -16,7 +16,6 @@ import { AnimalPicker } from '../ui/animal-picker';
 import { Badge, Button, Card, Choice, Dialog, EarTag, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast, type Tone } from '../ui/kit';
 import { DataTable } from '../ui/table';
 
-import './reproduction.css';
 
 type Situation = 'PREGNANT' | 'SERVED' | 'OPEN' | 'CALVED' | 'NONE';
 
@@ -139,7 +138,7 @@ function Females({ females, onOpen }: { females: Female[]; onOpen: (female: Fema
       {rows.length === 0
         ? <Empty title="Nenhuma fêmea com esse filtro" action={<Button onClick={() => { setSearch(''); setSituation(''); }}>Limpar filtros</Button>} />
         : (
-          <div className="reproduction-list"><DataTable
+          <div><DataTable
             rows={rows}
             rowKey={(female) => female.animalId}
             onOpen={onOpen}

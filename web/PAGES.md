@@ -9,5 +9,10 @@
 - Números `numeric` chegam como texto: use `number()`/`kg()`; falta de dado é `—`, nunca 0.
 - Copy em pt-BR simples, frase curta, botão = verbo + objeto e o mesmo nome do começo ao fim. Sem jargão (payload, sync, evento, endpoint). Códigos técnicos só em mono e pequenos. Sem travessão no meio de frase, sem rótulo em caixa alta.
 - Formulário em `Dialog` com `onSubmit`, erro em `<Notice tone="warn">{messageOf(...)}</Notice>` no topo, sucesso com `useToast`.
-- Tem que funcionar em 390 px de largura sem rolagem lateral da página (tabela rola dentro de `table-wrap`).
+- Celular: tem que funcionar em 360 px sem rolar de lado, nem dentro da tabela. Até 960 px `DataTable` vira fichas sozinha:
+  a primeira coluna é o nome da ficha; `wide` para texto comprido, `minor` para o que só interessa na ficha aberta. Tabela
+  escrita à mão precisa de `data-label` em cada `td` e de um `div` em volta do conteúdo.
+- Alvo de toque com 42 px ou mais e letra de campo com 16 px ou mais no celular (menos que isso o iPhone aproxima a tela).
+  O CSS geral já cuida de `btn`, `input` e `select`; não diminua por página.
+- Senha sempre por `PasswordInput`, que traz o olho. Pessoa é `Avatar`; `EarTag` é só de bicho.
 - Componente exportado com o nome já usado em `src/app.tsx`.

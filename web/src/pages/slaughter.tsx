@@ -85,7 +85,7 @@ export function SlaughterPage() {
               {waiting.length === 0
                 ? <Empty title="Nenhum animal esperando">O animal aparece aqui quando o embarque dele é recebido pelo frigorífico.</Empty>
                 : (
-                  <div className="slaughter-list slaughter-waiting"><DataTable
+                  <div><DataTable
                     rows={waiting}
                     rowKey={(animal) => animal.animalId}
                     noun={['animal', 'animais']}
@@ -112,7 +112,7 @@ export function SlaughterPage() {
               {slaughtered.length === 0
                 ? <Empty title="Nenhum abate informado">Depois de registrar o abate, o animal aparece aqui para receber o peso da carcaça.</Empty>
                 : (
-                  <div className="slaughter-list slaughter-done"><DataTable
+                  <div><DataTable
                     rows={slaughtered}
                     rowKey={(animal) => animal.animalId}
                     noun={['animal', 'animais']}
@@ -151,7 +151,7 @@ export function SlaughterPage() {
                 {cutLots.length === 0
                   ? <Empty title="Nenhum lote montado">{carcasses.length === 0 ? 'Informe a carcaça de um animal para montar o primeiro lote.' : 'Monte o primeiro lote para gerar o código da embalagem.'}</Empty>
                   : (
-                    <div className="slaughter-list slaughter-lots"><DataTable
+                    <div><DataTable
                       rows={cutLots}
                       rowKey={(lot) => lot.lotId}
                       noun={['lote', 'lotes']}

@@ -15,7 +15,7 @@ const columns: Column<SupportSession>[] = [
     render: (row) => row.open ? <Badge tone="info">Aberto até {dateTime(row.expiresAt)}</Badge> : dateTime(row.endedAt ?? row.expiresAt),
   },
   { id: 'who', label: 'Quem', render: (row) => row.adminName, sort: (row) => row.adminName },
-  { id: 'reason', label: 'Motivo', render: (row) => <div className="break" style={{ minWidth: '14em' }}>{row.reason}</div> },
+  { id: 'reason', wide: true, label: 'Motivo', render: (row) => <div className="break" style={{ minWidth: '14em' }}>{row.reason}</div> },
 ];
 
 export function SupportSessions({ rows, byClient }: { rows: SupportSession[]; byClient?: boolean }) {

@@ -280,11 +280,11 @@ function Official({ animals, property }: { animals: Animal[]; property: string }
               <tbody>
                 {pending.map((animal, index) => (
                   <tr key={animal.animalId} className={!all && index >= 10 ? 'rep-more' : ''}>
-                    <td><Link to={`/rebanho/${animal.animalId}`}>{animalLabel(animal)}</Link></td>
-                    <td>{animal.officialAnimalId ? `Fora do padrão: ${animal.officialAnimalId}` : 'Falta'}</td>
-                    <td className="mono">{animal.rfidCode ?? NONE}</td>
-                    <td>{animal.sex === 'F' ? 'Fêmea' : 'Macho'}</td>
-                    <td>{date(animal.birthDate)}</td>
+                    <td data-label="Animal"><div><Link to={`/rebanho/${animal.animalId}`}>{animalLabel(animal)}</Link></div></td>
+                    <td data-label="Situação"><div>{animal.officialAnimalId ? `Fora do padrão: ${animal.officialAnimalId}` : 'Falta'}</div></td>
+                    <td data-label="Chip" className="mono"><div>{animal.rfidCode ?? NONE}</div></td>
+                    <td data-label="Sexo"><div>{animal.sex === 'F' ? 'Fêmea' : 'Macho'}</div></td>
+                    <td data-label="Nascimento"><div>{date(animal.birthDate)}</div></td>
                   </tr>
                 ))}
               </tbody>

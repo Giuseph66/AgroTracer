@@ -212,6 +212,7 @@ function tableColumns(paddocks: Paddock[] | undefined): Column<Animal>[] {
     },
     {
       id: 'phase',
+      minor: true,
       label: 'Fase',
       render: (a) => phase(a) ?? <span className="soft">Não informada</span>,
       // Ordena pela idade da fase, não pelo nome.
@@ -219,7 +220,7 @@ function tableColumns(paddocks: Paddock[] | undefined): Column<Animal>[] {
     },
     { id: 'status', label: 'Situação', render: (a) => <StatusBadges animal={a} /> },
     { id: 'paddock', label: 'Pasto', render: paddockName, sort: (a) => a.paddockId ? names.get(a.paddockId) ?? null : null },
-    { id: 'lot', label: 'Lote', render: (a) => a.herdLot || NONE, sort: (a) => a.herdLot || null },
+    { id: 'lot', minor: true, label: 'Lote', render: (a) => a.herdLot || NONE, sort: (a) => a.herdLot || null },
     {
       id: 'weight',
       label: 'Peso',
@@ -232,8 +233,8 @@ function tableColumns(paddocks: Paddock[] | undefined): Column<Animal>[] {
       ),
       sort: (a) => numeric(a.lastWeightKg),
     },
-    { id: 'gmd', label: 'Ganho por dia', numeric: true, render: (a) => kg(a.gmdKgDay, 2), sort: (a) => numeric(a.gmdKgDay) },
-    { id: 'chip', label: 'Chip', render: (a) => <span className="mono">{a.rfidCode || NONE}</span> },
+    { id: 'gmd', minor: true, label: 'Ganho por dia', numeric: true, render: (a) => kg(a.gmdKgDay, 2), sort: (a) => numeric(a.gmdKgDay) },
+    { id: 'chip', minor: true, label: 'Chip', render: (a) => <span className="mono">{a.rfidCode || NONE}</span> },
   ];
 }
 

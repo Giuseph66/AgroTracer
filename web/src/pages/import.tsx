@@ -595,7 +595,7 @@ function Progress({ sheet, rows, bad, weighDay, onDone }: {
               columns={[
                 { id: 'line', label: 'Linha', numeric: true, render: (item) => item.line },
                 { id: 'tag', label: 'Brinco', render: (item) => item.tag || '—' },
-                { id: 'reason', label: 'Motivo', render: (item) => <div className="import-problem">{item.reason}</div> },
+                { id: 'reason', wide: true, label: 'Motivo', render: (item) => <div className="import-problem">{item.reason}</div> },
               ]}
             />
           </>

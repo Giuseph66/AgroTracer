@@ -186,8 +186,8 @@ function History() {
                   <tbody>
                     {result.data.map((row) => (
                       <tr key={row.eventId}>
-                        <td>{tagLink(row.animalId, row.visualTagNumber)}</td>
-                        <td>
+                        <td><div>{tagLink(row.animalId, row.visualTagNumber)}</div></td>
+                        <td><div>
                           <strong>{HISTORY_TYPES[row.type]}: {row.type === 'DIAGNOSIS' ? row.condition ?? NONE : row.productName ?? NONE}</strong>
                           <div className="soft small">
                             {[row.dosage && `Dose ${row.dosage}`, row.withdrawalUntil && `carência até ${date(row.withdrawalUntil)}`, row.note]
@@ -195,7 +195,7 @@ function History() {
                           </div>
                           <div className="soft small">{date(row.occurredAt)}, por {row.actorName}</div>
                           {row.documentId && <Link className="small" to="/documentos">Tem documento anexado</Link>}
-                        </td>
+                        </div></td>
                       </tr>
                     ))}
                   </tbody>

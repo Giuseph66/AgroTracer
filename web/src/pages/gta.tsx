@@ -240,7 +240,7 @@ function Content({ guides, missing, onEdit }: { guides: Row[]; missing: Trip[]; 
 
   const columns: Column<Row>[] = [
     { id: 'code', label: 'GTA', render: (row) => <span className="mono gta-nowrap">{code(row)}</span>, sort: code },
-    { id: 'route', label: 'Viagem', render: route, sort: route },
+    { id: 'route', wide: true, label: 'Viagem', render: route, sort: route },
     { id: 'issued', label: 'Emitida', render: (row) => date(row.issuedOn), sort: (row) => row.issuedOn },
     { id: 'until', label: 'Vale até', render: (row) => date(row.validUntil), sort: (row) => row.validUntil },
     {

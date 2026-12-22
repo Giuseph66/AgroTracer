@@ -247,6 +247,7 @@ function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
                   { id: 'when', label: 'Quando', render: (event) => dateTime(event.occurredAt) },
                   {
                     id: 'what',
+                    wide: true,
                     label: 'O quê',
                     render: (event) => (
                       <span className="row" style={{ gap: 6 }}>
@@ -255,7 +256,7 @@ function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
                       </span>
                     ),
                   },
-                  { id: 'detail', label: 'Detalhe', render: (event) => describe(event.eventType, event.payload, { paddock: paddockName, product: productName }) },
+                  { id: 'detail', wide: true, label: 'Detalhe', render: (event) => describe(event.eventType, event.payload, { paddock: paddockName, product: productName }) },
                   { id: 'who', label: 'Quem', render: (event) => event.actorName },
                   { id: 'proof', label: 'Prova', render: (event) => <Link to={`/provas?registro=${event.eventId}`}><Code value={event.payloadHash} /></Link> },
                 ]}

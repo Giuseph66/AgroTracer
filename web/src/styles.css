@@ -157,6 +157,9 @@ button { cursor: pointer; }
 }
 .side-bottom { flex: none; padding: 8px 12px 10px; border-top: 1px solid var(--pasture-line); }
 .side-foot { padding: 8px 8px 0; display: flex; align-items: center; gap: 10px; }
+.side-foot a { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 6px; border-radius: var(--radius-s); text-decoration: none; }
+.side-foot a:hover { background: var(--pasture-deep); }
+.side-foot a.active { background: var(--pasture-deep); }
 .side-foot div { min-width: 0; flex: 1; line-height: 1.3; overflow-wrap: anywhere; }
 .side-foot strong, .side-foot small { display: block; }
 .side-foot small { color: var(--paper-ink-soft); }
@@ -182,7 +185,7 @@ button { cursor: pointer; }
   background: var(--paper-dim); border-bottom: 1px solid var(--line);
 }
 .topbar select { font-weight: 700; max-width: 260px; }
-.topbar .menu-toggle, .search .search-open { display: none; }
+.search .search-open { display: none; }
 .topbar-name { min-width: 0; overflow-wrap: anywhere; }
 .search { position: relative; margin-left: auto; width: min(380px, 100%); }
 .search > svg { position: absolute; left: 12px; top: 50%; translate: 0 -50%; color: var(--ink-soft); pointer-events: none; }
@@ -374,17 +377,23 @@ dialog::backdrop { background: rgb(18 32 21 / 55%); }
 .facts dt { color: var(--ink-soft); font-weight: 600; font-size: calc(14px * var(--fs)); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 
-/* ------------------------------------------------- telas fora da moldura */
-.gate { min-height: 100dvh; display: grid; align-content: center; justify-content: center; grid-template-columns: minmax(0, 420px); padding: 20px 16px; }
 /* mapa não passa por cima do menu nem da barra */
 .leaflet-container { isolation: isolate; }
 
-/* ------------------------------------------------------------------- login */
-.login { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.login-art { background: var(--pasture); color: var(--paper-ink); display: grid; align-content: center; justify-items: center; gap: 28px; padding: 40px; }
-.login-art p { font: 400 clamp(24px, 3vw, 38px)/1.15 var(--display); max-width: 15ch; text-align: center; }
-.login-form { display: grid; align-content: center; padding: 40px clamp(20px, 8vw, 110px); }
-.login-form form { display: grid; gap: 16px; max-width: 400px; width: 100%; }
+/* ------------------------------------------------------- senha e pessoa */
+.reveal { position: relative; display: block; }
+.reveal input:not([type='checkbox'], [type='radio']) { padding-right: 54px; }
+.reveal input::-ms-reveal { display: none; }
+.reveal button { position: absolute; inset: 0 0 0 auto; width: 50px; display: grid; place-items: center; padding: 0; background: none; border: 0; border-radius: var(--radius-s); color: var(--ink-soft); }
+.reveal button:hover { color: var(--ink); }
+.avatar { display: inline-grid; place-items: center; flex: none; border-radius: 50%; background: var(--tag); color: var(--stamp); font-family: var(--display); line-height: 1; }
+.me-link { flex: none; display: grid; border-radius: 50%; text-decoration: none; }
+.me-link:hover .avatar { background: var(--tag-hover); }
+.me-link:focus-visible, .me-link.active { outline: 3px solid var(--tag-deep); outline-offset: 2px; border-radius: 50%; }
+
+/* ------------------------------------------------- barra de baixo (celular) */
+.bottom-bar { display: none; }
+.table-sort { display: none; }
 
 @media (max-width: 960px) {
   .shell { grid-template-columns: minmax(0, 1fr); }
@@ -396,8 +405,8 @@ dialog::backdrop { background: rgb(18 32 21 / 55%); }
   .nav-link, .nav-group > button { min-height: 44px; }
   html:has(.side.open) { overflow: hidden; }
   .scrim { position: fixed; inset: 0; z-index: 50; background: rgb(18 32 21 / 55%); border: 0; touch-action: none; }
-  .topbar .menu-toggle, .search .search-open { display: inline-flex; }
-  .topbar .menu-toggle, .search .search-open, .bell > .btn { flex: none; min-width: 44px; min-height: 44px; padding-inline: 10px; }
+  .search .search-open { display: inline-flex; }
+  .search .search-open, .bell > .btn { flex: none; min-width: 44px; min-height: 44px; padding-inline: 10px; }
   .topbar { padding: 8px 12px; gap: 8px; }
   .topbar select { flex: 1; min-width: 0; max-width: none; }
   .topbar-name { flex: 1; }
@@ -409,25 +418,126 @@ dialog::backdrop { background: rgb(18 32 21 / 55%); }
   .topbar .search.expanded > svg { left: 24px; }
   .topbar .search.expanded .search-results { left: 12px; right: 12px; }
   .page { padding: 20px 16px 60px; }
-  .login { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-  .login-art { grid-auto-flow: column; padding: 22px; gap: 16px; justify-content: center; }
-  .login-art p { font-size: calc(20px * var(--fs)); text-align: left; }
-  .login-art .tag { width: 58px; height: auto; }
-  .login-form { align-content: start; justify-items: center; padding-top: 34px; }
+
+  /* o iPhone aproxima a tela sozinho quando a letra do campo tem menos de 16 px */
+  input:not([type='checkbox'], [type='radio']), select, textarea { font-size: max(16px, calc(15px * var(--fs))); min-height: 46px; }
+  .btn, .tabs button, .choice label { min-height: 46px; }
+  .btn.small { min-height: 42px; }
+  select { padding-inline: 10px 4px; }
+  .leaflet-touch .leaflet-bar a { width: 42px; height: 42px; line-height: 42px; }
+  .check { min-height: 44px; align-items: center; }
+  .page a.small, .page p a { padding-block: 3px; }
+
+  .shell { --bar: calc(60px + env(safe-area-inset-bottom)); }
+  .page { padding-bottom: calc(var(--bar) + 28px); }
+  .toasts { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .bottom-bar {
+    position: fixed; inset: auto 0 0; z-index: 40; display: flex; height: var(--bar); padding: 0 4px env(safe-area-inset-bottom);
+    background: var(--pasture); color: var(--paper-ink); border-top: 1px solid var(--pasture-line);
+  }
+  .bottom-bar > * {
+    position: relative; flex: 1 1 0; min-width: 0; display: grid; align-content: center; justify-items: center; gap: 3px; padding: 0 2px;
+    background: none; border: 0; border-radius: var(--radius-s); color: var(--paper-ink-soft); text-decoration: none;
+    font-size: clamp(11px, calc(12px * var(--fs)), 12.5px); font-weight: 700; line-height: 1.1;
+  }
+  .bottom-bar > * > span:not(.nav-count) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bottom-bar i { display: grid; place-items: center; width: 46px; height: 28px; border-radius: 99px; }
+  .bottom-bar .active { color: var(--paper-ink); }
+  .bottom-bar .active i { background: var(--tag); color: var(--stamp); }
+  .bottom-bar .nav-count { position: absolute; top: 5px; left: calc(50% + 7px); margin: 0; min-width: 20px; padding: 0 5px; font-size: 12px; line-height: 18px; }
 }
 @media (max-width: 640px) {
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stats > * { border-left: 0; border-top: 1px solid var(--line); padding: 14px 16px; }
   .stats > :nth-child(-n + 2) { border-top: 0; }
   .stats > :nth-child(even) { border-left: 1px solid var(--line); }
+  .stats > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .stat strong { font-size: calc(25px * var(--fs)); }
   .toasts { left: 16px; right: 16px; }
+
+  .card-body { padding: 16px; }
+  .card-head { padding: 16px 16px 0; }
+  .pager { padding: 12px 16px; flex-wrap: wrap; }
+  .state { padding: 32px 18px; }
+  .todo a { padding-inline: 16px; gap: 12px; }
+  .todo b { min-width: calc(32px * var(--fs)); }
+
+  /* Botões em linhas cheias, o principal em cima: sem escadinha. */
+  .page-head > div:first-child { flex-basis: 100%; }
+  .actions { width: 100%; }
+  .actions > .btn { flex: 1 1 calc(50% - 4px); padding-inline: 10px; }
+  .actions > .btn.primary { flex-basis: 100%; order: -1; }
+  .filters { padding: 14px 16px; }
+  .filters .field { flex: 1 1 calc(50% - 5px); min-width: 0; }
+  .filters input, .filters select { min-width: 0; }
+  .filters .grow, .filters > .check, .filters > .field:first-child:nth-last-child(odd) { flex-basis: 100%; }
+  .filters > .btn { flex: 1 1 calc(50% - 5px); }
+
+  /* A janela sobe do pé da tela, perto do dedão, e o botão fica sempre à vista. */
+  dialog, dialog.wide { width: 100vw; max-width: 100vw; max-height: 92dvh; margin: auto 0 0; border-radius: 22px 22px 0 0; overscroll-behavior: contain; }
+  html:has(dialog[open]) { overflow: hidden; }
+  .dialog-head { position: sticky; top: 0; z-index: 1; padding: 16px 16px 10px; background: var(--paper); }
+  .dialog-body { padding: 4px 16px 6px; }
+  .dialog-foot { padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+  .dialog-foot .btn { flex: 1 1 calc(50% - 4px); }
+}
+/* No celular a tabela vira fichas: ninguém rola de lado para achar o dado. */
+@media screen and (max-width: 960px) {
+  .table-sort { display: block; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  .table-sort label { display: flex; align-items: center; gap: 10px; }
+  .table-sort span { flex: none; color: var(--ink-soft); font-weight: 600; font-size: calc(14px * var(--fs)); }
+  .table-sort select { flex: 1; min-width: 0; }
+  .table-wrap:not(.rep-scroll) { overflow: visible; }
+  .table-wrap:not(.rep-scroll) > table, .table-wrap:not(.rep-scroll) > table > tbody { display: block; }
+  .table-wrap:not(.rep-scroll) > table > thead { display: none; }
+  .table-wrap:not(.rep-scroll) > table > tbody > tr { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); padding: 13px 16px; border-top: 1px solid var(--line); }
+  .table-wrap:not(.rep-scroll) > table > tbody > tr:first-child { border-top: 0; }
+  .table-wrap:not(.rep-scroll) > table > tbody > tr > td {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 14px; min-width: 0 !important; padding: 3px 0; border: 0; text-align: right; white-space: normal !important;
+  }
+  .table-wrap:not(.rep-scroll) > table > tbody > tr > td::before { content: attr(data-label); flex: none; max-width: 45%; text-align: left; color: var(--ink-soft); font-size: calc(14px * var(--fs)); }
+  .table-wrap:not(.rep-scroll) > table > tbody > tr > td > div { min-width: 0; overflow-wrap: anywhere; }
+  .table-wrap:not(.rep-scroll) > table > tbody > tr > td > div .row { justify-content: flex-end; }
+  .table-wrap:not(.rep-scroll) > table > tbody > tr > td.blank { display: none; }
+  /* a primeira coluna é o nome da ficha */
+  .table-wrap:not(.rep-scroll) > table > tbody > tr > td:first-child { display: block; padding-bottom: 5px; text-align: left; font-weight: 700; }
+  .table-wrap:not(.rep-scroll) > table > tbody > tr > td:first-child::before { content: none; }
+  /* com brinco: ele fica à esquerda e a segunda coluna vira o nome */
+  .table-wrap:not(.rep-scroll) > table > tbody > tr:has(> td:first-child .tag) { grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; }
+  .table-wrap:not(.rep-scroll) > table > tbody > tr:has(> td:first-child .tag) > td { grid-column: 2; }
+  .table-wrap:not(.rep-scroll) > table > tbody > tr:has(> td:first-child .tag) > td:first-child { grid-column: 1; grid-row: 1 / span 14; padding: 2px 0 0; }
+  .table-wrap:not(.rep-scroll) > table > tbody > tr > td:first-child:has(.tag) + td:not(.num) { display: block; padding-bottom: 5px; text-align: left; font-weight: 600; }
+  .table-wrap:not(.rep-scroll) > table > tbody > tr > td:first-child:has(.tag) + td:not(.num)::before { content: none; }
+  .table-wrap:not(.rep-scroll) > table > tbody > tr > td:first-child:has(.tag) + td:not(.num) > div .row { justify-content: flex-start; }
+  .table-wrap:not(.rep-scroll) > table > tbody > tr > td.wide:not(.blank) { display: block; text-align: left; }
+  .table-wrap:not(.rep-scroll) > table > tbody > tr > td.wide::before { content: none; }
+  /* botões da ficha: linha própria, na largura toda */
+  .table-wrap:not(.rep-scroll) > table > tbody > tr > td:has(.btn) { display: block; padding-top: 10px; }
+  .table-wrap:not(.rep-scroll) > table > tbody > tr > td:has(.btn)::before { content: none; }
+  .table-wrap:not(.rep-scroll) > table > tbody > tr > td:has(.btn) > div, .table-wrap:not(.rep-scroll) > table > tbody > tr > td:has(.btn) > div > :has(> .btn) { display: flex; flex-flow: row wrap; gap: 8px; width: 100%; }
+  .table-wrap:not(.rep-scroll) > table > tbody > tr > td .btn { flex: 1 1 auto; }
+  /* a linha inteira abre a ficha: a seta avisa */
+  .table-wrap > table > tbody > tr.link { padding-right: 38px !important; }
+  .table-wrap > table > tbody > tr.link::after { content: ''; position: absolute; right: 18px; top: 28px; width: 9px; height: 9px; border: solid var(--ink-soft); border-width: 2px 2px 0 0; rotate: 45deg; }
+}
+@media screen and (min-width: 641px) and (max-width: 960px) {
+  /* tablet: fichas em duas colunas */
+  .table-wrap:not(.rep-scroll) > table > tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .table-wrap:not(.rep-scroll) > table > tbody > tr:nth-child(2) { border-top: 0; }
+  .table-wrap:not(.rep-scroll) > table > tbody > tr:nth-child(even) { border-left: 1px solid var(--line); }
+  .table-sort label { max-width: 380px; }
+}
+@media screen and (max-width: 640px) {
+  .rep-scroll th, .rep-scroll td { padding-inline: 7px; }
+  .rep-scroll th { white-space: normal; }
+  .rep-scroll th:first-child, .rep-scroll td:first-child { padding-left: 16px; }
+  .rep-scroll th:last-child, .rep-scroll td:last-child { padding-right: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition: none !important; }
 }
 @media print {
-  .side, .top, .actions, .filters, .pager, .toasts { display: none !important; }
+  .side, .top, .bottom-bar, .table-sort, .actions, .filters, .pager, .toasts { display: none !important; }
   .shell { display: block; }
   body { background: #fff; }
 }
