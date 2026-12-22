@@ -9,8 +9,15 @@ citado pelo item que você for implementar (`docs/00-INDICE.md` é o índice).
 ## 1. O que é o produto
 
 Rastreabilidade bovina orientada a eventos, **offline-first no campo**, com
-prova de integridade ancorada em blockchain permissionada. O usuário típico está
-num curral, com luva, poeira e sol, sem internet. Tudo decorre disso.
+prova de integridade ancorada em blockchain permissionada. O usuário típico do
+app está num curral, com luva, poeira e sol, sem internet, e **mal sabe ler**.
+Tudo decorre disso.
+
+São três partes (Doc 21 diz o que é de cada uma):
+
+- `app/` — Flutter, para quem mexe com o gado: figura, número, voz, poucas ações.
+- `web/` — React, para quem cuida da fazenda no computador. O complexo vive aqui.
+- `api/` — NestJS, a única que decide. Entrega também o site em `/`.
 
 ---
 
@@ -111,6 +118,27 @@ Espaço: 4/8/16/24/32/48 (`TaSpace.xs..xxl`). Raios: 10/16/24 (`TaRadius`).
 - Rótulo de botão é verbo + objeto ("Registrar nascimento", "Tentar enviar"),
   nunca "Continuar"/"Processar".
 
+### 2.7 Telas de campo para quem mal lê (Doc 21 §4)
+
+- **Passo a passo é o estilo inicial.** Tela nova nasce nele; os outros dois
+  continuam funcionando.
+- Toda tela guiada fala: `GuidedSteps`/`GuidedPage`/`GuidedDoneScreen` já trazem
+  "Ouvir"; tela avulsa usa `AutoSpeak`. No passo de conferir, `speech` diz o que
+  vai ser gravado, com o brinco dígito a dígito.
+- Número entra por `NumberPad`, animal por `AnimalFinder`, escolha por
+  `GuidedPicture`. Não abrir o teclado do sistema em tarefa de campo.
+- Figura do curral vem de `TaIcons`; não usar ícone abstrato de sistema.
+- Nada pré-preenchido: a pessoa confirma o que ela disse.
+- Se a tela exige ler parágrafo ou comparar números, ela é do site.
+
+### 2.8 Site (`web/`)
+
+- Guia de escrita de página em `web/PAGES.md`. Peças em `web/src/ui/`; cores são
+  as mesmas da §2.2, em variáveis no `styles.css`.
+- Fato só se grava por `useRecord` (`POST /v1/events/web`); recusa da API aparece
+  em português, com o que fazer.
+- Todo estado distingue carregando, erro, vazio e filtro sem resultado.
+
 ---
 
 ## 3. Convenções de engenharia (não negociáveis)
@@ -165,7 +193,7 @@ log. Coordenadas de propriedade são P3.
 
 ### 3.8 Stack fixada
 
-Flutter/Dart (app) · NestJS+Fastify+TypeScript (API) · PostgreSQL+PostGIS ·
+Flutter/Dart (app) · React+Vite (site, Doc 21 §2) · NestJS+Fastify+TypeScript (API) · PostgreSQL+PostGIS ·
 Drift+SQLCipher (local, backlog B11) · Hyperledger Fabric (Fase 4; gateway
 simulado até lá — não introduzir outra chain). Não adicionar framework/ORM
 novo sem registrar DECISÃO em doc.
@@ -177,6 +205,7 @@ novo sem registrar DECISÃO em doc.
 ```bash
 docker compose -f compose.dev.yml up -d          # Postgres 5433 (schema+seed)
 cd api && cp .env.example .env && npm install && npm run dev   # API em :4009
+cd web && npm install && npm run dev              # site em :5173 (proxy para :4009)
 cd app && flutter run                             # ou -d chrome --web-port 8347
 # API alternativa (aparelho físico na rede da fazenda):
 flutter run --dart-define=TRACEAGRO_API=http://<ip>:4009
@@ -189,7 +218,10 @@ para onde o binário aponta. Se mudar a porta de um lado, mude nos três lugares
 ou o app vai procurar a API no lugar errado (já aconteceu — foi o motivo desta
 nota existir).
 
+Para a API servir o site sozinha: `cd web && npm run build` e reinicie a API.
+
 Testes: `api: npm test | npm run test:e2e | npm run vectors` ·
+`web: npm run typecheck | npm test` ·
 `app: flutter analyze && flutter test`.
 Migrações novas: arquivo numerado em `api/db/migrations/` + aplicar com `psql`
 (runner é pendência registrada — Doc 18 §6.6).
@@ -234,7 +266,7 @@ git push origin main
 ```
 
 Prefixos: `feat`, `fix`, `docs`, `test`, `chore`, `refactor`, `perf`.
-Escopos usados: `api`, `app`, `db`, `docs`, `infra`.
+Escopos usados: `api`, `app`, `web`, `db`, `docs`, `infra`.
 
 O corpo do commit (quando houver) explica **por que**, não o que — o diff já
 mostra o que mudou. Bug corrigido: descreva causa e efeito, como no
@@ -243,7 +275,7 @@ mostra o que mudou. Bug corrigido: descreva causa e efeito, como no
 ### 5.3 Antes do push, sempre
 
 1. `flutter analyze` limpo e `flutter test` verde.
-2. `npm run build` e `npm test` verdes na API; se tocou ingestão/regras, `npm run test:e2e` também.
+2. `npm run build` e `npm test` verdes na API e no site; se tocou ingestão/regras, `npm run test:e2e` também.
 3. **Nunca commitar código que não compila.** Se encontrar a árvore quebrada por trabalho de outro, conserte ou pare e relate — não empacote o defeito.
 4. Conferir `git status` e o diff staged: nenhum segredo, nenhum `node_modules/`, `build/`, `.dart_tool/`, `.env` ou material de Fabric (o `.gitignore` cobre, mas confira).
 5. Atualizar `docs/18-IMPLEMENTACAO-ATUAL.md` quando o estado do sistema mudar, e marcar o item concluído em `docs/19-BACKLOG-IMPLEMENTACAO.md`.

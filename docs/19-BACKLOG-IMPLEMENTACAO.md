@@ -239,6 +239,21 @@ Leitura, Vacinação, Nascimento, Troca de brinco).
 
 ---
 
+## B15 — Separação app e site
+
+**Estado: em andamento.** Especificação no Doc 21. O site React (`web/`) está
+entregue: painel, rebanho e ficha, correções, pastos, lotes, produtos, embarque
+e GTA, pendências, pessoas, aparelhos, propriedades, relatórios, provas e
+auditoria. A API ganhou escrita pelo site, código de entrada do celular e
+isolamento entre organizações.
+
+- **Aceite**: quem não lê entra com o código, faz o treino e pesa um animal só
+  com figura, número e voz; o peso aparece no site; nada de escritório sobra no
+  app.
+- **Falta**: conferir voz e leitor de chip num Android físico (Doc 21 §6).
+
+---
+
 ## Registro de decisões pendentes deste backlog
 
 | # | QUESTÃO EM ABERTO | Sugestão | Decide |

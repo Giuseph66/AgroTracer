@@ -1,9 +1,13 @@
-# TraceAgro
+# Soberano (TraceAgro)
 
 Plataforma de rastreabilidade bovina orientada a eventos, offline-first no campo,
 com prova de integridade em Hyperledger Fabric.
 
-A especificação completa está em [`docs/`](docs/00-INDICE.md) — 17 documentos que
+- **App** (`app/`, Flutter): para quem mexe com o gado. Figuras, números e voz.
+- **Site** (`web/`, React): para quem cuida da fazenda no computador.
+- **API** (`api/`, NestJS): recebe os registros dos dois e entrega o site.
+
+A especificação completa está em [`docs/`](docs/00-INDICE.md) — 21 documentos que
 vão da visão executiva ao roadmap. Este README cobre apenas como rodar o que já
 está implementado.
 
@@ -11,7 +15,8 @@ está implementado.
 
 | Parte | O que existe | O que falta |
 |-------|--------------|-------------|
-| App Flutter | Design system, fila/cache local persistente, sessão, hash canônico, sincronização, pesagem, vacinação, nascimento, embarque, GTA, áreas, genealogia e exportação CSV/dossiê | Drift/SQLCipher, assinatura ECDSA no app/Keystore, RFID/balança reais, mapa offline e PKCE nativo |
+| Site React | Painel, rebanho e ficha, correção de peso, desenho de pastos, catálogo sanitário, embarques e GTA, pendências, pessoas com código de entrada, aparelhos, propriedades, relatórios, provas e auditoria | Notificações por e-mail, documentos anexos |
+| App Flutter | Design system, fila/cache local persistente, sessão, hash canônico, sincronização, leitura e pesagem sem simulação, vacinação, nascimento, morte, troca de brinco, mudança de pasto, recebimento de embarque, leitura em voz alta, primeiro uso guiado e entrada por código | Drift/SQLCipher, assinatura ECDSA no app/Keystore, balança integrada, conferência de voz e leitor em aparelho físico, mapa offline e PKCE nativo |
 | API NestJS | Ingestão idempotente, validação, RBAC sanitário temporal, guard JWT, modo dev e OIDC/JWKS configurável, projeções, catálogo, piquetes PostGIS, embarques/recebimentos, genealogia, CSV e dossiê verificável; ECDSA P-256 estrita por configuração | Enrollment PKCE completo, documentos, adaptadores externos, OpenAPI publicado |
 | Banco | Schema núcleo + projeções, PostGIS, catálogo, piquetes e embarques, append-only por grants | Particionamento e retenção |
 | Blockchain | Worker de ancoragem com estados e recuperação; Gateway Fabric real configurável; rede local com 2 orgs e chaincode Go | Rede externa de parceiros, governança e operação de produção |
@@ -35,7 +40,12 @@ cp .env.example .env        # uma vez; o .env não vai para o repositório
 npm install
 npm run dev                 # ou: npm run build && npm start
 
-# 3. App em http://localhost:8347
+# 3. Site em http://localhost:5173 (repassa /v1 para a API)
+cd web
+npm install
+npm run dev                 # ou: npm run build, e a API o serve em :4009
+
+# 4. App em http://localhost:8347
 cd app
 flutter run                                  # Android/desktop
 flutter run -d chrome --web-port 8347        # navegador
@@ -46,6 +56,7 @@ flutter run -d chrome --web-port 8347        # navegador
 | O quê | Porta | Onde está definida |
 |-------|-------|--------------------|
 | API | 4009 | default em `api/src/main.ts`, sobrescrito por `PORT` no `.env` |
+| Site em desenvolvimento | 5173 | `web/vite.config.ts` |
 | App (web de teste) | 8347 | `--web-port` |
 | Postgres | 5433 | `compose.dev.yml` |
 
@@ -73,8 +84,11 @@ npm test           # canonicalização e paridade de vetores
 npm run test:e2e   # ingestão contra API + Postgres reais (precisa dos dois no ar)
 npm run vectors    # regenera test/vectors.json
 
+cd web
+npm run typecheck && npm test
+
 cd app
-flutter test       # 50 testes: canonicalização, fila de eventos, módulos e telas
+flutter test       # canonicalização, fila de eventos, módulos e telas
 flutter analyze
 ```
 

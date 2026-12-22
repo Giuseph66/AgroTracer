@@ -1,6 +1,6 @@
 # Documento 18 — Estado Atual da Implementação
 
-Data de referência: 2026-07-31. Este documento descreve **o que existe e funciona
+Data de referência: 2026-12-21. Este documento descreve **o que existe e funciona
 hoje**, verificado por testes automatizados e teste visual ponta a ponta. É o
 ponto de partida para qualquer agente ou equipe que vá implementar o backlog do
 Documento 19. Leia junto com `AGENTS.md` (raiz do repositório), que define o
@@ -58,6 +58,8 @@ Resultados de teste na data de referência:
     PROD e VETE do laboratório.
   - `008_admin_access.sql` — e-mail único, catálogo de códigos permitido e
     vínculo ADMO vigente para administração do laboratório.
+  - `011_devices_pairing_web.sql` — número da instalação por celular,
+    aparelho do tipo `WEB`, códigos de entrada (só o hash) e apoio à correção.
   - `010_user_passwords.sql` — hash scrypt de senha individual por usuário para
     o login local; a senha nunca é armazenada em texto puro.
 
@@ -84,7 +86,10 @@ Estrutura em `api/src/`:
 | `anchor/fabric.gateway.ts` | Porta de saída Fabric. `FABRIC_MODE=simulated` mantém stub; `FABRIC_MODE=real` usa `@hyperledger/fabric-gateway`, TLS, identidade X.509 e `commit status` válido antes de confirmar a âncora. |
 | `anchor/anchor.worker.ts` | `@Interval(3000)`: PENDING → SUBMITTED → CONFIRMED; recupera SUBMITTED travado >30s; máx. 24 tentativas; `FOR UPDATE SKIP LOCKED` (multi-réplica seguro) |
 | `anchor/anchor.controller.ts` | `GET /v1/anchors` (resumo por status), `GET /v1/anchors/recent`, `GET /v1/anchors/animals` (cobertura por propriedade) e `GET /v1/anchors/:subjectId/proof` |
-| `devices/devices.controller.ts` | `GET /v1/devices/:id/sync-state` → `lastSequence` (retomada de numeração) |
+| `devices/` | `GET /v1/devices/:id/sync-state` → `lastSequence` (retomada de numeração); lista, bloqueio e código de entrada de 8 números; cada instalação do app vira um aparelho próprio |
+| `events/web-events.controller.ts` | `POST /v1/events/web`: o site manda o fato, o servidor monta o envelope e usa o mesmo pipeline (Doc 21 §3) |
+| `management/` | Leituras do site: painel, registros, conflitos, propriedades, auditoria |
+| `auth/require-role.ts` | Papel exigido por rota; o papel por tipo de evento fica em `EVENT_ROLES` (`events.service.ts`) e vale para todos os canais |
 
 Contratos de resposta da ingestão: sempre veredicto individual por evento
 `{eventId, status: ACCEPTED|REJECTED|CONFLICT, code?, detail?, conflictId?, duplicate?}`.
@@ -181,6 +186,11 @@ produção.
 | 2 | GMD estourava numeric(5,3) | Pesagens no mesmo dia ⇒ denominador fração de dia ⇒ valor absurdo | Regra de domínio: GMD só com ≥1 dia de intervalo (senão mantém anterior); coluna alargada como defesa | e2e "projeção de peso" |
 | 3 | ORDER_VIOLATION em série após reabrir o app | Fila em memória zerava a sequência; servidor rejeitava colisões (comportamento correto do servidor) | `GET /v1/devices/:id/sync-state` + `Outbox.adoptServerSequence()` no boot (nunca retrocede) | outbox_test "adota a sequência do servidor" |
 | 4 | Histórico fabricado na ficha | Fallback para dados de exemplo quando a API falhava | Mock deletado; `TimelineResult.unreachable`; estados vazios honestos em todas as telas | widget tests + revisão visual |
+| 6 | Uma organização embarcava e recebia gado de outra, e alterava embarque alheio | O embarque só conferia se o animal existia; o recebimento movia qualquer animal lido | Embarque exige animal na propriedade de quem envia; excedente na chegada só vira divergência; número de embarque não se repete (`ERR-MOV-006`) | `isolation.e2e.test.js` |
+| 7 | Papel não era cobrado na fila do aparelho | A conferência existia só no caminho do site | `EVENT_ROLES` no pipeline, para todos os canais (`ERR-AUTH-403`) | `isolation.e2e.test.js` "a fila do aparelho cobra papel" |
+| 8 | Sessão sem aparelho usava o aparelho do seed | Valor padrão no login | Sem aparelho não grava pela fila (`ERR-DEV-001`); app antigo pede para entrar de novo e guarda a fila | `isolation.e2e.test.js` |
+| 9 | Dado inválido derrubava a ingestão com 500 e travava a fila | Erro do Postgres subia sem tratamento | Erro permanente de dado vira veredicto `ERR-EVT-DATA` | `isolation.e2e.test.js` "nunca erro 500" |
+| 10 | Duas correções simultâneas valiam juntas | Alvo lido sem trava | Correção trava o registro alvo; a segunda recebe `ERR-COR-002` | `isolation.e2e.test.js` "só uma vale" |
 | 5 | Leitura abria com "12 lidos agora · Lote Recria 12" | Contador iniciado em 12 e lote escritos no código, mais um selo de envio sem evento por trás (viola AGENTS §2.5.4) | Contador da sessão começa em 0, sem lote nem selo | `widget_test.dart` "leitura começa do zero, sem lote inventado" |
 
 Nenhum bug conhecido em aberto na data de referência.
@@ -196,7 +206,7 @@ Nenhum bug conhecido em aberto na data de referência.
    O painel unificado `/blockchain/` é ferramenta de laboratório autenticada;
    não substitui um explorador/auditoria de uma rede produtiva.
 4. **Sessão em dois modos** — o guard JWT e a sessão de desenvolvimento estão ativos; OIDC/JWKS pode ser habilitado por ambiente. O app ainda precisa do fluxo PKCE nativo e o escopo ABAC amplo continua evolução de produção.
-5. **Leitura RFID simulada** — sorteia animal do rebanho. Backlog B10 (hardware real, prioridade do usuário após o backlog atual).
+5. **Leitor de chip e voz sem conferência em aparelho** — o app fala com o leitor UHF e com o motor de voz do Android, mas nenhum dos dois foi testado num aparelho físico nesta versão (Doc 21 §6).
 6. **Sem runner de migração** — migrações novas aplicadas via psql manual. Corrigir junto de B1.
 7. **Eventos suportados na prática** — pesagem, vacinação, nascimento, reidentificação, áreas/piquetes, embarque/recebimento exato ou com divergência, GTA e sincronização têm telas e projeções; demais tipos continuam dependentes de telas ou integrações específicas.
 8. **Pull incremental não implementado** — app baixa lista completa de animais a cada refresh; cursores do Doc 8 §11 pendentes.

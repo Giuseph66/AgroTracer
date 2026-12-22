@@ -51,9 +51,20 @@ $EDITOR .env                 # REPO_DIR, senhas, AUTH_JWT_SECRET, token do túne
 docker compose -f compose.app.yml up -d --build
 ```
 
-O primeiro boot do Postgres roda `api/db/migrations/001..010` e, depois delas,
+A imagem da API já traz o site: ele abre no mesmo endereço, em `/`.
+
+O primeiro boot do Postgres roda `api/db/migrations/001..011` e, depois delas,
 `db/zz-app-role-password.sh`, que troca a senha do papel `traceagro_app` pela do
 `.env`.
+
+Banco que já existia não roda migração sozinho. Aplique a 011 antes de subir a
+API nova (faça cópia do banco antes):
+
+```bash
+docker compose -f compose.app.yml exec -T postgres \
+  sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+  < ../api/db/migrations/011_devices_pairing_web.sql
+```
 
 **Passo obrigatório antes de expor**: as migrações 009/010 semeiam contas de
 laboratório com senha conhecida — inclusive uma com papel `ADMO`, cuja senha

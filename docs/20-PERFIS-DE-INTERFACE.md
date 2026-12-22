@@ -556,18 +556,20 @@ Piquetes, Alertas, Embarques, Ajustes e entrada. Achados corrigidos antes do
 commit: "Voltar" quebrando em duas linhas, números da Ficha invisíveis no tema
 escuro (`pastureInk`), erro da entrada sem contraste (`clayOnDark`), "filhoa".
 
-Em aberto (decisão do responsável):
+### 16.1 Atualização de 2026-12-21
 
-- Telas ainda **não** guiadas no Passo a passo (só ganham cor e tamanho):
-  Pesagem, Leitura, Troca de brinco, Piquetes, Embarques, Ficha, Animais,
-  Central de acesso. As telas do Novo Design para elas existem como
-  referência.
-- Dose "5 ml" e raça "NELORE" continuam pré-preenchidas em todos os estilos
-  (comportamento original). O Novo Design propõe começar vazio — muda o que o
-  operador confirma, por isso ficou para decisão.
-- Estilo gravado só no aparelho (por `actorId`), como o perfil. Acompanhar o
-  usuário entre aparelhos exige contrato de preferências na API.
-- Fontes vêm do google_fonts (download na primeira abertura com internet, como
-  já acontecia com Archivo); sem internet na primeira vez, cai na fonte do
-  sistema até baixar.
+Os pontos deixados em aberto aqui foram decididos com a separação app/site
+(Doc 21):
 
+- **Passo a passo é o estilo de quem nunca escolheu.** Todas as tarefas do app
+  têm versão guiada; a Central de acesso saiu do app.
+- O Início mostra até **6 figuras** (eram 3 botões): quem não lê escolhe pela
+  figura, e o que fica atrás de "Mais coisas" não existe para essa pessoa.
+- Dose e raça começam vazias.
+- Novas preferências por usuário: letra (`traceagro.ui.letter.<actorId>`) e, por
+  aparelho, leitura em voz alta (`traceagro.voice.auto`).
+- Montar embarque, GTA, desenho de divisa, pessoas e exportação foram para o
+  site.
+
+Continuam em aberto: preferências só no aparelho, e fontes baixadas pelo
+google_fonts na primeira abertura com internet (sem ela, fonte do sistema).
