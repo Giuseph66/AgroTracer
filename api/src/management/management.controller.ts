@@ -264,6 +264,8 @@ export class ManagementController {
     @Query('to') to?: string,
     @Query('q') q?: string,
     @Query('page') rawPage?: string,
+    /** Só os registros de quem pergunta (página de perfil). */
+    @Query('mine') mine?: string,
   ) {
     requireRole(request.user, FARM_READERS);
     if (type && !(type in EventType)) throw new BadRequestException('tipo desconhecido');
@@ -298,12 +300,13 @@ export class ManagementController {
                (e.occurred_at AT TIME ZONE $8)::date <= $5::date)
           AND ($6::text IS NULL OR visual.visual_tag_number ILIKE '%' || $6 || '%'
                OR u.name ILIKE '%' || $6 || '%')
+          AND ($9::uuid IS NULL OR e.actor_id = $9)
         ORDER BY e.occurred_at DESC, e.id DESC
         LIMIT ${pageSize} OFFSET $7`,
       [
         request.user.organizationId, request.user.propertyId, type || null,
         from || null, to || null, text(q) || null, (page - 1) * pageSize,
-        request.user.timeZone,
+        request.user.timeZone, mine === '1' ? request.user.actorId : null,
       ],
     );
     return {

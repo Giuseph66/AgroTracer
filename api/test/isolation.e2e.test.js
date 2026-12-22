@@ -368,3 +368,18 @@ test('uma organização não lê nem resolve o aviso do campo de outra', async (
   const copy = await backup('joao@santarita.example');
   assert.equal(copy.avisosResolvidos?.find((item) => item.notice_id === id)?.note, 'feito', JSON.stringify(copy).slice(0, 200));
 });
+
+test('o perfil mostra só o que a própria pessoa registrou', async () => {
+  await newAnimal(a);
+  const page = async (query) => (await call(`/events?${query}`, { token: a.accessToken })).body;
+  const mine = await page('mine=1');
+  assert.ok(mine.total > 0);
+  const { rows: [{ total }] } = await db.query(
+    `SELECT count(*)::int AS total FROM core.event WHERE actor_id = $1 AND organization_id = $2 AND property_id = $3`,
+    [a.principal.actorId, a.principal.organizationId, PROPERTY_A]);
+  assert.equal(mine.total, total);
+  // Outra pessoa da mesma fazenda não recebe os registros desta.
+  const vet = await login('carla@vet.example', 'campo-carla', { web: true });
+  const theirs = (await call('/events?mine=1', { token: vet.accessToken })).body;
+  assert.ok(theirs.data.every((event) => !mine.data.some((own) => own.eventId === event.eventId)));
+});

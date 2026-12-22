@@ -1,9 +1,0 @@
-/* No celular a tabela vira fichas: ninguém rola de lado para achar o botão. */
-@media screen and (max-width: 640px) {
-  .stacked thead { display: none; }
-  .stacked table, .stacked tbody, .stacked tr, .stacked td { display: block; }
-  .stacked tr { padding: 12px 20px; border-top: 1px solid var(--line); }
-  .stacked tr:first-child { border-top: 0; }
-  .stacked td, .stacked td:first-child, .stacked td:last-child { border: 0; padding: 3px 0; overflow-wrap: anywhere; }
-  .stacked td:has(.no-detail) { display: none; }
-}
