@@ -77,7 +77,7 @@ function Opened({ shipment }: { shipment: ShipmentDetail }) {
       </PageHead>
       <div className="stack">
         {shipment.steps.length > 0 && (
-          <section className="card folder-road" id="estrada" aria-label="Etapas do embarque">
+          <section className="card folder-road" id="estrada" data-guia="embarque-etapas" aria-label="Etapas do embarque">
             <Trail steps={shipment.steps} selected={editing ? selected : undefined} onSelect={editing ? choose : undefined} />
           </section>
         )}

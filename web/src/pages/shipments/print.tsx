@@ -22,7 +22,7 @@ export function PrintCard({ shipment, onCheck }: { shipment: ShipmentDetail; onC
   // O papel leva a guia e a nota.
   if (!sees('DOCUMENTS')) return null;
   return (
-    <section className={`card folder-print ${highlight ? 'ready' : ''}`}>
+    <section className={`card folder-print ${highlight ? 'ready' : ''}`} data-guia="embarque-imprimir">
       <div className="card-body stack">
         <h2>Papéis do motorista</h2>
         <p className="soft">

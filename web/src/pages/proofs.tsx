@@ -167,7 +167,7 @@ function Overview({ summary }: { summary: Summary }) {
   const note = honesty(network);
   return (
     <div className="proof-overview">
-      <p className={`proof-answer ${tone}`} key={answer}>
+      <p className={`proof-answer ${tone}`} key={answer} data-guia="provas-situacao">
         <Icon size={34} aria-hidden />
         <strong>{answer}</strong>
       </p>
@@ -207,7 +207,7 @@ function Finder({ network }: { network: Network | undefined }) {
   const open = (next: 'viagem' | 'lote' | 'animal', value: string) => setParams({ [next]: value });
   return (
     <Card title="Abrir as provas" flush>
-      <div className="proof-tabs">
+      <div className="proof-tabs" data-guia="provas-conferir">
         <Tabs<Kind>
           value={kind}
           tabs={[{ id: 'viagem', label: 'Viagem' }, { id: 'lote', label: 'Lote' }, { id: 'animal', label: 'Animal' }, { id: 'codigo', label: 'Código' }]}
@@ -228,7 +228,7 @@ type Option = { id: string; figure: ReactNode; title: string; detail: string; ba
 const SHOWN = 8;
 
 /** Lista de escolha com busca: um toque abre a corrente. */
-function Picker({ options, placeholder, onOpen }: { options: Option[]; placeholder: string; onOpen: (id: string) => void }) {
+function Picker({ options, placeholder, guia, onOpen }: { options: Option[]; placeholder: string; guia?: string; onOpen: (id: string) => void }) {
   const [term, setTerm] = useState('');
   const [limit, setLimit] = useState(SHOWN);
   const wanted = term.trim().toLocaleLowerCase('pt-BR');
@@ -245,7 +245,7 @@ function Picker({ options, placeholder, onOpen }: { options: Option[]; placehold
       {found.length === 0 ? <Empty title="Nada com essa busca">Apague ou mude o que escreveu.</Empty> : (
         <ul className="proof-pick">
           {found.slice(0, limit).map((option) => (
-            <li key={option.id}>
+            <li key={option.id} data-guia={guia}>
               <button type="button" onClick={() => onOpen(option.id)}>
                 <span className="proof-figure">{option.figure}</span>
                 <span className="proof-text">
@@ -276,6 +276,7 @@ function Trips({ onOpen }: { onOpen: (id: string) => void }) {
         : (
           <Picker
             placeholder="Procurar viagem"
+            guia="provas-viagem"
             onOpen={onOpen}
             options={trips.map((trip) => ({
               id: trip.shipmentId,

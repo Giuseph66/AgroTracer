@@ -47,7 +47,7 @@ export function RolesPage() {
     <>
       <PageHead
         title="Papéis e acessos"
-        actions={manages && <Button variant="primary" icon={Plus} disabled={!roles.data} onClick={() => setEditing({ draft: BLANK })}>Criar papel</Button>}
+        actions={manages && <Button variant="primary" icon={Plus} data-guia="papeis-novo" disabled={!roles.data} onClick={() => setEditing({ draft: BLANK })}>Criar papel</Button>}
       >
         O papel diz o que cada pessoa vê e registra. Os prontos não mudam; copie um e tire o que não serve.
       </PageHead>
@@ -114,7 +114,7 @@ function RoleCard({ role, text, children }: { role: Role; text: string | null; c
   const [open, setOpen] = useState(false);
   const [does, reads, blind] = [names(role.areas, 'WRITE'), names(role.areas, 'READ'), names(role.areas, 'NONE')];
   return (
-    <article className="role-card">
+    <article className="role-card" data-guia="papeis-lista">
       <h3>{role.name}</h3>
       {text && <p>{text}</p>}
       <p className="soft small">
@@ -123,7 +123,7 @@ function RoleCard({ role, text, children }: { role: Role; text: string | null; c
           : 'Ninguém tem este papel'}
       </p>
       <div className="role-foot">
-        <button type="button" className="role-more" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button type="button" className="role-more" data-guia="papeis-areas" aria-expanded={open} onClick={() => setOpen(!open)}>
           O que faz<ChevronDown size={17} aria-hidden />
         </button>
         {children}

@@ -165,7 +165,7 @@ function Open({ shipments }: { shipments: Shipment[] }) {
     <div className="stack">
       {offline && <Notice tone="warn">Sem conexão com o servidor. O mapa mostra o que já tinha chegado.</Notice>}
       <div className="routes-live">
-        <div className="routes-stage" ref={mapArea}>
+        <div className="routes-stage" ref={mapArea} data-guia="viagens-mapa">
           <Card
             title={selected ? `${selected.originName} → ${selected.destinationName}` : 'Todos os caminhões'}
             flush
@@ -216,7 +216,7 @@ function Open({ shipments }: { shipments: Shipment[] }) {
             // Para quem dirige a lista já vem só com as viagens dele, de qualquer fazenda.
             const mine = drives || item.originPropertyId === user.propertyId || item.destinationPropertyId === user.propertyId;
             return (
-              <section key={item.shipmentId} className={`card routes-trip ${open ? 'routes-chosen' : ''}`}>
+              <section key={item.shipmentId} className={`card routes-trip ${open ? 'routes-chosen' : ''}`} data-guia="viagens-lista">
                 <div className="routes-head">
                   <Truck size={22} aria-hidden />
                   <h2 className="break">{item.originName} → {item.destinationName}</h2>
@@ -265,7 +265,7 @@ function Open({ shipments }: { shipments: Shipment[] }) {
                 </p>
                 <div className="routes-actions">
                   {mine && canRecord('SHIPMENT_CHECKPOINT') && (
-                    <Button variant="primary" className={drives ? 'routes-notify' : ''} icon={MapPin} onClick={() => setNotice(item)}>
+                    <Button variant="primary" className={drives ? 'routes-notify' : ''} data-guia="viagens-avisar" icon={MapPin} onClick={() => setNotice(item)}>
                       {drives ? 'Avisar da viagem' : 'Registrar aviso'}
                     </Button>
                   )}

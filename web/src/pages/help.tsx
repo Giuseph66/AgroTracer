@@ -10,6 +10,7 @@ import { FirstSteps } from '../help/first-steps';
 import { EXAMPLE, useGuide } from '../help/guide';
 import { Contact } from '../help/helper';
 import { SURE } from '../help/search';
+import { moved } from '../help/tours';
 import { Barn, Calf, Cow, Fence, Needle, Trough, Truck } from '../ui/field-icons';
 import { Button, Card, Empty, PageHead } from '../ui/kit';
 import type { Page } from '../ui/sidebar';
@@ -103,11 +104,11 @@ export function HelpPage() {
                 <p className="soft">Eu abro a tela e mostro o que cada parte faz.</p>
                 <div className="help-tours">
                   {guide.tours.map((tour) => {
-                    const page = guide.pages.find((item) => item.path === tour.path);
+                    const page = guide.pages.find((item) => moved(item.path) === tour.path);
                     const seen = guide.memory.done.has(tour.id);
                     return (
                       <button key={tour.id} type="button" onClick={() => guide.startTour(tour)}>
-                        {page ? <page.icon size={22} aria-hidden /> : tour.path === '/ajustes' ? <Settings size={22} aria-hidden /> : <UserRound size={22} aria-hidden />}
+                        {page ? <page.icon size={22} aria-hidden /> : tour.path.startsWith('/ajustes') ? <Settings size={22} aria-hidden /> : <UserRound size={22} aria-hidden />}
                         <strong>{page?.label ?? tour.name}</strong>
                         {seen ? <span className="help-seen"><CircleCheck size={18} aria-hidden />Visto</span> : <Play size={18} aria-hidden />}
                       </button>

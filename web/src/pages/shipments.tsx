@@ -58,7 +58,7 @@ function Board({ tab, onTab, onOpen }: { tab: ListTab | null; onTab: (tab: ListT
       <PageHead
         title="Embarques"
         actions={canRecord('SHIPMENT_DISPATCHED') && (
-          <Button variant="primary" icon={Plus} busy={create.isPending} onClick={() => create.mutate()}>Montar embarque</Button>
+          <Button variant="primary" icon={Plus} data-guia="embarque-novo" busy={create.isPending} onClick={() => create.mutate()}>Montar embarque</Button>
         )}
       >
         Monte a pasta de cada embarque, acompanhe quem está na estrada e veja o que já chegou.

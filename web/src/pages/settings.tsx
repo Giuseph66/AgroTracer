@@ -172,7 +172,7 @@ export function SettingsPage({ pages }: { pages: Page[] }) {
 
 function PartLinks({ title, icon: Icon, items, current }: { title: string; icon: LucideIcon; items: Part[]; current: string }) {
   return (
-    <div className="set-group">
+    <div className="set-group" data-guia={items[0]!.mine ? 'ajustes-abas' : 'ajustes-todos'}>
       <h2><Icon size={16} aria-hidden />{title}</h2>
       {items.map((part) => (
         <NavLink key={part.id} to={`/ajustes/${part.id}`} className={`set-link ${part.id === current ? 'on' : ''}`} aria-current={part.id === current ? 'page' : undefined}>

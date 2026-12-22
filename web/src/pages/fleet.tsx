@@ -76,12 +76,12 @@ export function FleetPage() {
       <PageHead
         title="Frota"
         actions={canEdit && (tab === 'veiculos'
-          ? <Button variant="primary" icon={Plus} onClick={() => setVehicle('new')}>Cadastrar veículo</Button>
-          : <Button variant="primary" icon={Plus} onClick={() => setDriver('new')}>Cadastrar motorista</Button>)}
+          ? <Button variant="primary" icon={Plus} data-guia="frota-cadastrar" onClick={() => setVehicle('new')}>Cadastrar veículo</Button>
+          : <Button variant="primary" icon={Plus} data-guia="frota-cadastrar" onClick={() => setDriver('new')}>Cadastrar motorista</Button>)}
       >
         Caminhões e motoristas que levam o gado.
       </PageHead>
-      <div className="reg-tabs">
+      <div className="reg-tabs" data-guia="frota-abas">
         <Tabs<Tab>
           value={tab}
           onChange={(next) => {
@@ -171,7 +171,7 @@ export function FleetPage() {
                         {(canEdit || givesAccess) && (
                           <div className="row reg-actions">
                             {givesAccess && row.active && (
-                              <Button small variant={row.userId ? undefined : 'primary'} icon={Smartphone} onClick={() => void generate(row)}>
+                              <Button small variant={row.userId ? undefined : 'primary'} data-guia="frota-motorista-codigo" icon={Smartphone} onClick={() => void generate(row)}>
                                 {row.userId ? 'Novo código' : 'Dar acesso ao aplicativo'}
                               </Button>
                             )}

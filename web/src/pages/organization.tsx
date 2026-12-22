@@ -113,14 +113,14 @@ function OrganizationFields({ organization, draft, onChange }: { organization: O
   });
   if (!canEdit) {
     return (
-      <dl className="facts org-facts">
+      <dl className="facts org-facts" data-guia="organizacao-dados">
         {([['Nome', 'legalName'], ['Nome fantasia', 'tradeName'], ['CNPJ', 'cnpj'], ['Telefone', 'phone'], ['E-mail', 'email'], ['Município', 'municipality'], ['UF', 'uf']] as const)
           .map(([name, field]) => <div key={field}><dt>{name}</dt><dd>{saved(field) || NONE}</dd></div>)}
       </dl>
     );
   }
   return (
-    <div className="form">
+    <div className="form" data-guia="organizacao-dados">
       <Field label="Nome"><input maxLength={160} {...bind('legalName')} /></Field>
       <Field label="Nome fantasia" hint="Se tiver"><input maxLength={160} {...bind('tradeName')} /></Field>
       <div className="form-row">
@@ -147,7 +147,7 @@ function Backup() {
   });
   return (
     <Card title="Cópia dos dados">
-      <div className="options">
+      <div className="options" data-guia="organizacao-copia">
         <p>Um arquivo com os cadastros, os animais, o histórico, os embarques e a lista de documentos da organização.</p>
         <p className="soft">É uma cópia para guardar. Ela não devolve os dados sozinha e não leva os arquivos anexados nem senhas.</p>
         <p className="soft">O arquivo tem nomes e telefones. Guarde em lugar seguro.</p>
@@ -183,7 +183,7 @@ function Support({ canChange }: { canChange: boolean }) {
     <Card title="Acesso do suporte">
       <Loaded query={query}>
         {({ allowed, sessions }) => (
-          <div className="stack">
+          <div className="stack" data-guia="organizacao-suporte">
             <div className="row">
               {allowed ? <Badge tone="info">O suporte pode entrar</Badge> : <Badge tone="warn">O suporte não entra</Badge>}
             </div>

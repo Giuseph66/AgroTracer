@@ -208,6 +208,7 @@ function ProfileForm({ me }: { me: Principal }) {
   return (
     <form
       className="form"
+      data-guia="perfil-dados"
       onSubmit={(event) => {
         event.preventDefault();
         if (!save.isPending && Object.keys(changes).length) save.mutate();
@@ -256,7 +257,7 @@ function Security({ me, summary }: { me: Principal; summary: Summary | undefined
             <ul className="me-safe">
               {canChange ? (
                 <>
-                  <li>
+                  <li data-guia="perfil-senha">
                     <SafeRow icon={KeyRound} title="Senha" text={summary?.passwordChangedAt ? `Você trocou em ${date(summary.passwordChangedAt)}` : 'Troque se alguém souber a sua'}>
                       <Button small aria-expanded={open === 'password'} onClick={() => flip('password')}>{open === 'password' ? 'Deixar para depois' : 'Trocar senha'}</Button>
                     </SafeRow>
@@ -267,7 +268,7 @@ function Security({ me, summary }: { me: Principal; summary: Summary | undefined
                       </div>
                     )}
                   </li>
-                  <li>
+                  <li data-guia="perfil-duas-etapas">
                     <SafeRow icon={ShieldCheck} title="Duas etapas" text={me.twoStep ? 'Ligada: além da senha, 6 números do seu celular' : 'Desligada'}>
                       <Button small variant={me.twoStep || open === 'two-step' ? undefined : 'primary'} aria-expanded={open === 'two-step'} onClick={() => flip('two-step')}>
                         {open === 'two-step' ? 'Deixar para depois' : me.twoStep ? 'Desligar' : 'Ligar'}
@@ -275,7 +276,7 @@ function Security({ me, summary }: { me: Principal; summary: Summary | undefined
                     </SafeRow>
                     {open === 'two-step' && <div className="me-open"><TwoStep on={me.twoStep} onDone={() => setOpen(null)} /></div>}
                   </li>
-                  <li><OtherDevices /></li>
+                  <li data-guia="perfil-aparelhos"><OtherDevices /></li>
                 </>
               ) : (
                 <li>
