@@ -31,8 +31,15 @@ test('assinatura ECDSA P-256 valida a mensagem canônica do evento', () => {
   const publicPem = publicKey.export({ type: 'spki', format: 'pem' });
 
   assert.equal(verifyEventSignature({ ...event, signature }, publicPem), true);
+  // Acrescentar uma letra ao base64 não muda os bytes: adulterar é mexer neles.
+  const bytes = Buffer.from(signature, 'base64url');
+  bytes[bytes.length - 1] ^= 1;
   assert.equal(
-    verifyEventSignature({ ...event, signature: `${signature}x` }, publicPem),
+    verifyEventSignature({ ...event, signature: bytes.toString('base64url') }, publicPem),
+    false,
+  );
+  assert.equal(
+    verifyEventSignature({ ...event, deviceSequence: 43, signature }, publicPem),
     false,
   );
 });
