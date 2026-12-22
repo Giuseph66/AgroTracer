@@ -67,6 +67,15 @@ const WITHOUT_ANIMAL = new Set<EventType>([
   EventType.DOCUMENT_ATTACHED,
 ]);
 
+/**
+ * Finalidades de embarque. Lista fechada: a trava sanitária do abate (R18)
+ * depende da palavra exata, e texto livre passaria por ela.
+ */
+const SHIPMENT_PURPOSES = [
+  'ABATE', 'VENDA', 'MANEJO', 'ENGORDA', 'REPRODUCAO', 'LEILAO', 'EXPOSICAO',
+  'TRANSFERENCIA', 'OTHER',
+];
+
 /** Eventos aceitos mesmo com o ciclo do animal encerrado (R14). */
 const ALLOWED_AFTER_CLOSE = new Set<string>([
   'DOCUMENT_ATTACHED',
@@ -439,6 +448,13 @@ export class EventsService {
 
       case EventType.SHIPMENT_DISPATCHED: {
         const purpose = str(e.payload['purpose']);
+        if (!purpose || !SHIPMENT_PURPOSES.includes(purpose)) {
+          return {
+            status: 'REJECTED',
+            code: 'ERR-EVT-DATA',
+            detail: 'finalidade do embarque ausente ou desconhecida',
+          };
+        }
         const animalIds = Array.isArray(e.payload['animalIds'])
           ? e.payload['animalIds'].filter((id): id is string => typeof id === 'string')
           : [];

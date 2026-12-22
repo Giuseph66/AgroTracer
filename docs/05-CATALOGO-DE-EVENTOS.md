@@ -150,7 +150,8 @@ Resultado: HealthRecord; WithdrawalPeriod criado automaticamente com
 ### 4.5 SHIPMENT_DISPATCHED
 
 Sujeito: `SHIPMENT`. Payload: **shipmentId**, **animalIds[]** (ou herdLotId
-expandido no aceite), **purpose**, gtaRecordId (obrigatoriedade parametrizada por
+expandido no aceite), **purpose** (ABATE, VENDA, MANEJO, ENGORDA, REPRODUCAO, LEILAO,
+EXPOSICAO, TRANSFERENCIA ou OTHER; outra palavra é `ERR-EVT-DATA`), gtaRecordId (obrigatoriedade parametrizada por
 UF/finalidade), carrierOrgId, vehiclePlate, expectedArrival.
 Rejeição: animal com quarentena/carência conforme parametrização (`ERR-MOV-001`);
 animal fora da propriedade de origem; shipment não-DRAFT.

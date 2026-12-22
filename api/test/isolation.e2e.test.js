@@ -83,7 +83,7 @@ test('não se embarca nem se recebe gado de outra organização', async () => {
   const stolen = await newAnimal(a);
   const dispatched = await record(b, 'SHIPMENT_DISPATCHED', {
     subjectId: uuidv7(),
-    payload: { animalIds: [stolen], destinationPropertyId: other.property, purpose: 'SALE' },
+    payload: { animalIds: [stolen], destinationPropertyId: other.property, purpose: 'VENDA' },
   });
   assert.equal(dispatched.code, 'SUBJECT_UNKNOWN');
 
@@ -92,7 +92,7 @@ test('não se embarca nem se recebe gado de outra organização', async () => {
   const shipmentId = uuidv7();
   assert.equal((await record(b, 'SHIPMENT_DISPATCHED', {
     subjectId: shipmentId,
-    payload: { animalIds: [mine], destinationPropertyId: other.property, purpose: 'SALE' },
+    payload: { animalIds: [mine], destinationPropertyId: other.property, purpose: 'VENDA' },
   })).status, 'ACCEPTED');
   assert.equal((await record(b, 'SHIPMENT_RECEIVED', {
     subjectId: shipmentId, payload: { shipmentId, readAnimalIds: [mine, stolen] },
@@ -105,14 +105,14 @@ test('o embarque de uma organização não é alterado por outra', async () => {
   const shipmentId = uuidv7();
   await record(a, 'SHIPMENT_DISPATCHED', {
     subjectId: shipmentId,
-    payload: { animalIds: [await newAnimal(a)], destinationPropertyId: PROPERTY_A, purpose: 'SALE' },
+    payload: { animalIds: [await newAnimal(a)], destinationPropertyId: PROPERTY_A, purpose: 'VENDA' },
   });
   assert.equal((await record(b, 'GTA_REGISTERED', {
     subjectId: shipmentId, payload: { shipmentId, gtaNumber: '1', gtaUf: 'SP' },
   })).code, 'SUBJECT_UNKNOWN');
   assert.equal((await record(b, 'SHIPMENT_DISPATCHED', {
     subjectId: shipmentId,
-    payload: { animalIds: [await newAnimal(b)], destinationPropertyId: other.property, purpose: 'SALE' },
+    payload: { animalIds: [await newAnimal(b)], destinationPropertyId: other.property, purpose: 'VENDA' },
   })).code, 'ERR-MOV-006');
   assert.equal((await record(b, 'SHIPMENT_RECEIVED', {
     subjectId: shipmentId, payload: { shipmentId, readAnimalIds: [] },
@@ -126,7 +126,7 @@ test('animal morto não embarca (R14)', async () => {
   })).status, 'ACCEPTED');
   assert.equal((await record(a, 'SHIPMENT_DISPATCHED', {
     subjectId: uuidv7(),
-    payload: { animalIds: [animalId], destinationPropertyId: PROPERTY_A, purpose: 'SALE' },
+    payload: { animalIds: [animalId], destinationPropertyId: PROPERTY_A, purpose: 'VENDA' },
   })).code, 'SUBJECT_CLOSED');
 });
 
@@ -156,10 +156,20 @@ test('a fila do aparelho cobra papel e aparelho identificado', async () => {
   assert.equal(semAnimal.body.code, 'ERR-EVT-DATA');
 });
 
+test('finalidade de embarque é lista fechada (R18)', async () => {
+  // Texto livre passaria pela trava sanitária do abate.
+  for (const purpose of ['SLAUGHTER', 'abate', undefined]) {
+    assert.equal((await record(a, 'SHIPMENT_DISPATCHED', {
+      subjectId: uuidv7(),
+      payload: { animalIds: [await newAnimal(a)], destinationPropertyId: PROPERTY_A, purpose },
+    })).code, 'ERR-EVT-DATA', String(purpose));
+  }
+});
+
 test('dado que o banco recusa vira veredicto, nunca erro 500', async () => {
   const bad = await record(a, 'SHIPMENT_DISPATCHED', {
     subjectId: uuidv7(),
-    payload: { animalIds: ['abc'], destinationPropertyId: PROPERTY_A, purpose: 'SALE' },
+    payload: { animalIds: ['abc'], destinationPropertyId: PROPERTY_A, purpose: 'VENDA' },
   });
   assert.equal(bad.code, 'ERR-EVT-DATA');
 
