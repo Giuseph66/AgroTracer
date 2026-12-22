@@ -15,3 +15,8 @@
   .ship-actions { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
   .ship-actions .btn { padding-inline: 8px; justify-content: center; }
 }
+
+/* Botão sozinho ocupa a janela: é o caso do motorista avisando da estrada. */
+@media (max-width: 520px) {
+  .ship-actions .btn:only-child { grid-column: 1 / -1; min-height: 56px; }
+}
