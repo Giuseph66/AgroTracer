@@ -1,0 +1,7 @@
+.gta-missing { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.gta-missing:last-child { border-bottom: 0; }
+.gta-missing > div { flex: 1 1 220px; min-width: 0; }
+.gta-missing span.soft { display: block; }
+.gta-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.gta-nowrap, .gta-nowrap .btn { white-space: nowrap; }
+@media print { .gta-nowrap .btn, .gta-missing .btn { display: none; } }

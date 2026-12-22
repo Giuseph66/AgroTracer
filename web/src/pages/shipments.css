@@ -1,0 +1,17 @@
+.ship-title { flex-wrap: wrap; }
+.ship-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.ship-phone { display: flex; align-items: center; gap: 5px; }
+.ship-timeline { list-style: none; margin: 8px 0 0; padding: 0 0 0 4px; }
+.ship-timeline li { position: relative; display: grid; gap: 2px; padding: 0 0 14px 22px; border-left: 2px solid var(--line); }
+.ship-timeline li:last-child { border-left-color: transparent; padding-bottom: 0; }
+.ship-timeline li::before { content: ''; position: absolute; left: -7px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--sage); }
+.ship-timeline li.ship-problem::before { background: var(--clay); }
+.ship-timeline li.ship-waiting::before { background: var(--line); }
+.ship-timeline span { color: var(--ink-soft); }
+/* No celular os dados vão em duas colunas e os botões não tomam a janela. */
+@media (max-width: 520px) {
+  .ship-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ship-facts > * { overflow-wrap: anywhere; }
+  .ship-actions { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .ship-actions .btn { padding-inline: 8px; justify-content: center; }
+}
