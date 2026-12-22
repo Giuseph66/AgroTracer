@@ -3,3 +3,27 @@
 .two-step-qr { justify-self: center; line-height: 0; }
 .two-step-qr svg { max-width: 100%; height: auto; }
 .two-step-secret { display: block; padding: 10px 12px; border: 1px dashed var(--field-line); border-radius: var(--radius-s); overflow-wrap: anywhere; font-size: calc(17px * var(--fs)); user-select: all; }
+
+/* ------------------------------------------------------------------ perfil */
+.profile { display: grid; gap: 18px; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; max-width: 1080px; }
+.notice + .profile { margin-top: 18px; }
+.profile-face { display: grid; justify-items: center; gap: 12px; padding: 28px 20px 20px; text-align: center; }
+.profile-face h2 { font: 400 calc(24px * var(--fs))/1.15 var(--display); overflow-wrap: anywhere; }
+.profile-face .row { justify-content: center; gap: 6px; }
+.profile-face .badge { white-space: normal; }
+.profile-facts { margin: 0; padding: 0 20px; }
+.profile-facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid var(--line); }
+.profile-facts dt { flex: none; color: var(--ink-soft); }
+.profile-facts dd { margin: 0; min-width: 0; text-align: right; font-weight: 600; overflow-wrap: anywhere; }
+.profile-links { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 20px 20px; }
+.profile-links .btn { flex: 1 1 150px; }
+.profile-records { list-style: none; margin: 0; padding: 0; }
+.profile-records li { display: grid; gap: 1px; padding: 11px 20px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.profile-records li:first-child { border-top: 0; }
+.profile-records small { color: var(--ink-soft); }
+@media (max-width: 900px) {
+  .profile { grid-template-columns: minmax(0, 1fr); }
+  /* no celular os dados vêm logo depois do rosto; o histórico fica no fim */
+  .profile > .stack { display: contents; }
+  .profile > .stack:first-child > :nth-child(2) { order: 1; }
+}

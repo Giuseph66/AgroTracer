@@ -11,12 +11,15 @@ import { useAnimals, useConflicts, useNotices, useProperties } from './lib/queri
 import { LoginPage } from './pages/login';
 import { useAppearanceOwner } from './lib/appearance';
 import { NoticeBell } from './ui/attention';
-import { Button, Card, EarTag, Empty, messageOf } from './ui/kit';
+import { Entrance } from './ui/entrance';
+import { Avatar, Button, Card, EarTag, Empty, messageOf } from './ui/kit';
 import { PasswordForm } from './ui/password';
 
 type Page = {
   path: string;
   label: string;
+  /** Nome curto, para a barra de baixo do celular. */
+  short?: string;
   icon: LucideIcon;
   group: string;
   /** Papéis que enxergam (Doc 7 §3 e o que a API deixa ler). */
@@ -57,6 +60,7 @@ const PublicLotPage = page(() => import('./pages/public-lot'), 'PublicLotPage');
 const ImportPage = page(() => import('./pages/import'), 'ImportPage');
 const OrganizationPage = page(() => import('./pages/organization'), 'OrganizationPage');
 
+const ProfilePage = page(() => import('./pages/profile'), 'ProfilePage');
 const SettingsPage = page(() => import('./pages/settings'), 'SettingsPage');
 const ClientsPage = page(() => import('./pages/clients'), 'ClientsPage');
 const ClientPage = page(() => import('./pages/clients'), 'ClientPage');
@@ -86,7 +90,7 @@ const PAGES: Page[] = [
   { path: '/gta', label: 'GTA', icon: ScrollText, group: MOVE, roles: ROAD, screen: GtaPage },
   { path: '/abate', label: 'Abate', icon: Drumstick, group: MOVE, roles: ['PROD', 'TECN', 'VETE', 'FRIG', 'CERT', 'AUDI', 'ADMO', 'ADMP'], screen: SlaughterPage },
   { path: '/registros', label: 'Registros do campo', icon: ClipboardList, group: MOVE, roles: FARM, screen: JournalPage },
-  { path: '/avisos', label: 'Avisos do campo', icon: Megaphone, group: MOVE, roles: STAFF, screen: NoticesPage },
+  { path: '/avisos', label: 'Avisos do campo', short: 'Avisos', icon: Megaphone, group: MOVE, roles: STAFF, screen: NoticesPage },
   { path: '/pendencias', label: 'Pendências', icon: TriangleAlert, group: MOVE, roles: STAFF.filter((role) => role !== 'CERT'), screen: ConflictsPage },
   { path: '/pessoas', label: 'Pessoas', icon: Users, group: BASE, roles: ['ADMO', 'ADMP'], screen: PeoplePage },
   { path: '/aparelhos', label: 'Aparelhos', icon: Smartphone, group: BASE, roles: ['PROD', 'TECN', 'ADMO', 'ADMP', 'AUDI'], screen: DevicesPage },
@@ -104,10 +108,13 @@ const PAGES: Page[] = [
 /** Quem é da plataforma, fora do suporte, não tem fazenda: cuida dos clientes. */
 const PLATFORM_PAGES: Page[] = [
   { path: '/clientes', label: 'Clientes', icon: Building2, group: '', roles: ['ADMP'], screen: ClientsPage },
-  { path: '/suporte', label: 'Acessos do suporte', icon: History, group: '', roles: ['ADMP'], screen: SupportPage },
+  { path: '/suporte', label: 'Acessos do suporte', short: 'Suporte', icon: History, group: '', roles: ['ADMP'], screen: SupportPage },
   { path: '/pessoas', label: 'Equipe', icon: Users, group: '', roles: ['ADMO', 'ADMP'], screen: PeoplePage },
-  { path: '/auditoria', label: 'Quem mexeu', icon: UserRoundCog, group: '', roles: ['PROD', 'AUDI', 'ADMO', 'ADMP'], screen: AuditPage },
+  { path: '/auditoria', label: 'Quem mexeu', short: 'Mudanças', icon: UserRoundCog, group: '', roles: ['PROD', 'AUDI', 'ADMO', 'ADMP'], screen: AuditPage },
 ];
+
+/** As quatro primeiras que a pessoa enxerga ficam na barra de baixo do celular. */
+const BAR = ['/', '/clientes', '/rebanho', '/suporte', '/avisos', '/embarques', '/viagens', '/pessoas', '/gta', '/auditoria'];
 
 export function App() {
   return (
@@ -133,12 +140,12 @@ function Private() {
         )}>{messageOf(error)}</Empty>
       )}
       suspended={(message, signOut) => (
-        <main className="gate">
-          <Empty title="Acesso suspenso" action={<Button variant="primary" icon={LogOut} onClick={signOut}>Sair</Button>}>{message}</Empty>
-        </main>
+        <Entrance className="gate">
+          <Card><Empty title="Acesso suspenso" action={<Button variant="primary" icon={LogOut} onClick={signOut}>Sair</Button>}>{message}</Empty></Card>
+        </Entrance>
       )}
       newPassword={(onDone, signOut) => (
-        <main className="gate">
+        <Entrance className="gate">
           <Card title="Crie a sua senha">
             <div className="stack">
               <p>A senha que você usou foi criada por outra pessoa. Troque agora para continuar.</p>
@@ -146,7 +153,7 @@ function Private() {
               <div><Button variant="quiet" icon={LogOut} onClick={signOut}>Sair</Button></div>
             </div>
           </Card>
-        </main>
+        </Entrance>
       )}
     >
       <Shell />
@@ -160,6 +167,7 @@ function Shell() {
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const content = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     setOpen(false);
@@ -173,11 +181,14 @@ function Shell() {
     const close = () => setOpen(false);
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') close(); };
     const desktop = window.matchMedia('(min-width: 961px)');
+    const below = bar.current;
     if (behind) behind.inert = true;
+    if (below) below.inert = true;
     document.addEventListener('keydown', escape);
     desktop.addEventListener('change', close);
     return () => {
       if (behind) behind.inert = false;
+      if (below) below.inert = false;
       document.removeEventListener('keydown', escape);
       desktop.removeEventListener('change', close);
       toggle.current?.focus();
@@ -200,13 +211,11 @@ function Shell() {
         <div className="top">
           {user.support && <SupportBar />}
           <div className="topbar">
-            <button ref={toggle} type="button" className="btn menu-toggle" aria-label="Abrir menu" aria-expanded={open} onClick={() => setOpen(true)}>
-              <Menu size={18} aria-hidden />
-            </button>
             {platform ? <strong className="topbar-name">{user.organizationName}</strong> : <PropertySelect />}
             {has('/rebanho') && <GlobalSearch />}
             {/* Os avisos contam a fazenda inteira: não servem à plataforma nem ao motorista. */}
             {!platform && !driver && <NoticeBell />}
+            <NavLink to="/perfil" className="me-link" aria-label={`Meu perfil, ${user.name}`} title="Meu perfil"><Avatar name={user.name} /></NavLink>
           </div>
         </div>
         <main className="page">
@@ -214,6 +223,7 @@ function Shell() {
             <Routes>
               {pages.map((item) => <Route key={item.path} path={item.path} element={<item.screen />} />)}
               {!has('/') && <Route path="/" element={<Navigate to={home} replace />} />}
+              <Route path="/perfil" element={<ProfilePage />} />
               <Route path="/ajustes" element={<SettingsPage />} />
               {has('/rebanho') && <Route path="/rebanho/:animalId" element={<AnimalPage />} />}
               {has('/clientes') && <Route path="/clientes/:id" element={<ClientPage />} />}
@@ -226,6 +236,19 @@ function Shell() {
           </Suspense>
         </main>
       </div>
+      <nav ref={bar} className="bottom-bar" aria-label="Atalhos">
+        {BAR.flatMap((path) => pages.filter((item) => item.path === path)).slice(0, 4).map((item) => (
+          <NavLink key={item.path} to={item.path} end={item.path === '/'}>
+            <i><item.icon size={21} aria-hidden /></i>
+            <span>{item.short ?? item.label}</span>
+            <WaitingCount paths={[item.path]} />
+          </NavLink>
+        ))}
+        <button ref={toggle} type="button" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+          <i><Menu size={21} aria-hidden /></i>
+          <span>Menu</span>
+        </button>
+      </nav>
     </div>
   );
 }
@@ -344,7 +367,10 @@ function Sidebar({ pages, open, onClose }: { pages: Page[]; open: boolean; onClo
       <div className="side-bottom">
         <NavLink to="/ajustes" className="nav-link" onClick={onClose}><Settings size={20} aria-hidden />Ajustes</NavLink>
         <div className="side-foot">
-          <div><strong>{user.name}</strong><small>{user.email ? <Email value={user.email} /> : 'Entrada por código'}</small></div>
+          <NavLink to="/perfil" onClick={onClose} title="Meu perfil">
+            <Avatar name={user.name} size={36} />
+            <div><strong>{user.name}</strong><small>{user.email ? <Email value={user.email} /> : 'Entrada por código'}</small></div>
+          </NavLink>
           <button type="button" onClick={signOut} aria-label="Sair" title="Sair"><LogOut size={20} aria-hidden /></button>
         </div>
       </div>
