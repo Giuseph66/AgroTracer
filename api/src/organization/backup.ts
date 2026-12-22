@@ -13,7 +13,9 @@ const MY_ANIMALS = `(SELECT s.animal_id FROM read_model.animal_state s
       OR (s.current_property_id IS NULL AND EXISTS (
             SELECT 1 FROM core.event e WHERE e.animal_id = s.animal_id AND e.organization_id = $org)))`;
 const MY_SHIPMENTS = `(SELECT id FROM core.shipment
-   WHERE origin_property_id IN ${MY_PROPERTIES} OR destination_property_id IN ${MY_PROPERTIES})`;
+   WHERE origin_property_id IN ${MY_PROPERTIES}
+      -- pasta que ainda não saiu é só de quem a montou
+      OR (dispatched_at IS NOT NULL AND destination_property_id IN ${MY_PROPERTIES}))`;
 
 const SECTIONS: [string, string][] = [
   ['organizacao', `SELECT id, legal_name, trade_name, cnpj, org_type, phone, email, municipality, uf, created_at
@@ -78,7 +80,7 @@ const SECTIONS: [string, string][] = [
      LEFT JOIN core.property d ON d.id = s.destination_property_id
      WHERE s.id IN ${MY_SHIPMENTS} ORDER BY s.created_at`],
   ['documentos', `SELECT c.id, c.document_class, c.title, c.file_name, c.mime_type, c.size_bytes,
-       c.sha256, c.number, c.issuer, c.issued_on, c.valid_until, c.previous_version_id,
+       c.sha256, c.number, c.issuer, c.issued_on, c.valid_until, c.extracted, c.previous_version_id,
        c.created_by, c.created_at,
        (SELECT json_agg(json_build_object('subject_type', l.subject_type, 'subject_id', l.subject_id))
           FROM read_model.document_link l WHERE l.document_id = c.id) AS links

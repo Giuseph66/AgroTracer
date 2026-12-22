@@ -136,6 +136,9 @@ const ROUTES: Record<string, Rule> = {
   'reproduction': 'REPRODUCTION',
   'trough': 'TROUGH',
   'shipments': 'SHIPMENTS',
+  // O papel do motorista leva a guia e a nota.
+  'shipments/:shipmentId/folder': { all: ['SHIPMENTS', 'DOCUMENTS'] },
+  'shipments/:shipmentId/folder.pdf': { all: ['SHIPMENTS', 'DOCUMENTS'] },
   'gta': 'SHIPMENTS',
   'driver': 'SHIPMENTS',
   'tracking': 'SHIPMENTS',

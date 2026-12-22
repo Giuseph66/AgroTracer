@@ -24,6 +24,8 @@ import { documentInFarms } from '../auth/farm-scope';
 import { FARM_STAFF, onlyDrives, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
+import { departed } from '../shipments/folder';
+import { Invoice, isXml, readInvoice } from './nfe';
 
 type Scoped = { user: AuthPrincipal };
 
@@ -104,6 +106,7 @@ function detect(bytes: Buffer): { mime: string; extensions: string[] } | undefin
   if (starts('ffd8ff')) return { mime: 'image/jpeg', extensions: ['jpg', 'jpeg'] };
   if (starts('89504e470d0a1a0a')) return { mime: 'image/png', extensions: ['png'] };
   if (starts('52494646') && starts('57454250', 8)) return { mime: 'image/webp', extensions: ['webp'] };
+  if (isXml(bytes)) return { mime: 'application/xml', extensions: ['xml'] };
   return undefined;
 }
 
@@ -128,7 +131,7 @@ const DOCUMENTS = `
          d.mime_type AS "mimeType", d.size_bytes AS "sizeBytes", d.sha256, d.number, d.issuer,
          to_char(d.issued_on, 'YYYY-MM-DD') AS "issuedOn",
          to_char(d.valid_until, 'YYYY-MM-DD') AS "validUntil",
-         d.previous_version_id AS "previousVersionId",
+         d.previous_version_id AS "previousVersionId", d.extracted,
          EXISTS (SELECT 1 FROM core.document n WHERE n.previous_version_id = d.id) AS replaced,
          u.name AS "createdByName", d.created_at AS "createdAt",
          COALESCE((
@@ -177,9 +180,23 @@ export class DocumentsController {
     }
     const type = detect(bytes);
     if (!type) {
-      throw new UnsupportedMediaTypeException('só dá para guardar PDF ou foto (JPG, PNG ou WebP)');
+      throw new UnsupportedMediaTypeException('só dá para guardar PDF, foto (JPG, PNG ou WebP) ou o XML da nota fiscal');
     }
-    const { issuedOn, validUntil, previousVersionId } = query;
+    const { validUntil, previousVersionId } = query;
+    let invoice: Invoice | undefined;
+    if (type.mime === 'application/xml') {
+      if (query.documentClass !== 'INVOICE') {
+        throw new BadRequestException('XML só é aceito como nota fiscal; escolha o tipo Nota fiscal');
+      }
+      invoice = readInvoice(bytes);
+    }
+    // O que está escrito na nota vale mais que o campo deixado em branco.
+    const number = query.number ?? invoice?.number;
+    const issuedOn = query.issuedOn ?? invoice?.issuedOn;
+    // O arquivo da nota costuma ter a chave como nome, e a chave pode trazer o CPF
+    // de quem emitiu: no título, ele iria parar na auditoria.
+    const title = query.documentClass === 'INVOICE' && /\d{11}/.test(query.title)
+      ? ['Nota fiscal', number].filter(Boolean).join(' ') : query.title;
     if ((issuedOn && !isDay(issuedOn)) || (validUntil && !isDay(validUntil))) {
       throw new BadRequestException('essa data não existe no calendário');
     }
@@ -203,17 +220,17 @@ export class DocumentsController {
       await client.query(
         `INSERT INTO core.document
            (id, organization_id, document_class, title, file_name, mime_type, size_bytes,
-            sha256, number, issuer, issued_on, valid_until, previous_version_id, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
-        [id, user.organizationId, query.documentClass, query.title,
-          cleanName(query.fileName, type.extensions), type.mime, bytes.length,
-          createHash('sha256').update(bytes).digest('hex'), query.number ?? null,
+            sha256, number, issuer, issued_on, valid_until, previous_version_id, created_by, extracted)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+        [id, user.organizationId, query.documentClass, title,
+          cleanName(invoice ? `nota-fiscal-${invoice.number}.xml` : query.fileName, type.extensions), type.mime, bytes.length,
+          createHash('sha256').update(bytes).digest('hex'), number ?? null,
           query.issuer ?? null, issuedOn ?? null, validUntil ?? null,
-          previousVersionId ?? null, user.actorId]);
+          previousVersionId ?? null, user.actorId, invoice ?? null]);
       await client.query(
         'INSERT INTO core.document_content (document_id, content) VALUES ($1, $2)', [id, bytes]);
       await audit(client, user, 'DOCUMENT_STORED', 'DOCUMENT', id,
-        { name: query.title, documentClass: query.documentClass });
+        { name: title, documentClass: query.documentClass });
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');
@@ -263,7 +280,7 @@ export class DocumentsController {
         WHERE d.id = $1 AND d.organization_id = $2
           AND ($3::uuid IS NULL OR EXISTS (
             SELECT 1 FROM read_model.gta_record g
-              JOIN core.shipment s ON s.id = g.shipment_id
+              JOIN core.shipment s ON s.id = g.shipment_id AND ${departed()}
               JOIN core.driver m ON m.id = s.driver_id AND m.active AND m.user_id = $3
              WHERE g.document_id = d.id AND g.active))
           AND ($3::uuid IS NOT NULL OR ${documentInFarms('$4', '$5')})`,

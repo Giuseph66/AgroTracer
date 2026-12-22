@@ -102,9 +102,11 @@ export async function get<T>(path: string): Promise<T> {
   return (await request(path)).json() as Promise<T>;
 }
 
-export async function send<T>(method: 'POST' | 'PATCH' | 'PUT', path: string, body?: unknown): Promise<T> {
+/** `leaving`: o pedido termina mesmo com a página fechando. */
+export async function send<T>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown, leaving = false): Promise<T> {
   const response = await request(path, {
     method,
+    keepalive: leaving,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   return response.json() as Promise<T>;
@@ -125,6 +127,7 @@ export async function fileUrl(path: string): Promise<string> {
 
 const EXTENSIONS: Record<string, string> = {
   'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp',
+  'application/xml': 'xml',
 };
 
 /** Baixa um arquivo protegido por sessão (link comum não leva o token). Nome sem extensão ganha a do tipo. */

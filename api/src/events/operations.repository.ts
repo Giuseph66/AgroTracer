@@ -5,9 +5,11 @@ import { v5 as uuidv5 } from 'uuid';
 
 import { MovementRace } from './events.repository';
 import { Area, writesAt } from '../auth/access';
+import { farmZone } from '../auth/farm-zone';
 import { PG_POOL } from '../database/database.module';
 import { EventEnvelopeDto, EventType } from './event.dto';
 import { conditionOf, num, shipmentOf, str, strings } from './operation-rules';
+import { departed, INVOICE, Loading, loading } from '../shipments/folder';
 
 const CARCASS_NAMESPACE = '6f0f3c1e-5a52-4d0f-9a5e-2f6f3a9d7c11';
 
@@ -92,17 +94,40 @@ export class OperationsRepository {
 
   shipment(id: string) {
     return this.one<{
-      status: string; origin_property_id: string;
+      status: string; departed: boolean; origin_property_id: string;
       destination_property_id: string | null; destination_partner_id: string | null;
     }>(
-      `SELECT status, origin_property_id, destination_property_id, destination_partner_id
+      `SELECT status, dispatched_at IS NOT NULL AS departed, origin_property_id, destination_property_id, destination_partner_id
          FROM core.shipment WHERE id::text = $1`, [id]);
+  }
+
+  allInShipment(id: string, animalIds: string[]) {
+    return this.exists(
+      `SELECT 1 WHERE NOT EXISTS (
+         SELECT 1 FROM unnest($2::text[]) up(id) WHERE NOT EXISTS (
+           SELECT 1 FROM core.shipment_animal sa WHERE sa.shipment_id = $1 AND sa.animal_id::text = up.id))`,
+      [id, animalIds]);
+  }
+
+  /** O que a pasta já tem, contado para os animais que o registro diz que saem. */
+  async folder(id: string, animalIds: string[], at: string) {
+    const row = (await this.one<{
+      uf: string; guide: boolean; until: string | null; invoice: boolean; loading: Loading | null;
+    }>(
+      `SELECT p.uf, g.event_id IS NOT NULL AS guide, to_char(g.valid_until, 'YYYY-MM-DD') AS until,
+              ${INVOICE} IS NOT NULL AS invoice, ${loading('$2::uuid[]')} AS loading
+         FROM core.shipment s JOIN core.property p ON p.id = s.origin_property_id
+         LEFT JOIN read_model.gta_record g ON g.shipment_id = s.id AND g.active
+        WHERE s.id = $1`, [id, animalIds]))!;
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: farmZone(row.uf) }).format(new Date(at));
+    return { gta: row.guide && (!row.until || row.until >= day), invoice: row.invoice, loading: row.loading };
   }
 
   shipmentVisible(id: string, organizationId: string) {
     return this.exists(
       `SELECT 1 FROM core.shipment s
-         JOIN core.property p ON p.id IN (s.origin_property_id, s.destination_property_id)
+         JOIN core.property p ON p.id = s.origin_property_id
+           OR (p.id = s.destination_property_id AND ${departed()})
         WHERE s.id = $1 AND p.organization_id = $2`, [id, organizationId]);
   }
 
@@ -298,14 +323,20 @@ export class OperationsRepository {
 
       case EventType.SHIPMENT_DISPATCHED:
         await client.query(
+          // O destino é sempre o do registro; o resto que ele não disse fica o da pasta.
           `UPDATE core.shipment s
-              SET destination_partner_id = $2, carrier_partner_id = $3, vehicle_id = $4,
-                  driver_id = $5, route_note = $6,
-                  vehicle_plate = COALESCE(s.vehicle_plate, (SELECT plate FROM core.vehicle WHERE id = $4))
+              SET destination_partner_id = $2, carrier_partner_id = COALESCE($3, s.carrier_partner_id),
+                  driver_id = COALESCE($5, s.driver_id), route_note = COALESCE($6, s.route_note),
+                  vehicle_id = CASE WHEN $7::text IS NULL THEN COALESCE($4, s.vehicle_id) ELSE $4 END,
+                  vehicle_plate = COALESCE($7, (SELECT plate FROM core.vehicle WHERE id = $4), s.vehicle_plate)
             WHERE s.id = $1`,
           [shipmentOf(e), str(p['destinationPartnerId']) ?? null, str(p['carrierPartnerId']) ?? null,
-            str(p['vehicleId']) ?? null, str(p['driverId']) ?? null, str(p['routeNote']) ?? null]);
-        if (str(p['gtaNumber']) && str(p['gtaUf'])) await this.applyGta(client, e);
+            str(p['vehicleId']) ?? null, str(p['driverId']) ?? null, str(p['routeNote']) ?? null,
+            str(p['vehiclePlate']) ?? null]);
+        // A guia da pasta tem validade e arquivo que o registro da saída não repete.
+        if (str(p['gtaNumber']) && str(p['gtaUf']) && !(await this.completeGta(client, e))) {
+          await this.applyGta(client, e);
+        }
         return;
 
       case EventType.GTA_REGISTERED:
@@ -350,6 +381,19 @@ export class OperationsRepository {
 
       default:
     }
+  }
+
+  /** A mesma guia que a pasta já tinha: só acrescenta o que faltava nela. */
+  private async completeGta(client: PoolClient, e: EventEnvelopeDto) {
+    const p = e.payload;
+    const { rowCount } = await client.query(
+      `UPDATE read_model.gta_record
+          SET issued_on = COALESCE($5, issued_on), valid_until = COALESCE($6, valid_until),
+              animal_count = COALESCE($7, animal_count), document_id = COALESCE($8, document_id)
+        WHERE shipment_id = $1 AND active AND number = $2 AND uf = $3 AND series = COALESCE($4, series)`,
+      [shipmentOf(e), p['gtaNumber'], p['gtaUf'], str(p['gtaSeries']) ?? null, str(p['issuedOn']) ?? null,
+        str(p['validUntil']) ?? null, num(p['animalCount']) ?? null, str(p['documentId']) ?? null]);
+    return !!rowCount;
   }
 
   private async applyGta(client: PoolClient, e: EventEnvelopeDto) {

@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 
 import { download, fileUrl, upload } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { date, today } from '../lib/format';
+import { date, NONE, number, today } from '../lib/format';
 import { DOCUMENT_CLASSES, label as labelOf } from '../lib/labels';
 import { useDocuments } from '../lib/queries';
 import { useRecord, type Fact } from '../lib/record';
@@ -18,6 +18,7 @@ type SubjectType = StoredDocument['links'][number]['subjectType'];
 /** Papéis que a API deixa guardar arquivo. */
 export const UPLOAD_ROLES = ['OPER', 'PROD', 'TECN', 'VETE', 'FRIG', 'ADMO'];
 const MAX_BYTES = 8 * 1024 * 1024;
+export const FILES = 'application/pdf,image/jpeg,image/png,image/webp';
 
 export type Draft = {
   file: File | null;
@@ -41,6 +42,31 @@ export function draftProblem(draft: Draft): string {
   if (draft.issuedOn && draft.validUntil && draft.validUntil < draft.issuedOn) return 'A validade é anterior à data de emissão.';
   return '';
 }
+
+/** O que o arquivo escolhido já responde: nome e, se for XML, o tipo. */
+export function describeFile(file: File, draft: Draft): Partial<Draft> {
+  const xml = /\.xml$/i.test(file.name);
+  const title = file.name.replace(/\.[^.]*$/, '').slice(0, 120);
+  return {
+    file,
+    ...(xml && !draft.documentClass && { documentClass: 'INVOICE' }),
+    // Arquivo de nota costuma vir com a chave no nome, e a chave traz CPF ou CNPJ.
+    ...(!draft.title.trim() && { title: xml || /\d{11}/.test(title) ? 'Nota fiscal' : title }),
+  };
+}
+
+/** Documentos presos a um registro, com as versões novas de cada um. */
+export function attachedTo(all: StoredDocument[], subjectType: SubjectType, subjectId: string): StoredDocument[] {
+  const next = new Map(all.map((document) => [document.previousVersionId, document]));
+  const shown = new Set<StoredDocument>();
+  for (const attached of all.filter((document) => linkedTo(document, subjectType, subjectId))) {
+    for (let document: StoredDocument | undefined = attached; document; document = next.get(document.id)) shown.add(document);
+  }
+  return all.filter((document) => shown.has(document));
+}
+
+const linkedTo = (document: StoredDocument, subjectType: SubjectType, subjectId: string) =>
+  document.links.some((link) => link.subjectType === subjectType && link.subjectId === subjectId);
 
 export function useStoreDocument() {
   const client = useQueryClient();
@@ -69,6 +95,7 @@ export function NewDocumentFields({ draft, onChange, fixedClass, pending = '' }:
 }) {
   const input = useRef<HTMLInputElement>(null);
   const set = (change: Partial<Draft>) => onChange({ ...draft, ...change });
+  const invoice = !fixedClass || draft.documentClass === 'INVOICE';
 
   // Desistir de escolher o arquivo dispara "cancel", que fecharia a janela.
   useEffect(() => {
@@ -81,15 +108,14 @@ export function NewDocumentFields({ draft, onChange, fixedClass, pending = '' }:
 
   return (
     <>
-      <Field label="Arquivo" hint="PDF ou foto, até 8 MB.">
+      <Field label="Arquivo" hint={invoice ? 'PDF, foto ou o XML da nota fiscal, até 8 MB.' : 'PDF ou foto, até 8 MB.'}>
         <input
           ref={input}
           type="file"
-          accept="application/pdf,image/jpeg,image/png,image/webp"
+          accept={`${FILES}${invoice ? ',.xml,text/xml,application/xml' : ''}`}
           onChange={(event) => {
             const file = event.target.files?.[0] ?? null;
-            // Nome do arquivo já serve de nome; quem quiser escreve outro.
-            set({ file, ...(file && !draft.title.trim() && { title: file.name.replace(/\.[^.]*$/, '').slice(0, 120) }) });
+            set(file ? describeFile(file, draft) : { file });
           }}
         />
       </Field>
@@ -137,7 +163,7 @@ function validity(document: StoredDocument): { tone: Tone; text: string } | null
   return { tone: 'ok', text: `Vale até ${date(until)}` };
 }
 
-function DownloadButton({ document, onError }: { document: StoredDocument; onError: (message: string) => void }) {
+export function DownloadButton({ document, onError }: { document: StoredDocument; onError: (message: string) => void }) {
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
@@ -153,11 +179,37 @@ function DownloadButton({ document, onError }: { document: StoredDocument; onErr
   return <Button small icon={Download} busy={busy} onClick={() => void save()}>Baixar</Button>;
 }
 
-function Viewer({ document, onClose }: { document: StoredDocument; onClose: () => void }) {
+const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
+/** O que o XML da nota diz. O arquivo em si nunca é desenhado na tela. */
+export function InvoiceFacts({ invoice }: { invoice: NonNullable<StoredDocument['extracted']> }) {
+  const facts: [string, ReactNode][] = [
+    ['Número e série', `${invoice.number}, série ${invoice.series}`],
+    ['Emitida em', date(invoice.issuedOn)],
+    ['Para quem', invoice.recipientName ?? NONE],
+    ['Cabeças', invoice.headCount === null ? 'A nota não conta por cabeça' : number(invoice.headCount)],
+    ['Valor total', money.format(invoice.totalValue)],
+    ...(invoice.accessKey ? [['Chave de acesso', <span className="mono small break" key="key">{invoice.accessKey}</span>] as [string, ReactNode]] : []),
+  ];
+  return (
+    <>
+      {!invoice.authorized && <Notice tone="warn">Este arquivo não traz a autorização da SEFAZ. Peça o XML autorizado a quem emitiu.</Notice>}
+      <dl className="doc-facts">
+        {facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
+      </dl>
+    </>
+  );
+}
+
+export function Viewer({ document, onClose }: { document: StoredDocument; onClose: () => void }) {
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
 
+  const { extracted } = document;
+  const written = document.mimeType === 'application/xml';
+
   useEffect(() => {
+    if (written) return;
     let created = '';
     let closed = false;
     fileUrl(`/documents/${document.id}/content`).then((value) => {
@@ -169,7 +221,7 @@ function Viewer({ document, onClose }: { document: StoredDocument; onClose: () =
       closed = true;
       if (created) URL.revokeObjectURL(created);
     };
-  }, [document.id]);
+  }, [document.id, written]);
 
   return (
     <Dialog
@@ -184,7 +236,8 @@ function Viewer({ document, onClose }: { document: StoredDocument; onClose: () =
       )}
     >
       {error && <Notice tone="warn">{error}</Notice>}
-      {!url && !error && <p className="soft" role="status">Abrindo o arquivo…</p>}
+      {written && (extracted ? <InvoiceFacts invoice={extracted} /> : <p>Baixe o arquivo para ler no programa de notas.</p>)}
+      {!url && !error && !written && <p className="soft" role="status">Abrindo o arquivo…</p>}
       {url && (document.mimeType === 'application/pdf'
         ? (
           <>
@@ -232,7 +285,7 @@ export function DocumentList({ documents, showLinks, extra }: {
                     {document.links.map((link) => {
                       const key = `${link.subjectType}:${link.subjectId}`;
                       if (link.subjectType === 'ANIMAL') return <Link key={key} to={`/rebanho/${link.subjectId}`}>{link.label}</Link>;
-                      if (link.subjectType === 'SHIPMENT') return <Link key={key} to="/embarques">{link.label}</Link>;
+                      if (link.subjectType === 'SHIPMENT') return <Link key={key} to={`/embarques?pasta=${link.subjectId}`}>{link.label}</Link>;
                       return <span key={key}>{link.label}</span>;
                     })}
                   </p>
@@ -261,8 +314,6 @@ export function AttachedDocuments({ subjectType, subjectId, title = 'Documentos'
   const { canRecord, sees } = useAuth();
   const query = useDocuments();
   const [adding, setAdding] = useState(false);
-  const isHere = (document: StoredDocument) =>
-    document.links.some((link) => link.subjectType === subjectType && link.subjectId === subjectId);
   if (!sees('DOCUMENTS')) return null;
 
   return (
@@ -274,22 +325,17 @@ export function AttachedDocuments({ subjectType, subjectId, title = 'Documentos'
       )}
     >
       <Loaded query={query}>{(all) => {
-        // Versão nova de um documento preso aqui aparece junto com a antiga.
-        const next = new Map(all.map((document) => [document.previousVersionId, document]));
-        const shown = new Set<StoredDocument>();
-        for (const attached of all.filter(isHere)) {
-          for (let document: StoredDocument | undefined = attached; document; document = next.get(document.id)) shown.add(document);
-        }
+        const here = attachedTo(all, subjectType, subjectId);
         return (
           <>
-            {shown.size === 0
+            {here.length === 0
               ? <Empty title="Nenhum documento anexado">Atestados, guias, notas e fotos presos aqui aparecem nesta lista.</Empty>
-              : <DocumentList documents={all.filter((document) => shown.has(document))} />}
+              : <DocumentList documents={here} />}
             {adding && (
               <AttachDialog
                 subjectType={subjectType}
                 subjectId={subjectId}
-                choices={all.filter((document) => !document.replaced && !isHere(document))}
+                choices={all.filter((document) => !document.replaced && !linkedTo(document, subjectType, subjectId))}
                 onClose={() => setAdding(false)}
               />
             )}

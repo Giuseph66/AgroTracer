@@ -147,7 +147,8 @@ export type Shipment = {
   destinationPropertyId: string | null;
   originName: string;
   destinationName: string | null;
-  purpose: string;
+  /** Pasta em preparo pode ainda não ter. */
+  purpose: string | null;
   vehiclePlate: string | null;
   gtaNumber: string | null;
   gtaUf: string | null;
@@ -166,13 +167,19 @@ export type Shipment = {
   destinationMunicipality: string | null;
   destinationUf: string | null;
   carrierName: string | null;
+  carrierPartnerId: string | null;
   vehicleId: string | null;
+  driverId: string | null;
   /** Só a organização de origem recebe o motorista. */
   driverName: string | null;
   driverPhone: string | null;
   routeNote: string | null;
   cancelledAt: string | null;
   cancelReason: string | null;
+  createdAt: string;
+  updatedAt: string | null;
+  /** Só para a organização que expede; as outras recebem a lista vazia. */
+  steps: ShipmentStep[];
   /** Passou da previsão e segue em viagem. */
   late: boolean;
   /** Guia que está valendo; as substituídas ficam no controle de GTA. */
@@ -189,6 +196,17 @@ export type Shipment = {
     kind: string; place: string; note: string | null; occurredAt: string;
     loadedCount?: number | null; expectedCount?: number | null;
   } | null;
+};
+
+export type ShipmentStep = {
+  key: 'ANIMALS' | 'TRUCK' | 'GTA' | 'INVOICE' | 'LOADED' | 'DEPARTED';
+  done: boolean;
+  /** Sem ela o embarque não sai. */
+  required: boolean;
+  /** A fazenda dispensou em Ajustes. */
+  optional: boolean;
+  detail: string | null;
+  warning: string | null;
 };
 
 export type ShipmentDetail = Omit<Shipment, 'animalCount' | 'receivedCount' | 'discrepancyCount' | 'missingCount' | 'totalWeightKg'> & {
@@ -216,6 +234,10 @@ export type ShipmentDetail = Omit<Shipment, 'animalCount' | 'receivedCount' | 'd
     visualTagNumber: string | null;
     rfidCode: string | null;
     secondaryRfidCode: string | null;
+    /** Só em preparo: se subiu na última conferência. Nulo se ninguém conferiu animal por animal. */
+    loaded: boolean | null;
+    problem: 'GONE' | 'QUARANTINE' | 'WITHDRAWAL' | null;
+    inOtherFolder: boolean;
   }[];
 };
 
@@ -436,6 +458,17 @@ export type StoredDocument = {
   issuedOn: string | null;
   validUntil: string | null;
   previousVersionId: string | null;
+  /** Lido do XML da nota fiscal. */
+  extracted: {
+    number: string;
+    series: string;
+    accessKey: string | null;
+    issuedOn: string;
+    totalValue: number;
+    headCount: number | null;
+    recipientName: string | null;
+    authorized: boolean;
+  } | null;
   /** Existe versão mais nova deste documento. */
   replaced: boolean;
   createdByName: string;

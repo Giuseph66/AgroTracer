@@ -26,4 +26,4 @@ export const documentInFarms = (farms: string, actor: string) =>
         (f.subject_type = 'PROPERTY' AND f.subject_id = ANY(${farms}::uuid[]))
         OR fa.current_property_id = ANY(${farms}::uuid[])
         OR fs.origin_property_id = ANY(${farms}::uuid[])
-        OR fs.destination_property_id = ANY(${farms}::uuid[]))))`;
+        OR (fs.dispatched_at IS NOT NULL AND fs.destination_property_id = ANY(${farms}::uuid[])))))`;

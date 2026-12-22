@@ -383,3 +383,98 @@ test('o perfil mostra só o que a própria pessoa registrou', async () => {
   const theirs = (await call('/events?mine=1', { token: vet.accessToken })).body;
   assert.ok(theirs.data.every((event) => !mine.data.some((own) => own.eventId === event.eventId)));
 });
+
+test('pasta de embarque é só de quem prepara: destino, motorista e chave não veem', async () => {
+  const token = a.accessToken;
+  const good = (response, status = 200) => {
+    assert.equal(response.status, status, JSON.stringify(response.body));
+    return response.body.data;
+  };
+  const email = `motorista-${Date.now()}@orga.example`;
+  const person = good(await call('/admin/users', {
+    token, body: { name: 'Motorista da pasta', roles: ['TRAN'], email, password: 'senha-motorista' },
+  }), 201);
+  const driver = good(await call('/registry/drivers', { token, body: { name: 'Motorista da pasta', userId: person.id } }), 201);
+  const wheel = await login(email, 'senha-motorista');
+  const { id: keyId, key } = good(await call('/organization/api-keys', { token, body: { name: 'ERP da pasta' } }), 201);
+
+  const animalIds = [await newAnimal(a)];
+  const prepare = async () => {
+    const folder = good(await call('/shipments/drafts', {
+      token, body: { animalIds, purpose: 'VENDA', destinationPropertyId: other.property, driverId: driver.id },
+    }), 201);
+    const gtaNumber = String(Date.now()).slice(-9);
+    const shipmentId = folder.shipmentId;
+    assert.equal((await record(a, 'GTA_REGISTERED', {
+      subjectId: shipmentId, payload: { shipmentId, gtaNumber, gtaUf: 'GO' },
+    })).status, 'ACCEPTED');
+    const file = await fetch(`${BASE}/v1/documents?${new URLSearchParams({ documentClass: 'INVOICE', title: 'Nota da pasta' })}`, {
+      method: 'POST', body: Buffer.from('%PDF-1.4\n%%EOF'),
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream' },
+    });
+    const { id: documentId, sha256 } = (await file.json()).data;
+    assert.equal((await record(a, 'DOCUMENT_ATTACHED', {
+      subjectId: shipmentId, payload: { documentId, sha256, subjectType: 'SHIPMENT', subjectId: shipmentId },
+    })).status, 'ACCEPTED');
+    return { shipmentId, documentId, gtaNumber };
+  };
+  const hidden = async ({ shipmentId, documentId, gtaNumber }, moment) => {
+    for (const [who, session] of [['destino', b.accessToken], ['motorista', wheel.accessToken], ['chave', key]]) {
+      const label = `${who}, pasta ${moment}`;
+      assert.ok(!JSON.stringify((await call('/shipments', { token: session })).body).includes(shipmentId), label);
+      for (const path of ['', '/checkpoints', '/folder', '/folder.pdf']) {
+        const { status } = await call(`/shipments/${shipmentId}${path}`, { token: session });
+        assert.ok([403, 404].includes(status), `${label}: ${path} respondeu ${status}`);
+      }
+      const guides = await call('/gta', { token: session });
+      assert.ok(!JSON.stringify(guides.body).includes(gtaNumber), label);
+      if (who !== 'chave') {
+        assert.ok([403, 404].includes((await call(`/documents/${documentId}`, { token: session })).status), label);
+        assert.ok([403, 404].includes((await call(`/documents/${documentId}/content`, { token: session })).status), label);
+      }
+      for (const method of ['PATCH', 'DELETE']) {
+        const { status } = await call(`/shipments/drafts/${shipmentId}`, { token: session, method, body: {} });
+        assert.ok([403, 404].includes(status), `${label}: ${method} respondeu ${status}`);
+      }
+    }
+    // Quem recebe não descobre pelo veredicto que existe uma pasta para ele.
+    for (const [type, payload] of [
+      ['SHIPMENT_RECEIVED', { readAnimalIds: animalIds }],
+      ['SHIPMENT_CHECKPOINT', { kind: 'PASSED', place: 'Trevo' }],
+      ['GTA_REGISTERED', { gtaNumber: '1', gtaUf: 'GO' }],
+    ]) {
+      const verdict = await record(b, type, { subjectId: shipmentId, payload: { shipmentId, ...payload } });
+      assert.equal(verdict.code, 'SUBJECT_UNKNOWN', `${type}: ${JSON.stringify(verdict)}`);
+    }
+    // Nem toma a pasta para si, mandando o próprio gado por ela.
+    assert.equal((await record(b, 'SHIPMENT_DISPATCHED', {
+      subjectId: shipmentId,
+      payload: { shipmentId, animalIds: [await newAnimal(b)], destinationPropertyId: other.property, purpose: 'VENDA' },
+    })).code, 'ERR-MOV-006');
+  };
+  const stats = async (session) => (await call('/shipments/stats', { token: session })).body;
+  const before = [await stats(token), await stats(b.accessToken)];
+
+  const first = await prepare();
+  await hidden(first, 'aberta');
+  assert.deepEqual([await stats(token), await stats(b.accessToken)], before, 'pasta não conta como viagem');
+  good(await call(`/shipments/drafts/${first.shipmentId}`, { token, method: 'DELETE' }));
+  await hidden(first, 'descartada');
+
+  const second = await prepare();
+  const { shipmentId } = second;
+  assert.equal((await record(a, 'SHIPMENT_DISPATCHED', {
+    subjectId: shipmentId,
+    payload: { shipmentId, animalIds, destinationPropertyId: other.property, purpose: 'VENDA' },
+  })).status, 'ACCEPTED');
+  for (const session of [b.accessToken, wheel.accessToken, key]) {
+    const trip = await call(`/shipments/${shipmentId}`, { token: session });
+    assert.equal(trip.status, 200, 'depois que sai, todos veem a viagem');
+    assert.equal(trip.body.status, 'DISPATCHED');
+  }
+  const seen = (await call(`/shipments/${shipmentId}`, { token: b.accessToken })).body;
+  assert.deepEqual(seen.steps, [], 'as etapas são da casa de quem expede');
+  assert.equal(seen.driverId, null);
+  assert.equal(seen.driverName, null);
+  await call(`/organization/api-keys/${keyId}/revoke`, { token, method: 'POST' });
+});

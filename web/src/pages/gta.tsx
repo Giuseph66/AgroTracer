@@ -37,7 +37,7 @@ export type GtaTarget = {
 };
 
 /** Cada envio troca a guia inteira, por isso o formulário leva tudo que já havia. */
-export function GtaForm({ target, onClose }: { target: GtaTarget; onClose: () => void }) {
+export function GtaForm({ target, onClose, inline = false }: { target: GtaTarget; onClose: () => void; inline?: boolean }) {
   const toast = useToast();
   const documents = useDocuments();
   const { current } = target;
@@ -94,32 +94,33 @@ export function GtaForm({ target, onClose }: { target: GtaTarget; onClose: () =>
     }, { onSuccess: () => void attachFile() });
   };
 
-  return (
-    <Dialog
-      title={current ? 'Alterar GTA' : 'Informar GTA'}
-      onClose={onClose}
-      onSubmit={submit}
-      footer={<Button type="submit" variant="primary" busy={record.isPending || attach.isPending}>Salvar GTA</Button>}
-    >
-      <div className="form">
-        {(problem || record.error) && <Notice tone="warn">{problem || messageOf(record.error)}</Notice>}
-        <p className="soft break">{target.originName} → {target.destinationName ?? NONE}, {plural(target.shipmentAnimals, 'animal', 'animais')}</p>
-        <p className="small soft">Copie os dados da guia emitida pelo órgão do estado. Este sistema não emite GTA.</p>
-        <div className="form-row">
-          <Field label="Número da GTA"><input value={gtaNumber} maxLength={20} onChange={(event) => setNumber(event.target.value)} /></Field>
-          <Field label="Série (se houver)"><input value={series} maxLength={6} onChange={(event) => setSeries(event.target.value.toUpperCase())} /></Field>
-          <UfField value={uf} onChange={setUf} />
-        </div>
-        <div className="form-row">
-          <Field label="Emitida em"><input type="date" value={issuedOn} max={today()} onChange={(event) => setIssued(event.target.value)} /></Field>
-          <Field label="Vale até"><input type="date" value={validUntil} min={issuedOn || undefined} onChange={(event) => setValid(event.target.value)} /></Field>
-          <Field label="Animais na guia"><input type="number" inputMode="numeric" min={1} step={1} value={count} onChange={(event) => setCount(event.target.value)} /></Field>
-        </div>
-        {different && (
-          <Notice tone="warn">A guia diz {number(Number(count))} e a viagem leva {number(target.shipmentAnimals)}. Confira antes de o caminhão seguir.</Notice>
-        )}
-        <DocumentField label="Arquivo da guia (opcional)" documentClass="GTA" value={documentId} onChange={setDocument} />
+  const save = <Button type="submit" variant="primary" busy={record.isPending || attach.isPending}>Salvar GTA</Button>;
+  const fields = (
+    <div className="form">
+      {(problem || record.error) && <Notice tone="warn">{problem || messageOf(record.error)}</Notice>}
+      {!inline && <p className="soft break">{target.originName} → {target.destinationName ?? NONE}, {plural(target.shipmentAnimals, 'animal', 'animais')}</p>}
+      <p className="small soft">Copie os dados da guia emitida pelo órgão do estado. Este sistema não emite GTA.</p>
+      <div className="form-row">
+        <Field label="Número da GTA"><input value={gtaNumber} maxLength={20} onChange={(event) => setNumber(event.target.value)} /></Field>
+        <Field label="Série (se houver)"><input value={series} maxLength={6} onChange={(event) => setSeries(event.target.value.toUpperCase())} /></Field>
+        <UfField value={uf} onChange={setUf} />
       </div>
+      <div className="form-row">
+        <Field label="Emitida em"><input type="date" value={issuedOn} max={today()} onChange={(event) => setIssued(event.target.value)} /></Field>
+        <Field label="Vale até"><input type="date" value={validUntil} min={issuedOn || undefined} onChange={(event) => setValid(event.target.value)} /></Field>
+        <Field label="Animais na guia"><input type="number" inputMode="numeric" min={1} step={1} value={count} onChange={(event) => setCount(event.target.value)} /></Field>
+      </div>
+      {different && (
+        <Notice tone="warn">A guia diz {number(Number(count))} e a viagem leva {number(target.shipmentAnimals)}. Confira antes de o caminhão seguir.</Notice>
+      )}
+      <DocumentField label="Arquivo da guia (opcional)" documentClass="GTA" value={documentId} onChange={setDocument} />
+      {inline && <div className="row">{save}{current && <Button onClick={onClose}>Deixar como está</Button>}</div>}
+    </div>
+  );
+  if (inline) return <form onSubmit={(event) => { event.preventDefault(); submit(); }}>{fields}</form>;
+  return (
+    <Dialog title={current ? 'Alterar GTA' : 'Informar GTA'} onClose={onClose} onSubmit={submit} footer={save}>
+      {fields}
     </Dialog>
   );
 }
@@ -155,7 +156,7 @@ type Trip = {
   shipmentAnimals: number;
 };
 
-type Situation = 'VALID' | 'EXPIRING' | 'EXPIRED' | 'NO_DATE' | 'DONE' | 'REPLACED' | 'CANCELLED';
+type Situation = 'PREPARING' | 'VALID' | 'EXPIRING' | 'EXPIRED' | 'NO_DATE' | 'DONE' | 'REPLACED' | 'CANCELLED';
 
 type Row = Trip & Guide & {
   id: string;
@@ -171,6 +172,7 @@ const SITUATIONS: Record<Situation, { text: string; tone: Tone }> = {
   EXPIRING: { text: 'Vence em até 2 dias', tone: 'warn' },
   EXPIRED: { text: 'Vencida', tone: 'warn' },
   NO_DATE: { text: 'Falta a validade', tone: 'info' },
+  PREPARING: { text: 'Embarque em preparo', tone: 'info' },
   DONE: { text: 'Viagem encerrada', tone: 'plain' },
   REPLACED: { text: 'Trocada por outra', tone: 'plain' },
   CANCELLED: { text: 'Viagem cancelada', tone: 'plain' },
@@ -322,7 +324,7 @@ function Content({ guides, missing, onEdit }: { guides: Row[]; missing: Trip[]; 
           <Field label="Situação">
             <select value={filter} onChange={(event) => setFilter(event.target.value)}>
               <option value="">Em uso e usadas</option>
-              {(['VALID', 'EXPIRING', 'EXPIRED', 'NO_DATE', 'DONE', 'REPLACED', 'CANCELLED'] as Situation[]).map((situation) => (
+              {(['PREPARING', 'VALID', 'EXPIRING', 'EXPIRED', 'NO_DATE', 'DONE', 'REPLACED', 'CANCELLED'] as Situation[]).map((situation) => (
                 <option key={situation} value={situation}>{SITUATIONS[situation].text}</option>
               ))}
               <option value="DIFFERENT">Quantidade diferente</option>

@@ -4,6 +4,7 @@ import { Pool } from 'pg';
 import { AuthPrincipal } from '../auth/auth.types';
 import { onlyDrives, requireRole } from '../auth/require-role';
 import { PG_POOL } from '../database/database.module';
+import { departed } from '../shipments/folder';
 
 const READERS = ['OPER', 'PROD', 'TECN', 'VETE', 'CERT', 'AUDI', 'ADMO', 'ADMP', 'TRAN', 'FRIG'];
 
@@ -23,8 +24,8 @@ const FROM_TRIP = `
 /** Fazendas da pessoa e, para quem só dirige, as próprias viagens. */
 const reach = (farms: string, driver: string) => `
   (${farms}::uuid[] IS NULL OR s.origin_property_id = ANY(${farms}::uuid[]))
-  AND (${driver}::uuid IS NULL OR s.driver_id IN (
-    SELECT id FROM core.driver WHERE active AND user_id = ${driver}))`;
+  AND (${driver}::uuid IS NULL OR (${departed()} AND s.driver_id IN (
+    SELECT id FROM core.driver WHERE active AND user_id = ${driver})))`;
 
 /** Controle das guias que saíram desta organização. A guia é emitida no órgão do estado. */
 @Controller('gta')
@@ -46,6 +47,7 @@ export class GtaController {
                 CASE
                   WHEN NOT g.active AND s.status = 'CANCELLED' THEN 'CANCELLED'
                   WHEN NOT g.active THEN 'REPLACED'
+                  WHEN s.status = 'DRAFT' THEN 'PREPARING'
                   WHEN s.status <> 'DISPATCHED' THEN 'DONE'
                   WHEN g.valid_until IS NULL THEN 'NO_DATE'
                   WHEN g.valid_until < (now() AT TIME ZONE $2)::date THEN 'EXPIRED'

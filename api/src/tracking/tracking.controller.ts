@@ -2,7 +2,6 @@ import {
   BadRequestException, Body, Controller, Get, HttpCode, Inject, NotFoundException,
   Param, ParseUUIDPipe, Post, Query, Req,
 } from '@nestjs/common';
-import { ModuleRef } from '@nestjs/core';
 import { ArrayMaxSize, IsArray } from 'class-validator';
 import { Pool } from 'pg';
 
@@ -10,7 +9,7 @@ import { AuthPrincipal } from '../auth/auth.types';
 import { FARM_STAFF, onlyDrives, refuseSupport, requireRole } from '../auth/require-role';
 import { PG_POOL } from '../database/database.module';
 import { SettingsService } from '../settings/settings.service';
-import { ShipmentsController } from '../shipments/shipments.controller';
+import { ShipmentsService } from '../shipments/shipments.service';
 import { distanceKm, Fix, LIVE_MS, plausible, thin } from './track';
 
 type Scoped = { user: AuthPrincipal };
@@ -58,7 +57,7 @@ export class TrackingController {
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
     private readonly settings: SettingsService,
-    private readonly modules: ModuleRef,
+    private readonly shipments: ShipmentsService,
   ) {}
 
   @Post('shipments/:shipmentId/positions')
@@ -76,7 +75,7 @@ export class TrackingController {
          FROM core.shipment s
          JOIN core.property o ON o.id = s.origin_property_id
          JOIN core.driver d ON d.id = s.driver_id
-        WHERE s.id = $1 AND s.status <> 'DRAFT' AND d.active
+        WHERE s.id = $1 AND s.dispatched_at IS NOT NULL AND d.active
           AND d.user_id = $2 AND d.organization_id = $3 AND o.organization_id = $3`,
       [shipmentId, user.actorId, user.organizationId]);
     const trip = rows[0];
@@ -118,7 +117,7 @@ export class TrackingController {
          FROM core.shipment s
          JOIN core.property o ON o.id = s.origin_property_id
          LEFT JOIN core.driver d ON d.id = s.driver_id
-        WHERE s.id = $1 AND s.status <> 'DRAFT' AND o.organization_id = $2
+        WHERE s.id = $1 AND s.dispatched_at IS NOT NULL AND o.organization_id = $2
           AND (($3 AND ($4::uuid[] IS NULL OR o.id = ANY($4))) OR (d.active AND d.user_id = $5))`,
       [shipmentId, user.organizationId, FARM_STAFF.some((role) => user.roles.includes(role)),
         user.propertyIds, user.actorId]);
@@ -214,9 +213,7 @@ export class TrackingController {
         WHERE d.user_id = $1 AND d.organization_id = $2 AND d.active`,
       [user.actorId, user.organizationId]);
     // Mesma consulta da tela de embarques, sempre pelo olhar de quem só dirige.
-    const { data } = await this.modules.get(ShipmentsController, { strict: false })
-      .list(undefined, { user: { ...user, roles: ['TRAN'] } });
-    const trips = data.filter((trip) => trip.status !== 'DRAFT');
+    const trips = await this.shipments.list({ ...user, roles: ['TRAN'] }, false);
     const settings = await this.settings.get(user.organizationId);
     return {
       data: {

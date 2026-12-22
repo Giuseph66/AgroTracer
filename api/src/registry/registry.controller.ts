@@ -222,7 +222,7 @@ const PARTNERS: Resource = {
       t.lat, t.lon, t.notes, t.active,
       (SELECT count(*)::int FROM core.shipment s
         WHERE t.id IN (s.destination_partner_id, s.carrier_partner_id)
-          AND s.status <> 'CANCELLED') AS "shipmentCount"
+          AND s.dispatched_at IS NOT NULL AND s.status <> 'CANCELLED') AS "shipmentCount"
     FROM core.partner t`,
   order: 'lower(t.name), t.id',
 };
