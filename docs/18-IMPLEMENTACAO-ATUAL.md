@@ -27,7 +27,7 @@ Resultados de teste na data de referência:
 | `api npm test` (canonicalização, gateway, assinatura, fuso da fazenda, segredo de duas etapas) | 14/14 |
 | `api npm run test:e2e` (ingestão, autenticação, RBAC, administração e fluxo de campo contra Postgres real) | 123/123 |
 | `web npm test` + `npm run typecheck` | 10/10, limpo |
-| `app flutter test` (canonical, outbox, sessão, perfis de interface, estilos visuais, Início por perfil, widgets, tarefas guiadas, teclado, treino, entrada por código, tablet, fila com registro travado, produtor que vacina, motorista, troca de fazenda, cliente suspenso, duas etapas) | 413/413 |
+| `app flutter test` (canonical, outbox, sessão, perfis de interface, estilos visuais, Início por perfil, widgets, tarefas guiadas, teclado, treino, entrada por código, tablet, fila com registro travado, produtor que vacina, motorista, troca de fazenda, cliente suspenso, duas etapas, meu perfil, tamanhos de tela) | 857/857 |
 | `flutter analyze` | sem erro nem aviso; restam só `info` de API do Flutter marcada para troca |
 | App e site no navegador, contra a API de laboratório | código gerado no site → entrada → treino → pesagem → peso no site. App fechado e reaberto **sem sinal**, pesagem, volta do sinal: o registro chega uma vez, com a hora original. Nascimento, morte, vacina, mudar pasto, receber gado, registrar brinco lido e trocar brinco conferidos no banco; 360×640 a 1280×800 e letra bem grande |
 | Contas, clientes e suporte no navegador, contra a API de laboratório | plataforma cadastra cliente → dono troca a senha provisória → plataforma entra como suporte, muda um cadastro e sai → dono vê quem entrou e o que mudou. Menu e gaveta de 390×844 a 1920×1080, com letra normal e máxima; Ajustes, Pessoas, Organização, Frota e a visão do motorista em 1366×768 e 390×844 |
@@ -153,7 +153,8 @@ Estrutura em `app/lib/`:
 | `features/alerts/` | Alertas só com dados reais: carência ativa, registros recusados, embarques esperando recebimento |
 | `core/widgets/{guided,animal_finder,number_pad}.dart` | Peças das telas guiadas: pergunta por tela, busca de animal por chip ou número, teclado próprio que sempre cabe na tela |
 | `core/voice/` | Botão "Ouvir" e leitura automática pelo motor de voz do aparelho |
-| `features/auth/` | Entrada por código de 8 números; e-mail e senha como segunda opção |
+| `features/auth/` | Entrada por código de 8 números; e-mail e senha como segunda opção. Os dois ficam sobre o brinco amarelo (`login_tag.dart`), que cabe sem rolar em 360×640 |
+| `features/profile/` | "Meu perfil", aberto pelo cartão de quem está usando em Ajustes: nome, o que faz, fazenda, telefone e e-mail; muda nome e telefone (`PATCH /v1/auth/me`), troca a senha de quem tem e sai. Mudar precisa de internet. Um 401 de pedido feito com o token anterior à troca de senha não encerra a sessão |
 | `features/onboarding/` | Treino do primeiro uso: som, tamanho da letra, digitar um brinco. Não grava nada |
 | `features/read/` | Lê o chip pelo leitor ou aceita o número digitado e oferece o que fazer com o animal. Nada simulado |
 | `features/weighing/` | UC-02 pesagem: animal → peso digitado (`weightSource: MANUAL`) → conferir → próximo. Variação acima de 30% avisa e não bloqueia. Não há integração com balança |
@@ -170,7 +171,9 @@ Testes: `test/canonical_test.dart` (lê `api/test/vectors.json` — paridade),
 `test/outbox_test.dart` (sequência, estados, R24, R27), `test/ui_profile_test.dart`
 (perfil por papel, preferência por usuário, seletor), `test/ui_style_test.dart`
 (estilo por usuário, troca ao vivo, Início guiado, vacinação em passos, layout),
-`test/widget_test.dart`.
+`test/widget_test.dart`, `test/screen_sizes_test.dart` (telas principais de
+320×568 a 800×1280, em pé e deitado, nos três estilos: nada estoura e a ação
+principal se alcança).
 
 ### 2.3.1 Site (React + Vite, entregue pela API em `/`)
 
