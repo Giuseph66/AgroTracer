@@ -253,6 +253,51 @@ void main() {
     );
   }
 
+  for (final size in const [Size(360, 616), Size(360, 740), Size(412, 915)]) {
+    testWidgets(
+      'motorista em ${size.width.toInt()}×${size.height.toInt()}: porta '
+      'discreta, e a entrada dele cabe sem rolar',
+      (tester) async {
+        final services = await open(tester, size: size, style: UiStyle.guided);
+        await tester.pumpAndSettle();
+        final door = find.byKey(const ValueKey('login-driver'));
+        expect(tester.getSize(door).shortestSide, greaterThanOrEqualTo(56));
+        expect(find.bySemanticsLabel('Sou motorista'), findsOneWidget);
+
+        await tester.tap(door);
+        await tester.pumpAndSettle();
+        expect(find.text('Código do motorista'), findsOneWidget);
+        expect(
+          services.voice.current,
+          startsWith('Motorista, digite o código'),
+        );
+        expect(door, findsNothing);
+        for (final finder in [
+          for (var d = 0; d < 10; d++) find.byKey(ValueKey('pad-$d')),
+          find.byKey(const ValueKey('code-box-7')),
+          find.text('Entrar'),
+          find.text('Não tenho código'),
+        ]) {
+          expect(finder.hitTestable(), findsOneWidget, reason: '$finder');
+          expect(
+            tester.getBottomLeft(finder).dy,
+            lessThanOrEqualTo(size.height),
+          );
+        }
+
+        await type(tester, '11112222');
+        await tester.pumpAndSettle();
+        expect(requests.single.url.path, '/v1/auth/pair');
+        expect(find.textContaining('não confere'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(find.byKey(const ValueKey('login-back')));
+        await tester.pumpAndSettle();
+        expect(find.text('Digite o código'), findsOneWidget);
+      },
+    );
+  }
+
   testWidgets('360×640 com letra 2,0 rola sem estourar, nas duas entradas', (
     tester,
   ) async {

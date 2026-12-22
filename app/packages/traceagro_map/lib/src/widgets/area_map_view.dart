@@ -231,7 +231,7 @@ class _PointMarker extends StatelessWidget {
           shape: BoxShape.circle,
           border: Border.all(color: color, width: 2.5),
         ),
-        child: Icon(Icons.pets, size: 16, color: theme.stamp),
+        child: Icon(theme.animalIcon, size: 16, color: theme.stamp),
       ),
     );
   }

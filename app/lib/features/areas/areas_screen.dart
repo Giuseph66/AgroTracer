@@ -42,7 +42,7 @@ class _AreasScreenState extends State<AreasScreen> {
     final services = Services.of(context);
 
     return MapThemeProvider(
-      theme: const MapTheme(),
+      theme: const MapTheme(animalIcon: TaIcons.cow),
       child: Scaffold(
         backgroundColor: TaColors.paperDim,
         bottomNavigationBar:
@@ -223,7 +223,7 @@ class _AreasScreenState extends State<AreasScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) => MapThemeProvider(
-        theme: const MapTheme(),
+        theme: const MapTheme(animalIcon: TaIcons.cow),
         child: AreaDetailSheet(
           paddock: paddock,
           services: services,
@@ -440,7 +440,7 @@ class _PaddockCard extends StatelessWidget {
                     color: alert ? TaColors.clayBg : TaColors.sageBg,
                     borderRadius: const BorderRadius.all(TaRadius.rMd),
                   ),
-                  child: Icon(Icons.grass,
+                  child: Icon(TaIcons.fence,
                       color: alert ? TaColors.clay : TaColors.sage, size: 28),
                 ),
                 const SizedBox(width: TaSpace.md),

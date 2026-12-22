@@ -153,7 +153,7 @@ class _MoveScreenState extends State<MoveScreen> {
                 _Tags(moving),
                 const SizedBox(height: TaSpace.sm),
                 Icon(Icons.arrow_downward, size: 56, color: TaColors.ink),
-                Icon(TaIcons.grass, size: 80, color: TaColors.pastureInk),
+                Icon(TaIcons.fence, size: 80, color: TaColors.pastureInk),
                 Text(
                   destination?.name ?? '',
                   textAlign: TextAlign.center,
@@ -354,6 +354,7 @@ class PaddockChoice extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.note,
+    this.figure,
   });
 
   final Paddock paddock;
@@ -361,6 +362,9 @@ class PaddockChoice extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final String? note;
+
+  /// No lugar da cerca, quando o pasto já tem o que mostrar.
+  final Widget? figure;
 
   // Cartão próprio, e não GuidedChoice: com letra 1,5 em tela estreita a
   // figura e o marcador lado a lado não deixavam o nome caber.
@@ -406,11 +410,14 @@ class PaddockChoice extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Icon(
-                        selected ? Icons.check_circle : TaIcons.grass,
-                        size: 48,
-                        color: alert ? TaColors.clay : TaColors.pastureInk,
-                      ),
+                      if (figure != null && !selected)
+                        figure!
+                      else
+                        Icon(
+                          selected ? Icons.check_circle : TaIcons.fence,
+                          size: 48,
+                          color: alert ? TaColors.clay : TaColors.pastureInk,
+                        ),
                       const SizedBox(width: TaSpace.md),
                       Expanded(child: Text(paddock.name, style: t.titleLarge)),
                     ],

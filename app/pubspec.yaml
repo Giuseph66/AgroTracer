@@ -43,6 +43,8 @@ dependencies:
   crypto: ^3.0.7
   uuid: ^4.6.0
   shared_preferences: ^2.5.3
+  # Posição da viagem do motorista, com a tela apagada (mesma versão do mapa).
+  geolocator: ^14.0.3
   # Lê as perguntas em voz alta para quem não lê (Doc 20 §17). Usa o motor de
   # voz do próprio aparelho; sem ele o app segue mudo, sem travar.
   flutter_tts: ^4.2.5

@@ -9,6 +9,14 @@
          quando disponível para o círculo de precisão ficar mais fiel. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Rastreio da viagem com a tela apagada: serviço de localização com aviso
+         fixo. O geolocator declara o serviço, mas não estas permissões. O
+         rastreio começa sempre com o app aberto, então não se pede
+         ACCESS_BACKGROUND_LOCATION. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Sem cópia para outro celular: restaurar a fila e a sessão faria dois
          aparelhos usarem a mesma numeração, e o servidor recusaria os
          registros do segundo (R27). O segundo celular entra com código novo. -->

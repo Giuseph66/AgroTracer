@@ -24,18 +24,23 @@ String kindWord(EventKind kind) => switch (kind) {
 IconData kindIcon(EventKind kind) => switch (kind) {
   EventKind.weighing || EventKind.corrected => TaIcons.scale,
   EventKind.vaccination => TaIcons.needle,
-  EventKind.treatment ||
-  EventKind.withdrawalPeriod ||
-  EventKind.exam ||
-  EventKind.diagnosis => TaIcons.medicine,
+  EventKind.treatment => TaIcons.pill,
+  EventKind.withdrawalPeriod => Icons.timer_outlined,
+  EventKind.exam => TaIcons.bottle,
+  EventKind.diagnosis || EventKind.quarantine => TaIcons.sickness,
   EventKind.reidentification || EventKind.linkIdentifier => TaIcons.tag,
-  EventKind.calving || EventKind.offspringLink => TaIcons.calf,
-  EventKind.paddockChange || EventKind.lotChange => TaIcons.fence,
+  EventKind.calving ||
+  EventKind.offspringLink ||
+  EventKind.breeding ||
+  EventKind.insemination ||
+  EventKind.pregnancyCheck => TaIcons.calf,
+  EventKind.paddockChange => TaIcons.fence,
   EventKind.shipmentDispatched ||
   EventKind.shipmentReceived ||
   EventKind.gtaRegistered => TaIcons.truck,
   EventKind.death => TaIcons.skull,
   EventKind.fieldNotice => Icons.campaign_outlined,
+  EventKind.troughReading || EventKind.dietChange => TaIcons.trough,
   EventKind.shipmentCheckpoint || EventKind.shipmentCancelled => TaIcons.truck,
   _ => TaIcons.cow,
 };
@@ -144,6 +149,14 @@ const _callSupport = 'Chame quem cuida do site.';
       why: 'Parceiro, caminhão ou motorista fora do cadastro.',
       todo: _callSupport,
     ),
+    'ERR-MOV-009' => (
+      why: detail.isEmpty ? 'Falta uma coisa para o caminhão sair.' : detail,
+      todo: 'Quem cuida do site completa o embarque.',
+    ),
+    'ERR-MOV-010' => (
+      why: 'A lista do caminhão mudou.',
+      todo: 'Abra "Carregar o caminhão", atualize e confira de novo.',
+    ),
     'ERR-GTA-001' => (
       why: 'Essa guia já está em outro embarque.',
       todo: 'Confira o número na guia de papel.',
@@ -175,6 +188,14 @@ const _callSupport = 'Chame quem cuida do site.';
     'ERR-AUTH-403' => (
       why: 'Você não tem liberação para registrar isso.',
       todo: 'Peça a quem cuida da fazenda.',
+    ),
+    'ERR-EVT-DATA' when detail.startsWith('pasto não encontrado') => (
+      why: 'Esse pasto não existe nesta fazenda.',
+      todo: _callSupport,
+    ),
+    'ERR-COC-001' => (
+      why: 'A nota do cocho não foi aceita.',
+      todo: 'Leia o cocho de novo.',
     ),
     'ERR-EVT-DATA' => (
       why: 'Faltou um dado ou ele está errado.',

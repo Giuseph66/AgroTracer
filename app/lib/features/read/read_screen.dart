@@ -168,7 +168,7 @@ class _ReadScreenState extends State<ReadScreen> {
                         sex,
                       ),
                       _Fact(TaIcons.weightKg, weight),
-                      _Fact(TaIcons.grass, pasture),
+                      _Fact(TaIcons.fence, pasture),
                     ],
                   ),
                 ),

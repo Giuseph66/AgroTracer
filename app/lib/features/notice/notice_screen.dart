@@ -179,7 +179,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
             GuidedChoice(
               key: ValueKey('notice-paddock-${paddock.id}'),
               label: paddock.name,
-              leading: Icon(TaIcons.grass, size: 40, color: TaColors.ink),
+              leading: Icon(TaIcons.fence, size: 40, color: TaColors.ink),
               selected: _paddockId == paddock.id,
               onTap: () => setState(() {
                 _paddockId = paddock.id;

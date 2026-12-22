@@ -1,0 +1,11 @@
+<!-- Figura do aviso "mandando a posição da viagem" (TaIcons.truck). O Android
+     usa só o contorno, em uma cor. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M18 18.52Q17.39 18.52 16.95 18.07Q16.5 17.62 16.5 16.99Q16.5 16.36 16.95 15.94Q17.39 15.52 18 15.52Q18.61 15.52 19.05 15.94Q19.5 16.36 19.5 16.99Q19.5 17.62 19.05 18.07Q18.61 18.52 18 18.52ZM19.5 9.52 21.47 12H17.02V9.52ZM6 18.52Q5.39 18.52 4.95 18.07Q4.5 17.62 4.5 16.99Q4.5 16.36 4.95 15.94Q5.39 15.52 6 15.52Q6.61 15.52 7.05 15.94Q7.5 16.36 7.5 16.99Q7.5 17.62 7.05 18.07Q6.61 18.52 6 18.52ZM20.02 8.02H17.02V3.98H3Q2.16 3.98 1.57 4.57Q0.98 5.16 0.98 6V17.02H3Q3 18.23 3.87 19.12Q4.73 20.02 6 20.02Q7.27 20.02 8.13 19.12Q9 18.23 9 17.02H15Q15 18.23 15.87 19.12Q16.73 20.02 18 20.02Q19.27 20.02 20.13 19.12Q21 18.23 21 17.02H23.02V12Z" />
+</vector>

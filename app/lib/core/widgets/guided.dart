@@ -226,14 +226,20 @@ class GuidedFooter extends StatelessWidget {
 class GuidedPicture extends StatelessWidget {
   const GuidedPicture({
     super.key,
-    required this.icon,
+    this.icon,
+    this.picture,
     required this.label,
+    this.detail,
     required this.selected,
     required this.onTap,
-  });
+  }) : assert((icon == null) != (picture == null), 'ícone ou desenho');
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// Desenho próprio, quando nenhum ícone diz o que é.
+  final Widget? picture;
   final String label;
+  final String? detail;
   final bool selected;
   final VoidCallback onTap;
 
@@ -245,7 +251,7 @@ class GuidedPicture extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: label,
+      label: detail == null ? label : '$label. $detail',
       onTap: onTap,
       excludeSemantics: true,
       child: Material(
@@ -273,7 +279,7 @@ class GuidedPicture extends StatelessWidget {
                   Stack(
                     clipBehavior: Clip.none,
                     children: [
-                      Icon(icon, size: 72, color: fg),
+                      picture ?? Icon(icon, size: 72, color: fg),
                       if (selected)
                         Positioned(
                           right: -22,
@@ -288,6 +294,12 @@ class GuidedPicture extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: t.titleLarge!.copyWith(color: fg),
                   ),
+                  if (detail != null)
+                    Text(
+                      detail!,
+                      textAlign: TextAlign.center,
+                      style: t.bodyMedium!.copyWith(color: fg),
+                    ),
                 ],
               ),
             ),

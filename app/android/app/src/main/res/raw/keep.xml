@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O geolocator acha a figura do aviso pelo nome, em execução. Sem esta linha
+     o build release a descarta e o serviço de rastreio cai ao começar. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_trip" />

@@ -7,9 +7,11 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:traceagro_app/core/auth/auth_session.dart';
 import 'package:traceagro_app/core/services.dart';
+import 'package:traceagro_app/core/tracking/position_source.dart';
 import 'package:traceagro_app/core/ui_profile/ui_style.dart';
 import 'package:traceagro_app/core/voice/voice.dart';
 
+import 'fake_positions.dart';
 import 'test_session.dart';
 
 /// A API de mentira, com as recusas da de verdade: fazenda fora do acesso,
@@ -47,6 +49,14 @@ class FakeApi {
 
   /// Avisos do campo em aberto que `/notices` devolve.
   List<Map<String, Object?>> notices = [];
+
+  /// Rotas novas: o corpo de `data` por fim de caminho. Fora daqui a API de
+  /// mentira responde como a antiga (404).
+  final objects = <String, Object?>{};
+  static const _newRoutes = ['/settings', '/trough/today', '/driver/me'];
+
+  /// Posições recebidas, por viagem.
+  final positions = <String, List<Object?>>{};
 
   final requests = <http.Request>[];
 
@@ -175,6 +185,14 @@ class FakeApi {
         ],
       });
     }
+    if (path.endsWith('/positions')) {
+      final trip = request.url.pathSegments[2];
+      final points = (jsonDecode(request.body) as Map)['points'] as List;
+      (positions[trip] ??= []).addAll(points);
+      return _json({
+        'data': {'saved': points.length, 'tripOpen': true},
+      }, 201);
+    }
     if (path.endsWith('/shipments')) return _json({'data': shipments});
     if (path.endsWith('/notices')) return _json({'data': notices});
     if (path.endsWith('/sync-state')) return _json({'lastSequence': 0});
@@ -189,6 +207,12 @@ class FakeApi {
         ],
       }, 201);
     }
+    for (final route in _newRoutes) {
+      if (!path.endsWith(route)) continue;
+      return objects.containsKey(route)
+          ? _json({'data': objects[route]})
+          : _json({'message': 'não existe'}, 404);
+    }
     return _json({'data': <Object>[]});
   }
 }
@@ -199,6 +223,7 @@ Future<AppServices> appServices(
   FakeApi api, {
   UiStyle style = UiStyle.guided,
   RecordingVoice? voice,
+  PositionSource? positions,
 }) async {
   final services = AppServices(
     session: AuthSession(
@@ -207,6 +232,7 @@ Future<AppServices> appServices(
     ),
     voice: Voice(engine: voice ?? RecordingVoice()),
     client: api.client,
+    positions: positions ?? FakePositions(),
   );
   await services.ui.init();
   await services.login('pessoa@fazenda.test', 'senha');

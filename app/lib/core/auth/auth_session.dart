@@ -94,6 +94,10 @@ class AuthSession extends ChangeNotifier {
   String? phone;
   List<String> roles = const [];
   List<String> permissions = const [];
+
+  /// O que um papel próprio tirou, por área (`READ` ou `NONE`). API antiga não
+  /// manda; sem a área vale o que o papel de base dá.
+  Map<String, String> areas = const {};
   bool initialized = false;
   bool busy = false;
   String? error;
@@ -130,6 +134,7 @@ class AuthSession extends ChangeNotifier {
   bool get isAuthenticated => accessToken != null;
   String? get token => accessToken;
   bool can(String permission) => permissions.contains(permission);
+  bool canWrite(String area) => (areas[area] ?? 'WRITE') == 'WRITE';
   bool canAny(Iterable<String> wanted) => wanted.any(permissions.contains);
   bool hasAnyRole(Iterable<String> wanted) => wanted.any(roles.contains);
 
@@ -560,6 +565,7 @@ class AuthSession extends ChangeNotifier {
     phone = null;
     roles = const [];
     permissions = const [];
+    areas = const {};
     farms = const [];
     suspended = false;
     mustChangePassword = false;
@@ -587,6 +593,7 @@ class AuthSession extends ChangeNotifier {
         'phone': phone,
         'roles': roles,
         'permissions': permissions,
+        'areas': areas,
         'suspended': suspended,
         'mustChangePassword': mustChangePassword,
       }),
@@ -599,6 +606,10 @@ class AuthSession extends ChangeNotifier {
     phone = raw['phone'] as String?;
     roles = _stringList(raw['roles']);
     permissions = _stringList(raw['permissions']);
+    areas = {
+      if (raw['areas'] case final Map saved)
+        for (final e in saved.entries) '${e.key}': '${e.value}',
+    };
   }
 
   EventIdentity _identityFrom(Map raw) => EventIdentity(

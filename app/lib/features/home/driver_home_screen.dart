@@ -13,6 +13,10 @@ import '../../core/voice/voice.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/guided.dart';
 import '../../core/widgets/task_status_card.dart';
+import '../driver/driver_data.dart';
+import '../driver/driver_pages.dart';
+import '../driver/trip_tracking.dart';
+import '../../core/widgets/ta_icons.dart';
 import '../shipment/checkpoint_screen.dart';
 import '../shipment/shipment_data.dart';
 import 'home_actions.dart';
@@ -29,6 +33,7 @@ class DriverHomeScreen extends StatefulWidget {
 class _DriverHomeScreenState extends State<DriverHomeScreen> {
   AppServices? _services;
   late final TripReader _reader;
+  late final DriverBook _book;
   late final AppLifecycleListener _lifecycle;
   Timer? _timer;
   TripList? _list;
@@ -36,21 +41,82 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   bool _offline = false;
   bool _suspended = false;
 
+  /// Como estava o rastreio da viagem aberta: a voz só fala quando muda.
+  TrackingState? _tracking;
+
+  /// O que a tela diz ao abrir. Só refaz quando a viagem muda: o vaivém do
+  /// sinal na estrada não pode reler a tela inteira.
+  String _said = '';
+  String _saidFor = '';
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_services != null) return;
     final services = _services = Services.of(context);
     _reader = TripReader(services);
+    _book = DriverBook(services)..addListener(_followRule);
     _offline = services.sync.connectivity == ConnectivityState.offline;
     _suspended = services.auth.suspended;
     services.sync.addListener(_follow);
     services.auth.addListener(_follow);
+    services.tracker
+      ..addListener(_followTracking)
+      ..onNothingSaved = _book.load;
     // Viagem nova sai pelo site com o celular já aberto.
-    _timer = Timer.periodic(const Duration(seconds: 30), (_) => _load());
-    _lifecycle = AppLifecycleListener(onResume: _load);
-    _load();
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      unawaited(_load());
+      unawaited(_book.loadIfOld());
+    });
+    _lifecycle = AppLifecycleListener(onResume: _appear);
+    unawaited(_appear());
   }
+
+  /// O app apareceu na tela: retoma o rastreio que estava ligado (só daqui o
+  /// celular deixa) e atualiza o resto.
+  Future<void> _appear() async {
+    unawaited(_load());
+    await _book.restore();
+    if (!mounted) return;
+    unawaited(_services!.tracker.resume());
+    await _book.load();
+  }
+
+  void _followRule() {
+    final info = _book.info;
+    if (info == null) return;
+    unawaited(
+      _services!.tracker.configure(
+        enabled: info.trackingEnabled,
+        intervalSeconds: info.intervalSeconds,
+      ),
+    );
+  }
+
+  void _followTracking() {
+    final trip = _open.firstOrNull;
+    if (trip == null || !mounted) return;
+    final tracker = _services!.tracker;
+    final state = TrackingState.of(
+      tracker,
+      tracker.activeShipmentId ?? trip.id,
+    );
+    final before = _tracking;
+    _tracking = state;
+    // Ficar sem internet é normal na estrada: aparece, mas não fala.
+    bool quiet(TrackingState? s) =>
+        s == TrackingState.on || s == TrackingState.saving;
+    if (before == null || state == before || quiet(before) && quiet(state)) {
+      return;
+    }
+    if (_services!.voice.auto) {
+      unawaited(_services!.voice.speak(state.speech));
+    }
+  }
+
+  List<Trip> get _open => [
+    ...?_list?.trips.where((trip) => trip.status == 'DISPATCHED'),
+  ];
 
   /// Voltou o sinal ou o acesso: busca de novo sem esperar ninguém tocar.
   void _follow() {
@@ -60,7 +126,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     final back = (_offline && !offline) || (_suspended && !suspended);
     _offline = offline;
     _suspended = suspended;
-    if (back) _load();
+    if (back) {
+      unawaited(_load());
+      unawaited(_book.load());
+    }
   }
 
   @override
@@ -69,6 +138,14 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     _lifecycle.dispose();
     _services?.sync.removeListener(_follow);
     _services?.auth.removeListener(_follow);
+    if (_services?.tracker case final tracker?) {
+      tracker.removeListener(_followTracking);
+      // Na troca de estilo a tela nova nasce antes de esta sair.
+      if (tracker.onNothingSaved == _book.load) tracker.onNothingSaved = null;
+    }
+    _book
+      ..removeListener(_followRule)
+      ..dispose();
     _reader.close();
     super.dispose();
   }
@@ -86,6 +163,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       _list = fresh;
       _fetching = false;
     });
+    _followTracking();
+    // Só a lista que veio do servidor diz que a viagem acabou.
+    if (fresh.problem == null) {
+      unawaited(_services!.tracker.follow({for (final t in _open) t.id}));
+    }
   }
 
   static String _greeting(DateTime now) =>
@@ -109,12 +191,15 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     return StreamBuilder<void>(
       stream: services.outbox.changes,
       builder: (context, _) => ListenableBuilder(
-        listenable: Listenable.merge([services.sync, services.auth]),
+        listenable: Listenable.merge([
+          services.sync,
+          services.auth,
+          services.tracker,
+          _book,
+        ]),
         builder: (context, _) {
           final list = _list;
-          final open = [
-            ...?list?.trips.where((trip) => trip.status == 'DISPATCHED'),
-          ];
+          final open = _open;
           final problem = list?.problem;
           final (IconData icon, String text) = switch (problem) {
             _ when list == null => (
@@ -136,13 +221,23 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
           final name = services.auth.identity.actorName.split(' ').first;
           final hello = _greeting(DateTime.now());
           final greeting = name.isEmpty ? '$hello.' : '$hello, $name.';
-          final speech = open.isEmpty
+          final trips = open.isEmpty
               ? '$greeting $text'
-              : '$greeting ${open.map(_spoken).join(' ')} '
-                    'Toque em Avisar da viagem.';
+              : '$greeting ${open.map(_spoken).join(' ')}';
+          String tracking(Trip trip) => _tracked(trip)
+              ? '${TrackingState.of(services.tracker, trip.id).speech} '
+              : '';
+          final speech = open.isEmpty
+              ? trips
+              : '$trips ${open.map(tracking).join()}'
+                    'Toque em Avisar da viagem para contar como vai.';
+          if (_saidFor != trips) {
+            _saidFor = trips;
+            _said = speech;
+          }
 
           return AutoSpeak(
-            text: speech,
+            text: _said,
             child: SafeArea(
               child: ListView(
                 padding: const EdgeInsets.all(TaSpace.md),
@@ -195,8 +290,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                           _OpenTrip(
                             key: ValueKey('driver-trip-${trip.id}'),
                             trip: trip,
-                            speech: _spoken(trip),
+                            speech: '${_spoken(trip)} ${tracking(trip)}'.trim(),
                             lastAlert: _lastAlert(trip.id),
+                            tracked: _tracked(trip),
                           ),
                           const SizedBox(height: TaSpace.md),
                         ],
@@ -207,7 +303,12 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                             style: OutlinedButton.styleFrom(
                               minimumSize: const Size(0, 88),
                             ),
-                            onPressed: _fetching ? null : _load,
+                            onPressed: _fetching
+                                ? null
+                                : () {
+                                    unawaited(_load());
+                                    unawaited(_book.load());
+                                  },
                             icon: const Icon(Icons.refresh),
                             label: const Text('Buscar de novo'),
                           ),
@@ -225,6 +326,23 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                             context,
                           )?.select(ShellTab.pending),
                         ),
+                        if (_book.info != null ||
+                            _book.problem != DriverProblem.missing) ...[
+                          const SizedBox(height: TaSpace.md),
+                          GuidedRow(
+                            key: const ValueKey('driver-trips'),
+                            icon: TaIcons.truck,
+                            label: 'Minhas viagens',
+                            onTap: () => _show(DriverTripsScreen(book: _book)),
+                          ),
+                          const SizedBox(height: TaSpace.md),
+                          GuidedRow(
+                            key: const ValueKey('driver-data'),
+                            icon: Icons.badge_outlined,
+                            label: 'Meus dados',
+                            onTap: () => _show(DriverDataScreen(book: _book)),
+                          ),
+                        ],
                         // No Passo a passo não há barra embaixo.
                         if (guided) ...[
                           const SizedBox(height: TaSpace.md),
@@ -258,16 +376,22 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     );
   }
 
+  /// API antiga não conta a regra do rastreio nem recebe a posição.
+  bool _tracked(Trip trip) =>
+      _book.info != null || _services!.tracker.activeShipmentId == trip.id;
+
+  void _show(Widget screen) => unawaited(
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen)),
+  );
+
   static String _spoken(Trip trip) => [
     'Sua viagem',
     if (trip.destinationName != null) 'Para ${trip.destinationName}',
     if (trip.originName != null) 'Saiu de ${trip.originName}',
-    _count(trip.animalCount),
+    animalCountWords(trip.animalCount),
     '',
   ].join('. ').trim();
 }
-
-String _count(int n) => n == 1 ? '1 animal' : '$n animais';
 
 class _OpenTrip extends StatelessWidget {
   const _OpenTrip({
@@ -275,11 +399,32 @@ class _OpenTrip extends StatelessWidget {
     required this.trip,
     required this.speech,
     required this.lastAlert,
+    required this.tracked,
   });
 
   final Trip trip;
   final String speech;
   final OutboxEntry? lastAlert;
+  final bool tracked;
+
+  /// O que mostrar na barreira: placa e guia, sempre em letra de código.
+  Widget _code(BuildContext context, String word, String code) {
+    final t = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(word, style: t.titleMedium!.copyWith(color: TaColors.inkSoft)),
+        Text(
+          code,
+          style: t.labelMedium!.copyWith(
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+            color: TaColors.ink,
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _place(BuildContext context, String word, String name) {
     final t = Theme.of(context).textTheme;
@@ -305,7 +450,19 @@ class _OpenTrip extends StatelessWidget {
               Icon(driverTripAction.icon, size: 72, color: TaColors.sky),
               const SizedBox(width: TaSpace.md),
               Expanded(
-                child: Text(_count(trip.animalCount), style: t.displayMedium),
+                child: Text.rich(
+                  TextSpan(
+                    text: '${trip.animalCount}',
+                    style: t.displayMedium,
+                    children: [
+                      // Menor que o número, para a palavra não partir.
+                      TextSpan(
+                        text: trip.animalCount == 1 ? ' animal' : ' animais',
+                        style: t.titleLarge,
+                      ),
+                    ],
+                  ),
+                ),
               ),
               ListenButton(speech, onDark: false),
             ],
@@ -317,6 +474,10 @@ class _OpenTrip extends StatelessWidget {
           if (trip.destinationName != null) ...[
             const SizedBox(height: TaSpace.sm),
             _place(context, 'Para', trip.destinationName!),
+          ],
+          if (tracked) ...[
+            const SizedBox(height: TaSpace.md),
+            TrackingPanel(trip: trip),
           ],
           if (alert != null) ...[
             const SizedBox(height: TaSpace.sm),
@@ -342,6 +503,19 @@ class _OpenTrip extends StatelessWidget {
             icon: const Icon(Icons.campaign, size: 40),
             label: Text(driverTripAction.label, textAlign: TextAlign.center),
           ),
+          if (trip.vehiclePlate != null || trip.gtaNumber != null) ...[
+            const SizedBox(height: TaSpace.md),
+            Wrap(
+              spacing: TaSpace.lg,
+              runSpacing: TaSpace.sm,
+              children: [
+                if (trip.vehiclePlate != null)
+                  _code(context, 'Placa', trip.vehiclePlate!),
+                if (trip.gtaNumber != null)
+                  _code(context, 'Guia (GTA)', trip.gtaNumber!),
+              ],
+            ),
+          ],
         ],
       ),
     );

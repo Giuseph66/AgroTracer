@@ -155,7 +155,7 @@ class AreaSummarySheet extends StatelessWidget {
                       ),
                     ),
                     onPressed: onShowAnimals,
-                    icon: const Icon(Icons.pets),
+                    icon: Icon(theme.animalIcon),
                     label: const Text('Ver animais'),
                   ),
                 ),

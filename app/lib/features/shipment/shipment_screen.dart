@@ -12,8 +12,10 @@ import '../../core/widgets/guided.dart';
 import '../../core/widgets/ta_icons.dart';
 import '../../domain/models.dart';
 import 'checkpoint_screen.dart';
+import 'loading_screen.dart';
 import 'receive_screen.dart';
 import 'shipment_data.dart';
+import 'trip_status.dart';
 
 /// Doc 7 §3 "Movimentações — receber", cruzado com o catálogo da API (D5).
 const _receiveAccess = UiAccess(
@@ -83,10 +85,17 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
       builder: (context, _) {
         final list = _list;
         // Na estrada primeiro: é o que pede alguém.
-        final trips = [
-          ...?list?.trips.where((t) => t.status == 'DISPATCHED'),
-          ...?list?.trips.where((t) => t.status != 'DISPATCHED'),
-        ];
+        final all = list?.trips ?? const <Trip>[];
+        final groups = [
+          ('Na estrada', [...all.where((t) => t.status == 'DISPATCHED')]),
+          ('Em preparo', [...all.where((t) => t.isDraft)]),
+          (
+            'Já passaram',
+            [...all.where((t) => t.status != 'DISPATCHED' && !t.isDraft)],
+          ),
+        ].where((group) => group.$2.isNotEmpty).toList();
+        final trips = [for (final (_, some) in groups) ...some];
+        final drafts = trips.where((t) => t.isDraft).length;
         final onRoad = trips
             .where(
               (t) =>
@@ -126,6 +135,7 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
             ?state,
             if (trips.isNotEmpty)
               '$onRoad ${onRoad == 1 ? 'embarque' : 'embarques'} na estrada.',
+            if (drafts > 0) '$drafts em preparo.',
             _newOnWeb,
           ].join(' '),
           children: [
@@ -141,36 +151,57 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
               _Notice(icon: Icons.cloud_off, text: state),
               const SizedBox(height: TaSpace.md),
             ],
-            GuidedList(
-              children: [
-                for (final trip in trips)
-                  _TripCard(
-                    key: ValueKey('trip-${trip.id}'),
-                    trip: trip,
-                    queued: _queued(services, trip.id),
-                    canReceive: _receiveAccess.allows(services.auth),
-                    canAlert: _alertAccess.allows(services.auth),
-                    lastAlert: _lastAlert(services, trip.id),
-                    onAlert: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => CheckpointScreen(trip: trip),
-                      ),
-                    ),
-                    // A API não confere o destino do recebimento: só a tela.
-                    arrivesHere:
-                        trip.destinationPropertyId == services.herd.propertyId,
-                    onReceive: () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => ReceiveScreen(trip: trip),
-                        ),
-                      );
-                      if (mounted) await _load();
-                    },
-                  ),
+            for (final (title, some) in groups) ...[
+              if (groups.length > 1) ...[
+                SectionLabel(title),
+                const SizedBox(height: TaSpace.sm),
               ],
-            ),
-            if (trips.isNotEmpty) const SizedBox(height: TaSpace.md),
+              GuidedList(
+                children: [
+                  for (final trip in some)
+                    _TripCard(
+                      key: ValueKey('trip-${trip.id}'),
+                      trip: trip,
+                      queued: _queued(services, trip.id),
+                      canReceive: _receiveAccess.allows(services.auth),
+                      canAlert: _alertAccess.allows(services.auth),
+                      lastAlert: _lastAlert(services, trip.id),
+                      onLoad:
+                          trip.isDraft && loadingAccess.allows(services.auth)
+                          ? () async {
+                              await Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => LoadingScreen(
+                                    client: widget.client,
+                                    shipmentId: trip.id,
+                                  ),
+                                ),
+                              );
+                              if (mounted) await _load();
+                            }
+                          : null,
+                      onAlert: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => CheckpointScreen(trip: trip),
+                        ),
+                      ),
+                      // A API não confere o destino do recebimento: só a tela.
+                      arrivesHere:
+                          trip.destinationPropertyId ==
+                          services.herd.propertyId,
+                      onReceive: () async {
+                        await Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => ReceiveScreen(trip: trip),
+                          ),
+                        );
+                        if (mounted) await _load();
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: TaSpace.md),
+            ],
             if (!_loading && (list?.problem != null || incomplete))
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(minimumSize: const Size(0, 88)),
@@ -219,6 +250,7 @@ class _TripCard extends StatelessWidget {
     required this.canAlert,
     required this.lastAlert,
     required this.onAlert,
+    required this.onLoad,
   });
 
   final Trip trip;
@@ -229,6 +261,9 @@ class _TripCard extends StatelessWidget {
   final bool canAlert;
   final OutboxEntry? lastAlert;
   final VoidCallback onAlert;
+
+  /// Só em embarque em preparo: conferir quem sobe.
+  final VoidCallback? onLoad;
 
   @override
   Widget build(BuildContext context) {
@@ -242,33 +277,7 @@ class _TripCard extends StatelessWidget {
       missing = trip.animalCount - read.length;
       status = missing > 0 ? 'RECEIVED_WITH_DISCREPANCY' : 'RECEIVED';
     }
-    final (icon, word, color, background) = switch (status) {
-      'DISPATCHED' => (
-        TaIcons.truck,
-        'Na estrada',
-        TaColors.sky,
-        TaColors.skyBg,
-      ),
-      'RECEIVED' => (
-        Icons.check_circle,
-        'Chegou',
-        TaColors.sage,
-        TaColors.sageBg,
-      ),
-      'RECEIVED_WITH_DISCREPANCY' => (
-        Icons.warning_amber_rounded,
-        'Chegou com diferença',
-        TaColors.clay,
-        TaColors.clayBg,
-      ),
-      'CANCELLED' => (
-        Icons.block,
-        'Cancelado',
-        TaColors.inkSoft,
-        TaColors.paperDim,
-      ),
-      _ => (Icons.schedule, 'Não saiu', TaColors.inkSoft, TaColors.paperDim),
-    };
+    final (icon, word, color, background) = tripStatus(status);
     final count = trip.animalCount;
     final animals = count == 1 ? 'animal' : 'animais';
     final onRoad = status == 'DISPATCHED';
@@ -366,6 +375,16 @@ class _TripCard extends StatelessWidget {
               Align(
                 alignment: Alignment.centerLeft,
                 child: SyncBadge(alert.state),
+              ),
+            ],
+            if (onLoad != null) ...[
+              const SizedBox(height: TaSpace.md),
+              FilledButton.icon(
+                key: ValueKey('load-${trip.id}'),
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 88)),
+                onPressed: onLoad,
+                icon: const Icon(TaIcons.truck, size: 32),
+                label: const Text('Conferir o caminhão'),
               ),
             ],
             if (onRoad && canAlert) ...[

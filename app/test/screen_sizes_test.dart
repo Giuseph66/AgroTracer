@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:traceagro_app/core/auth/auth_session.dart';
 import 'package:traceagro_app/core/services.dart';
+import 'package:traceagro_app/core/tracking/position_source.dart';
 import 'package:traceagro_app/core/ui_profile/shell_tabs.dart';
 import 'package:traceagro_app/core/ui_profile/ui_action.dart';
 import 'package:traceagro_app/core/ui_profile/ui_style.dart';
@@ -27,10 +28,12 @@ import 'package:traceagro_app/features/profile/profile_screen.dart';
 import 'package:traceagro_app/features/shipment/loading_screen.dart';
 import 'package:traceagro_app/features/shipment/shipment_screen.dart';
 import 'package:traceagro_app/features/shortcuts/shortcuts_screen.dart';
+import 'package:traceagro_app/features/trough/trough_screen.dart';
 import 'package:traceagro_app/features/vaccination/vaccination_screen.dart';
 import 'package:traceagro_app/features/weighing/weighing_screen.dart';
 import 'package:traceagro_app/main.dart';
 
+import 'support/fake_positions.dart';
 import 'support/fake_api.dart';
 import 'support/test_session.dart';
 
@@ -219,6 +222,17 @@ final Map<String, _Screen> _screens = {
     }
     await _reachAll(tester, _pad);
   },
+  'entrada do motorista': (tester, style, scale) async {
+    await _login(tester, scale);
+    await _tap(tester, _key('login-driver'));
+    await _reachAll(tester, _pad);
+    await _reach(tester, find.text('Entrar'));
+    for (final digit in '11112222'.split('')) {
+      await _tap(tester, _key('pad-$digit'));
+    }
+    await _reachAll(tester, _pad);
+    await _reach(tester, _key('login-back'));
+  },
   'entrada por e-mail': (tester, style, scale) async {
     await _login(tester, scale);
     await _tap(tester, find.text('Entrar com e-mail'));
@@ -275,12 +289,56 @@ final Map<String, _Screen> _screens = {
           'animalCount': 120,
           'originName': 'Fazenda Boa Vista do Rio Grande',
           'destinationName': 'Frigorífico Central do Vale',
+          'vehiclePlate': 'ABC1D23',
+          'gtaNumber': 'GO-2026-000998877',
         },
-      ];
-    final services = await appServices(api, style: style);
+      ]
+      ..objects['/driver/me'] = {
+        'driver': {
+          'name': 'João Batista de Albuquerque',
+          'phone': '64999998888',
+          'licenseCategory': 'E',
+          'licenseValidUntil': '2020-01-01',
+          'carrierName': 'Transportes Boi na Estrada do Centro-Oeste',
+        },
+        'organizationName': 'Agropecuária Boa Vista do Rio Grande',
+        'tracking': {'enabled': true, 'intervalSeconds': 30},
+        'trips': [
+          {
+            'shipmentId': 'ship-0',
+            'status': 'RECEIVED_WITH_DISCREPANCY',
+            'animalCount': 120,
+            'receivedCount': 118,
+            'originName': 'Fazenda Boa Vista do Rio Grande',
+            'destinationName': 'Frigorífico Central do Vale',
+            'dispatchedAt': '2026-07-01T12:00:00Z',
+            'receivedAt': '2026-07-02T12:00:00Z',
+          },
+        ],
+        'stats': {'trips': 1, 'open': 1},
+      };
+    final gps = FakePositions()..block = TrackingBlock.deniedForever;
+    final services = await appServices(api, style: style, positions: gps);
     addTearDown(services.dispose);
     await _pump(tester, services, const AppShell(), scale);
+    await _tap(tester, _key('tracking-turn-on'));
+    await _reach(tester, _key('tracking-no'));
+    await _tap(tester, _key('tracking-yes'));
+    await _reachAll(tester, ['tracking-settings', 'tracking-turn-off']);
+    gps.block = null;
+    await services.tracker.turnOn('ship-1');
+    await _settle(tester);
+    await _reach(tester, _key('tracking-turn-off'));
+    await services.tracker.turnOff();
     await _reach(tester, _key('alert-ship-1'));
+    for (final (page, end) in [
+      ('driver-trips', find.textContaining('Saiu 01/07')),
+      ('driver-data', find.text('Trabalha com')),
+    ]) {
+      await _tap(tester, _key(page));
+      await _reach(tester, end);
+      await _tap(tester, _key('guided-appbar-back'));
+    }
     if (style.isGuided) await _reach(tester, _key('driver-settings'));
     services.sync.stop();
   },
@@ -352,6 +410,22 @@ final Map<String, _Screen> _screens = {
   ) async {
     await _tap(tester, _key('move-to-p2'));
     await _reach(tester, _key('guided-next'));
+  }),
+  'leitura de cocho': _screen((_) => const TroughScreen(), (
+    tester,
+    services,
+  ) async {
+    await _reach(tester, _key('guided-next'));
+    await _tap(tester, _key('trough-paddock-p1'));
+    await _tap(tester, _key('guided-next'));
+    await _reachAll(tester, ['trough-score-0', 'trough-score-3']);
+    await _tap(tester, _key('trough-score-0.5'));
+    await _tap(tester, _key('guided-next'));
+    await _reachAll(tester, [..._pad, 'guided-next']);
+    await _tap(tester, _key('guided-next'));
+    await _tap(tester, _key('guided-next'));
+    expect(services.outbox.entries, hasLength(1));
+    await _reach(tester, _key('guided-done-again'));
   }),
   'aviso': _screen((_) => const NoticeScreen(), (tester, _) async {
     await _reach(tester, _key('guided-next'));

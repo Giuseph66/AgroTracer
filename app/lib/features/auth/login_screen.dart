@@ -8,12 +8,13 @@ import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/voice/voice.dart';
 import '../../core/widgets/number_pad.dart';
+import 'driver_entry.dart';
 import 'email_login_form.dart';
 import 'login_tag.dart';
 import 'login_widgets.dart';
 import 'no_code_help.dart';
 
-enum _LoginView { code, email, help }
+enum _LoginView { code, driver, email, help }
 
 /// Entrada do app. Quem mexe no gado não tem e-mail nem senha: digita o
 /// código de 8 números gerado no site, que vale pouco tempo e uma vez.
@@ -89,7 +90,9 @@ class _LoginScreenState extends State<LoginScreen> {
       _sending = true;
       _failure = null;
     });
+    services.driverDoor = _view == _LoginView.driver;
     final ok = await services.pair(_code);
+    if (!ok) services.driverDoor = false;
     if (ok || !mounted) return;
     final failure = LoginFailure.from(services.auth);
     setState(() {
@@ -106,6 +109,9 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  /// Duas portas, o mesmo código de 8 números.
+  bool get _typing => _view == _LoginView.code || _view == _LoginView.driver;
+
   void _show(_LoginView view) {
     if (_sending) return;
     setState(() {
@@ -119,12 +125,14 @@ class _LoginScreenState extends State<LoginScreen> {
   String get _prompt => switch (_view) {
     _LoginView.code =>
       'Digite o código. São 8 números que a fazenda deu para você.',
+    _LoginView.driver =>
+      'Motorista, digite o código. São 8 números que a fazenda deu para você.',
     _LoginView.email => 'Digite o e-mail e a senha.',
     _LoginView.help => NoCodeHelp.speech,
   };
 
   String get _speech => switch (_view) {
-    _LoginView.code =>
+    _LoginView.code || _LoginView.driver =>
       _failure?.message ??
           (_noNet ? '${LoginFailure.offline.message} $_prompt' : _prompt),
     _LoginView.email => _emailFailure?.message ?? _prompt,
@@ -156,9 +164,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _page(BuildContext context, BoxConstraints screen) {
     // Deitado: o brinco de um lado, o teclado do outro.
     final wide =
-        _view == _LoginView.code &&
-        screen.maxWidth >= 560 &&
-        screen.maxWidth > screen.maxHeight;
+        _typing && screen.maxWidth >= 560 && screen.maxWidth > screen.maxHeight;
     final brand = _brandSpot(screen.maxHeight, wide);
     // Celular curto: menos ar, para o recado de recusa caber sem rolar.
     final short = screen.maxHeight < 700;
@@ -182,7 +188,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: wide ? 1000 : 480),
                     child: switch (_view) {
-                      _LoginView.code => _codeView(
+                      _LoginView.code || _LoginView.driver => _codeView(
                         wide: wide,
                         brand: brand,
                         width: box.maxWidth,
@@ -205,6 +211,7 @@ class _LoginScreenState extends State<LoginScreen> {
   /// quando sobra pouco, ou nenhuma (fica no alto, ao lado do "Ouvir"). Só
   /// desce se, mesmo com o recado de recusa, tudo continuar sem rolar.
   Widget? _brandSpot(double height, bool wide) {
+    if (_view == _LoginView.driver) return null;
     final double spare;
     if (_view == _LoginView.email) {
       spare = height - 620;
@@ -248,6 +255,13 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
         const SizedBox(width: TaSpace.sm),
+        if (_view == _LoginView.code) ...[
+          DriverDoor(
+            key: const ValueKey('login-driver'),
+            onPressed: _sending ? null : () => _show(_LoginView.driver),
+          ),
+          const SizedBox(width: TaSpace.xs),
+        ],
         ListenButton(_speech),
       ],
     ),
@@ -255,13 +269,14 @@ class _LoginScreenState extends State<LoginScreen> {
 
   /// O alto do brinco: o pedido, ou o recado que tomou o lugar dele.
   Widget _tagHead() {
+    final driver = _view == _LoginView.driver;
     final failure = _failure ?? (_noNet ? LoginFailure.offline : null);
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 40),
       child: Center(
         child: failure == null
             ? Text(
-                'Digite o código',
+                driver ? 'Código do motorista' : 'Digite o código',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.headlineMedium!.copyWith(
                   color: TaColors.stamp,
@@ -284,20 +299,20 @@ class _LoginScreenState extends State<LoginScreen> {
     required double width,
     required bool short,
   }) {
+    final driver = _view == _LoginView.driver;
     final entrance = !_hung;
     _hung = true;
-    final tag = LoginTag(
-      swing: _refusals,
-      entrance: entrance,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _tagHead(),
-          const SizedBox(height: TaSpace.sm),
-          CodeBoxes(code: _code, length: LoginScreen.codeLength),
-        ],
-      ),
+    final entered = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _tagHead(),
+        const SizedBox(height: TaSpace.sm),
+        CodeBoxes(code: _code, length: LoginScreen.codeLength),
+      ],
     );
+    final tag = driver
+        ? DriverSign(child: entered)
+        : LoginTag(swing: _refusals, entrance: entrance, child: entered);
     final entry = [
       NumberPad(
         value: _code,
@@ -326,7 +341,9 @@ class _LoginScreenState extends State<LoginScreen> {
     final above = [
       if (brand != null) ...[brand, const SizedBox(height: TaSpace.md)],
     ];
-    final links = column / MediaQuery.textScalerOf(context).scale(1) < 280
+    final links = driver
+        ? help
+        : column / MediaQuery.textScalerOf(context).scale(1) < 280
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TaSpace.sm,

@@ -8,6 +8,8 @@ import '../data/herd_repository.dart';
 import 'auth/auth_session.dart';
 import 'sync/outbox.dart';
 import 'sync/sync_service.dart';
+import 'tracking/position_source.dart';
+import 'tracking/trip_tracker.dart';
 import 'ui_profile/ui_preferences.dart';
 import 'voice/voice.dart';
 
@@ -32,12 +34,16 @@ const apiBaseUrl = String.fromEnvironment(
 
 /// Serviços de longa duração do app, criados uma vez e injetados na árvore.
 class AppServices {
-  /// [session] e [client] só são injetados em teste; o app usa a sessão contra
-  /// [apiBaseUrl].
-  AppServices({AuthSession? session, Voice? voice, this.client})
-    : outbox = Outbox(),
-      voice = voice ?? Voice(),
-      auth = session ?? AuthSession(baseUrl: apiBaseUrl) {
+  /// [session], [client] e [positions] só são injetados em teste; o app usa a
+  /// sessão contra [apiBaseUrl] e o GPS do aparelho.
+  AppServices({
+    AuthSession? session,
+    Voice? voice,
+    this.client,
+    PositionSource positions = const DevicePositionSource(),
+  }) : outbox = Outbox(),
+       voice = voice ?? Voice(),
+       auth = session ?? AuthSession(baseUrl: apiBaseUrl) {
     ui = UiPreferences(auth);
     api = ApiClient(
       baseUrl: apiBaseUrl,
@@ -60,6 +66,13 @@ class AppServices {
       session: auth,
       client: client,
     );
+    tracker = TripTracker(
+      auth: auth,
+      baseUrl: apiBaseUrl,
+      source: positions,
+      onUnauthorized: api.noticeUnauthorized,
+      client: client,
+    );
     auth.addListener(_followAuth);
   }
 
@@ -72,6 +85,14 @@ class AppServices {
   late ApiClient api;
   late final HerdRepository herd;
   late SyncService sync;
+
+  /// Rastreio da viagem do motorista. Parado até a pessoa ligar.
+  late final TripTracker tracker;
+
+  /// O código está sendo tentado pela porta do motorista. Fica aqui porque a
+  /// tela de entrada já saiu quando a sessão começa.
+  bool driverDoor = false;
+
   bool _operationalStarted = false;
   bool _endingSession = false;
   String? _farm;
@@ -181,6 +202,7 @@ class AppServices {
 
   void dispose() {
     auth.removeListener(_followAuth);
+    tracker.dispose();
     sync.dispose();
     herd.dispose();
     api.close();

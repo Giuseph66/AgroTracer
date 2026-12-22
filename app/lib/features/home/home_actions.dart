@@ -18,6 +18,7 @@ import '../read/read_screen.dart';
 import '../shipment/shipment_screen.dart';
 import '../shortcuts/shortcut_actions.dart';
 import '../shortcuts/shortcuts_screen.dart';
+import '../trough/trough_screen.dart';
 import '../vaccination/vaccination_screen.dart';
 import '../weighing/weighing_screen.dart';
 
@@ -42,6 +43,7 @@ const _shipmentsAccess = UiAccess(
   permissions: {'field.operate'},
   roles: _fieldCreators,
   legacyRoles: _fieldCreators,
+  area: 'SHIPMENTS',
 );
 
 /// Motorista: a viagem dele é o Início, e avisar é o que ele faz. Só vale
@@ -213,6 +215,16 @@ final homeActionCatalog = <UiAction>[
     screen: (_, _) => const DeathScreen(),
     homeOrder: const {_management: 8, _field: 8, _operator: 8, _technical: 7},
   ),
+  UiAction(
+    id: 'trough',
+    label: 'Leitura de cocho',
+    short: 'Cocho',
+    labels: const {_operator: 'Ler o cocho', _field: 'Ler o cocho'},
+    icon: TaIcons.trough,
+    access: troughAccess,
+    screen: (_, _) => const TroughScreen(),
+    homeOrder: const {_management: 9, _field: 9, _operator: 9, _technical: 8},
+  ),
   // Último em todo perfil: não muda o lugar do que já existia. O Início só a
   // desenha com algum atalho ligado e permitido (`homeActions`).
   UiAction(
@@ -225,7 +237,12 @@ final homeActionCatalog = <UiAction>[
       legacyRoles: _shortcutRoles,
     ),
     screen: (_, _) => const ShortcutsScreen(),
-    homeOrder: const {_management: 9, _field: 9, _operator: 9, _technical: 8},
+    homeOrder: const {
+      _management: 10,
+      _field: 10,
+      _operator: 10,
+      _technical: 9,
+    },
   ),
 ];
 

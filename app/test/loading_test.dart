@@ -22,10 +22,16 @@ const _chipB = '999000000000022';
 
 /// Embarques que saem daqui, com os animais de cada um.
 class _Api {
-  _Api({this.purpose = 'VENDA', this.trips = 1});
+  _Api({this.purpose = 'VENDA', this.trips = 1, this.drafts = 0});
 
   final String purpose;
   final int trips;
+
+  /// Embarques em preparo (`draft-1`...), sem destino ainda.
+  final int drafts;
+
+  /// Brincos de quem está na lista; o site muda a do embarque em preparo.
+  List<String> tags = ['11', '22', '33'];
   bool offline = false;
 
   late final client = MockClient((request) async {
@@ -45,6 +51,14 @@ class _Api {
               'originName': 'Fazenda Teste',
               'destinationName': 'Frigorífico Central do Vale $i',
             },
+          for (var i = 1; i <= drafts; i++)
+            {
+              'shipmentId': 'draft-$i',
+              'status': 'DRAFT',
+              'animalCount': tags.length,
+              'originPropertyId': 'property-1',
+              'vehiclePlate': 'ABC1D2$i',
+            },
           {
             'shipmentId': 'chegando',
             'status': 'DISPATCHED',
@@ -57,14 +71,15 @@ class _Api {
     }
     return json({
       'animals': [
-        {
-          'animalId': 'animal-11',
-          'visualTagNumber': '11',
-          'rfidCode': _chipA,
-          'secondaryRfidCode': _chipB,
-        },
-        {'animalId': 'animal-22', 'visualTagNumber': '22'},
-        {'animalId': 'animal-33', 'visualTagNumber': '33'},
+        for (final tag in tags)
+          {
+            'animalId': 'animal-$tag',
+            'visualTagNumber': tag,
+            if (tag == '11') ...{
+              'rfidCode': _chipA,
+              'secondaryRfidCode': _chipB,
+            },
+          },
       ],
     });
   });
@@ -249,6 +264,7 @@ void main() {
       'note': 'Faltou: 22',
       'loadedCount': 2,
       'expectedCount': 3,
+      'animalIds': ['animal-11', 'animal-33'],
     });
     expect(find.text('Conferido'), findsOneWidget);
 
@@ -282,6 +298,62 @@ void main() {
     await tap(tester, _key('guided-appbar-back'));
     await tap(tester, _key('loading-trip-ship-1'));
     expect(_count(tester), '0 de 3');
+  });
+
+  testWidgets('em preparo é o caso principal: vem antes do que já saiu', (
+    tester,
+  ) async {
+    final services = await _open(tester, _Api(drafts: 1));
+    final draft = _key('loading-trip-draft-1');
+    expect(
+      tester.getTopLeft(draft).dy,
+      lessThan(tester.getTopLeft(_key('loading-trip-ship-1')).dy),
+    );
+    expect(find.text('Caminhão sem destino'), findsOneWidget);
+    expect(
+      find.text('Em preparo · 3 animais · Placa ABC1D21'),
+      findsOneWidget,
+    );
+    expect(find.text('Já saiu · 3 animais'), findsOneWidget);
+    await tap(tester, draft);
+    await _type(tester, '33');
+    await tap(tester, _key('loading-next'));
+    await tap(tester, _key('loading-finish'));
+    await tap(tester, _key('loading-send'));
+    final payload = services.outbox.entries.single.envelope.payload;
+    expect(payload['shipmentId'], 'draft-1');
+    expect(payload['animalIds'], ['animal-33']);
+    expect(find.textContaining('A saída se registra no site.'), findsOneWidget);
+  });
+
+  // A API anula a conferência quando a lista muda (`animals_changed_at`).
+  testWidgets('lista do embarque em preparo mudou: confere de novo', (
+    tester,
+  ) async {
+    final api = _Api(trips: 0, drafts: 1)..tags = ['11'];
+    final services = await _open(tester, api);
+    await _type(tester, '11');
+    await tap(tester, _key('loading-next'));
+    await tap(tester, _key('loading-finish'));
+    await tap(tester, _key('loading-send'));
+    await _pump(tester, services, api);
+    expect(find.text('Já foi conferido'), findsOneWidget);
+
+    api.tags = ['11', '22'];
+    await _pump(tester, services, api);
+    expect(find.text('Já foi conferido'), findsNothing);
+    expect(
+      find.text('A lista mudou no site. Confira de novo.'),
+      findsOneWidget,
+    );
+    // Quem já subiu continua contado.
+    expect(_count(tester), '1 de 2');
+  });
+
+  testWidgets('embarque em preparo ainda sem animais', (tester) async {
+    await _open(tester, _Api(trips: 0, drafts: 1)..tags = []);
+    expect(find.text('A lista deste caminhão está vazia'), findsOneWidget);
+    expect(_counter, findsNothing);
   });
 
   testWidgets('sem nunca ter baixado não diz que não tem caminhão', (
