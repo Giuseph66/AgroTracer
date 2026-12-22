@@ -568,25 +568,21 @@ class _LoadingScreenState extends State<LoadingScreen>
             const SizedBox(width: TaSpace.md),
             Expanded(
               child: _typed.isEmpty
-                  ? FilledButton.icon(
+                  ? GuidedFootButton(
                       key: const ValueKey('loading-finish'),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 88),
-                      ),
+                      primary: true,
+                      icon: Icons.flag,
+                      label: 'Terminar',
                       onPressed: _loadedCount(trip) == 0
                           ? null
                           : () => setState(() => _view = _View.finish),
-                      icon: const Icon(Icons.flag),
-                      label: const Text('Terminar'),
                     )
-                  : FilledButton.icon(
+                  : GuidedFootButton(
                       key: const ValueKey('loading-check'),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 88),
-                      ),
+                      primary: true,
+                      icon: Icons.check,
+                      label: 'Subiu',
                       onPressed: () => _read(_typed),
-                      icon: const Icon(Icons.check),
-                      label: const Text('Subiu'),
                     ),
             ),
           ],

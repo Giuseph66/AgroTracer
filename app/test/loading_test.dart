@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -9,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:traceagro_app/core/services.dart';
 import 'package:traceagro_app/core/ui_profile/ui_style.dart';
 import 'package:traceagro_app/core/widgets/ear_tag.dart';
+import 'package:traceagro_app/core/widgets/guided.dart';
 import 'package:traceagro_app/domain/models.dart';
 import 'package:traceagro_app/features/shipment/loading_screen.dart';
 
@@ -161,7 +163,7 @@ void main() {
     final services = await _open(tester, _Api(), voice: voice);
     expect(_count(tester), '0 de 3');
     expect(
-      tester.widget<FilledButton>(_key('loading-finish')).onPressed,
+      tester.widget<GuidedFootButton>(_key('loading-finish')).onPressed,
       isNull,
     );
 
@@ -338,6 +340,11 @@ void main() {
 
   testWidgets('em 360×640 o teclado inteiro aparece sem rolar', (tester) async {
     await _open(tester, _Api(), size: const Size(360, 640));
+    // "Terminar" partia no meio da palavra ("Termina / r").
+    expect(
+      tester.renderObject<RenderParagraph>(find.text('Terminar')).maxLines,
+      1,
+    );
     final footer = tester.getRect(_key('loading-finish'));
     for (final key in ['pad-1', 'pad-0', 'pad-erase']) {
       expect(tester.getRect(_key(key)).bottom, lessThan(footer.top));

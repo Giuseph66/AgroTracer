@@ -593,32 +593,45 @@ class GuidedFootButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onPressed,
+    this.primary = false,
   });
 
   final IconData icon;
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
+
+  /// Ação principal do rodapé: botão cheio, com a palavra sempre inteira.
+  final bool primary;
 
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton(
-      style: OutlinedButton.styleFrom(
-        minimumSize: Size(0, NumberPad.isLowScreen(context) ? 64 : 88),
-        padding: const EdgeInsets.symmetric(
-          horizontal: TaSpace.sm,
-          vertical: TaSpace.sm,
-        ),
-      ),
-      onPressed: onPressed,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 30),
-          const SizedBox(height: 2),
-          FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1)),
-        ],
-      ),
+    final minimumSize = Size(0, NumberPad.isLowScreen(context) ? 64 : 88);
+    const padding = EdgeInsets.all(TaSpace.sm);
+    final child = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 30),
+        const SizedBox(height: 2),
+        FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1)),
+      ],
     );
+    return primary
+        ? FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: minimumSize,
+              padding: padding,
+            ),
+            onPressed: onPressed,
+            child: child,
+          )
+        : OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              minimumSize: minimumSize,
+              padding: padding,
+            ),
+            onPressed: onPressed,
+            child: child,
+          );
   }
 }
 
