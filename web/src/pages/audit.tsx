@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { useAuth } from '../lib/auth';
 import { dateTime, plural } from '../lib/format';
 import { AUDIT, label, PROBLEMS, ROLES } from '../lib/labels';
 import { useList } from '../lib/queries';
@@ -39,7 +40,10 @@ const ACTIONS: Record<string, string> = {
   API_KEY_CREATED: 'Criação de chave',
   API_KEY_REVOKED: 'Chave cancelada',
   PROFILE_UPDATED: 'Mudança nos próprios dados',
-  SESSIONS_ENDED: 'Saída dos outros computadores',
+  SESSIONS_ENDED: 'Saída dos outros aparelhos',
+  CLIENT_ADMIN_PASSWORD_RESET: 'Senha provisória de administrador',
+  CATALOG_PRODUCT_CREATED: 'Cadastro de produto',
+  CATALOG_PRODUCT_UPDATED: 'Mudança em produto',
   TWO_STEP_ENABLED: 'Duas etapas ligada',
   TWO_STEP_DISABLED: 'Duas etapas desligada',
   PLATFORM_ADMIN_SET: 'Administrador da plataforma',
@@ -57,7 +61,8 @@ const FIELDS: Record<string, string> = {
   tradeName: 'nome fantasia', legalName: 'nome', email: 'e-mail', stateRegistration: 'inscrição estadual',
   officialPropertyCode: 'código oficial', productCode: 'produto', sex: 'sexo', minAgeMonths: 'idade mínima',
   maxAgeMonths: 'idade máxima', repeatDays: 'repetição', propertyId: 'fazenda', userId: 'entrada no sistema',
-  note: 'anotação',
+  note: 'anotação', activeIngredient: 'princípio ativo', withdrawalSlaughterDays: 'carência de abate',
+  withdrawalMilkDays: 'carência de leite',
 };
 
 type Entry = AuditEntry & { bySupport: boolean };
@@ -78,7 +83,7 @@ function sentence(entry: AuditEntry): string {
     ORGANIZATION: text(detail.name),
     API_KEY: text(detail.name),
     CONFLICT: PROBLEMS[text(detail.type)]?.title.toLowerCase() ?? '',
-  }[entry.targetType ?? ''] ?? entry.targetName ?? '';
+  }[entry.targetType ?? ''] ?? entry.targetName ?? text(detail.name);
   const separator = entry.targetType === 'CONFLICT' && target ? ': ' : ' ';
   // Ação que a tela ainda não conhece vira frase genérica, nunca o código.
   const what = AUDIT[entry.action] ?? 'fez uma mudança';
@@ -118,17 +123,27 @@ function details(entry: AuditEntry): string[] {
 const plain = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export function AuditPage() {
-  const query = useList<Entry[]>(['audit'], '/audit');
+  // O livro é da organização inteira: a API recusa quem só alcança algumas fazendas.
+  const restricted = !!(useAuth().user as { propertyIds?: string[] | null }).propertyIds;
   return (
     <>
       <PageHead title="Quem mexeu">Mudanças em pessoas, aparelhos, cadastros, acessos e pendências.</PageHead>
       <Card flush>
-        <Loaded query={query}>{(entries) => entries.length === 0
-          ? <Empty title="Nenhuma mudança registrada">Cadastros, códigos gerados e bloqueios aparecem aqui.</Empty>
-          : <Entries entries={entries} />}
-        </Loaded>
+        {restricted
+          ? <Empty title="Só para quem vê todas as fazendas">Peça ao administrador da sua organização.</Empty>
+          : <Book />}
       </Card>
     </>
+  );
+}
+
+function Book() {
+  const query = useList<Entry[]>(['audit'], '/audit');
+  return (
+    <Loaded query={query}>{(entries) => entries.length === 0
+      ? <Empty title="Nenhuma mudança registrada">Cadastros, códigos gerados e bloqueios aparecem aqui.</Empty>
+      : <Entries entries={entries} />}
+    </Loaded>
   );
 }
 

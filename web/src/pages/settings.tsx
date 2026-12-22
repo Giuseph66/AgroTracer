@@ -8,6 +8,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { DEFAULTS, setAppearance, SIZE, useAppearance, type Ink, type Theme } from '../lib/appearance';
 import { get, send, session } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { onlyDrives } from '../lib/driver';
 import { label, ROLES } from '../lib/labels';
 import { useProperties } from '../lib/queries';
 import type { Principal } from '../lib/types';
@@ -104,6 +105,8 @@ const digits = (value: string) => value.replace(/\D/g, '').replace(/^55(?=\d{10,
 function Profile({ me }: { me: Me }) {
   const { can, hasRole } = useAuth();
   const restricted = !!me.propertyIds;
+  // A API não mostra fazendas a quem só dirige.
+  const drives = onlyDrives(me.roles);
   const properties = useProperties();
   return (
     <>
@@ -124,14 +127,16 @@ function Profile({ me }: { me: Me }) {
           <dl className="facts">
             <div><dt>Papéis</dt><dd>{me.roles.map((role) => label(ROLES, role)).join(', ') || '—'}</dd></div>
             <div><dt>Organização</dt><dd>{me.organizationName}</dd></div>
-            <div>
-              <dt>Fazendas em que trabalho</dt>
-              <dd>{!restricted ? 'Todas' : properties.data?.map((item) => item.name).join(', ') || '—'}</dd>
-            </div>
+            {!drives && (
+              <div>
+                <dt>Fazendas em que trabalho</dt>
+                <dd>{!restricted ? 'Todas' : properties.data?.map((item) => item.name).join(', ') || '—'}</dd>
+              </div>
+            )}
           </dl>
           <div className="row">
             {hasRole('ADMO', 'ADMP') && can('users.manage') && <Link className="btn" to="/pessoas">Abrir Pessoas</Link>}
-            <Link className="btn" to="/propriedades">Abrir Propriedades</Link>
+            {!drives && <Link className="btn" to="/propriedades">Abrir Propriedades</Link>}
           </div>
         </div>
       </Card>
@@ -197,7 +202,7 @@ function Security({ me }: { me: Me }) {
             <div className="stack">
               <Card title="Trocar senha">
                 <div className="stack">
-                  <p className="soft">Ao trocar, os outros computadores saem da sua conta.</p>
+                  <p className="soft">Ao trocar, os outros aparelhos que entraram com e-mail e senha saem da sua conta.</p>
                   <PasswordForm />
                 </div>
               </Card>
@@ -206,7 +211,7 @@ function Security({ me }: { me: Me }) {
           )
           : <Card title="Senha"><p>Sua conta não tem senha para trocar aqui. Quem entra com o código do celular não usa senha.</p></Card>}
       </Loaded>
-      <OtherComputers />
+      <OtherDevices />
     </>
   );
 }
@@ -309,22 +314,22 @@ function TwoStep({ on }: { on: boolean }) {
   );
 }
 
-function OtherComputers() {
+function OtherDevices() {
   const toast = useToast();
   const end = useMutation({
     mutationFn: async () => {
       const result = await send<{ data: { accessToken: string } }>('POST', '/auth/sessions/end');
       session.open(result.data.accessToken);
     },
-    onSuccess: () => toast('Os outros computadores saíram da sua conta'),
+    onSuccess: () => toast('Os outros aparelhos saíram da sua conta'),
   });
   return (
-    <Card title="Outros computadores">
+    <Card title="Outros aparelhos">
       <div className="stack">
-        <p>Esqueceu o site aberto em outro computador? Este continua aberto, os outros pedem para entrar de novo.</p>
-        <p className="soft">O celular não sai por aqui. Ele se bloqueia em Aparelhos.</p>
+        <p>Este continua aberto. Os outros computadores e celulares que entraram com e-mail e senha pedem para entrar de novo.</p>
+        <p className="soft">O celular que entrou por código continua. Ele se bloqueia em Aparelhos.</p>
         {end.error && <Notice tone="warn">{messageOf(end.error)}</Notice>}
-        <div><Button icon={LogOut} busy={end.isPending} onClick={() => end.mutate()}>Sair dos outros computadores</Button></div>
+        <div><Button icon={LogOut} busy={end.isPending} onClick={() => end.mutate()}>Sair dos outros aparelhos</Button></div>
       </div>
     </Card>
   );
