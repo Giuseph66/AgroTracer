@@ -225,20 +225,25 @@ class _AppShellState extends State<AppShell> {
                       side: BorderSide(color: TaColors.tagYellowDeep, width: 2),
                     ),
                     onPressed: _openRead,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(readAction.icon, size: TaMetrics.navIcon + 4),
-                        Text(
-                          config.readFabLabel,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: TaMetrics.navLabel,
-                            height: 1.1,
-                            fontWeight: FontWeight.w700,
+                    // O botão é redondo e fixo: com letra grande o conteúdo
+                    // encolhe em vez de vazar.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(readAction.icon, size: TaMetrics.navIcon + 4),
+                          Text(
+                            config.readFabLabel,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: TaMetrics.navLabel,
+                              height: 1.1,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),

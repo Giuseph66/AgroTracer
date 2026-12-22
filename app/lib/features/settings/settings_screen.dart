@@ -6,6 +6,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/ui_profile/letter_size.dart';
 import '../../core/ui_profile/ui_profile_scope.dart';
 import '../../core/voice/voice.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/equal_height_grid.dart';
 import '../../core/widgets/guided.dart';
@@ -91,11 +92,11 @@ class _GuidedSettings extends StatelessWidget {
                       EqualHeightGrid(
                         // Letra do sistema grande: uma coluna, para a palavra
                         // não quebrar no meio.
-                        columnsFor: (width) =>
-                            width / MediaQuery.textScalerOf(context).scale(1) >=
-                                300
-                            ? 2
-                            : 1,
+                        columnsFor: (width) {
+                          final room =
+                              width / MediaQuery.textScalerOf(context).scale(1);
+                          return room >= 640 ? 3 : (room >= 300 ? 2 : 1);
+                        },
                         children: [
                           GuidedPicture(
                             key: const ValueKey('settings-sound'),
@@ -323,7 +324,7 @@ class _FullSettings extends StatelessWidget {
           final identity = auth.identity;
 
           return ListView(
-            padding: const EdgeInsets.all(TaSpace.md),
+            padding: centeredPadding(context, GuidedWidth.max),
             children: [
               Text('Ajustes', style: t.displayMedium),
               const SizedBox(height: TaSpace.lg),

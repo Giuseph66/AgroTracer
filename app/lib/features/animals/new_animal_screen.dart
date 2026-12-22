@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/widgets/ear_tag.dart';
 import '../../core/widgets/equal_height_grid.dart';
 import '../../core/widgets/guided.dart';
@@ -99,11 +100,12 @@ class _NewAnimalScreenState extends State<NewAnimalScreen> {
           blockedReason: taken
               ? 'Já existe animal com o brinco $_tag.'
               : 'Digite o número do brinco.',
-          builder: (_) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+          builder: (_) => GuidedSplit(
+            lead: [
               NumberDisplay(value: _tag),
               const SizedBox(height: TaSpace.sm),
+            ],
+            body: [
               NumberPad(
                 value: _tag,
                 onChanged: (value) => setState(() => _tag = value),

@@ -35,6 +35,7 @@ IconData kindIcon(EventKind kind) => switch (kind) {
   EventKind.shipmentReceived ||
   EventKind.gtaRegistered => TaIcons.truck,
   EventKind.death => TaIcons.skull,
+  EventKind.shipmentCheckpoint || EventKind.shipmentCancelled => TaIcons.truck,
   _ => TaIcons.cow,
 };
 
@@ -59,9 +60,11 @@ const _months = [
 
 String whenWords(DateTime at, {DateTime? now}) {
   final n = now ?? DateTime.now();
-  final days = DateTime.utc(n.year, n.month, n.day)
-      .difference(DateTime.utc(at.year, at.month, at.day))
-      .inDays;
+  final days = DateTime.utc(
+    n.year,
+    n.month,
+    n.day,
+  ).difference(DateTime.utc(at.year, at.month, at.day)).inDays;
   final day = switch (days) {
     0 => 'Hoje',
     1 => 'Ontem',
@@ -115,10 +118,7 @@ const _callSupport = 'Chame quem cuida do site.';
       why: 'O embarque ficou sem nenhum animal.',
       todo: 'Faça o embarque de novo.',
     ),
-    'ERR-MOV-003' => (
-      why: 'Esse embarque já foi fechado.',
-      todo: _callSupport,
-    ),
+    'ERR-MOV-003' => (why: 'Esse embarque já foi fechado.', todo: _callSupport),
     'ERR-MOV-004' => (
       why: 'A guia está sem número ou sem estado.',
       todo: 'Anote a guia de novo.',
@@ -130,6 +130,34 @@ const _callSupport = 'Chame quem cuida do site.';
     'ERR-MOV-006' => (
       why: 'Esse embarque já estava registrado.',
       todo: 'Não registre de novo.',
+    ),
+    'ERR-MOV-007' => (
+      why: 'O destino do embarque não está certo.',
+      todo: 'Faça o embarque de novo no site.',
+    ),
+    'ERR-MOV-008' => (
+      why: 'Parceiro, caminhão ou motorista fora do cadastro.',
+      todo: _callSupport,
+    ),
+    'ERR-GTA-001' => (
+      why: 'Essa guia já está em outro embarque.',
+      todo: 'Confira o número na guia de papel.',
+    ),
+    'ERR-REP-001' => (
+      why: 'O sexo do animal não combina. A mãe tem que ser fêmea.',
+      todo: 'Confira o brinco. $_callSupport',
+    ),
+    'ERR-SAN-004' => (
+      why: 'A quarentena desse animal já está assim.',
+      todo: 'Veja o animal. Não registre de novo.',
+    ),
+    'ERR-IDF-002' => (
+      why: 'O número oficial está errado.',
+      todo: 'Ele começa com 076 e tem 15 números.',
+    ),
+    'ERR-FRI-002' => (
+      why: 'Animal em quarentena ou carência no dia do abate.',
+      todo: 'Separe o animal. $_callSupport',
     ),
     'ERR-AUTH-403' => (
       why: 'Você não tem liberação para registrar isso.',
@@ -211,9 +239,7 @@ const _callSupport = 'Chame quem cuida do site.';
       why: 'O que chegou não bate com o que embarcou.',
       todo: _callSupport,
     ),
-    'ORDER_VIOLATION' ||
-    'ERR-EVT-HASH' ||
-    'ERR-EVT-SIGNATURE' => (
+    'ORDER_VIOLATION' || 'ERR-EVT-HASH' || 'ERR-EVT-SIGNATURE' => (
       why: 'O registro chegou com defeito.',
       todo: _callSupport,
     ),

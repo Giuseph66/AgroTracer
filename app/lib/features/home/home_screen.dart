@@ -9,6 +9,7 @@ import '../../core/ui_profile/ui_profile.dart';
 import '../../core/ui_profile/ui_profile_config.dart';
 import '../../core/ui_profile/ui_profile_scope.dart';
 import '../../core/ui_profile/ui_style.dart';
+import '../../core/widgets/guided.dart' show GuidedWidth;
 import '../../core/widgets/common.dart';
 import '../../core/widgets/equal_height_grid.dart';
 import '../../core/widgets/profile_action_tile.dart';
@@ -57,54 +58,62 @@ class HomeScreen extends StatelessWidget {
               SliverToBoxAdapter(child: _Header(services: services)),
               SliverPadding(
                 padding: const EdgeInsets.all(TaSpace.md),
-                sliver: SliverList.list(
-                  children: [
-                    if (config.statusAlwaysVisible ||
-                        pending + conflicts > 0) ...[
-                      TaskStatusCard(
-                        pending: pending,
-                        conflicts: conflicts,
-                        online:
-                            services.sync.connectivity !=
-                            ConnectivityState.offline,
-                        onSend: services.sync.sync,
-                        onResolve: () => _openTab(context, ShellTab.pending),
-                      ),
-                      const SizedBox(height: TaSpace.lg),
-                    ],
-                    SectionLabel(config.actionsTitle),
-                    const SizedBox(height: TaSpace.sm),
-                    if (actions.isEmpty)
-                      const _NoActions()
-                    else
-                      EqualHeightGrid(
-                        columnsFor: EqualHeightGrid.responsiveColumns,
-                        children: [
-                          for (final action in actions)
-                            ProfileActionTile(
-                              key: ValueKey('home-action-${action.id}'),
-                              icon: action.icon,
-                              label: action.labelFor(profile),
-                              primary: action.primaryIn.contains(profile),
-                              minHeight: config.tileMinHeight + (big ? 28 : 0),
-                              iconSize: config.tileIconSize + (big ? 10 : 0),
-                              largeLabel: config.largeTileLabels || big,
-                              badgeCount: action.tab == ShellTab.pending
-                                  ? conflicts
-                                  : 0,
-                              onTap: () => _open(context, action, profile),
-                            ),
+                sliver: SliverToBoxAdapter(
+                  child: GuidedWidth(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (config.statusAlwaysVisible ||
+                            pending + conflicts > 0) ...[
+                          TaskStatusCard(
+                            pending: pending,
+                            conflicts: conflicts,
+                            online:
+                                services.sync.connectivity !=
+                                ConnectivityState.offline,
+                            onSend: services.sync.sync,
+                            onResolve: () =>
+                                _openTab(context, ShellTab.pending),
+                          ),
+                          const SizedBox(height: TaSpace.lg),
                         ],
-                      ),
-                    if (config.showTodayCard) ...[
-                      const SizedBox(height: TaSpace.lg),
-                      SectionLabel(
-                        'Hoje na ${services.auth.identity.propertyName}',
-                      ),
-                      const SizedBox(height: TaSpace.sm),
-                      _TodayCard(services: services),
-                    ],
-                  ],
+                        SectionLabel(config.actionsTitle),
+                        const SizedBox(height: TaSpace.sm),
+                        if (actions.isEmpty)
+                          const _NoActions()
+                        else
+                          EqualHeightGrid(
+                            columnsFor: EqualHeightGrid.responsiveColumns,
+                            children: [
+                              for (final action in actions)
+                                ProfileActionTile(
+                                  key: ValueKey('home-action-${action.id}'),
+                                  icon: action.icon,
+                                  label: action.labelFor(profile),
+                                  primary: action.primaryIn.contains(profile),
+                                  minHeight:
+                                      config.tileMinHeight + (big ? 28 : 0),
+                                  iconSize:
+                                      config.tileIconSize + (big ? 10 : 0),
+                                  largeLabel: config.largeTileLabels || big,
+                                  badgeCount: action.tab == ShellTab.pending
+                                      ? conflicts
+                                      : 0,
+                                  onTap: () => _open(context, action, profile),
+                                ),
+                            ],
+                          ),
+                        if (config.showTodayCard) ...[
+                          const SizedBox(height: TaSpace.lg),
+                          SectionLabel(
+                            'Hoje na ${services.auth.identity.propertyName}',
+                          ),
+                          const SizedBox(height: TaSpace.sm),
+                          _TodayCard(services: services),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -209,7 +218,7 @@ class _Header extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '${services.auth.identity.propertyName} · ${services.herd.animals.length} animais no aparelho',
+            '${services.auth.identity.propertyName} · ${services.herd.animals.where((a) => a.isOnFarm).length} animais no aparelho',
             style: t.bodyMedium!.copyWith(color: TaColors.paperInkSoft),
           ),
         ],
@@ -225,7 +234,7 @@ class _TodayCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final animals = services.herd.animals;
+    final animals = services.herd.animals.where((a) => a.isOnFarm).toList();
     final now = DateTime.now();
     // Só as de hoje: a fila guarda pesagens de dias anteriores até subirem.
     final weighedToday = services.outbox.entries

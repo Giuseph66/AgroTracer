@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/services.dart';
 import '../../core/sync/outbox.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/widgets/animal_finder.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/ear_tag.dart';
@@ -230,9 +231,8 @@ class _WeighAnimalState extends State<_WeighAnimal> {
 
   Widget _weightStep(BuildContext context, Animal animal) {
     final t = Theme.of(context).textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+    return GuidedSplit(
+      lead: [
         Row(
           children: [
             EarTag(number: animal.visualTagNumber, size: EarTagSize.small),
@@ -251,6 +251,8 @@ class _WeighAnimalState extends State<_WeighAnimal> {
           style: t.titleMedium,
         ),
         const SizedBox(height: TaSpace.xs),
+      ],
+      body: [
         NumberPad(
           value: _typed,
           decimal: true,
@@ -264,9 +266,8 @@ class _WeighAnimalState extends State<_WeighAnimal> {
     final t = Theme.of(context).textTheme;
     final kg = _kg;
     final suspect = _suspect(animal);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+    return GuidedSplit(
+      lead: [
         if (suspect) ...[
           _Alert(
             (kg! > animal.lastWeightKg)
@@ -279,6 +280,8 @@ class _WeighAnimalState extends State<_WeighAnimal> {
           child: EarTag(number: animal.visualTagNumber, size: EarTagSize.large),
         ),
         const SizedBox(height: TaSpace.md),
+      ],
+      body: [
         Container(
           padding: const EdgeInsets.all(TaSpace.md),
           decoration: BoxDecoration(

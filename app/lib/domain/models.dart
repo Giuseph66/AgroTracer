@@ -25,7 +25,7 @@ enum LifecycleStatus {
   quarantined('Quarentena'),
   slaughtered('Abatido'),
   dead('Óbito'),
-  closed('Encerrado');
+  closed('Saiu da fazenda');
 
   const LifecycleStatus(this.label);
   final String label;
@@ -55,6 +55,16 @@ enum EventKind {
   shipmentReceived('Embarque recebido'),
   gtaRegistered('GTA registrada'),
   death('Morte'),
+  shipmentCancelled('Embarque cancelado'),
+  shipmentCheckpoint('Aviso da viagem'),
+  bodyScore('Nota do corpo'),
+  dietChange('Troca de comida'),
+  documentAttached('Papel guardado'),
+  breeding('Cobertura'),
+  insemination('Inseminação'),
+  pregnancyCheck('Exame de prenhez'),
+  slaughter('Abate'),
+  carcassCreated('Carcaça'),
   corrected('Correção');
 
   const EventKind(this.label);
@@ -62,30 +72,40 @@ enum EventKind {
 
   /// Nome do tipo no contrato da API (Doc 5 §3) — SCREAMING_SNAKE_CASE.
   String get wireName => switch (this) {
-        EventKind.registerAnimal => 'REGISTER_ANIMAL',
-        EventKind.linkIdentifier => 'LINK_IDENTIFIER',
-        EventKind.reidentification => 'REIDENTIFICATION',
-        EventKind.correctRegistration => 'CORRECT_REGISTRATION',
-        EventKind.weighing => 'WEIGHING',
-        EventKind.lotChange => 'LOT_CHANGE',
-        EventKind.paddockChange => 'PADDOCK_CHANGE',
-        EventKind.vaccination => 'VACCINATION',
-        EventKind.exam => 'EXAM',
-        EventKind.diagnosis => 'DIAGNOSIS',
-        EventKind.treatment => 'TREATMENT',
-        EventKind.withdrawalPeriod => 'WITHDRAWAL_PERIOD',
-        EventKind.quarantine => 'QUARANTINE',
-        EventKind.release => 'RELEASE',
-        EventKind.calving => 'CALVING',
-        EventKind.offspringLink => 'OFFSPRING_LINK',
-        EventKind.propertyEntry => 'PROPERTY_ENTRY',
-        EventKind.propertyExit => 'PROPERTY_EXIT',
-        EventKind.shipmentDispatched => 'SHIPMENT_DISPATCHED',
-        EventKind.shipmentReceived => 'SHIPMENT_RECEIVED',
-        EventKind.gtaRegistered => 'GTA_REGISTERED',
-        EventKind.death => 'DEATH',
-        EventKind.corrected => 'CORRECTED',
-      };
+    EventKind.registerAnimal => 'REGISTER_ANIMAL',
+    EventKind.linkIdentifier => 'LINK_IDENTIFIER',
+    EventKind.reidentification => 'REIDENTIFICATION',
+    EventKind.correctRegistration => 'CORRECT_REGISTRATION',
+    EventKind.weighing => 'WEIGHING',
+    EventKind.lotChange => 'LOT_CHANGE',
+    EventKind.paddockChange => 'PADDOCK_CHANGE',
+    EventKind.vaccination => 'VACCINATION',
+    EventKind.exam => 'EXAM',
+    EventKind.diagnosis => 'DIAGNOSIS',
+    EventKind.treatment => 'TREATMENT',
+    EventKind.withdrawalPeriod => 'WITHDRAWAL_PERIOD',
+    EventKind.quarantine => 'QUARANTINE',
+    EventKind.release => 'RELEASE',
+    EventKind.calving => 'CALVING',
+    EventKind.offspringLink => 'OFFSPRING_LINK',
+    EventKind.propertyEntry => 'PROPERTY_ENTRY',
+    EventKind.propertyExit => 'PROPERTY_EXIT',
+    EventKind.shipmentDispatched => 'SHIPMENT_DISPATCHED',
+    EventKind.shipmentReceived => 'SHIPMENT_RECEIVED',
+    EventKind.gtaRegistered => 'GTA_REGISTERED',
+    EventKind.death => 'DEATH',
+    EventKind.shipmentCancelled => 'SHIPMENT_CANCELLED',
+    EventKind.shipmentCheckpoint => 'SHIPMENT_CHECKPOINT',
+    EventKind.bodyScore => 'BODY_SCORE',
+    EventKind.dietChange => 'DIET_CHANGE',
+    EventKind.documentAttached => 'DOCUMENT_ATTACHED',
+    EventKind.breeding => 'BREEDING',
+    EventKind.insemination => 'INSEMINATION',
+    EventKind.pregnancyCheck => 'PREGNANCY_CHECK',
+    EventKind.slaughter => 'SLAUGHTER',
+    EventKind.carcassCreated => 'CARCASS_CREATED',
+    EventKind.corrected => 'CORRECTED',
+  };
 
   static EventKind? fromWire(String wire) {
     for (final k in EventKind.values) {
@@ -100,6 +120,7 @@ class Animal {
     required this.animalId,
     required this.visualTagNumber,
     required this.rfidCode,
+    this.secondaryRfidCode,
     this.officialAnimalId,
     required this.sex,
     required this.breed,
@@ -116,6 +137,9 @@ class Animal {
   final String animalId;
   final String visualTagNumber;
   final String rfidCode;
+
+  /// Segundo chip do brinco de dupla frequência; nulo quando só há um.
+  final String? secondaryRfidCode;
   final String? officialAnimalId;
   final String sex; // 'M' | 'F'
   final String breed;
@@ -130,10 +154,20 @@ class Animal {
   final String? paddockId;
   final String? damId;
 
-  String get shortDescription =>
-      [sex, breed, if (ageMonths != null) '$ageMonths m', lot]
-          .where((part) => part.isNotEmpty)
-          .join(' · ');
+  /// Qualquer um dos dois chips é o mesmo animal (R3).
+  bool hasChip(String code) {
+    String bare(String value) => value.replaceAll(' ', '');
+    final wanted = bare(code);
+    return wanted.isNotEmpty &&
+        (bare(rfidCode) == wanted || bare(secondaryRfidCode ?? '') == wanted);
+  }
+
+  String get shortDescription => [
+    sex,
+    breed,
+    if (ageMonths != null) '$ageMonths m',
+    lot,
+  ].where((part) => part.isNotEmpty).join(' · ');
 
   /// Está na fazenda e pode ser manejado agora (R14).
   bool get isOnFarm =>
@@ -153,6 +187,7 @@ class Animal {
     animalId: animalId,
     visualTagNumber: visualTagNumber ?? this.visualTagNumber,
     rfidCode: rfidCode ?? this.rfidCode,
+    secondaryRfidCode: secondaryRfidCode,
     officialAnimalId: officialAnimalId,
     sex: sex,
     breed: breed,
@@ -257,7 +292,8 @@ class PaddockAnimal {
   final DateTime? withdrawalUntil;
   final double lastWeightKg;
 
-  bool get hasAlert => lifecycleStatus == 'QUARANTINED' || withdrawalUntil != null;
+  bool get hasAlert =>
+      lifecycleStatus == 'QUARANTINED' || withdrawalUntil != null;
 }
 
 class Shipment {
@@ -345,7 +381,8 @@ class AnimalIdentifier {
   final DateTime? unlinkedAt;
   final String? unlinkReason;
 
-  String get label => rfidCode ?? visualTagNumber ?? officialNumber ?? 'sem valor';
+  String get label =>
+      rfidCode ?? visualTagNumber ?? officialNumber ?? 'sem valor';
 }
 
 class TraceEvent {
@@ -385,4 +422,3 @@ class SyncQueueItem {
   final DateTime recordedAt;
   final String? errorCode;
 }
-

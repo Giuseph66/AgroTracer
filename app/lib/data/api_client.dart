@@ -317,6 +317,10 @@ Animal _animalFromJson(Map<String, Object?> j) {
     animalId: j['animalId'] as String,
     visualTagNumber: (j['visualTagNumber'] as String?) ?? '—',
     rfidCode: _formatRfid(j['rfidCode'] as String?),
+    secondaryRfidCode: switch (j['secondaryRfidCode']) {
+      final String code => _formatRfid(code),
+      _ => null,
+    },
     officialAnimalId: _formatOfficial(j['officialAnimalId'] as String?),
     sex: (j['sex'] as String?) ?? '?',
     breed: _breedLabel(j['breedCode'] as String?),

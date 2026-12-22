@@ -5,6 +5,7 @@ import '../../domain/models.dart';
 import '../hardware/rfid_hardware_capture.dart';
 import '../services.dart';
 import '../theme/tokens.dart';
+import 'adaptive.dart';
 import 'ear_tag.dart';
 import 'guided.dart';
 import 'number_pad.dart';
@@ -86,7 +87,7 @@ class _AnimalFinderState extends State<AnimalFinder>
     final found =
         herd.byRfid(code) ??
         // Teclado físico também cai aqui: número curto é o do brinco.
-        (code.length <= 6 ? herd.byTag(code).firstOrNull : null);
+        (code.length <= 6 ? _sameTag(herd.byTag(code)) : null);
     if (found != null && _allowed(found)) {
       HapticFeedback.heavyImpact();
       widget.onFound(found);
@@ -112,10 +113,14 @@ class _AnimalFinderState extends State<AnimalFinder>
       LifecycleStatus.inTransit => '$tag está viajando.',
       LifecycleStatus.dead => '$tag morreu.',
       LifecycleStatus.slaughtered => '$tag foi abatido.',
-      _ when !animal.isOnFarm => '$tag não está mais na fazenda.',
+      _ when !animal.isOnFarm => '$tag saiu da fazenda.',
       _ => '$tag não serve para esta tarefa.',
     };
   }
+
+  /// Brinco reaproveitado: vale quem está na fazenda, não quem saiu.
+  static Animal? _sameTag(List<Animal> animals) =>
+      animals.where((a) => a.isOnFarm).firstOrNull ?? animals.firstOrNull;
 
   bool _allowed(Animal animal) =>
       animal.isOnFarm && (widget.where?.call(animal) ?? true);
@@ -140,9 +145,8 @@ class _AnimalFinderState extends State<AnimalFinder>
           final matches = _typed.isEmpty
               ? const <Animal>[]
               : herd.matchingTag(_typed).where(_allowed).toList();
-          final refused = matches.isEmpty
-              ? herd.byTag(_typed).firstOrNull
-              : null;
+          // Brinco reaproveitado: explica quem está na fazenda, não quem saiu.
+          final refused = matches.isEmpty ? _sameTag(herd.byTag(_typed)) : null;
           // Só um, ou o número exato: é ele, e aparece grudado no número.
           final best =
               matches.length == 1 ||
@@ -154,9 +158,8 @@ class _AnimalFinderState extends State<AnimalFinder>
           final insideSteps =
               context.findAncestorWidgetOfExactType<GuidedSteps>() != null;
           final hint = _typed.isEmpty && _warning == null;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+          return GuidedSplit(
+            lead: [
               if (widget.skipLabel case final label?)
                 NumberOrNot(
                   display: NumberDisplay(value: _typed),
@@ -212,6 +215,8 @@ class _AnimalFinderState extends State<AnimalFinder>
                 ),
               ),
               const SizedBox(height: TaSpace.sm),
+            ],
+            body: [
               NumberPad(
                 value: _typed,
                 compact: insideSteps,
@@ -220,6 +225,8 @@ class _AnimalFinderState extends State<AnimalFinder>
                   _warning = null;
                 }),
               ),
+            ],
+            tail: [
               for (final animal in others.take(_maxResults)) ...[
                 const SizedBox(height: TaSpace.sm),
                 _row(animal),

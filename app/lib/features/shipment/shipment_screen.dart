@@ -6,10 +6,12 @@ import '../../core/services.dart';
 import '../../core/sync/outbox.dart';
 import '../../core/ui_profile/ui_access.dart';
 import '../../core/voice/voice.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/guided.dart';
 import '../../core/widgets/ta_icons.dart';
 import '../../domain/models.dart';
+import 'checkpoint_screen.dart';
 import 'receive_screen.dart';
 import 'shipment_data.dart';
 
@@ -18,6 +20,13 @@ const _receiveAccess = UiAccess(
   permissions: {'field.operate', 'shipment.receive'},
   roles: {'OPER', 'PROD', 'TECN', 'FRIG'},
   legacyRoles: {'OPER', 'PROD', 'TECN', 'FRIG'},
+);
+
+/// Quem avisa da viagem: os papéis que a API aceita (`FIELD_ROLES`).
+const _alertAccess = UiAccess(
+  permissions: {'field.operate'},
+  roles: {'OPER', 'PROD', 'TECN'},
+  legacyRoles: {'OPER', 'PROD', 'TECN'},
 );
 
 const _newOnWeb = 'Embarque novo se monta no site.';
@@ -132,31 +141,39 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
               _Notice(icon: Icons.cloud_off, text: state),
               const SizedBox(height: TaSpace.md),
             ],
-            for (final trip in trips) ...[
-              _TripCard(
-                key: ValueKey('trip-${trip.id}'),
-                trip: trip,
-                queued: _queued(services, trip.id),
-                canReceive: _receiveAccess.allows(services.auth),
-                // A API não confere o destino do recebimento: só a tela.
-                arrivesHere:
-                    trip.destinationPropertyId == services.herd.propertyId,
-                onReceive: () async {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => ReceiveScreen(trip: trip),
+            GuidedList(
+              children: [
+                for (final trip in trips)
+                  _TripCard(
+                    key: ValueKey('trip-${trip.id}'),
+                    trip: trip,
+                    queued: _queued(services, trip.id),
+                    canReceive: _receiveAccess.allows(services.auth),
+                    canAlert: _alertAccess.allows(services.auth),
+                    lastAlert: _lastAlert(services, trip.id),
+                    onAlert: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => CheckpointScreen(trip: trip),
+                      ),
                     ),
-                  );
-                  if (mounted) await _load();
-                },
-              ),
-              const SizedBox(height: TaSpace.md),
-            ],
+                    // A API não confere o destino do recebimento: só a tela.
+                    arrivesHere:
+                        trip.destinationPropertyId == services.herd.propertyId,
+                    onReceive: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => ReceiveScreen(trip: trip),
+                        ),
+                      );
+                      if (mounted) await _load();
+                    },
+                  ),
+              ],
+            ),
+            if (trips.isNotEmpty) const SizedBox(height: TaSpace.md),
             if (!_loading && (list?.problem != null || incomplete))
               OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 88),
-                ),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 88)),
                 onPressed: _load,
                 icon: const Icon(Icons.refresh),
                 label: const Text('Buscar de novo'),
@@ -166,6 +183,17 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
       },
     );
   }
+
+  /// Último aviso da viagem anotado neste aparelho (a fila é do mais novo).
+  OutboxEntry? _lastAlert(AppServices services, String shipmentId) => services
+      .outbox
+      .entries
+      .where(
+        (e) =>
+            e.kind == EventKind.shipmentCheckpoint &&
+            e.envelope.payload['shipmentId'] == shipmentId,
+      )
+      .firstOrNull;
 
   /// Chegada já anotada neste aparelho e não recusada.
   OutboxEntry? _queued(AppServices services, String shipmentId) => services
@@ -188,6 +216,9 @@ class _TripCard extends StatelessWidget {
     required this.canReceive,
     required this.arrivesHere,
     required this.onReceive,
+    required this.canAlert,
+    required this.lastAlert,
+    required this.onAlert,
   });
 
   final Trip trip;
@@ -195,6 +226,9 @@ class _TripCard extends StatelessWidget {
   final bool canReceive;
   final bool arrivesHere;
   final VoidCallback onReceive;
+  final bool canAlert;
+  final OutboxEntry? lastAlert;
+  final VoidCallback onAlert;
 
   @override
   Widget build(BuildContext context) {
@@ -209,36 +243,31 @@ class _TripCard extends StatelessWidget {
       status = missing > 0 ? 'RECEIVED_WITH_DISCREPANCY' : 'RECEIVED';
     }
     final (icon, word, color, background) = switch (status) {
-            'DISPATCHED' => (
-              TaIcons.truck,
-              'Na estrada',
-              TaColors.sky,
-              TaColors.skyBg,
-            ),
-            'RECEIVED' => (
-              Icons.check_circle,
-              'Chegou',
-              TaColors.sage,
-              TaColors.sageBg,
-            ),
-            'RECEIVED_WITH_DISCREPANCY' => (
-              Icons.warning_amber_rounded,
-              'Chegou com diferença',
-              TaColors.clay,
-              TaColors.clayBg,
-            ),
-            'CANCELLED' => (
-              Icons.block,
-              'Cancelado',
-              TaColors.inkSoft,
-              TaColors.paperDim,
-            ),
-            _ => (
-              Icons.schedule,
-              'Não saiu',
-              TaColors.inkSoft,
-              TaColors.paperDim,
-            ),
+      'DISPATCHED' => (
+        TaIcons.truck,
+        'Na estrada',
+        TaColors.sky,
+        TaColors.skyBg,
+      ),
+      'RECEIVED' => (
+        Icons.check_circle,
+        'Chegou',
+        TaColors.sage,
+        TaColors.sageBg,
+      ),
+      'RECEIVED_WITH_DISCREPANCY' => (
+        Icons.warning_amber_rounded,
+        'Chegou com diferença',
+        TaColors.clay,
+        TaColors.clayBg,
+      ),
+      'CANCELLED' => (
+        Icons.block,
+        'Cancelado',
+        TaColors.inkSoft,
+        TaColors.paperDim,
+      ),
+      _ => (Icons.schedule, 'Não saiu', TaColors.inkSoft, TaColors.paperDim),
     };
     final count = trip.animalCount;
     final animals = count == 1 ? 'animal' : 'animais';
@@ -251,90 +280,121 @@ class _TripCard extends StatelessWidget {
         ? null
         : 'Para: ${trip.destinationName}';
 
-    return TaCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  color: background,
-                  borderRadius: const BorderRadius.all(TaRadius.rMd),
+    // Cartão é um bloco só para a acessibilidade: sem isso, o Flutter quebra
+    // ao mudar o cartão que ficou fora da tela.
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      child: TaCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(
+                    color: background,
+                    borderRadius: const BorderRadius.all(TaRadius.rMd),
+                  ),
+                  child: Icon(TaIcons.truck, size: 48, color: color),
                 ),
-                child: Icon(TaIcons.truck, size: 48, color: color),
-              ),
-              const Spacer(),
-              ListenButton(
-                [
-                  word,
-                  if (missing > 0 && status == 'RECEIVED_WITH_DISCREPANCY')
-                    'Faltou $missing',
-                  '$count $animals',
-                  ?from,
-                  ?to,
-                  ?left,
-                ].join('. '),
-                onDark: false,
-              ),
-            ],
-          ),
-          const SizedBox(height: TaSpace.sm),
-          Row(
-            children: [
-              Icon(icon, size: 34, color: color),
-              const SizedBox(width: TaSpace.sm),
-              Expanded(
-                child: Text(word, style: t.titleLarge!.copyWith(color: color)),
-              ),
-            ],
-          ),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: TaSpace.sm,
-            children: [
-              Text('$count', style: t.displayLarge!.copyWith(fontSize: 64)),
-              Text(animals, style: t.titleLarge),
-            ],
-          ),
-          if (from != null) Text(from, style: t.titleMedium),
-          if (to != null) Text(to, style: t.titleMedium),
-          if (left != null) Text(left, style: t.bodyLarge),
-          if (status == 'RECEIVED_WITH_DISCREPANCY') ...[
+                const Spacer(),
+                ListenButton(
+                  [
+                    word,
+                    if (missing > 0 && status == 'RECEIVED_WITH_DISCREPANCY')
+                      'Faltou $missing',
+                    '$count $animals',
+                    ?from,
+                    ?to,
+                    ?left,
+                  ].join('. '),
+                  onDark: false,
+                ),
+              ],
+            ),
             const SizedBox(height: TaSpace.sm),
-            _Notice(
-              icon: Icons.warning_amber_rounded,
-              text: missing > 0
-                  ? 'Faltou: $missing. Confira no site.'
-                  : 'Confira no site.',
-              alert: true,
+            Row(
+              children: [
+                Icon(icon, size: 34, color: color),
+                const SizedBox(width: TaSpace.sm),
+                Expanded(
+                  child: Text(
+                    word,
+                    style: t.titleLarge!.copyWith(color: color),
+                  ),
+                ),
+              ],
             ),
-          ],
-          if (queued != null) ...[
-            const SizedBox(height: TaSpace.sm),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: SyncBadge(queued!.state),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: TaSpace.sm,
+              children: [
+                Text('$count', style: t.displayLarge!.copyWith(fontSize: 64)),
+                Text(animals, style: t.titleLarge),
+              ],
             ),
-          ],
-          if (onRoad && arrivesHere && canReceive) ...[
-            const SizedBox(height: TaSpace.md),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 88)),
-              onPressed: trip.animals?.isNotEmpty ?? false ? onReceive : null,
-              icon: const Icon(TaIcons.gate, size: 32),
-              label: const Text('Receber gado'),
-            ),
-            if (!(trip.animals?.isNotEmpty ?? false))
+            if (from != null) Text(from, style: t.titleMedium),
+            if (to != null) Text(to, style: t.titleMedium),
+            if (left != null) Text(left, style: t.bodyLarge),
+            if (status == 'RECEIVED_WITH_DISCREPANCY') ...[
+              const SizedBox(height: TaSpace.sm),
+              _Notice(
+                icon: Icons.warning_amber_rounded,
+                text: missing > 0
+                    ? 'Faltou: $missing. Confira no site.'
+                    : 'Confira no site.',
+                alert: true,
+              ),
+            ],
+            if (queued != null) ...[
+              const SizedBox(height: TaSpace.sm),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SyncBadge(queued!.state),
+              ),
+            ],
+            if (lastAlert case final alert?) ...[
+              const SizedBox(height: TaSpace.sm),
               Text(
-                'Ligue a internet para receber.',
-                textAlign: TextAlign.center,
-                style: t.bodyLarge,
+                'Aviso: '
+                '${checkpointKinds[alert.envelope.payload['kind']]?.label ?? ''}',
+                style: t.titleMedium,
               ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SyncBadge(alert.state),
+              ),
+            ],
+            if (onRoad && canAlert) ...[
+              const SizedBox(height: TaSpace.md),
+              OutlinedButton.icon(
+                key: ValueKey('alert-${trip.id}'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 88)),
+                onPressed: onAlert,
+                icon: const Icon(Icons.campaign_outlined, size: 32),
+                label: const Text('Avisar da viagem'),
+              ),
+            ],
+            if (onRoad && arrivesHere && canReceive) ...[
+              const SizedBox(height: TaSpace.md),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 88)),
+                onPressed: trip.animals?.isNotEmpty ?? false ? onReceive : null,
+                icon: const Icon(TaIcons.gate, size: 32),
+                label: const Text('Receber gado'),
+              ),
+              if (!(trip.animals?.isNotEmpty ?? false))
+                Text(
+                  'Ligue a internet para receber.',
+                  textAlign: TextAlign.center,
+                  style: t.bodyLarge,
+                ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

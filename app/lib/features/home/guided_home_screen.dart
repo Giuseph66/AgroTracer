@@ -8,6 +8,7 @@ import '../../core/ui_profile/ui_action.dart';
 import '../../core/ui_profile/ui_profile.dart';
 import '../../core/ui_profile/ui_profile_scope.dart';
 import '../../core/voice/voice.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/widgets/equal_height_grid.dart';
 import '../../core/widgets/guided.dart';
 import '../../core/widgets/task_status_card.dart';
@@ -59,83 +60,99 @@ class GuidedHomeScreen extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.all(TaSpace.md),
                 children: [
-                  TaskStatusCard(
-                    pending: pending,
-                    conflicts: conflicts,
-                    online:
-                        services.sync.connectivity != ConnectivityState.offline,
-                    onSend: services.sync.sync,
-                    onResolve: () =>
-                        ShellTabs.maybeOf(context)?.select(ShellTab.pending),
-                  ),
-                  const SizedBox(height: TaSpace.md),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                  GuidedWidth(
+                    child: GuidedSplit(
+                      leadFlex: 2,
+                      bodyFlex: 3,
+                      lead: [
+                        TaskStatusCard(
+                          pending: pending,
+                          conflicts: conflicts,
+                          online:
+                              services.sync.connectivity !=
+                              ConnectivityState.offline,
+                          onSend: services.sync.sync,
+                          onResolve: () => ShellTabs.maybeOf(
+                            context,
+                          )?.select(ShellTab.pending),
+                        ),
+                        const SizedBox(height: TaSpace.md),
+                        Row(
                           children: [
-                            Text(
-                              greeting,
-                              style: t.titleMedium!.copyWith(
-                                color: TaColors.inkSoft,
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    greeting,
+                                    style: t.titleMedium!.copyWith(
+                                      color: TaColors.inkSoft,
+                                    ),
+                                  ),
+                                  Text(
+                                    'O que você quer fazer?',
+                                    style: t.titleLarge!.copyWith(
+                                      fontSize: 24,
+                                      height: 1.15,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            Text(
-                              'O que você quer fazer?',
-                              style: t.titleLarge!.copyWith(
-                                fontSize: 24,
-                                height: 1.15,
-                              ),
-                            ),
+                            const SizedBox(width: TaSpace.sm),
+                            const ListenButton(null, onDark: false),
                           ],
                         ),
-                      ),
-                      const SizedBox(width: TaSpace.sm),
-                      const ListenButton(null, onDark: false),
-                    ],
-                  ),
-                  const SizedBox(height: TaSpace.md),
-                  if (first.isEmpty)
-                    Text(
-                      'Sua conta não tem ações de campo liberadas. Se precisar '
-                      'registrar algo, peça acesso ao administrador da fazenda.',
-                      style: t.bodyLarge,
+                        const SizedBox(height: TaSpace.md),
+                      ],
+                      body: [
+                        if (first.isEmpty)
+                          Text(
+                            'Sua conta não tem ações de campo liberadas. Se precisar '
+                            'registrar algo, peça acesso ao administrador da fazenda.',
+                            style: t.bodyLarge,
+                          ),
+                        EqualHeightGrid(
+                          // Seis figuras em três colunas: duas linhas cheias.
+                          columnsFor: (width) => GuidedBigButton.columnsFor(
+                            context,
+                            width,
+                          ).clamp(1, 3),
+                          spacing: 12,
+                          children: [
+                            for (final (i, action) in first.indexed)
+                              GuidedBigButton(
+                                key: ValueKey('home-action-${action.id}'),
+                                icon: action.icon,
+                                label: action.shortLabel,
+                                // As duas primeiras são as mais frequentes do perfil.
+                                primary: i < 2,
+                                badgeCount: action.tab == ShellTab.pending
+                                    ? conflicts
+                                    : 0,
+                                onTap: () =>
+                                    openUiAction(context, action, profile),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        GuidedRow(
+                          key: const ValueKey('guided-more'),
+                          icon: Icons.more_horiz,
+                          label: 'Mais coisas',
+                          detail: rest.isEmpty ? 'Pendências e ajustes' : null,
+                          onTap: () {
+                            final tabs = ShellTabs.maybeOf(context);
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    GuidedMoreScreen(actions: rest, tabs: tabs),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
                     ),
-                  EqualHeightGrid(
-                    columnsFor: (width) =>
-                        GuidedBigButton.columnsFor(context, width),
-                    spacing: 12,
-                    children: [
-                      for (final (i, action) in first.indexed)
-                        GuidedBigButton(
-                          key: ValueKey('home-action-${action.id}'),
-                          icon: action.icon,
-                          label: action.shortLabel,
-                          // As duas primeiras são as mais frequentes do perfil.
-                          primary: i < 2,
-                          badgeCount: action.tab == ShellTab.pending
-                              ? conflicts
-                              : 0,
-                          onTap: () => openUiAction(context, action, profile),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  GuidedRow(
-                    key: const ValueKey('guided-more'),
-                    icon: Icons.more_horiz,
-                    label: 'Mais coisas',
-                    detail: rest.isEmpty ? 'Pendências e ajustes' : null,
-                    onTap: () {
-                      final tabs = ShellTabs.maybeOf(context);
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              GuidedMoreScreen(actions: rest, tabs: tabs),
-                        ),
-                      );
-                    },
                   ),
                 ],
               ),

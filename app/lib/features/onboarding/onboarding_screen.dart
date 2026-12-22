@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/ui_profile/letter_size.dart';
 import '../../core/ui_profile/ui_action.dart';
 import '../../core/ui_profile/ui_profile_scope.dart';
@@ -293,48 +294,54 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   List<Widget> _trainingPage() {
     final t = Theme.of(context).textTheme;
     return [
-      Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          // O brinco tem tamanho fixo: letra do sistema ampliada o estouraria.
-          MediaQuery.withNoTextScaling(
-            child: EarTag(
-              number: _tag,
-              size: MediaQuery.sizeOf(context).height >= 850
-                  ? EarTagSize.large
-                  : EarTagSize.medium,
-            ),
-          ),
-          const SizedBox(width: TaSpace.md),
-          Expanded(
-            child: _right
-                ? Semantics(
-                    label: 'Acertou',
-                    child: Column(
-                      key: const ValueKey('onboarding-right'),
-                      children: [
-                        Icon(
-                          Icons.check_circle,
-                          size: 96,
-                          color: TaColors.sage,
+      GuidedSplit(
+        lead: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // O brinco tem tamanho fixo: letra do sistema ampliada o estouraria.
+              MediaQuery.withNoTextScaling(
+                child: EarTag(
+                  number: _tag,
+                  size: MediaQuery.sizeOf(context).height >= 850
+                      ? EarTagSize.large
+                      : EarTagSize.medium,
+                ),
+              ),
+              const SizedBox(width: TaSpace.md),
+              Expanded(
+                child: _right
+                    ? Semantics(
+                        label: 'Acertou',
+                        child: Column(
+                          key: const ValueKey('onboarding-right'),
+                          children: [
+                            Icon(
+                              Icons.check_circle,
+                              size: 96,
+                              color: TaColors.sage,
+                            ),
+                            Text(
+                              'Muito bem!',
+                              textAlign: TextAlign.center,
+                              style: t.titleLarge,
+                            ),
+                          ],
                         ),
-                        Text(
-                          'Muito bem!',
-                          textAlign: TextAlign.center,
-                          style: t.titleLarge,
-                        ),
-                      ],
-                    ),
-                  )
-                : NumberDisplay(value: _typed),
+                      )
+                    : NumberDisplay(value: _typed),
+              ),
+            ],
           ),
+          const SizedBox(height: TaSpace.md),
+        ],
+        body: [
+          if (_right)
+            Icon(TaIcons.cow, size: 140, color: TaColors.ink)
+          else
+            NumberPad(value: _typed, onChanged: _type, maxLength: _tag.length),
         ],
       ),
-      const SizedBox(height: TaSpace.md),
-      if (_right)
-        Icon(TaIcons.cow, size: 140, color: TaColors.ink)
-      else
-        NumberPad(value: _typed, onChanged: _type, maxLength: _tag.length),
     ];
   }
 

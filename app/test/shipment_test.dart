@@ -103,6 +103,47 @@ void main() {
     expect(find.text('Receber gado'), findsNothing);
   });
 
+  testWidgets('animal repetido na resposta conta uma vez', (tester) async {
+    final services = await open(
+      tester,
+      MockClient(
+        (request) async => http.Response(
+          jsonEncode(
+            request.url.path.endsWith('/shipments')
+                ? {
+                    'data': [
+                      {
+                        'shipmentId': 'ship-1',
+                        'status': 'DISPATCHED',
+                        'animalCount': 2,
+                        'destinationPropertyId': 'property-1',
+                      },
+                    ],
+                  }
+                : {
+                    'animals': [
+                      for (final n in ['11', '11', '22'])
+                        {'animalId': 'a$n', 'visualTagNumber': n},
+                    ],
+                  },
+          ),
+          200,
+        ),
+      ),
+    );
+    await tap(tester, find.text('Receber gado'));
+    expect(find.text('2'), findsWidgets);
+    await tap(tester, pad('1'));
+    await tap(tester, next);
+    expect(find.byKey(const ValueKey('missing-a11')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('missing-a22')));
+    await tap(tester, next);
+    await tap(tester, next);
+    expect(services.outbox.entries.single.envelope.payload['readAnimalIds'], [
+      'a11',
+    ]);
+  });
+
   testWidgets('faltou um: só grava depois de apontar qual', (tester) async {
     final services = await open(tester, api());
     await tap(tester, find.text('Receber gado'));

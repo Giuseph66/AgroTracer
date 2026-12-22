@@ -160,17 +160,26 @@ class TripReader {
         destinationName: s['destinationName'] as String?,
         destinationPropertyId: s['destinationPropertyId'] as String?,
         dispatchedAt: DateTime.tryParse('${s['dispatchedAt']}'),
-        animals: (animals[s['shipmentId']] as List?)
-            ?.cast<Map<String, Object?>>()
-            .map(
-              (a) => ShipmentAnimal(
-                animalId: a['animalId'] as String,
-                visualTagNumber: a['visualTagNumber'] as String?,
-                rfidCode: a['rfidCode'] as String?,
-                received: a['received'] as bool? ?? false,
-              ),
-            )
-            .toList(),
+        animals: _animals(animals[s['shipmentId']]),
       ),
   ];
+
+  /// Cada animal conta uma vez, mesmo que a resposta o repita (um por chip).
+  List<ShipmentAnimal>? _animals(Object? raw) {
+    if (raw is! List) return null;
+    final byId = <String, ShipmentAnimal>{};
+    for (final a in raw.cast<Map<String, Object?>>()) {
+      final id = a['animalId'] as String;
+      byId.putIfAbsent(
+        id,
+        () => ShipmentAnimal(
+          animalId: id,
+          visualTagNumber: a['visualTagNumber'] as String?,
+          rfidCode: a['rfidCode'] as String?,
+          received: a['received'] as bool? ?? false,
+        ),
+      );
+    }
+    return byId.values.toList();
+  }
 }

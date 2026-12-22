@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/widgets/ear_tag.dart';
 import '../../core/widgets/guided.dart';
 import '../../core/widgets/number_pad.dart';
@@ -57,9 +58,8 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
       speech: 'Quantos chegaram? Saíram $total.',
       canAdvance: count != null,
       blockedReason: 'Digite o número',
-      builder: (_) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+      builder: (_) => GuidedSplit(
+        lead: [
           Row(
             children: [
               Column(
@@ -73,6 +73,8 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
             ],
           ),
           const SizedBox(height: TaSpace.sm),
+        ],
+        body: [
           NumberPad(
             value: _typed,
             maxLength: 4,
@@ -115,23 +117,30 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
       builder: (_) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (short < total)
-            for (final animal in _expected) ...[
-              GuidedChoice(
-                key: ValueKey('missing-${animal.animalId}'),
-                label: 'Brinco ${_name(animal)}',
-                detail: _missing.contains(animal.animalId) ? 'Faltou' : null,
-                leading: _tag(animal),
-                multiple: true,
-                selected: _missing.contains(animal.animalId),
-                onTap: () => setState(() {
-                  if (!_missing.remove(animal.animalId)) {
-                    _missing.add(animal.animalId);
-                  }
-                }),
-              ),
-              const SizedBox(height: TaSpace.sm),
-            ],
+          if (short < total) ...[
+            GuidedList(
+              spacing: TaSpace.sm,
+              children: [
+                for (final animal in _expected)
+                  GuidedChoice(
+                    key: ValueKey('missing-${animal.animalId}'),
+                    label: 'Brinco ${_name(animal)}',
+                    detail: _missing.contains(animal.animalId)
+                        ? 'Faltou'
+                        : null,
+                    leading: _tag(animal),
+                    multiple: true,
+                    selected: _missing.contains(animal.animalId),
+                    onTap: () => setState(() {
+                      if (!_missing.remove(animal.animalId)) {
+                        _missing.add(animal.animalId);
+                      }
+                    }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: TaSpace.sm),
+          ],
           // Depois da lista: com letra grande a área de toque é curta.
           const _Warning('Vai ficar marcado para conferir no site.'),
         ],

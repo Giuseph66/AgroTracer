@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/ui_profile/ui_access.dart';
 import '../../core/ui_profile/ui_profile_scope.dart';
 import '../../core/voice/voice.dart';
@@ -60,6 +61,8 @@ class _AnimalsScreenState extends State<AnimalsScreen> {
                     if (q.isEmpty) return true;
                     return a.visualTagNumber.contains(q) ||
                         a.rfidCode.replaceAll(' ', '').contains(q) ||
+                        (a.secondaryRfidCode?.replaceAll(' ', '').contains(q) ??
+                            false) ||
                         (a.officialAnimalId ?? '')
                             .replaceAll(' ', '')
                             .contains(q) ||
@@ -424,6 +427,7 @@ class _GuidedHerdState extends State<_GuidedHerd> {
           final count = animals.length == 1
               ? '1 animal'
               : '${animals.length} animais';
+          final perLine = isWideScreen(context) ? 2 : 1;
           final speech = herd.animals.isEmpty
               ? _emptyKind(herd).text
               : '${filter.label}: $count. Para achar um, toque em Procurar '
@@ -439,9 +443,10 @@ class _GuidedHerdState extends State<_GuidedHerd> {
                     padding: const EdgeInsets.all(TaSpace.md),
                     sliver: SliverToBoxAdapter(
                       child: GuidedWidth(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
+                        child: GuidedSplit(
+                          leadFlex: 2,
+                          bodyFlex: 3,
+                          lead: [
                             Text('Animais', style: t.displayMedium),
                             const SizedBox(height: TaSpace.md),
                             GuidedBigButton(
@@ -454,6 +459,8 @@ class _GuidedHerdState extends State<_GuidedHerd> {
                                 ),
                               ),
                             ),
+                          ],
+                          body: [
                             if (herd.animals.isNotEmpty) ...[
                               const SizedBox(height: TaSpace.md),
                               _FilterGrid(
@@ -483,13 +490,34 @@ class _GuidedHerdState extends State<_GuidedHerd> {
                     sliver: animals.isEmpty
                         ? SliverToBoxAdapter(child: _EmptyState(herd: herd))
                         : SliverList.builder(
-                            itemCount: animals.length,
+                            // Tela larga: dois animais por linha.
+                            itemCount: (animals.length / perLine).ceil(),
                             itemBuilder: (context, i) => Padding(
                               padding: const EdgeInsets.only(
                                 bottom: TaSpace.sm,
                               ),
                               child: GuidedWidth(
-                                child: _GuidedRow(animal: animals[i]),
+                                child: perLine == 1
+                                    ? _GuidedRow(animal: animals[i])
+                                    : Row(
+                                        children: [
+                                          for (var c = 0; c < perLine; c++) ...[
+                                            if (c > 0)
+                                              const SizedBox(width: TaSpace.sm),
+                                            Expanded(
+                                              child:
+                                                  i * perLine + c <
+                                                      animals.length
+                                                  ? _GuidedRow(
+                                                      animal:
+                                                          animals[i * perLine +
+                                                              c],
+                                                    )
+                                                  : const SizedBox(),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
                               ),
                             ),
                           ),
@@ -606,7 +634,7 @@ class _GuidedRow extends StatelessWidget {
       LifecycleStatus.dead => (TaIcons.skull, 'Morreu'),
       LifecycleStatus.inTransit => (TaIcons.truck, 'No caminhão'),
       LifecycleStatus.slaughtered => (TaIcons.truck, 'Abatido'),
-      LifecycleStatus.closed => (TaIcons.gate, 'Saiu'),
+      LifecycleStatus.closed => (TaIcons.gate, 'Saiu da fazenda'),
       LifecycleStatus.quarantined => (TaIcons.sickness, 'Quarentena'),
       _ => animal.inWithdrawal ? (TaIcons.medicine, 'Em remédio') : null,
     };
@@ -711,7 +739,9 @@ class _AnimalRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final flag = animal.status == LifecycleStatus.quarantined
+    final flag = !animal.isOnFarm
+        ? animal.status.label
+        : animal.status == LifecycleStatus.quarantined
         ? 'Quarentena'
         : (animal.inWithdrawal ? 'Carência' : null);
 

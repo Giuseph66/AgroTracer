@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/ui_profile/ui_profile_scope.dart';
 import '../../core/widgets/animal_finder.dart';
 import '../../core/widgets/common.dart';
@@ -121,17 +122,15 @@ class _VaccinationScreenState extends State<VaccinationScreen> {
               'A lista de vacinas e remédios não chegou neste aparelho. '
               'Ligue a internet uma vez para baixar.',
             )
-          : Column(
+          : GuidedList(
               children: [
-                for (final item in products) ...[
+                for (final item in products)
                   _ProductCard(
                     key: ValueKey('vac-product-${item.code}'),
                     product: item,
                     selected: _product?.code == item.code,
                     onTap: () => setState(() => _product = item),
                   ),
-                  const SizedBox(height: TaSpace.md),
-                ],
               ],
             ),
     );
@@ -267,11 +266,12 @@ class _VaccinationScreenState extends State<VaccinationScreen> {
     hint: 'Em cada animal.',
     canAdvance: _doseValue > 0,
     blockedReason: 'Digite a dose.',
-    builder: (_) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+    builder: (_) => GuidedSplit(
+      lead: [
         NumberDisplay(value: _dose, unit: 'ml'),
         const SizedBox(height: TaSpace.sm),
+      ],
+      body: [
         NumberPad(
           value: _dose,
           decimal: true,
@@ -286,17 +286,16 @@ class _VaccinationScreenState extends State<VaccinationScreen> {
     question: 'Por onde?',
     canAdvance: _route != null,
     blockedReason: 'Toque em um.',
-    builder: (_) => Column(
+    builder: (_) => GuidedList(
+      spacing: TaSpace.sm,
       children: [
-        for (final entry in _routes.entries) ...[
+        for (final entry in _routes.entries)
           GuidedChoice(
             key: ValueKey('vac-route-${entry.key}'),
             label: entry.value,
             selected: _route == entry.key,
             onTap: () => setState(() => _route = entry.key),
           ),
-          const SizedBox(height: TaSpace.sm),
-        ],
       ],
     ),
   );

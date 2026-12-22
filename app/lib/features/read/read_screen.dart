@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/widgets/animal_finder.dart';
 import '../../core/widgets/ear_tag.dart';
 import '../../core/widgets/equal_height_grid.dart';
@@ -149,29 +150,36 @@ class _ReadScreenState extends State<ReadScreen> {
       onBack: _restart,
       footer: _again('Ler outro'),
       children: [
-        // Brinco e dados lado a lado: o que dá para fazer tem de aparecer sem
-        // rolar.
-        Row(
-          children: [
-            EarTag(number: animal.visualTagNumber),
-            const SizedBox(width: TaSpace.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: TaSpace.xs,
-                children: [
-                  _Fact(animal.sex == 'F' ? TaIcons.female : TaIcons.male, sex),
-                  _Fact(TaIcons.weightKg, weight),
-                  _Fact(TaIcons.grass, pasture),
-                ],
-              ),
+        GuidedSplit(
+          lead: [
+            // Brinco e dados lado a lado: o que dá para fazer tem de aparecer sem
+            // rolar.
+            Row(
+              children: [
+                EarTag(number: animal.visualTagNumber),
+                const SizedBox(width: TaSpace.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: TaSpace.xs,
+                    children: [
+                      _Fact(
+                        animal.sex == 'F' ? TaIcons.female : TaIcons.male,
+                        sex,
+                      ),
+                      _Fact(TaIcons.weightKg, weight),
+                      _Fact(TaIcons.grass, pasture),
+                    ],
+                  ),
+                ),
+              ],
             ),
+            const SizedBox(height: TaSpace.md),
+            _StateBanner(state),
+            const SizedBox(height: TaSpace.md),
           ],
+          body: [_grid(actions)],
         ),
-        const SizedBox(height: TaSpace.md),
-        _StateBanner(state),
-        const SizedBox(height: TaSpace.md),
-        _grid(actions),
       ],
     );
   }
@@ -188,25 +196,31 @@ class _ReadScreenState extends State<ReadScreen> {
       onBack: _restart,
       footer: _again('Ler outro'),
       children: [
-        Icon(Icons.help_outline, size: 120, color: TaColors.clay),
-        const SizedBox(height: TaSpace.sm),
-        Text(code, textAlign: TextAlign.center, style: t.labelMedium),
-        const SizedBox(height: TaSpace.lg),
-        _grid([
-          _action(
-            'retry',
-            Icons.sensors,
-            'Ler de novo',
-            _restart,
-            primary: true,
-          ),
-          _action(
-            'register',
-            TaIcons.tag,
-            'Registrar brinco',
-            () => _register(code),
-          ),
-        ]),
+        GuidedSplit(
+          lead: [
+            Icon(Icons.help_outline, size: 120, color: TaColors.clay),
+            const SizedBox(height: TaSpace.sm),
+            Text(code, textAlign: TextAlign.center, style: t.labelMedium),
+            const SizedBox(height: TaSpace.lg),
+          ],
+          body: [
+            _grid([
+              _action(
+                'retry',
+                Icons.sensors,
+                'Ler de novo',
+                _restart,
+                primary: true,
+              ),
+              _action(
+                'register',
+                TaIcons.tag,
+                'Registrar brinco',
+                () => _register(code),
+              ),
+            ]),
+          ],
+        ),
       ],
     );
   }
@@ -241,7 +255,9 @@ class _ReadScreenState extends State<ReadScreen> {
 
   Widget _again(String label) => OutlinedButton.icon(
     key: const ValueKey('read-again'),
-    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 88)),
+    style: OutlinedButton.styleFrom(
+      minimumSize: Size(0, isShortScreen(context) ? 64 : 88),
+    ),
     onPressed: _restart,
     icon: const Icon(Icons.sensors),
     label: Text(label),
@@ -257,11 +273,11 @@ class _AnimalState {
         LifecycleStatus.dead => 'morreu',
         LifecycleStatus.inTransit => 'em viagem',
         LifecycleStatus.slaughtered => 'abatido',
-        _ => 'saiu',
+        _ => null,
       };
       return _AnimalState(
         animal.status == LifecycleStatus.dead ? TaIcons.skull : TaIcons.truck,
-        'Fora da fazenda: $why',
+        why == null ? 'Saiu da fazenda' : 'Fora da fazenda: $why',
         alert: true,
       );
     }

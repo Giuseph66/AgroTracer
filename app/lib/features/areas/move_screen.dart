@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/ui_profile/ui_access.dart';
 import '../../core/widgets/animal_finder.dart';
 import '../../core/widgets/ear_tag.dart';
@@ -111,10 +112,9 @@ class _MoveScreenState extends State<MoveScreen> {
               destination != null &&
               (fixed == null || fixed.paddockId != destination.id),
           blockedReason: 'Toque no pasto.',
-          builder: (_) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          builder: (_) => GuidedList(
             children: [
-              for (final p in paddocks) ...[
+              for (final p in paddocks)
                 _PaddockChoice(
                   key: ValueKey('move-to-${p.id}'),
                   paddock: p,
@@ -128,8 +128,6 @@ class _MoveScreenState extends State<MoveScreen> {
                     setState(() => destinationId = p.id);
                   },
                 ),
-                const SizedBox(height: TaSpace.md),
-              ],
             ],
           ),
         ),

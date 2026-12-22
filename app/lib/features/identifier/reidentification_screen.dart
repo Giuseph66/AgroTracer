@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../core/hardware/rfid_hardware_capture.dart';
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/ui_profile/ui_access.dart';
 import '../../core/widgets/animal_finder.dart';
 import '../../core/widgets/ear_tag.dart';
@@ -110,7 +111,8 @@ class _ReidentificationScreenState extends State<ReidentificationScreen> {
         ? target.visualTagNumber
         : target.rfidCode;
     final same = (identifiers ?? const <AnimalIdentifier>[]).where(
-      (i) => i.active && value(i) != null,
+      // O segundo chip do brinco não é o que esta tela troca.
+      (i) => i.active && value(i) != null && i.type != 'RFID_SECONDARY',
     );
     return same.where((i) => value(i) == current).firstOrNull ??
         same.firstOrNull;
@@ -147,7 +149,7 @@ class _ReidentificationScreenState extends State<ReidentificationScreen> {
     if (target == null) return 'Escolha o animal.';
     if (what == _What.chip) {
       if (chip.isEmpty) return 'Passe o leitor no chip novo.';
-      if (chip == _old?.rfidCode || chip == target.rfidCode) {
+      if (chip == _old?.rfidCode || target.hasChip(chip)) {
         return 'É o mesmo chip de antes.';
       }
       // R3: um chip ativo nunca pertence a dois animais.
@@ -300,15 +302,18 @@ class _ReidentificationScreenState extends State<ReidentificationScreen> {
       ).herd.byTag(typed).any((a) => a.animalId != animal?.animalId);
 
   Widget _tagStep() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+    return GuidedSplit(
+      lead: [
         NumberDisplay(value: typed),
         const SizedBox(height: TaSpace.sm),
+      ],
+      body: [
         NumberPad(
           value: typed,
           onChanged: (value) => setState(() => typed = value),
         ),
+      ],
+      tail: [
         // Número visual pode repetir (Doc 4): avisa, não impede. Embaixo, para
         // não tirar o teclado do lugar; a conferência repete.
         if (_repeated) ...[

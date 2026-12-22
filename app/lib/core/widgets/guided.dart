@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../theme/tokens.dart';
 import '../voice/voice.dart';
+import 'adaptive.dart';
 import 'number_pad.dart';
 
 /// Peças do estilo Passo a passo (Direção B do Novo Design): uma pergunta por
@@ -20,6 +21,17 @@ class GuidedTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final home = OutlinedButton.icon(
+      key: const ValueKey('guided-home'),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: TaColors.paperInk,
+        side: BorderSide(color: TaColors.paperInkSoft, width: 3),
+        minimumSize: Size(0, isShortScreen(context) ? 64 : 72),
+      ),
+      onPressed: onHome,
+      icon: const Icon(Icons.home_outlined),
+      label: const Text('Início'),
+    );
     return Container(
       color: TaColors.pasture,
       padding: EdgeInsets.only(
@@ -30,18 +42,16 @@ class GuidedTopBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          OutlinedButton.icon(
-            key: const ValueKey('guided-home'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: TaColors.paperInk,
-              side: BorderSide(color: TaColors.paperInkSoft, width: 3),
-              minimumSize: const Size(0, 72),
-            ),
-            onPressed: onHome,
-            icon: const Icon(Icons.home_outlined),
-            label: const Text('Início'),
-          ),
-          if (title != null) ...[
+          // Letra muito grande: o botão encolhe em vez de vazar.
+          if (title == null)
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FittedBox(fit: BoxFit.scaleDown, child: home),
+              ),
+            )
+          else ...[
+            home,
             const SizedBox(width: TaSpace.md),
             Expanded(
               child: Text(
@@ -51,8 +61,7 @@ class GuidedTopBar extends StatelessWidget {
                 style: t.titleLarge!.copyWith(color: TaColors.paperInk),
               ),
             ),
-          ] else
-            const Spacer(),
+          ],
           const ListenButton(null),
         ],
       ),
@@ -148,7 +157,7 @@ PreferredSizeWidget guidedAppBar(
   required String speech,
   VoidCallback? onBack,
 }) => AppBar(
-  toolbarHeight: 84,
+  toolbarHeight: isShortScreen(context) ? 68 : 84,
   titleSpacing: 0,
   // Encolhe antes de cortar: "Receber ga…" não diz nada.
   title: FittedBox(fit: BoxFit.scaleDown, child: Text(title)),
@@ -178,12 +187,17 @@ class GuidedWidth extends StatelessWidget {
   const GuidedWidth({super.key, required this.child});
 
   static const max = 760.0;
+
+  /// Com duas colunas cabe mais.
+  static const wideMax = 1080.0;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => Center(
     child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: max),
+      constraints: BoxConstraints(
+        maxWidth: isWideScreen(context) ? wideMax : max,
+      ),
       child: child,
     ),
   );
@@ -196,7 +210,7 @@ class GuidedFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(TaSpace.md),
+    padding: EdgeInsets.all(isShortScreen(context) ? TaSpace.sm : TaSpace.md),
     decoration: BoxDecoration(
       color: TaColors.paperDim,
       border: Border(top: BorderSide(color: TaColors.line, width: 2)),
@@ -331,7 +345,12 @@ class GuidedBigButton extends StatelessWidget {
             onTap();
           },
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 148),
+            // Tablet tem altura de sobra: figura com mais área de toque.
+            constraints: BoxConstraints(
+              minHeight: MediaQuery.sizeOf(context).shortestSide >= 600
+                  ? 200
+                  : 148,
+            ),
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: TaSpace.sm,
@@ -688,6 +707,12 @@ class _GuidedStepsState extends State<GuidedSteps> {
             MediaQuery.textScalerOf(context).scale(1) <
         640;
     final low = NumberPad.isLowScreen(context);
+    final tight = isShortScreen(context);
+    final blocked = step.canAdvance ? null : step.blockedReason;
+    // Mesma largura do conteúdo, para a pergunta começar onde ele começa.
+    Widget aligned(Widget child) => GuidedWidth(
+      child: SizedBox(width: double.infinity, child: child),
+    );
     final question = Padding(
       padding: short
           ? EdgeInsets.zero
@@ -697,21 +722,22 @@ class _GuidedStepsState extends State<GuidedSteps> {
               TaSpace.md,
               TaSpace.sm,
             ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(step.question, style: t.displayMedium!.copyWith(fontSize: 32)),
-          if (step.hint != null) ...[
-            const SizedBox(height: TaSpace.xs),
-            Text(
-              step.hint!,
-              style: t.bodyLarge!.copyWith(color: TaColors.inkSoft),
-            ),
+      child: aligned(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(step.question, style: t.displayMedium!.copyWith(fontSize: 32)),
+            if (step.hint != null) ...[
+              const SizedBox(height: TaSpace.xs),
+              Text(
+                step.hint!,
+                style: t.bodyLarge!.copyWith(color: TaColors.inkSoft),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
-
     return PopScope(
       // Voltar do aparelho volta uma pergunta, não abandona o formulário.
       canPop: index == 0,
@@ -741,41 +767,43 @@ class _GuidedStepsState extends State<GuidedSteps> {
                       TaSpace.md,
                       0,
                     ),
-                    child: Semantics(
-                      label: 'Passo ${index + 1} de $total',
-                      excludeSemantics: true,
-                      child: Row(
-                        children: [
-                          for (var i = 0; i < total; i++) ...[
-                            if (i > 0) const SizedBox(width: TaSpace.sm),
-                            Container(
-                              width: 18,
-                              height: 18,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: i == index
-                                    ? TaColors.tagYellow
-                                    : (i < index ? TaColors.inkSoft : null),
-                                border: Border.all(
+                    child: aligned(
+                      Semantics(
+                        label: 'Passo ${index + 1} de $total',
+                        excludeSemantics: true,
+                        child: Row(
+                          children: [
+                            for (var i = 0; i < total; i++) ...[
+                              if (i > 0) const SizedBox(width: TaSpace.sm),
+                              Container(
+                                width: 18,
+                                height: 18,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
                                   color: i == index
                                       ? TaColors.tagYellow
-                                      : TaColors.edge,
-                                  width: 3,
+                                      : (i < index ? TaColors.inkSoft : null),
+                                  border: Border.all(
+                                    color: i == index
+                                        ? TaColors.tagYellow
+                                        : TaColors.edge,
+                                    width: 3,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(width: TaSpace.md),
+                            Flexible(
+                              child: Text(
+                                'Passo ${index + 1} de $total',
+                                style: t.bodyMedium!.copyWith(
+                                  color: TaColors.inkSoft,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
                           ],
-                          const SizedBox(width: TaSpace.md),
-                          Flexible(
-                            child: Text(
-                              'Passo ${index + 1} de $total',
-                              style: t.bodyMedium!.copyWith(
-                                color: TaColors.inkSoft,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -783,13 +811,23 @@ class _GuidedStepsState extends State<GuidedSteps> {
                 Expanded(
                   child: ListView(
                     key: ValueKey('guided-step-$index'),
-                    padding: const EdgeInsets.all(TaSpace.md),
+                    padding: EdgeInsets.all(tight ? TaSpace.sm : TaSpace.md),
                     children: [
-                      if (short) ...[
-                        question,
-                        const SizedBox(height: TaSpace.md),
-                      ],
-                      GuidedWidth(child: step.builder(context)),
+                      // Uma coluna só, com chave no passo: girar o tablet muda
+                      // onde a pergunta fica sem apagar o que foi digitado.
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (short) ...[
+                            question,
+                            SizedBox(height: tight ? TaSpace.sm : TaSpace.md),
+                          ],
+                          GuidedWidth(
+                            key: const ValueKey('guided-step-body'),
+                            child: step.builder(context),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -797,9 +835,9 @@ class _GuidedStepsState extends State<GuidedSteps> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (!step.canAdvance && step.blockedReason != null) ...[
+                      if (!tight && blocked != null) ...[
                         Text(
-                          step.blockedReason!,
+                          blocked,
                           textAlign: TextAlign.center,
                           style: t.bodyMedium!.copyWith(
                             color: TaColors.inkSoft,
@@ -819,6 +857,21 @@ class _GuidedStepsState extends State<GuidedSteps> {
                             ),
                           ),
                           const SizedBox(width: TaSpace.md),
+                          if (tight && blocked != null) ...[
+                            Expanded(
+                              flex: 2,
+                              child: Text(
+                                blocked,
+                                textAlign: TextAlign.center,
+                                maxLines: 3,
+                                style: t.bodyMedium!.copyWith(
+                                  color: TaColors.inkSoft,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: TaSpace.md),
+                          ],
                           Expanded(
                             flex: 2,
                             child: FilledButton.icon(
@@ -886,74 +939,89 @@ class GuidedDoneScreen extends StatelessWidget {
                 Expanded(
                   child: Center(
                     child: SingleChildScrollView(
-                      child: Column(
-                        children: [
-                          if (picture != null) ...[
-                            picture!,
-                            const SizedBox(height: TaSpace.md),
-                          ],
-                          Container(
-                            width: 168,
-                            height: 168,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: TaColors.sageBg,
-                              border: Border.all(
-                                color: TaColors.sage,
-                                width: 6,
-                              ),
-                            ),
-                            child: Icon(
-                              Icons.check,
-                              size: 112,
-                              color: TaColors.sage,
-                            ),
-                          ),
-                          const SizedBox(height: TaSpace.lg),
-                          Text(
-                            title,
-                            textAlign: TextAlign.center,
-                            style: t.displayLarge,
-                          ),
-                          const SizedBox(height: TaSpace.md),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: TaSpace.md,
-                              vertical: TaSpace.sm,
-                            ),
-                            decoration: BoxDecoration(
-                              color: TaColors.amberBg,
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
-                                color: TaColors.amber,
-                                width: 2,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
+                      child: GuidedWidth(
+                        child: GuidedSplit(
+                          lead: [
+                            Column(
                               children: [
-                                Icon(Icons.schedule, color: TaColors.amber),
-                                const SizedBox(width: TaSpace.sm),
-                                Flexible(
-                                  child: Text(
-                                    'Guardado no aparelho',
-                                    style: t.titleMedium!.copyWith(
-                                      color: TaColors.amber,
+                                if (picture != null) ...[
+                                  picture!,
+                                  const SizedBox(height: TaSpace.md),
+                                ],
+                                Container(
+                                  width: 168,
+                                  height: 168,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: TaColors.sageBg,
+                                    border: Border.all(
+                                      color: TaColors.sage,
+                                      width: 6,
                                     ),
+                                  ),
+                                  child: Icon(
+                                    Icons.check,
+                                    size: 112,
+                                    color: TaColors.sage,
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                          const SizedBox(height: TaSpace.md),
-                          Text(
-                            message,
-                            textAlign: TextAlign.center,
-                            style: t.bodyLarge!.copyWith(
-                              color: TaColors.inkSoft,
+                          ],
+                          body: [
+                            Column(
+                              children: [
+                                const SizedBox(height: TaSpace.lg),
+                                Text(
+                                  title,
+                                  textAlign: TextAlign.center,
+                                  style: t.displayLarge,
+                                ),
+                                const SizedBox(height: TaSpace.md),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: TaSpace.md,
+                                    vertical: TaSpace.sm,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: TaColors.amberBg,
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: TaColors.amber,
+                                      width: 2,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.schedule,
+                                        color: TaColors.amber,
+                                      ),
+                                      const SizedBox(width: TaSpace.sm),
+                                      Flexible(
+                                        child: Text(
+                                          'Guardado no aparelho',
+                                          style: t.titleMedium!.copyWith(
+                                            color: TaColors.amber,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: TaSpace.md),
+                                Text(
+                                  message,
+                                  textAlign: TextAlign.center,
+                                  style: t.bodyLarge!.copyWith(
+                                    color: TaColors.inkSoft,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),

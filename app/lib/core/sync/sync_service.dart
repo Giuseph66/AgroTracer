@@ -37,8 +37,7 @@ class SyncService extends ChangeNotifier {
     this.tokenProvider,
     this.onUnauthorized,
     http.Client? client,
-  })
-      : _client = client ?? http.Client();
+  }) : _client = client ?? http.Client();
 
   final Outbox outbox;
   final String baseUrl;
@@ -98,7 +97,9 @@ class SyncService extends ChangeNotifier {
     try {
       final res = await _client
           .get(
-            Uri.parse('$baseUrl/v1/devices/${outbox.identity.deviceId}/sync-state'),
+            Uri.parse(
+              '$baseUrl/v1/devices/${outbox.identity.deviceId}/sync-state',
+            ),
             headers: _headers,
           )
           .timeout(const Duration(seconds: 8));
@@ -114,9 +115,11 @@ class SyncService extends ChangeNotifier {
   }
 
   List<OutboxEntry> get _awaitingProof => outbox.entries
-      .where((e) =>
-          e.state == SyncState.acceptedByApi ||
-          e.state == SyncState.pendingBlockchain)
+      .where(
+        (e) =>
+            e.state == SyncState.acceptedByApi ||
+            e.state == SyncState.pendingBlockchain,
+      )
       .toList();
 
   /// Verificação barata de alcance do servidor. Sem isso o app só descobre que
@@ -160,40 +163,7 @@ class SyncService extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final body = jsonEncode({
-        'batchId': _uuid.v7(),
-        'deviceId': outbox.identity.deviceId,
-        'clockSkewMs': _clockSkewMs,
-        'events': batch.map((e) => e.envelope.toJson()).toList(),
-      });
-
-      final res = await _client
-          .post(
-            Uri.parse('$baseUrl/v1/sync/batches'),
-            headers: {'content-type': 'application/json', ..._headers},
-            body: body,
-          )
-          .timeout(const Duration(seconds: 20));
-
-      if (_expireSessionFor(res)) {
-        throw http.ClientException('sessão expirada');
-      }
-      if (res.statusCode != 200 && res.statusCode != 201) {
-        throw http.ClientException('HTTP ${res.statusCode}: ${res.body}');
-      }
-
-      _readClockSkew(res.headers);
-
-      final decoded = jsonDecode(res.body) as Map<String, Object?>;
-      final results = (decoded['results'] as List).cast<Map<String, Object?>>();
-      for (final r in results) {
-        outbox.applyVerdict(
-          r['eventId'] as String,
-          state: _stateFor(r['status'] as String),
-          code: r['code'] as String?,
-          detail: r['detail'] as String?,
-        );
-      }
+      await _send(batch);
 
       _failureStreak = 0;
       _lastError = null;
@@ -211,6 +181,111 @@ class SyncService extends ChangeNotifier {
     } finally {
       _inFlight = false;
       notifyListeners();
+    }
+  }
+
+  /// Recusas que valem para o conteúdo do lote, não para o aparelho ou a rede.
+  static const _contentErrors = {400, 413, 422, 500};
+
+  /// Envia [batch]. Um registro que o servidor não consegue processar não pode
+  /// segurar os outros: o lote é partido ao meio, na ordem, até isolar quem
+  /// trava. Ele continua esperando (nada se perde) e o resto sobe. O servidor só
+  /// recusa sequência repetida, então mandar as posteriores antes é seguro.
+  Future<void> _send(List<OutboxEntry> batch) async {
+    final res = await _post(batch);
+    if (res.statusCode == 200 || res.statusCode == 201) {
+      _applyResults(res);
+      return;
+    }
+    if (!_contentErrors.contains(res.statusCode) || !await _serverAnswers()) {
+      throw http.ClientException('HTTP ${res.statusCode}: ${res.body}');
+    }
+
+    final held = <String>{};
+    Future<void> isolate(List<OutboxEntry> part) async {
+      final ready = [
+        for (final e in part)
+          if (!_dependsOn(e, held)) e,
+      ];
+      if (ready.isEmpty) return;
+      final res = await _post(ready);
+      if (res.statusCode == 200 || res.statusCode == 201) {
+        _applyResults(res);
+        return;
+      }
+      if (!_contentErrors.contains(res.statusCode)) {
+        throw http.ClientException('HTTP ${res.statusCode}: ${res.body}');
+      }
+      if (ready.length == 1) {
+        // Sem o cadastro, o peso e a mãe do mesmo animal seriam recusados para
+        // sempre como "animal desconhecido": esperam junto.
+        final e = ready.single;
+        if (e.kind == EventKind.registerAnimal) {
+          held.add(e.envelope.animalId ?? e.envelope.subjectId);
+        }
+        return;
+      }
+      await _halves(ready, isolate);
+    }
+
+    // O lote inteiro acabou de falhar: começa já pelas metades.
+    if (batch.length > 1) await _halves(batch, isolate);
+    // Quem não passou volta para a fila.
+    outbox.requeue(batch);
+  }
+
+  static Future<void> _halves(
+    List<OutboxEntry> part,
+    Future<void> Function(List<OutboxEntry>) send,
+  ) async {
+    final half = part.length ~/ 2;
+    await send(part.sublist(0, half));
+    await send(part.sublist(half));
+  }
+
+  Future<bool> _serverAnswers() async {
+    await ping();
+    final answers = _connectivity == ConnectivityState.online;
+    if (answers) _connectivity = ConnectivityState.syncing;
+    return answers;
+  }
+
+  static bool _dependsOn(OutboxEntry e, Set<String> held) {
+    if (held.isEmpty) return false;
+    final json = jsonEncode(e.envelope.toJson());
+    return held.any(json.contains);
+  }
+
+  Future<http.Response> _post(List<OutboxEntry> batch) async {
+    final res = await _client
+        .post(
+          Uri.parse('$baseUrl/v1/sync/batches'),
+          headers: {'content-type': 'application/json', ..._headers},
+          body: jsonEncode({
+            'batchId': _uuid.v7(),
+            'deviceId': outbox.identity.deviceId,
+            'clockSkewMs': _clockSkewMs,
+            'events': batch.map((e) => e.envelope.toJson()).toList(),
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+    if (_expireSessionFor(res)) {
+      throw http.ClientException('sessão expirada');
+    }
+    return res;
+  }
+
+  void _applyResults(http.Response res) {
+    _readClockSkew(res.headers);
+    final decoded = jsonDecode(res.body) as Map<String, Object?>;
+    final results = (decoded['results'] as List).cast<Map<String, Object?>>();
+    for (final r in results) {
+      outbox.applyVerdict(
+        r['eventId'] as String,
+        state: _stateFor(r['status'] as String),
+        code: r['code'] as String?,
+        detail: r['detail'] as String?,
+      );
     }
   }
 
@@ -268,9 +343,9 @@ class SyncService extends ChangeNotifier {
       _backoff[_failureStreak.clamp(0, _backoff.length - 1)];
 
   static SyncState _stateFor(String status) => switch (status) {
-        'ACCEPTED' => SyncState.acceptedByApi,
-        'CONFLICT' => SyncState.conflict,
-        'REJECTED' => SyncState.rejectedByApi,
-        _ => SyncState.pendingSync,
-      };
+    'ACCEPTED' => SyncState.acceptedByApi,
+    'CONFLICT' => SyncState.conflict,
+    'REJECTED' => SyncState.rejectedByApi,
+    _ => SyncState.pendingSync,
+  };
 }

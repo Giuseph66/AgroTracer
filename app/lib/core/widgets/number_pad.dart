@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/tokens.dart';
+import 'adaptive.dart';
 
 /// Teclado de números da própria tela: teclas de luva, sempre no mesmo lugar.
 ///
@@ -93,8 +94,13 @@ class _NumberPadState extends State<NumberPad> {
     final height = NumberPad.usableHeight(context);
     // Tecla que só aparece rolando não existe para quem não lê: o teclado
     // inteiro tem de caber. Em tela baixa ele deita (4 colunas, 3 linhas).
-    final flat = height < NumberPad._flatBelow || (compact && height < 850);
-    final key = flat ? 58.0 : (height < 850 ? 60.0 : 76.0);
+    // Na tela larga o teclado tem a coluna só para ele: teclas maiores.
+    final wide = isWideScreen(context);
+    final flat =
+        height < NumberPad._flatBelow || (compact && !wide && height < 850);
+    final key = flat
+        ? 58.0
+        : (height >= 850 || (wide && height >= 750) ? 76.0 : 60.0);
     Widget digit(String name, {String? semantics}) =>
         _digit(name, key, semantics: semantics);
     final comma = decimal ? digit(',', semantics: 'vírgula') : const SizedBox();

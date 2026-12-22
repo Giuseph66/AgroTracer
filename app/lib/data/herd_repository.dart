@@ -158,9 +158,8 @@ class HerdRepository extends ChangeNotifier {
   }
 
   Animal? byRfid(String rfid) {
-    final normalized = rfid.replaceAll(' ', '');
     for (final a in _animals) {
-      if (a.rfidCode.replaceAll(' ', '') == normalized) return a;
+      if (a.hasChip(rfid)) return a;
     }
     return null;
   }
@@ -297,6 +296,7 @@ Map<String, Object?> _animalToCache(Animal a) => {
   'animalId': a.animalId,
   'visualTagNumber': a.visualTagNumber,
   'rfidCode': a.rfidCode,
+  'secondaryRfidCode': a.secondaryRfidCode,
   'officialAnimalId': a.officialAnimalId,
   'sex': a.sex,
   'breed': a.breed,
@@ -314,6 +314,7 @@ Animal _animalFromCache(Map<String, Object?> j) => Animal(
   animalId: j['animalId'] as String,
   visualTagNumber: j['visualTagNumber'] as String,
   rfidCode: j['rfidCode'] as String,
+  secondaryRfidCode: j['secondaryRfidCode'] as String?,
   officialAnimalId: j['officialAnimalId'] as String?,
   sex: j['sex'] as String,
   breed: j['breed'] as String,

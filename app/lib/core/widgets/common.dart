@@ -17,44 +17,46 @@ class SyncBadge extends StatelessWidget {
   final bool compact;
 
   ({Color fg, Color bg, IconData icon}) get _style => switch (state) {
-        SyncState.localDraft => (
-            fg: TaColors.inkSoft,
-            bg: TaColors.paperDim,
-            icon: Icons.edit_outlined
-          ),
-        SyncState.pendingSync => (
-            fg: TaColors.amber,
-            bg: TaColors.amberBg,
-            icon: Icons.schedule
-          ),
-        SyncState.syncing => (
-            fg: TaColors.sky,
-            bg: TaColors.skyBg,
-            icon: Icons.sync
-          ),
-        SyncState.acceptedByApi || SyncState.pendingBlockchain => (
-            fg: TaColors.sage,
-            bg: TaColors.sageBg,
-            icon: Icons.check
-          ),
-        SyncState.confirmedOnBlockchain => (
-            fg: TaColors.sage,
-            bg: TaColors.sageBg,
-            icon: Icons.verified_outlined
-          ),
-        SyncState.rejectedByApi || SyncState.conflict => (
-            fg: TaColors.clay,
-            bg: TaColors.clayBg,
-            icon: Icons.priority_high
-          ),
-      };
+    SyncState.localDraft => (
+      fg: TaColors.inkSoft,
+      bg: TaColors.paperDim,
+      icon: Icons.edit_outlined,
+    ),
+    SyncState.pendingSync => (
+      fg: TaColors.amber,
+      bg: TaColors.amberBg,
+      icon: Icons.schedule,
+    ),
+    SyncState.syncing => (
+      fg: TaColors.sky,
+      bg: TaColors.skyBg,
+      icon: Icons.sync,
+    ),
+    SyncState.acceptedByApi || SyncState.pendingBlockchain => (
+      fg: TaColors.sage,
+      bg: TaColors.sageBg,
+      icon: Icons.check,
+    ),
+    SyncState.confirmedOnBlockchain => (
+      fg: TaColors.sage,
+      bg: TaColors.sageBg,
+      icon: Icons.verified_outlined,
+    ),
+    SyncState.rejectedByApi || SyncState.conflict => (
+      fg: TaColors.clay,
+      bg: TaColors.clayBg,
+      icon: Icons.priority_high,
+    ),
+  };
 
   @override
   Widget build(BuildContext context) {
     final s = _style;
     return Container(
       padding: EdgeInsets.symmetric(
-          horizontal: compact ? 6 : 10, vertical: compact ? 3 : 5),
+        horizontal: compact ? 6 : 10,
+        vertical: compact ? 3 : 5,
+      ),
       decoration: BoxDecoration(
         color: s.bg,
         borderRadius: BorderRadius.circular(999),
@@ -67,17 +69,22 @@ class SyncBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(s.icon,
-              size: compact ? TaMetrics.badgeIcon - 2 : TaMetrics.badgeIcon,
-              color: s.fg),
+          Icon(
+            s.icon,
+            size: compact ? TaMetrics.badgeIcon - 2 : TaMetrics.badgeIcon,
+            color: s.fg,
+          ),
           if (!compact) ...[
             const SizedBox(width: 4),
-            Text(
-              state.label,
-              style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                    color: s.fg,
-                    fontWeight: FontWeight.w700,
-                  ),
+            // Coluna estreita ou letra grande: a palavra desce de linha.
+            Flexible(
+              child: Text(
+                state.label,
+                style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                  color: s.fg,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ],
         ],
@@ -97,8 +104,8 @@ class SectionLabel extends StatelessWidget {
     return Text(
       text.toUpperCase(),
       style: Theme.of(context).textTheme.titleSmall!.copyWith(
-            color: onDark ? TaColors.paperInkSoft : TaColors.inkSoft,
-          ),
+        color: onDark ? TaColors.paperInkSoft : TaColors.inkSoft,
+      ),
     );
   }
 }
@@ -117,14 +124,16 @@ class TaCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: TaColors.paper,
         borderRadius: const BorderRadius.all(TaRadius.rLg),
-        border: Border.fromBorderSide(BorderSide(
-          // Cartão tocável ganha borda de controle nos estilos acessíveis:
-          // quem enxerga pouco precisa ver onde termina o alvo.
-          color: onTap != null && TaMetrics.cardBorder > 1
-              ? TaColors.edge
-              : TaColors.line,
-          width: TaMetrics.cardBorder,
-        )),
+        border: Border.fromBorderSide(
+          BorderSide(
+            // Cartão tocável ganha borda de controle nos estilos acessíveis:
+            // quem enxerga pouco precisa ver onde termina o alvo.
+            color: onTap != null && TaMetrics.cardBorder > 1
+                ? TaColors.edge
+                : TaColors.line,
+            width: TaMetrics.cardBorder,
+          ),
+        ),
       ),
       child: child,
     );
@@ -139,7 +148,11 @@ class TaCard extends StatelessWidget {
 
 /// Pílula de conectividade — offline não é erro, é modo de operação.
 class ConnectivityPill extends StatelessWidget {
-  const ConnectivityPill({super.key, required this.online, required this.pending});
+  const ConnectivityPill({
+    super.key,
+    required this.online,
+    required this.pending,
+  });
   final bool online;
   final int pending;
 
@@ -169,10 +182,10 @@ class ConnectivityPill extends StatelessWidget {
             child: Text(
               label,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall!
-                  .copyWith(color: TaColors.paperInk, fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                color: TaColors.paperInk,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],

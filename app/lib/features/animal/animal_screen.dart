@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/ui_profile/ui_access.dart';
 import '../../core/voice/voice.dart';
 import '../../core/widgets/common.dart';
@@ -72,11 +73,7 @@ class _AnimalScreenState extends State<AnimalScreen> {
     );
   }
 
-  Widget _buildPage(
-    BuildContext context,
-    AppServices services,
-    Animal animal,
-  ) {
+  Widget _buildPage(BuildContext context, AppServices services, Animal animal) {
     final t = Theme.of(context).textTheme;
     final status = _statusOf(animal);
     final sex = animal.sex == 'F' ? 'Fêmea' : 'Macho';
@@ -111,9 +108,8 @@ class _AnimalScreenState extends State<AnimalScreen> {
             padding: const EdgeInsets.all(TaSpace.md),
             children: [
               GuidedWidth(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+                child: GuidedSplit(
+                  lead: [
                     Center(
                       // O número é desenho: letra ampliada quebraria a placa.
                       child: MediaQuery.withNoTextScaling(
@@ -139,6 +135,8 @@ class _AnimalScreenState extends State<AnimalScreen> {
                         _Fact(TaIcons.grass, 'Pasto', paddock),
                       ],
                     ),
+                  ],
+                  body: [
                     ..._actions(context, services, animal),
                     const SizedBox(height: TaSpace.lg),
                     Text('História', style: t.headlineMedium),
@@ -271,10 +269,11 @@ class _AnimalScreenState extends State<AnimalScreen> {
             syncState: entry.state,
             actor: '',
             detail: switch (entry.kind) {
-              EventKind.weighing => switch (entry.envelope.payload['weightKg']) {
-                final num kg => '${'$kg'.replaceAll('.', ',')} kg',
-                _ => null,
-              },
+              EventKind.weighing =>
+                switch (entry.envelope.payload['weightKg']) {
+                  final num kg => '${'$kg'.replaceAll('.', ',')} kg',
+                  _ => null,
+                },
               EventKind.vaccination =>
                 entry.envelope.payload['productRef'] as String?,
               _ => null,
@@ -334,11 +333,7 @@ class _AnimalScreenState extends State<AnimalScreen> {
     };
   }
 
-  Widget _technical(
-    BuildContext context,
-    AppServices services,
-    Animal animal,
-  ) {
+  Widget _technical(BuildContext context, AppServices services, Animal animal) {
     final mono = GoogleFonts.splineSansMono(fontSize: 13, color: TaColors.ink);
     Widget line(String text) => Padding(
       padding: const EdgeInsets.only(bottom: TaSpace.xs),
@@ -351,6 +346,7 @@ class _AnimalScreenState extends State<AnimalScreen> {
           if (animal.officialAnimalId != null)
             line('SISBOV ${animal.officialAnimalId}'),
           if (animal.rfidCode.isNotEmpty) line('Chip ${animal.rfidCode}'),
+          if (animal.secondaryRfidCode case final code?) line('Chip 2 $code'),
           line('ID ${animal.animalId}'),
           line('Raça ${animal.breed}'),
           if (animal.lot.isNotEmpty) line('Lote ${animal.lot}'),
@@ -366,7 +362,7 @@ class _AnimalScreenState extends State<AnimalScreen> {
                 if (snapshot.hasError) line('Brincos antigos: sem internet'),
                 for (final i in snapshot.data ?? const <AnimalIdentifier>[])
                   line(
-                    '${i.type} ${i.label} · '
+                    '${i.type == 'RFID_SECONDARY' ? 'Chip 2' : i.type} ${i.label} · '
                     '${i.active ? 'ativo' : 'inativo ${i.unlinkReason ?? ''}'}',
                   ),
               ],
@@ -396,16 +392,15 @@ class _AnimalScreenState extends State<AnimalScreen> {
   }
 }
 
-typedef _Status = ({
-  IconData icon,
-  String label,
-  String? detail,
-  bool alert,
-});
+typedef _Status = ({IconData icon, String label, String? detail, bool alert});
 
 _Status _statusOf(Animal animal) {
-  _Status of(IconData icon, String label, {String? detail, bool alert = true}) =>
-      (icon: icon, label: label, detail: detail, alert: alert);
+  _Status of(
+    IconData icon,
+    String label, {
+    String? detail,
+    bool alert = true,
+  }) => (icon: icon, label: label, detail: detail, alert: alert);
   return switch (animal.status) {
     LifecycleStatus.dead => of(TaIcons.skull, 'Morreu'),
     LifecycleStatus.slaughtered => of(Icons.block, 'Abatido'),
@@ -548,6 +543,16 @@ class _HistoryRow extends StatelessWidget {
   EventKind.shipmentReceived => (TaIcons.truck, 'Chegou do embarque'),
   EventKind.gtaRegistered => (Icons.description_outlined, 'Guia de trânsito'),
   EventKind.death => (TaIcons.skull, 'Morreu'),
+  EventKind.shipmentCancelled => (Icons.block, 'Embarque cancelado'),
+  EventKind.shipmentCheckpoint => (TaIcons.truck, 'Aviso da viagem'),
+  EventKind.bodyScore => (TaIcons.cow, 'Nota do corpo'),
+  EventKind.dietChange => (TaIcons.grass, 'Troca de comida'),
+  EventKind.documentAttached => (Icons.description_outlined, 'Papel guardado'),
+  EventKind.breeding => (TaIcons.calf, 'Cobertura'),
+  EventKind.insemination => (TaIcons.needle, 'Inseminação'),
+  EventKind.pregnancyCheck => (TaIcons.calf, 'Exame de prenhez'),
+  EventKind.slaughter => (Icons.block, 'Abate'),
+  EventKind.carcassCreated => (TaIcons.weightKg, 'Carcaça'),
   EventKind.corrected => (Icons.event_note_outlined, 'Anotação'),
 };
 

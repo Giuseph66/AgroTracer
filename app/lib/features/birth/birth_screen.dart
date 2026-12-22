@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/ui_profile/ui_profile_scope.dart';
 import '../../core/widgets/animal_finder.dart';
 import '../../core/widgets/common.dart';
@@ -191,9 +192,8 @@ class _BirthScreenState extends State<BirthScreen> {
       blockedReason: taken
           ? 'Já tem animal com o brinco $_tag.'
           : 'Digite ou toque Ainda não.',
-      builder: (_) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+      builder: (_) => GuidedSplit(
+        lead: [
           NumberOrNot(
             display: NumberDisplay(value: _tag),
             notKey: const ValueKey('birth-no-tag'),
@@ -205,6 +205,8 @@ class _BirthScreenState extends State<BirthScreen> {
             }),
           ),
           const SizedBox(height: TaSpace.sm),
+        ],
+        body: [
           NumberPad(
             value: _tag,
             onChanged: (value) => setState(() {
@@ -225,9 +227,8 @@ class _BirthScreenState extends State<BirthScreen> {
       blockedReason: outOfRange
           ? 'De $_minKg a $_maxKg quilos.'
           : 'Digite ou toque Não pesei.',
-      builder: (_) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+      builder: (_) => GuidedSplit(
+        lead: [
           NumberOrNot(
             display: NumberDisplay(value: _weight, unit: 'kg'),
             notKey: const ValueKey('birth-not-weighed'),
@@ -239,6 +240,8 @@ class _BirthScreenState extends State<BirthScreen> {
             }),
           ),
           const SizedBox(height: TaSpace.sm),
+        ],
+        body: [
           NumberPad(
             value: _weight,
             decimal: true,
