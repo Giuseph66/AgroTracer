@@ -137,6 +137,7 @@ Estrutura em `app/lib/`:
 | `core/auth/auth_session.dart` | Login obrigatório, validação `/auth/me`, expiração local do JWT, roles/permissões persistidas e logout |
 | `core/services.dart` | `AppServices` + InheritedWidget `Services`; sessão, identidade, sync e `apiBaseUrl` via `--dart-define=TRACEAGRO_API` |
 | `core/ui_profile/` | Perfis de interface (Doc 20): `UiProfile`, perfil automático por papel, `UiPreferences` por `actorId` (`traceagro.ui.profile.<actorId>` e `traceagro.ui.style.<actorId>`), `UiProfileScope` acima do `MaterialApp`, `UiProfileConfig`, `UiAction`/`UiAccess` (filtro de ação). `UiStyle` + `UiStyleHost`: estilo visual do app inteiro, troca ao vivo (Doc 20 §16). Só organiza telas — **nunca concede permissão** |
+| `features/pass/` | Passada no brete (pesar, vacinar, mudar pasto, número oficial de uma vez) e lista das bezerras sem vacina de brucelose (3 meses até a véspera de completar 8) |
 | `data/api_client.dart` | Leitura: animais, timeline, catálogo, áreas, embarques, genealogia, inventário CSV e dossiê; conversão wire→domínio |
 | `data/herd_repository.dart` | Rebanho/cache local persistido via SharedPreferences e atualizado pela API; `TimelineResult` distingue vazio de inacessível; **zero dados de exemplo** |
 | `domain/models.dart` | Animal, TraceEvent, SyncState (Doc 8), LifecycleStatus, EventKind com `wireName` |
