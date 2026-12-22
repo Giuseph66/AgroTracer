@@ -14,14 +14,14 @@ import 'package:traceagro_app/core/voice/voice.dart';
 /// Permissões que o catálogo da API (`policy.service.ts`) dá a cada papel.
 const rolePermissions = <String, List<String>>{
   'OPER': ['field.operate'],
-  'PROD': ['field.operate', 'reports.export', 'users.read'],
+  'PROD': ['field.operate', 'health.apply', 'reports.export', 'users.read'],
   'TECN': ['field.operate', 'health.apply'],
   'VETE': ['health.private', 'health.apply', 'reports.export'],
   'CERT': ['certification.review', 'reports.export'],
   'TRAN': ['shipment.transport'],
   'FRIG': ['slaughter.operate', 'shipment.receive'],
   'AUDI': ['audit.read', 'reports.export'],
-  'ADMO': ['users.read', 'users.manage', 'devices.manage'],
+  'ADMO': ['users.read', 'users.manage', 'devices.manage', 'reports.export'],
   'ADMP': ['platform.manage', 'users.read', 'users.manage'],
   'PUBL': ['public.read'],
 };
@@ -149,7 +149,9 @@ Widget appWith(AppServices services, Widget home, {TextScaler? textScaler}) =>
             builder: textScaler == null
                 ? null
                 : (context, child) => MediaQuery(
-                    data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+                    data: MediaQuery.of(
+                      context,
+                    ).copyWith(textScaler: textScaler),
                     child: child!,
                   ),
             home: home,

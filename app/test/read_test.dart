@@ -141,10 +141,10 @@ void main() {
     expect(animal.ageMonths, isNull, reason: 'idade não se inventa');
   });
 
-  // Doc 7 §3: pesagem é de OPER/TECN; vacina pede health.apply.
+  // Doc 7 §3: pesagem é de OPER/TECN; vacina pede health.apply, que o PROD tem.
   for (final (role, weigh, vaccinate) in [
     ('OPER', true, false),
-    ('PROD', false, false),
+    ('PROD', false, true),
     ('TECN', true, true),
   ]) {
     testWidgets('$role vê só o que pode fazer', (tester) async {

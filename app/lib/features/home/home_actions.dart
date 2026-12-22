@@ -119,11 +119,11 @@ final homeActionCatalog = <UiAction>[
     labels: const {_operator: 'Vacinar'},
     icon: TaIcons.needle,
     // OPER aplica só com delegação (Doc 7 "A"): precisa também de
-    // health.apply na sessão (D4).
+    // health.apply na sessão (D4). O produtor aplica no gado dele.
     access: const UiAccess(
       permissions: {'health.apply'},
-      roles: {'OPER', 'TECN', 'VETE'},
-      legacyRoles: {'TECN', 'VETE'},
+      roles: {'OPER', 'PROD', 'TECN', 'VETE'},
+      legacyRoles: {'PROD', 'TECN', 'VETE'},
     ),
     screen: (_, _) => const VaccinationScreen(),
     homeOrder: const {_management: 4, _field: 3, _operator: 3, _technical: 0},

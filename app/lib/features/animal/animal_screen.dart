@@ -27,8 +27,8 @@ const _weighAccess = UiAccess(
 );
 const _vaccinateAccess = UiAccess(
   permissions: {'health.apply'},
-  roles: {'OPER', 'TECN', 'VETE'},
-  legacyRoles: {'TECN', 'VETE'},
+  roles: {'OPER', 'PROD', 'TECN', 'VETE'},
+  legacyRoles: {'PROD', 'TECN', 'VETE'},
 );
 const _moveAccess = UiAccess(
   permissions: {'field.operate'},

@@ -6,6 +6,7 @@ import 'package:traceagro_app/core/ui_profile/ui_style.dart';
 import 'package:traceagro_app/core/widgets/guided.dart';
 import 'package:traceagro_app/domain/models.dart';
 import 'package:traceagro_app/features/birth/birth_screen.dart';
+import 'package:traceagro_app/features/home/guided_home_screen.dart';
 import 'package:traceagro_app/features/vaccination/vaccination_screen.dart';
 
 import 'support/test_session.dart';
@@ -54,6 +55,34 @@ void main() {
     }
     expect(services.herd.byId('animal-4201')!.inWithdrawal, isTrue);
     expect(find.byType(GuidedDoneScreen), findsOneWidget);
+    services.dispose();
+  });
+
+  // A API passou a aceitar vacina do produtor (`health.apply`).
+  testWidgets('produtor vacina a partir do Início', (tester) async {
+    final services = await _open(
+      tester,
+      const GuidedHomeScreen(),
+      role: 'PROD',
+    );
+    await tester.pumpAndSettle();
+    await _tap(tester, 'home-action-vaccination');
+    await tester.pumpAndSettle();
+    await _tap(tester, 'vac-product-IVM');
+    await _next(tester);
+    await _tap(tester, 'vac-mode-paddock');
+    await _tap(tester, 'vac-paddock-p1');
+    await _next(tester);
+    await _type(tester, '2');
+    await _next(tester);
+    await _tap(tester, 'vac-route-SC');
+    await _next(tester);
+    await _next(tester);
+    await tester.pumpAndSettle();
+    expect(services.outbox.entries.map((e) => e.kind), [
+      EventKind.vaccination,
+      EventKind.vaccination,
+    ]);
     services.dispose();
   });
 
