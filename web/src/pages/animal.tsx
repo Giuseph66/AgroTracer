@@ -1,4 +1,4 @@
-import { ArrowLeft, Download, Pencil, RefreshCw, Scale, ShieldAlert, ShieldCheck, Skull } from 'lucide-react';
+import { ArrowLeft, Download, Pencil, RefreshCw, Scale, ShieldAlert, ShieldCheck, Skull, Tag } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
@@ -50,7 +50,7 @@ export function AnimalPage() {
 }
 
 type Open =
-  | { kind: 'weigh' | 'tag' | 'quarantine' | 'release' | 'death' }
+  | { kind: 'weigh' | 'tag' | 'link' | 'quarantine' | 'release' | 'death' }
   | { kind: 'correct'; record: WeightRecord };
 
 function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
@@ -105,6 +105,9 @@ function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
           <div className="actions" style={{ flexBasis: '100%' }}>
             {onFarm(animal) && canRecord('WEIGHING') && (
               <Button variant="primary" icon={Scale} onClick={() => setOpen({ kind: 'weigh' })}>Registrar peso</Button>
+            )}
+            {herd && missingIds(animal).length > 0 && canRecord('LINK_IDENTIFIER') && (
+              <Button icon={Tag} onClick={() => setOpen({ kind: 'link' })}>{linkTitle(animal)}</Button>
             )}
             {herd && canRecord('REIDENTIFICATION') && (
               <Button icon={RefreshCw} onClick={() => setOpen({ kind: 'tag' })}>Trocar brinco</Button>
@@ -200,6 +203,7 @@ function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
 
       {open?.kind === 'weigh' && <WeighDialog animal={animal} title={title} onClose={close} />}
       {open?.kind === 'correct' && <CorrectDialog animal={animal} record={open.record} onClose={close} />}
+      {open?.kind === 'link' && <LinkDialog animal={animal} animals={animals} onClose={close} />}
       {open?.kind === 'tag' && (
         <TagDialog animal={animal} animals={animals} identifiers={identifiers} onClose={close} />
       )}
@@ -405,6 +409,65 @@ function CorrectDialog({ animal, record: wrong, onClose }: { animal: Animal; rec
   );
 }
 
+// R4: um ativo por tipo. O que já existe se troca (R5), não se põe de novo.
+const missingIds = (animal: Animal) => [
+  ...(animal.visualTagNumber ? [] : (['VISUAL'] as const)),
+  ...(animal.rfidCode ? [] : (['RFID'] as const)),
+];
+
+const linkTitle = (animal: Animal) => `Pôr ${missingIds(animal).map((type) => (type === 'RFID' ? 'chip' : 'brinco')).join(' ou ')}`;
+
+/** Primeiro brinco ou primeiro chip de um animal que já está no cadastro. */
+function LinkDialog({ animal, animals, onClose }: { animal: Animal; animals: Animal[]; onClose: () => void }) {
+  const [missing] = useState(() => missingIds(animal));
+  const [title] = useState(() => linkTitle(animal));
+  const [picked, setPicked] = useState('');
+  const [value, setValue] = useState('');
+  const type = missing.length === 1 ? missing[0] : picked;
+  const chip = type === 'RFID';
+  const next = chip ? value.replace(/\s/g, '') : value.trim();
+  const taken = isTaken(animals, animal, chip, next);
+  const record = useFact(chip ? 'Chip registrado' : 'Brinco registrado', onClose);
+  return (
+    <FactDialog
+      title={title}
+      action={type ? `Pôr ${chip ? 'chip' : 'brinco'}` : title}
+      ready={!!type && (chip ? /^\d{15}$/.test(next) : !!next)}
+      record={record}
+      onClose={onClose}
+      fact={() => ({
+        eventType: 'LINK_IDENTIFIER',
+        animalId: animal.animalId,
+        payload: chip ? { rfidCode: next } : { visualTagNumber: next },
+      })}
+    >
+      {missing.length > 1 && (
+        <Choice
+          label="O que vai ser posto"
+          value={picked}
+          options={missing.map((item) => ({ value: item, label: label(ID_TYPES, item) }))}
+          onChange={(item) => {
+            setPicked(item);
+            setValue('');
+          }}
+        />
+      )}
+      {type && (
+        <Field label={chip ? 'Número do chip' : 'Número do brinco'} hint={chip ? '15 números' : undefined}>
+          <input className={chip ? 'mono' : ''} inputMode={chip ? 'numeric' : undefined} required value={value} onChange={(event) => setValue(event.target.value)} />
+        </Field>
+      )}
+      {taken && <Notice tone="warn">O {chip ? 'chip' : 'brinco'} {next} já está em outro animal. Confira antes de registrar.</Notice>}
+    </FactDialog>
+  );
+}
+
+// Chip é único mesmo fora do rebanho (R3); brinco só se repete entre quem já saiu.
+const isTaken = (animals: Animal[], animal: Animal, chip: boolean, next: string) =>
+  !!next && animals.some((other) => other.animalId !== animal.animalId && (chip
+    ? other.rfidCode === next
+    : inHerd(other) && other.visualTagNumber?.trim().toLowerCase() === next.toLowerCase()));
+
 function TagDialog({ animal, animals, identifiers, onClose }: {
   animal: Animal;
   animals: Animal[];
@@ -419,10 +482,7 @@ function TagDialog({ animal, animals, identifiers, onClose }: {
   const old = active.find((item) => item.id === oldId) ?? (active.length === 1 ? active[0] : undefined);
   const chip = old?.type === 'RFID';
   const next = chip ? value.replace(/\s/g, '') : value.trim();
-  // Chip é único mesmo fora do rebanho (R3); brinco só se repete entre quem já saiu.
-  const taken = !!next && animals.some((other) => other.animalId !== animal.animalId && (chip
-    ? other.rfidCode === next
-    : inHerd(other) && other.visualTagNumber?.trim().toLowerCase() === next.toLowerCase()));
+  const taken = isTaken(animals, animal, chip, next);
 
   if (!identifiers.data || active.length === 0) {
     return (
