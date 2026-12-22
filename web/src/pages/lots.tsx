@@ -1,7 +1,7 @@
 import './lots.css';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Boxes, Download, Plus, Search } from 'lucide-react';
+import { ArrowLeft, Boxes, Download, Plus, Search, ShieldCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
@@ -101,7 +101,7 @@ export function LotsPage() {
 }
 
 function Content() {
-  const { user, can, canRecord } = useAuth();
+  const { user, can, canRecord, sees } = useAuth();
   const animals = useAnimals();
   const paddocks = usePaddocks().data;
   const [params, setParams] = useSearchParams();
@@ -174,7 +174,12 @@ function Content() {
   if (openName !== null) {
     return (
       <>
-        <PageHead title={`Lote ${openName}`} actions={opened && lotButtons(opened.name)}>
+        <PageHead title={`Lote ${openName}`} actions={opened && (
+          <>
+            {sees('REPORTS') && <Link className="btn" to={`/provas?lote=${encodeURIComponent(opened.name)}`}><ShieldCheck size={18} aria-hidden />Ver as provas</Link>}
+            {lotButtons(opened.name)}
+          </>
+        )}>
           <Link to="/lotes" className="row" style={{ gap: 6 }}><ArrowLeft size={16} aria-hidden />Todos os lotes</Link>
         </PageHead>
         <Card flush>

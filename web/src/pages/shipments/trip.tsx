@@ -1,4 +1,4 @@
-import { Ban, FileText, LocateFixed, MapPin, PackageCheck, Phone } from 'lucide-react';
+import { Ban, FileText, LocateFixed, MapPin, PackageCheck, Phone, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -60,7 +60,7 @@ export function TripActions({ shipment }: { shipment: ShipmentDetail }) {
 }
 
 export function Trip({ shipment: data }: { shipment: ShipmentDetail }) {
-  const { user, canRecord } = useAuth();
+  const { user, canRecord, sees } = useAuth();
   const toast = useToast();
   const found = useRecord(() => toast('Entrada registrada. O animal está nesta fazenda.'));
   // O peso total só vem na lista.
@@ -136,7 +136,17 @@ export function Trip({ shipment: data }: { shipment: ShipmentDetail }) {
         </Card>
       </div>
       <div className="stack">
-        {travelled && <Card><Timeline shipment={data} /></Card>}
+        {travelled && (
+          <Card>
+            <Timeline shipment={data} />
+            {!drives && (
+              <div className="row">
+                {data.status === 'DISPATCHED' && <Link className="btn small" to="/viagens"><MapPin size={18} aria-hidden />Ver no mapa</Link>}
+                {sees('REPORTS') && <Link className="btn small" to={`/provas?viagem=${data.shipmentId}`}><ShieldCheck size={18} aria-hidden />Ver as provas</Link>}
+              </div>
+            )}
+          </Card>
+        )}
         {/* Só a origem monta os papéis: nota e motorista são dela. */}
         {isOrigin && !drives && data.status !== 'CANCELLED' && !user.support && <PrintCard shipment={data} />}
         {/* A lista de documentos é da fazenda: a API não entrega a quem só dirige. */}

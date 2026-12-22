@@ -58,7 +58,7 @@ type Open =
   | { kind: 'correct'; record: WeightRecord };
 
 function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
-  const { user, canRecord, can } = useAuth();
+  const { user, canRecord, can, sees } = useAuth();
   const id = animal.animalId;
   const weights = useList<WeightRecord[]>(['animal', id, 'weights'], `/animals/${id}/weights`);
   const identifiers = useList<Identifier[]>(['animal', id, 'identifiers'], `/animals/${id}/identifiers`);
@@ -169,6 +169,9 @@ function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
             )}
             {can('reports.export') && !user.support && (
               <Button icon={Download} busy={downloading} onClick={dossier}>Baixar dossiê</Button>
+            )}
+            {sees('REPORTS') && (
+              <Link className="btn" to={`/provas?animal=${animal.animalId}`}><ShieldCheck size={18} aria-hidden />Ver as provas</Link>
             )}
             {groups.length > 0 && (
               <Button icon={more ? ChevronUp : ChevronDown} aria-expanded={more} onClick={() => setMore(!more)}>Mais ações</Button>

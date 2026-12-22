@@ -447,7 +447,7 @@ function Drafts() {
               const done = steps.filter((step) => step.done).length;
               const next = steps.find((step) => !step.done && step.required) ?? steps.find((step) => !step.done);
               return (
-                <Link key={item.shipmentId} to="/embarques">
+                <Link key={item.shipmentId} to={`/embarques?pasta=${item.shipmentId}`}>
                   <span>
                     <strong>{item.destinationName ? `Para ${item.destinationName}` : 'Destino a escolher'}</strong>
                     <small className="soft">{plural(item.animalCount, 'animal', 'animais')}{item.expectedArrival && `, ${expected(item.expectedArrival)}`}</small>
