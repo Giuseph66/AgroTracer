@@ -25,13 +25,14 @@ Resultados de teste na data de referência:
 | Suíte | Resultado |
 |-------|-----------|
 | `api npm test` (canonicalização, gateway, assinatura, fuso da fazenda, segredo de duas etapas) | 14/14 |
-| `api npm run test:e2e` (ingestão, autenticação, RBAC, administração e fluxo de campo contra Postgres real) | 122/122 |
+| `api npm run test:e2e` (ingestão, autenticação, RBAC, administração e fluxo de campo contra Postgres real) | 123/123 |
 | `web npm test` + `npm run typecheck` | 10/10, limpo |
 | `app flutter test` (canonical, outbox, sessão, perfis de interface, estilos visuais, Início por perfil, widgets, tarefas guiadas, teclado, treino, entrada por código, tablet, fila com registro travado, produtor que vacina, motorista, troca de fazenda, cliente suspenso, duas etapas) | 413/413 |
 | `flutter analyze` | sem erro nem aviso; restam só `info` de API do Flutter marcada para troca |
 | App e site no navegador, contra a API de laboratório | código gerado no site → entrada → treino → pesagem → peso no site. App fechado e reaberto **sem sinal**, pesagem, volta do sinal: o registro chega uma vez, com a hora original. Nascimento, morte, vacina, mudar pasto, receber gado, registrar brinco lido e trocar brinco conferidos no banco; 360×640 a 1280×800 e letra bem grande |
 | Contas, clientes e suporte no navegador, contra a API de laboratório | plataforma cadastra cliente → dono troca a senha provisória → plataforma entra como suporte, muda um cadastro e sai → dono vê quem entrou e o que mudou. Menu e gaveta de 390×844 a 1920×1080, com letra normal e máxima; Ajustes, Pessoas, Organização, Frota e a visão do motorista em 1366×768 e 390×844 |
 | Atalhos do campo no navegador (390×844), contra uma cópia do banco | caminhão conferido em duas vezes, com o app fechado no meio, chega como 2 de 3; aviso de falta d'água aparece como urgente no site e é resolvido lá; peso, vacina de brucelose e número oficial gravados **sem sinal** numa passada sobem quando o sinal volta |
+| Site no celular (360 px) e no tablet (768 px), 33 telas e 4 perfis de acesso | nenhuma página nem tabela rola de lado; campos com letra de 16 px ou mais; janelas, menu e perfil também no tema escuro com a letra máxima |
 
 ## 2. Componentes
 
@@ -177,10 +178,12 @@ Guia de escrita em `web/PAGES.md`. Estrutura em `web/src/`:
 
 | Caminho | Responsabilidade |
 |---------|------------------|
-| `app.tsx` | Menu por papel, em grupos que abrem e fecham, com cabeçalho e rodapé fixos; gaveta no celular; faixa de suporte. Motorista vê só Viagens e GTA; plataforma vê Clientes, Acessos do suporte, Equipe e Quem mexeu |
+| `app.tsx` | Menu por papel, em grupos que abrem e fecham, com cabeçalho e rodapé fixos; no celular, barra de baixo com as quatro páginas principais e o Menu, que abre a gaveta; faixa de suporte. Motorista vê só Viagens e GTA; plataforma vê Clientes, Acessos do suporte, Equipe e Quem mexeu |
 | `pages/login.tsx` | Entrada, código de duas etapas, troca obrigatória da senha criada por outra pessoa, cliente suspenso |
 | `pages/clients.tsx`, `pages/support.tsx` | Cadastro, suspensão, senha provisória do dono e acesso de suporte com motivo e prazo |
-| `pages/settings.tsx` | Ajustes: aparência, meus dados, segurança (senha, duas etapas, sair dos outros aparelhos) |
+| `pages/login.tsx`, `ui/entrance.tsx`, `ui/farm-map.tsx` | Entrada: o formulário é o brinco da marca, sobre a fazenda vista de cima. Olho na senha, aviso de maiúsculas, etapa própria para o código das duas etapas. Senha nova e acesso suspenso usam o mesmo fundo |
+| `pages/profile.tsx` | Meu perfil (`/perfil`, no retrato do topo e no pé do menu): dados, papéis, fazendas, os próprios registros (`GET /v1/events?mine=1`), senha, duas etapas e sair dos outros aparelhos |
+| `pages/settings.tsx` | Ajustes: tamanho e cor da letra e tema |
 | `pages/people.tsx` | Pessoas do cliente: papéis, fazendas em que trabalha, telefone, código do celular, texto pronto de WhatsApp |
 | `pages/organization.tsx` | Dados do cliente, quem do suporte já entrou, chaves de integração, cópia dos dados |
 | `lib/auth.tsx`, `lib/api.ts`, `lib/support.ts` | Sessão, cabeçalho de suporte e o que a tela não oferece durante o suporte |
