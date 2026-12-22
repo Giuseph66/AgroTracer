@@ -24,12 +24,13 @@ Resultados de teste na data de referência:
 
 | Suíte | Resultado |
 |-------|-----------|
-| `api npm test` (canonicalização, gateway, assinatura, fuso da fazenda) | 9/9 |
+| `api npm test` (canonicalização, gateway, assinatura, fuso da fazenda, segredo de duas etapas) | 14/14 |
 | `api npm run test:e2e` (ingestão, autenticação, RBAC, administração e fluxo de campo contra Postgres real) | 116/116 |
 | `web npm test` + `npm run typecheck` | 5/5, limpo |
-| `app flutter test` (canonical, outbox, sessão, perfis de interface, estilos visuais, Início por perfil, widgets, tarefas guiadas, teclado, treino, entrada por código, tablet, fila com registro travado) | 283/283 |
+| `app flutter test` (canonical, outbox, sessão, perfis de interface, estilos visuais, Início por perfil, widgets, tarefas guiadas, teclado, treino, entrada por código, tablet, fila com registro travado, produtor que vacina, motorista, troca de fazenda, cliente suspenso, duas etapas) | 309/309 |
 | `flutter analyze` | sem erro nem aviso; restam só `info` de API do Flutter marcada para troca |
 | App e site no navegador, contra a API de laboratório | código gerado no site → entrada → treino → pesagem → peso no site. App fechado e reaberto **sem sinal**, pesagem, volta do sinal: o registro chega uma vez, com a hora original. Nascimento, morte, vacina, mudar pasto, receber gado, registrar brinco lido e trocar brinco conferidos no banco; 360×640 a 1280×800 e letra bem grande |
+| Contas, clientes e suporte no navegador, contra a API de laboratório | plataforma cadastra cliente → dono troca a senha provisória → plataforma entra como suporte, muda um cadastro e sai → dono vê quem entrou e o que mudou. Menu e gaveta de 390×844 a 1920×1080, com letra normal e máxima; Ajustes, Pessoas, Organização, Frota e a visão do motorista em 1366×768 e 390×844 |
 
 ## 2. Componentes
 
@@ -162,6 +163,20 @@ Testes: `test/canonical_test.dart` (lê `api/test/vectors.json` — paridade),
 (estilo por usuário, troca ao vivo, Início guiado, vacinação em passos, layout),
 `test/widget_test.dart`.
 
+### 2.3.1 Site (React + Vite, entregue pela API em `/`)
+
+Guia de escrita em `web/PAGES.md`. Estrutura em `web/src/`:
+
+| Caminho | Responsabilidade |
+|---------|------------------|
+| `app.tsx` | Menu por papel, em grupos que abrem e fecham, com cabeçalho e rodapé fixos; gaveta no celular; faixa de suporte. Motorista vê só Viagens e GTA; plataforma vê Clientes, Acessos do suporte, Equipe e Quem mexeu |
+| `pages/login.tsx` | Entrada, código de duas etapas, troca obrigatória da senha criada por outra pessoa, cliente suspenso |
+| `pages/clients.tsx`, `pages/support.tsx` | Cadastro, suspensão, senha provisória do dono e acesso de suporte com motivo e prazo |
+| `pages/settings.tsx` | Ajustes: aparência, meus dados, segurança (senha, duas etapas, sair dos outros aparelhos) |
+| `pages/people.tsx` | Pessoas do cliente: papéis, fazendas em que trabalha, telefone, código do celular, texto pronto de WhatsApp |
+| `pages/organization.tsx` | Dados do cliente, quem do suporte já entrou, chaves de integração, cópia dos dados |
+| `lib/auth.tsx`, `lib/api.ts`, `lib/support.ts` | Sessão, cabeçalho de suporte e o que a tela não oferece durante o suporte |
+
 ### 2.4 Paridade de hash (crítico)
 
 `api/test/vectors.json` é gerado por `api/test/generate-vectors.js` a partir da
@@ -230,6 +245,7 @@ produção.
 | 26 | Suporte podia gerar credencial de uma pessoa e agir sem a marca | O limite cobria fatos e cópia, não credenciais | `refuseSupport` em senha, e-mail, código e papel ADMO | `platform.e2e.test.js` |
 | 27 | `DATA_SECRET=` vazio cifrava com chave vazia | `??` não trata texto vazio | Vazio vale como ausente; curto impede a subida em produção | `totp.test.js` |
 | 28 | Planilha ou dossiê recusado respondia 500 | O tipo do arquivo era posto antes da recusa | O tipo vai junto do arquivo | `platform.e2e.test.js` |
+| 29 | Encerrar um acesso de suporte alheio ou já fechado respondia que encerrou | A resposta não olhava se alguma linha mudou | `ended` diz o que aconteceu | `platform.e2e.test.js` "um cliente não enxerga" |
 
 Nenhum bug conhecido em aberto na data de referência. Pontos menores e o que
 depende de terceiros estão em `docs/afazeres/`.
