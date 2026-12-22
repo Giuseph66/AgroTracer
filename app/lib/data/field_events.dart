@@ -3,6 +3,8 @@
 /// serviço só gravam (Doc 20 §9).
 library;
 
+import 'package:flutter/foundation.dart';
+
 import '../core/services.dart';
 import '../core/sync/outbox.dart';
 import '../domain/models.dart';
@@ -18,13 +20,19 @@ class FieldEvent {
 }
 
 /// Grava os fatos juntos (todos ou nenhum) e só então aplica o efeito local.
+/// Só lança se nada foi gravado: quem chama pode mandar gravar de novo.
 List<OutboxEntry> recordFieldEvents(
   AppServices services,
   List<FieldEvent> events,
 ) {
   final entries = services.outbox.enqueueAll([for (final e in events) e.draft]);
   for (var i = 0; i < entries.length; i++) {
-    events[i].apply?.call(services.herd, entries[i]);
+    try {
+      events[i].apply?.call(services.herd, entries[i]);
+    } catch (error) {
+      // Já está na fila: o servidor recalcula o que a tela não mostrou.
+      debugPrint('Efeito local de ${entries[i].kind.wireName}: $error');
+    }
   }
   return entries;
 }

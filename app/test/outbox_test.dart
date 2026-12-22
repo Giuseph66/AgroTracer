@@ -2,7 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:traceagro_app/core/sync/outbox.dart';
 import 'package:traceagro_app/core/sync/event_envelope.dart';
+import 'package:traceagro_app/data/field_events.dart';
 import 'package:traceagro_app/domain/models.dart';
+
+import 'support/test_session.dart';
 
 void main() {
   group('Outbox', () {
@@ -311,6 +314,27 @@ void main() {
       );
       reopened.dispose();
       outbox.dispose();
+    });
+
+    // Depois de gravado, falha na tela não pode pedir para gravar de novo.
+    test('efeito local que falha não desfaz nem duplica o registro', () async {
+      SharedPreferences.setMockInitialValues({});
+      final services = await signedInServices(['TECN']);
+      final saved = recordFieldEvents(services, [
+        FieldEvent(
+          const EventDraft(
+            kind: EventKind.weighing,
+            subjectId: 'animal-1',
+            animalId: 'animal-1',
+            subjectLabel: 'Brinco 4127',
+            payload: {'weightKg': 300.0},
+          ),
+          (_, _) => throw StateError('tela'),
+        ),
+      ]);
+      expect(services.outbox.entries, saved);
+      expect(saved, hasLength(1));
+      services.dispose();
     });
   });
 }
