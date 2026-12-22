@@ -1,0 +1,9 @@
+.reg-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); padding: 16px 20px 20px; }
+.reg-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-s); overflow-wrap: anywhere; }
+.reg-card h2 { font-size: calc(17px * var(--fs)); line-height: 1.3; }
+.reg-card .row { gap: 8px; }
+.reg-card p { margin: 0; }
+.reg-card a[href^='tel:'] { display: inline-block; padding: 6px 0; font-weight: 700; }
+.reg-card .reg-actions { margin-top: auto; padding-top: 6px; }
+.reg-tabs { margin-bottom: 14px; }
+.reg-card .badge { white-space: normal; }

@@ -1,4 +1,12 @@
 .lot-name { background: none; border: 0; padding: 6px 0; font-weight: 700; text-align: left; text-decoration: underline; min-width: 9ch; }
-.lot-actions { display: flex; justify-content: flex-end; gap: 8px; white-space: nowrap; }
+.lot-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; white-space: nowrap; }
+.lot-paddocks { min-width: 17ch; }
+/* Nove colunas: menos respiro lateral para caber sem rolar no computador. */
+.lot-table th, .lot-table td { padding-inline: 8px; }
+.lot-table th:first-child, .lot-table td:first-child { padding-left: 20px; }
+.lot-table th:last-child, .lot-table td:last-child { padding-right: 20px; }
+.lot-table .lot-actions .btn { width: 100%; }
+.lot-table .lot-actions { align-items: stretch; }
 .lot-picker { border: 0; margin: 0; padding: 0; min-width: 0; }
 .lot-refused { margin: 6px 0 0; padding-left: 18px; }
+.lot-table th { white-space: normal; }

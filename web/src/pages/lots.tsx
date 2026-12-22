@@ -148,7 +148,7 @@ function Content() {
     { id: 'phase', label: 'Fase predominante', render: (lot) => lot.phase ?? <span className="soft">Não informada</span> },
     { id: 'weight', label: 'Peso médio', numeric: true, sort: (lot) => lot.weight, render: (lot) => kg(lot.weight) },
     { id: 'gain', label: 'Ganho por dia', numeric: true, sort: (lot) => lot.gain, render: (lot) => kg(lot.gain, 2) },
-    { id: 'paddocks', label: 'Pastos', render: (lot) => lot.paddocks },
+    { id: 'paddocks', label: 'Pastos', render: (lot) => <div className="lot-paddocks">{lot.paddocks}</div> },
     {
       id: 'alerts',
       label: 'Alertas',
@@ -236,7 +236,7 @@ function Content() {
                     </Field>
                   </div>
                   {rows.length > 0
-                    ? <DataTable rows={rows} columns={columns} rowKey={(lot) => lot.name} onOpen={(lot) => open(lot.name)} noun={['lote', 'lotes']} />
+                    ? <div className="lot-table"><DataTable rows={rows} columns={columns} rowKey={(lot) => lot.name} onOpen={(lot) => open(lot.name)} noun={['lote', 'lotes']} /></div>
                     : <Empty title="Nenhum lote com essa busca" action={<Button onClick={() => setSearch('')}>Limpar busca</Button>} />}
                 </>
               )}

@@ -1,10 +1,13 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Minus, Plus, RotateCcw } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { DEFAULTS, setAppearance, SIZE, useAppearance, type Ink, type Theme } from '../lib/appearance';
+import { get, send } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { label, ROLES } from '../lib/labels';
-import { Badge, Button, Card, Choice, Notice, PageHead } from '../ui/kit';
+import { Badge, Button, Card, Choice, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
 
 const THEMES: { value: Theme; label: string }[] = [
   { value: 'light', label: 'Claro' },
@@ -69,7 +72,71 @@ export function SettingsPage() {
             </div>
           </div>
         </Card>
+
+        <PasswordCard />
       </div>
     </>
+  );
+}
+
+function PasswordCard() {
+  const query = useQuery({
+    queryKey: ['password'],
+    queryFn: async () => (await get<{ data: { canChange: boolean } }>('/auth/password')).data,
+  });
+  return (
+    <Card title="Senha">
+      <Loaded query={query}>
+        {({ canChange }) => canChange
+          ? <PasswordForm />
+          : <p>Sua conta não tem senha para trocar aqui. Quem entra com o código do celular não usa senha.</p>}
+      </Loaded>
+    </Card>
+  );
+}
+
+function PasswordForm() {
+  const toast = useToast();
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [again, setAgain] = useState('');
+  const [problem, setProblem] = useState('');
+  const change = useMutation({
+    mutationFn: () => send('POST', '/auth/password', { currentPassword: current, newPassword: next }),
+    onSuccess: () => {
+      setCurrent('');
+      setNext('');
+      setAgain('');
+      toast('Senha trocada');
+    },
+  });
+  const error = problem || (change.error ? messageOf(change.error) : '');
+  return (
+    <form
+      className="form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (change.isPending) return;
+        const invalid = next.length < 8 ? 'A senha nova precisa de pelo menos 8 caracteres.'
+          : next !== again ? 'As duas senhas novas estão diferentes.' : '';
+        setProblem(invalid);
+        change.reset();
+        if (!invalid) change.mutate();
+      }}
+    >
+      {error && <Notice tone="warn">{error}</Notice>}
+      <Field label="Senha atual">
+        <input type="password" required maxLength={200} autoComplete="current-password" value={current} onChange={(event) => setCurrent(event.target.value)} />
+      </Field>
+      <Field label="Senha nova" hint="Pelo menos 8 caracteres">
+        <input type="password" required maxLength={200} autoComplete="new-password" value={next} onChange={(event) => setNext(event.target.value)} />
+      </Field>
+      <Field label="Repita a senha nova">
+        <input type="password" required maxLength={200} autoComplete="new-password" value={again} onChange={(event) => setAgain(event.target.value)} />
+      </Field>
+      <div>
+        <Button type="submit" variant="primary" busy={change.isPending}>Trocar senha</Button>
+      </div>
+    </form>
   );
 }
