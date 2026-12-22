@@ -233,10 +233,6 @@ export class ManagementController {
            (SELECT count(*)::int FROM core.device d
              WHERE organization_id = $1 AND kind = 'MOBILE' AND status = 'ACTIVE'
                AND ${deviceInFarms('$2', '$3')}) AS devices,
-           (SELECT count(*)::int FROM core.device d
-             WHERE organization_id = $1 AND kind = 'MOBILE' AND status = 'ACTIVE'
-               AND ${deviceInFarms('$2', '$3')}
-               AND last_seen_at < now() - interval '7 days') AS "silentDevices",
            (SELECT count(*)::int FROM core.blockchain_anchor a
               JOIN core.event e ON e.id = a.subject_id
              WHERE e.organization_id = $1 AND a.status <> 'CONFIRMED'

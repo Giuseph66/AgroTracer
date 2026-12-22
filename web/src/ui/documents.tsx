@@ -8,6 +8,7 @@ import { useAuth } from '../lib/auth';
 import { date, NONE, number, today } from '../lib/format';
 import { DOCUMENT_CLASSES, label as labelOf } from '../lib/labels';
 import { useDocuments } from '../lib/queries';
+import { useTerm } from '../lib/settings';
 import { useRecord, type Fact } from '../lib/record';
 import type { StoredDocument } from '../lib/types';
 import '../pages/documents.css';
@@ -150,13 +151,13 @@ export function NewDocumentFields({ draft, onChange, fixedClass, pending = '' }:
   );
 }
 
-function validity(document: StoredDocument): { tone: Tone; text: string } | null {
+function validity(document: StoredDocument, days: number): { tone: Tone; text: string } | null {
   // Documento trocado não cobra validade: vale a versão nova.
   if (document.replaced) return { tone: 'plain', text: 'Tem versão nova' };
   const until = document.validUntil;
   if (!until) return null;
   const now = today();
-  const soon = new Date(Date.parse(`${now}T00:00:00Z`) + 30 * 86_400_000).toISOString().slice(0, 10);
+  const soon = new Date(Date.parse(`${now}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
   if (until < now) return { tone: 'warn', text: `Venceu em ${date(until)}` };
   if (until === now) return { tone: 'warn', text: 'Vence hoje' };
   if (until <= soon) return { tone: 'tag', text: `Vence em ${date(until)}` };
@@ -256,6 +257,7 @@ export function DocumentList({ documents, showLinks, extra }: {
   showLinks?: boolean;
   extra?: (document: StoredDocument) => ReactNode;
 }) {
+  const term = useTerm('alerts.documentDays', 30);
   const [open, setOpen] = useState<StoredDocument | null>(null);
   const [error, setError] = useState('');
   return (
@@ -263,7 +265,7 @@ export function DocumentList({ documents, showLinks, extra }: {
       {error && <div className="doc-error"><Notice tone="warn">{error}</Notice></div>}
       <ul className="doc-list">
         {documents.map((document) => {
-          const state = validity(document);
+          const state = validity(document, term);
           return (
             <li key={document.id}>
               <div className="doc-main">

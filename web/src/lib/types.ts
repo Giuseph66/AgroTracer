@@ -253,7 +253,6 @@ export type Dashboard = {
     withoutRfid: number;
     withoutOfficial: number;
     neverWeighed: number;
-    weighedLongAgo: number;
     withoutPaddock: number;
     averageWeightKg: Numeric;
     totalWeightKg: Numeric;
@@ -265,7 +264,6 @@ export type Dashboard = {
   paddocks: { id: string; name: string; count: number }[];
   conflicts: number;
   devices: number;
-  silentDevices: number;
   unprovenEvents: number;
 };
 

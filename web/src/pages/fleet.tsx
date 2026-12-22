@@ -10,6 +10,7 @@ import { useAuth } from '../lib/auth';
 import { VEHICLE_KINDS } from '../lib/labels';
 import { dateTime, plural } from '../lib/format';
 import { useDrivers, usePartners, useVehicles } from '../lib/queries';
+import { useTerm } from '../lib/settings';
 import { inSupport } from '../lib/support';
 import type { Driver, Person, Vehicle } from '../lib/types';
 import { Badge, Button, Card, Choice, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, Tabs, useToast } from '../ui/kit';
@@ -24,9 +25,10 @@ type Tab = 'veiculos' | 'motoristas';
 type LinkedDriver = Driver & { userId: string | null; userName: string | null };
 type Access = { driver: LinkedDriver; code?: { code: string; expiresAt: string }; error?: string };
 
-const warns = (value: string | null | undefined) => ['late', 'soon'].includes(expiry(value) ?? '');
 
 export function FleetPage() {
+  const term = useTerm('alerts.documentDays', 30);
+  const warns = (value: string | null | undefined) => ['late', 'soon'].includes(expiry(value, term) ?? '');
   const canEdit = useCanEdit();
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get('aba') === 'motoristas' ? 'motoristas' : 'veiculos';
@@ -267,11 +269,12 @@ function AccessDialog({ access, onClose, onRetry }: { access: Access; onClose: (
 }
 
 function Warnings({ count }: { count: number }) {
+  const term = useTerm('alerts.documentDays', 30);
   if (!count) return null;
   return (
     <div style={{ padding: '14px 20px 0' }}>
       <Notice tone="warn">
-        {count === 1 ? '1 cadastro ativo tem' : `${count} cadastros ativos têm`} documento vencido ou que vence em 30 dias.
+        {count === 1 ? '1 cadastro ativo tem' : `${count} cadastros ativos têm`} documento vencido ou que vence em {plural(term, 'dia', 'dias')}.
       </Notice>
     </div>
   );

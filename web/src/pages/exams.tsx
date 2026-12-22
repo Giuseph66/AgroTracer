@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth';
 import { date, occurredAt, plural, today } from '../lib/format';
 import { EXAM_RESULTS, EXAM_TYPES, label } from '../lib/labels';
 import { useList } from '../lib/queries';
+import { useTerm } from '../lib/settings';
 import { useRecord } from '../lib/record';
 import { DocumentField } from '../ui/documents';
 import { Badge, Button, Card, Choice, Dialog, EarTag, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
@@ -32,13 +33,11 @@ type Exam = {
   note: string | null;
 };
 
-/** A partir daqui vale cobrar o laboratório. É só um aviso na tela. */
-const LONG_WAIT_DAYS = 15;
-
-
 const TONES = { PENDING: 'info', NEGATIVE: 'ok', POSITIVE: 'warn', INCONCLUSIVE: 'tag' } as const;
 
 export function ExamsPage() {
+  // A partir daqui vale cobrar o laboratório.
+  const longWait = useTerm('alerts.examDays', 15);
   const { canRecord } = useAuth();
   const exams = useList<Exam[]>(['health-exams'], '/health/exams');
   const [type, setType] = useState('');
@@ -99,7 +98,7 @@ export function ExamsPage() {
             const rows = data
               .filter((exam) => (!type || exam.examType === type) && (!situation || exam.result === situation))
               .sort((a, b) => (b.daysWaiting ?? -1) - (a.daysWaiting ?? -1));
-            const late = rows.filter((exam) => (exam.daysWaiting ?? 0) >= LONG_WAIT_DAYS).length;
+            const late = rows.filter((exam) => (exam.daysWaiting ?? 0) >= longWait).length;
             const positive = rows.filter((exam) => exam.result === 'POSITIVE').length;
             if (rows.length === 0) {
               return <Empty title="Nenhum exame com estes filtros" action={<Button onClick={clear}>Limpar filtros</Button>} />;
@@ -110,7 +109,7 @@ export function ExamsPage() {
                   <div style={{ padding: '12px 20px' }}>
                     <Notice tone="warn">
                       {positive > 0 && `${plural(positive, 'resultado positivo', 'resultados positivos')}. `}
-                      {late > 0 && `${plural(late, 'coleta espera', 'coletas esperam')} resultado há ${LONG_WAIT_DAYS} dias ou mais.`}
+                      {late > 0 && `${plural(late, 'coleta espera', 'coletas esperam')} resultado há ${longWait} dias ou mais.`}
                     </Notice>
                   </div>
                 )}
@@ -144,7 +143,7 @@ export function ExamsPage() {
                       label: 'Situação',
                       render: (exam) => (
                         <>
-                          <Badge tone={(exam.daysWaiting ?? 0) >= LONG_WAIT_DAYS ? 'warn' : TONES[exam.result]}>{EXAM_RESULTS[exam.result]}</Badge>
+                          <Badge tone={(exam.daysWaiting ?? 0) >= longWait ? 'warn' : TONES[exam.result]}>{EXAM_RESULTS[exam.result]}</Badge>
                           <div className="soft small">
                             {exam.daysWaiting !== null
                               ? exam.daysWaiting === 0 ? 'Coletado hoje' : `Há ${plural(exam.daysWaiting, 'dia', 'dias')}`

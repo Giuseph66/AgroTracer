@@ -37,6 +37,10 @@ export const useSettings = () => useQuery({
   queryFn: async () => (await get<{ data: SettingsAnswer }>('/settings')).data,
 });
 
+type Term = Extract<keyof Settings, `alerts.${string}`>;
+/** Prazo em dias escolhido pela organização; `standard` só enquanto a resposta não chega. */
+export const useTerm = (key: Term, standard: number): number => useSettings().data?.values[key] ?? standard;
+
 export type Preferences = {
   appearance?: Pick<Appearance, 'size' | 'ink' | 'theme'>;
   motion?: Motion;

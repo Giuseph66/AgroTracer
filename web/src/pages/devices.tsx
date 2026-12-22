@@ -4,18 +4,17 @@ import { Link } from 'react-router-dom';
 
 import { send } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { ago, dateTime, number } from '../lib/format';
+import { ago, dateTime, number, plural } from '../lib/format';
 import { useList } from '../lib/queries';
+import { useTerm } from '../lib/settings';
 import type { Device } from '../lib/types';
 import { Badge, Button, Card, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
 import { DataTable } from '../ui/table';
 
-const WEEK = 7 * 86_400_000;
-
 const deviceName = (device: Device) => device.label ?? device.model ?? 'Celular sem nome';
 
-const silent = (device: Device) =>
-  device.status === 'ACTIVE' && Date.now() - new Date(device.lastSeenAt ?? device.enrolledAt).getTime() >= WEEK;
+const silent = (device: Device, days: number) =>
+  device.status === 'ACTIVE' && Date.now() - new Date(device.lastSeenAt ?? device.enrolledAt).getTime() >= days * 86_400_000;
 
 type Action = { kind: 'rename' | 'block' | 'unblock'; device: Device };
 
@@ -23,6 +22,7 @@ export function DevicesPage() {
   const { can, hasRole } = useAuth();
   const query = useList<Device[]>(['devices'], '/devices');
   const [action, setAction] = useState<Action | null>(null);
+  const quiet = useTerm('alerts.silentDeviceDays', 7);
   const manage = hasRole('ADMO') && can('devices.manage');
 
   return (
@@ -58,7 +58,7 @@ export function DevicesPage() {
                   render: (device) => (
                     <span className="row">
                       <span title={dateTime(device.lastSeenAt)}>{ago(device.lastSeenAt)}</span>
-                      {silent(device) && <Badge tone="warn">Sem sinal há 7 dias ou mais</Badge>}
+                      {silent(device, quiet) && <Badge tone="warn">Sem sinal há {plural(quiet, 'dia', 'dias')} ou mais</Badge>}
                     </span>
                   ),
                 },

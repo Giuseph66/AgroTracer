@@ -7,6 +7,7 @@ import { useAuth } from '../lib/auth';
 import { date, plural, today } from '../lib/format';
 import { PARTNER_KINDS } from '../lib/labels';
 import { usePartners } from '../lib/queries';
+import { useTerm } from '../lib/settings';
 import type { Partner } from '../lib/types';
 import { Badge, Button, Card, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
 import './partners.css';
@@ -24,18 +25,18 @@ export const matches = (search: string, ...values: (string | null)[]) =>
 export const inSituation = (situation: Situation, active: boolean) =>
   situation === 'all' || active === (situation === 'active');
 
-/** Vencido, vencendo em até 30 dias ou em dia. Datas são dias puros AAAA-MM-DD. */
-export function expiry(value: string | null | undefined): 'late' | 'soon' | 'fine' | null {
+/** Vencido, vencendo dentro do prazo ou em dia. Datas são dias puros AAAA-MM-DD. */
+export function expiry(value: string | null | undefined, days: number): 'late' | 'soon' | 'fine' | null {
   if (!value) return null;
   const now = today();
   if (value < now) return 'late';
   const limit = new Date(`${now}T00:00:00Z`);
-  limit.setUTCDate(limit.getUTCDate() + 30);
+  limit.setUTCDate(limit.getUTCDate() + days);
   return value <= limit.toISOString().slice(0, 10) ? 'soon' : 'fine';
 }
 
 export function Expiry({ label, value }: { label: string; value: string | null | undefined }) {
-  const state = expiry(value);
+  const state = expiry(value, useTerm('alerts.documentDays', 30));
   if (!state) return null;
   if (state === 'fine') return <p className="small soft">{label}: vale até {date(value)}</p>;
   return (

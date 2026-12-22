@@ -10,14 +10,13 @@ import { BREEDS, label } from '../lib/labels';
 import { useAnimals, usePaddocks } from '../lib/queries';
 import { inSupport } from '../lib/support';
 import { useRecord } from '../lib/record';
+import { useTerm } from '../lib/settings';
 import type { Animal, Paddock } from '../lib/types';
 import { uuidv7 } from '../lib/uuid';
 import { Button, Card, Choice, Dialog, EarTag, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
 import { DataTable, type Column } from '../ui/table';
 
-const STALE_WEIGHT_MS = 60 * 86_400_000;
-
-const SITUATIONS: { id: string; label: string; match: (animal: Animal) => boolean }[] = [
+const situations = (noWeightDays: number): { id: string; label: string; match: (animal: Animal) => boolean }[] => [
   { id: '', label: 'No rebanho', match: inHerd },
   { id: 'quarentena', label: 'Em quarentena', match: (a) => inHerd(a) && !!a.quarantined },
   { id: 'carencia', label: 'Em carência', match: (a) => inHerd(a) && inWithdrawal(a) },
@@ -26,8 +25,8 @@ const SITUATIONS: { id: string; label: string; match: (animal: Animal) => boolea
   { id: 'sem-oficial', label: 'Sem número oficial', match: (a) => inHerd(a) && !a.officialAnimalId },
   {
     id: 'sem-peso',
-    label: 'Sem pesagem há mais de 60 dias',
-    match: (a) => inHerd(a) && (!a.lastWeightAt || Date.now() - new Date(a.lastWeightAt).getTime() > STALE_WEIGHT_MS),
+    label: `Sem pesagem há mais de ${noWeightDays} dias`,
+    match: (a) => inHerd(a) && (!a.lastWeightAt || Date.now() - new Date(a.lastWeightAt).getTime() > noWeightDays * 86_400_000),
   },
   { id: 'bezerra-sem-brucelose', label: 'Bezerra sem brucelose', match: calfWithoutBrucellosis },
   { id: 'fora', label: 'Mortos, abatidos e que saíram', match: (a) => !inHerd(a) },
@@ -91,7 +90,8 @@ function Herd({ animals }: { animals: Animal[] }) {
   const paddocks = usePaddocks().data;
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState('');
-  const situation = SITUATIONS.find((item) => item.id === params.get('situacao')) ?? SITUATIONS[0]!;
+  const list = situations(useTerm('alerts.noWeightDays', 60));
+  const situation = list.find((item) => item.id === params.get('situacao')) ?? list[0]!;
   const paddockId = params.get('pasto') ?? '';
   const phaseParam = params.get('fase') ?? '';
   const phaseId = phaseParam === 'sem' || PHASES.some((item) => item.id === phaseParam) ? phaseParam : '';
@@ -142,7 +142,7 @@ function Herd({ animals }: { animals: Animal[] }) {
         </Field>
         <Field label="Situação">
           <select value={situation.id} onChange={(event) => setParam('situacao', event.target.value)}>
-            {SITUATIONS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+            {list.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
           </select>
         </Field>
         <Field label="Fase">
