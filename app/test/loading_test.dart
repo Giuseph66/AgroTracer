@@ -309,6 +309,14 @@ void main() {
     }
   });
 
+  testWidgets('em 360×640 o teclado inteiro aparece sem rolar', (tester) async {
+    await _open(tester, _Api(), size: const Size(360, 640));
+    final footer = tester.getRect(_key('loading-finish'));
+    for (final key in ['pad-1', 'pad-0', 'pad-erase']) {
+      expect(tester.getRect(_key(key)).bottom, lessThan(footer.top));
+    }
+  });
+
   for (final style in UiStyle.values) {
     testWidgets('cabe em 360×640 com letra grande (${style.name})', (
       tester,
