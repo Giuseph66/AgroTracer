@@ -12,6 +12,10 @@ export type Principal = {
   timeZone: string;
   name: string;
   email: string | null;
+  /** Da própria pessoa; só algarismos. */
+  phone: string | null;
+  /** Verificação em duas etapas ligada. */
+  twoStep: boolean;
   roles: string[];
   permissions: string[];
   /** Fazendas marcadas para a pessoa; nulo = todas. */

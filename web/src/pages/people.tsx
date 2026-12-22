@@ -59,7 +59,7 @@ const ROLE_GROUPS: { title: string; roles: Record<string, string> }[] = [
 const digits = (value: string) => value.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
 const phoneText = (value: string) => value.replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3');
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((item) => b.includes(item));
-const isPlatform = (user: Principal) => (user as Principal & { organizationType?: string }).organizationType === 'FOUNDATION';
+const isPlatform = (user: Principal) => user.organizationType === 'FOUNDATION';
 
 export function PeoplePage() {
   const { user } = useAuth();

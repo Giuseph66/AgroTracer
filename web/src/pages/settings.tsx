@@ -29,15 +29,6 @@ const INKS: { value: Ink; label: string }[] = [
   { value: 'marrom', label: 'Marrom' },
 ];
 
-/** O que `/auth/me` responde além do que o resto do site usa. */
-type Me = Principal & {
-  phone: string | null;
-  organizationName: string;
-  propertyIds: string[] | null;
-  twoStep: boolean;
-  support: { organizationName: string } | null;
-};
-
 type Tab = 'aparencia' | 'dados' | 'seguranca';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'aparencia', label: 'Aparência' },
@@ -46,8 +37,7 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 export function SettingsPage() {
-  const { user } = useAuth();
-  const me = user as Me;
+  const { user: me } = useAuth();
   const [params, setParams] = useSearchParams();
   const tab = TABS.find((item) => item.id === params.get('aba'))?.id ?? 'aparencia';
   return (
@@ -102,7 +92,7 @@ function Appearance() {
 
 const digits = (value: string) => value.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
 
-function Profile({ me }: { me: Me }) {
+function Profile({ me }: { me: Principal }) {
   const { can, hasRole } = useAuth();
   const restricted = !!me.propertyIds;
   // A API não mostra fazendas a quem só dirige.
@@ -144,7 +134,7 @@ function Profile({ me }: { me: Me }) {
   );
 }
 
-function ProfileForm({ me }: { me: Me }) {
+function ProfileForm({ me }: { me: Principal }) {
   const { can } = useAuth();
   const client = useQueryClient();
   const toast = useToast();
@@ -187,7 +177,7 @@ function ProfileForm({ me }: { me: Me }) {
   );
 }
 
-function Security({ me }: { me: Me }) {
+function Security({ me }: { me: Principal }) {
   const query = useQuery({
     queryKey: ['password'],
     queryFn: async () => (await get<{ data: { canChange: boolean } }>('/auth/password')).data,

@@ -7,7 +7,6 @@ import { useState } from 'react';
 import { ApiError, download, get, send } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { date, dateTime, plural, today } from '../lib/format';
-import type { Principal } from '../lib/types';
 import { Badge, Button, Card, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
 
 type Organization = {
@@ -18,12 +17,6 @@ type Organization = {
   email: string | null;
   municipality: string | null;
   uf: string | null;
-};
-
-type Session = Principal & {
-  organizationType?: string;
-  propertyIds?: string[] | null;
-  support?: { organizationName: string } | null;
 };
 
 type SupportAccess = {
@@ -45,7 +38,7 @@ const STATES = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS R
 
 export function OrganizationPage() {
   const { user, hasRole } = useAuth();
-  const { organizationType, support, propertyIds } = user as Session;
+  const { organizationType, support, propertyIds } = user;
   // A plataforma não recebe suporte nem tem dados de fazenda para outro sistema ler.
   const client = organizationType !== 'FOUNDATION';
   const query = useQuery({
