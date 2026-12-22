@@ -483,20 +483,35 @@ class AuthSession extends ChangeNotifier {
     }
   }
 
-  /// A conta tem senha para trocar? Nulo = não deu para saber (sem internet).
-  Future<bool?> canChangePassword() async {
+  /// A conta tem senha para trocar? Sem resposta, [problem] diz por quê.
+  Future<({bool? can, ProfileProblem? problem})> canChangePassword() async {
     try {
       final res = await _client
           .get(Uri.parse('$baseUrl/v1/auth/password'), headers: headers)
           .timeout(const Duration(seconds: 8));
       noticeRefusal(res);
-      if (res.statusCode != 200) return null;
+      if (res.statusCode != 200) {
+        return (can: null, problem: _profileProblem(res));
+      }
       final data = (jsonDecode(res.body) as Map)['data'] as Map;
-      return data['canChange'] == true;
-    } catch (_) {
-      return null;
+      return (can: data['canChange'] == true, problem: null);
+    } catch (err) {
+      return (can: null, problem: _unreachable(err));
     }
   }
+
+  ProfileProblem _profileProblem(http.Response res) {
+    if (res.statusCode == 401) return ProfileProblem.ended;
+    if (_codeOf(res.body) == 'ERR-ORG-SUSPENDED') {
+      return ProfileProblem.suspended;
+    }
+    return ProfileProblem.service;
+  }
+
+  ProfileProblem _unreachable(Object err) =>
+      _friendlyFeedback(err).kind == AuthFeedbackKind.connection
+      ? ProfileProblem.offline
+      : ProfileProblem.service;
 
   /// Muda o nome ou o telefone da própria pessoa. Vale na API primeiro; a
   /// identidade guardada só muda depois do aceite.
@@ -511,11 +526,7 @@ class AuthSession extends ChangeNotifier {
           )
           .timeout(const Duration(seconds: 10));
       noticeRefusal(res);
-      if (res.statusCode == 401) return ProfileProblem.ended;
-      if (_codeOf(res.body) == 'ERR-ORG-SUSPENDED') {
-        return ProfileProblem.suspended;
-      }
-      if (res.statusCode != 200) return ProfileProblem.service;
+      if (res.statusCode != 200) return _profileProblem(res);
       if (actor != identity.actorId) return ProfileProblem.ended;
       if (name != null) identity = identity.named(name);
       if (phone != null) this.phone = phone;
@@ -523,9 +534,7 @@ class AuthSession extends ChangeNotifier {
       notifyListeners();
       return null;
     } catch (err) {
-      return _friendlyFeedback(err).kind == AuthFeedbackKind.connection
-          ? ProfileProblem.offline
-          : ProfileProblem.service;
+      return _unreachable(err);
     }
   }
 

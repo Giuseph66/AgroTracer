@@ -7,6 +7,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/widgets/guided.dart';
 import '../../core/widgets/number_pad.dart';
 import '../auth/login_widgets.dart';
+import 'profile_problem.dart';
 import 'profile_words.dart';
 
 /// A pessoa escreve o nome de novo: nada vem preenchido (AGENTS §2.7).
@@ -43,7 +44,9 @@ class _EditNameScreenState extends State<EditNameScreen> {
       check: () =>
           _name.text.trim().length < _min ? 'Escreva o seu nome.' : null,
       save: () => Services.of(context).updateProfile(name: _name.text.trim()),
-      children: (submit) => [
+      children: (submit, notice) => [
+        // O recado fica em cima: embaixo do teclado ninguém o veria.
+        if (notice != null) ...[notice, const SizedBox(height: TaSpace.sm)],
         TextField(
           key: const ValueKey('profile-name-field'),
           controller: _name,
@@ -87,6 +90,7 @@ class _EditPhoneScreenState extends State<EditPhoneScreen> {
       hint: current == null
           ? 'Com o DDD.'
           : 'Com o DDD. Hoje está: ${formatPhone(current)}',
+      input: _digits,
       saveLabel: 'Guardar telefone',
       doneTitle: 'Telefone guardado',
       doneMessage: () => formatPhone(_digits),
@@ -94,8 +98,18 @@ class _EditPhoneScreenState extends State<EditPhoneScreen> {
           ? null
           : 'Digite o DDD e o número: 10 ou 11 números.',
       save: () => Services.of(context).updateProfile(phone: _digits),
-      children: (_) => [
-        NumberDisplay(value: formatPhone(_digits)),
+      children: (_, notice) => [
+        // O recado toma o lugar do número: o teclado não sai do lugar.
+        Stack(
+          alignment: Alignment.center,
+          children: [
+            Visibility.maintain(
+              visible: notice == null,
+              child: NumberDisplay(value: formatPhone(_digits)),
+            ),
+            ?notice,
+          ],
+        ),
         const SizedBox(height: TaSpace.md),
         NumberPad(
           value: _digits,
@@ -115,6 +129,7 @@ class _EditPage extends StatefulWidget {
     required this.title,
     required this.question,
     required this.hint,
+    this.input,
     required this.saveLabel,
     required this.doneTitle,
     required this.doneMessage,
@@ -126,6 +141,9 @@ class _EditPage extends StatefulWidget {
   final String title;
   final String question;
   final String? hint;
+
+  /// O que foi digitado no teclado da tela: mudando, o recado sai.
+  final Object? input;
   final String saveLabel;
   final String doneTitle;
   final String Function() doneMessage;
@@ -133,7 +151,10 @@ class _EditPage extends StatefulWidget {
   /// O que falta na resposta, ou nulo.
   final String? Function() check;
   final Future<ProfileProblem?> Function() save;
-  final List<Widget> Function(VoidCallback submit) children;
+
+  /// Cada tela escolhe o lugar do recado: onde a pessoa vê sem a resposta
+  /// sair do lugar.
+  final List<Widget> Function(VoidCallback submit, Widget? notice) children;
 
   @override
   State<_EditPage> createState() => _EditPageState();
@@ -142,6 +163,12 @@ class _EditPage extends StatefulWidget {
 class _EditPageState extends State<_EditPage> {
   bool _sending = false;
   LoginFailure? _problem;
+
+  @override
+  void didUpdateWidget(_EditPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.input != widget.input) _problem = null;
+  }
 
   Future<void> _submit() async {
     if (_sending) return;
@@ -174,26 +201,8 @@ class _EditPageState extends State<_EditPage> {
     }
     setState(() {
       _sending = false;
-      _problem = switch (problem) {
-        ProfileProblem.offline => const LoginFailure(
-          Icons.wifi_off,
-          'Sem internet. Para mudar, precisa de internet.',
-        ),
-        ProfileProblem.suspended => const LoginFailure(
-          Icons.pause_circle_outline,
-          'O acesso da fazenda está parado. Fale com quem cuida da fazenda.',
-        ),
-        ProfileProblem.ended => const LoginFailure(
-          Icons.logout,
-          'A entrada deste celular venceu. Saia e entre de novo.',
-        ),
-        ProfileProblem.service => const LoginFailure(
-          Icons.hourglass_top,
-          'Não deu agora. Tente daqui a pouco.',
-        ),
-      };
+      _problem = profileProblemWords(problem);
     });
-    Services.of(context).voice.speak(_problem!.message);
   }
 
   @override
@@ -203,7 +212,10 @@ class _EditPageState extends State<_EditPage> {
       title: widget.title,
       question: widget.question,
       hint: widget.hint,
-      speech: [widget.question, ?problem?.message].join(' '),
+      speech: [
+        widget.question,
+        problem?.message ?? widget.hint ?? '',
+      ].join(' '),
       footer: Row(
         children: [
           Expanded(
@@ -227,18 +239,17 @@ class _EditPageState extends State<_EditPage> {
           ),
         ],
       ),
-      children: [
-        // O recado fica em cima: embaixo do teclado ninguém o veria.
-        if (problem != null) ...[
-          LoginNotice(
-            icon: problem.icon,
-            message: problem.message,
-            alert: problem.icon != Icons.wifi_off,
-          ),
-          const SizedBox(height: TaSpace.md),
-        ],
-        ...widget.children(_submit),
-      ],
+      children: widget.children(
+        _submit,
+        problem == null
+            ? null
+            : LoginNotice(
+                icon: problem.icon,
+                message: problem.message,
+                alert: problem.icon != Icons.wifi_off,
+                compact: true,
+              ),
+      ),
     );
   }
 }

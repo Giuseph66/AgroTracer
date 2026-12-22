@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../../core/auth/auth_session.dart';
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/voice/voice.dart';
 import '../../core/widgets/adaptive.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/guided.dart';
+import '../auth/login_widgets.dart';
 import '../auth/new_password_screen.dart';
 import '../settings/logout_screen.dart';
 import 'profile_edit_screen.dart';
+import 'profile_problem.dart';
 import 'profile_words.dart';
 
 void openProfile(BuildContext context) => Navigator.of(
@@ -27,8 +30,12 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   /// A conta tem senha? Nulo = ainda não se sabe.
   bool? _canChange;
+
+  /// Por que não se soube.
+  ProfileProblem? _problem;
   bool _checked = false;
   bool _asked = false;
+  final _why = GlobalKey();
 
   @override
   void didChangeDependencies() {
@@ -38,20 +45,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _check();
   }
 
-  Future<bool?> _check() async {
-    final can = await Services.of(context).auth.canChangePassword();
-    if (mounted) {
-      setState(() {
-        _canChange = can;
-        _checked = true;
-      });
-    }
-    return can;
+  Future<void> _check() async {
+    final answer = await Services.of(context).auth.canChangePassword();
+    if (!mounted) return;
+    setState(() {
+      _canChange = answer.can;
+      _problem = answer.problem;
+      _checked = true;
+    });
   }
 
   Future<void> _changePassword() async {
-    final can = _canChange ?? await _check();
-    if (!mounted || can != true) return;
+    if (_canChange == null) await _check();
+    if (!mounted) return;
+    final problem = _problem;
+    if (problem != null) {
+      // Diz por que não abriu, na voz e na tela.
+      final services = Services.of(context);
+      services.voice.speak(profileProblemWords(problem).message);
+      final card = _why.currentContext;
+      if (card != null) await Scrollable.ensureVisible(card);
+      return;
+    }
+    if (_canChange != true) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => const NewPasswordScreen(voluntary: true),
@@ -89,13 +105,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
         final roles = roleWords(auth.roles);
         final phone = auth.phone;
         final email = auth.email;
-        final unreachable = _checked && _canChange == null;
+        // Fazenda parada vale mais que o motivo da última pergunta.
+        final problem = auth.suspended ? ProfileProblem.suspended : _problem;
+        final why = problem == null ? null : profileProblemWords(problem);
         final speech = [
           'Meu perfil',
           name,
           ...roles,
           identity.propertyName,
-          if (unreachable) 'Sem internet. Para mudar, precisa de internet',
+          ?why?.message,
         ].where((part) => part.isNotEmpty).join('. ');
 
         return AutoSpeak(
@@ -149,8 +167,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       body: [
                         if (!isWideScreen(context))
                           const SizedBox(height: TaSpace.md),
-                        if (unreachable) ...[
-                          const _Offline(),
+                        if (why != null) ...[
+                          LoginNotice(
+                            key: _why,
+                            icon: why.icon,
+                            message: why.message,
+                            // Sem internet não é erro (AGENTS §2.4).
+                            alert: problem != ProfileProblem.offline,
+                          ),
                           const SizedBox(height: TaSpace.md),
                         ],
                         GuidedRow(
@@ -172,7 +196,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             key: const ValueKey('profile-password'),
                             icon: Icons.key_outlined,
                             label: 'Trocar senha',
-                            detail: unreachable ? 'Precisa de internet' : null,
+                            detail: problem == ProfileProblem.offline
+                                ? 'Precisa de internet'
+                                : null,
                             onTap: _changePassword,
                           ),
                         ],
@@ -324,25 +350,4 @@ class _Known extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Estar sem internet não é erro: tom neutro (AGENTS §2.4).
-class _Offline extends StatelessWidget {
-  const _Offline();
-
-  @override
-  Widget build(BuildContext context) => TaCard(
-    child: Row(
-      children: [
-        Icon(Icons.wifi_off, size: 40, color: TaColors.ink),
-        const SizedBox(width: TaSpace.md),
-        Expanded(
-          child: Text(
-            'Sem internet. Para mudar, precisa de internet.',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-        ),
-      ],
-    ),
-  );
 }

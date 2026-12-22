@@ -154,6 +154,38 @@ void main() {
     services.sync.stop();
   });
 
+  testWidgets('fazenda parada não é "sem internet"', (tester) async {
+    final api = FakeApi(['OPER']);
+    final services = await open(tester, api);
+    api.suspended = true;
+    await toProfile(tester);
+    expect(
+      find.textContaining('acesso da fazenda está parado'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Sem internet'), findsNothing);
+    services.sync.stop();
+  });
+
+  testWidgets('o recado do telefone não esconde teclas e sai ao digitar', (
+    tester,
+  ) async {
+    final services = await open(tester, FakeApi(['OPER']));
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 640);
+    await tester.pumpAndSettle();
+    await toProfile(tester);
+    await tap(tester, _key('profile-phone'));
+    await tap(tester, _key('profile-save'));
+    expect(find.textContaining('10 ou 11'), findsOneWidget);
+    for (var d = 0; d < 10; d++) {
+      expect(_key('pad-$d').hitTestable(), findsOneWidget, reason: 'tecla $d');
+    }
+    await tap(tester, _key('pad-6'));
+    expect(find.textContaining('10 ou 11'), findsNothing);
+    services.sync.stop();
+  });
+
   testWidgets('trocar a senha pelo perfil não derruba a pessoa', (
     tester,
   ) async {
