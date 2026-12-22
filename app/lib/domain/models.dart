@@ -221,23 +221,28 @@ DateTime? parseDateOnly(Object? value) {
   return day == null ? null : DateTime(day.year, day.month, day.day);
 }
 
-/// [months] meses depois de [date]; dia que o mês não tem vira o último dele
-/// (30 de novembro + 3 meses = 28 ou 29 de fevereiro).
-DateTime addMonths(DateTime date, int months) {
-  final lastDay = DateTime(date.year, date.month + months + 1, 0).day;
-  return DateTime(
-    date.year,
-    date.month + months,
-    date.day < lastDay ? date.day : lastDay,
-  );
+/// Meses completos pelo calendário, de [birth] até [day]. A mesma conta do site
+/// (`completedMonths`): quem nasceu no dia 31 completa o mês no dia 1 seguinte
+/// quando o mês é mais curto.
+int completedMonths(DateTime birth, DateTime day) =>
+    (day.year - birth.year) * 12 +
+    day.month -
+    birth.month -
+    (day.day < birth.day ? 1 : 0);
+
+/// O primeiro dia em que [birth] tem [months] meses completos.
+DateTime completesMonths(DateTime birth, int months) {
+  final lastDay = DateTime(birth.year, birth.month + months + 1, 0).day;
+  return birth.day <= lastDay
+      ? DateTime(birth.year, birth.month + months, birth.day)
+      : DateTime(birth.year, birth.month + months + 1);
 }
 
-/// Meses completos de [birth] até [today], pelo calendário.
-int ageInMonths(DateTime birth, DateTime today) {
-  final day = DateTime(today.year, today.month, today.day);
-  var months = (day.year - birth.year) * 12 + day.month - birth.month;
-  if (addMonths(birth, months).isAfter(day)) months--;
-  return months < 0 ? 0 : months;
+/// Idade da vacina contra brucelose: de completar 3 meses até a véspera de
+/// completar 8.
+bool inBrucellosisAge(DateTime birth, DateTime day) {
+  final months = completedMonths(birth, day);
+  return months >= 3 && months < 8;
 }
 
 class AnimalRelation {

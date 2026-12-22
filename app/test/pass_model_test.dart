@@ -35,7 +35,11 @@ void main() {
               ]
             : path.endsWith('/vet-products')
             ? [
-                {'code': 'B19', 'name': 'Brucelose B19', 'target': 'BRUCELLOSIS'},
+                {
+                  'code': 'B19',
+                  'name': 'Brucelose B19',
+                  'target': 'BRUCELLOSIS',
+                },
                 {'code': 'IVM', 'name': 'Ivermectina', 'target': null},
               ]
             : <Object>[];
@@ -103,14 +107,22 @@ void main() {
     expect(repository.animals.single.birthDate, DateTime(2026, 7, 5));
   });
 
-  test('idade em meses pelo calendário, com fim de mês', () {
-    final birth = DateTime(2026, 8, 31);
-    expect(addMonths(birth, 3), DateTime(2026, 11, 30));
-    expect(addMonths(birth, 6), DateTime(2027, 2, 28));
-    expect(ageInMonths(birth, DateTime(2026, 11, 29)), 2);
-    expect(ageInMonths(birth, DateTime(2026, 11, 30)), 3);
-    expect(ageInMonths(DateTime(2026, 3, 15), DateTime(2026, 11, 14)), 7);
-    expect(ageInMonths(DateTime(2026, 3, 15), DateTime(2026, 11, 15, 1)), 8);
-    expect(ageInMonths(DateTime(2027, 1, 1), DateTime(2026, 1, 1)), 0);
+  test('brucelose: de completar 3 até a véspera de completar 8', () {
+    final born = DateTime(2026, 4, 15);
+    expect(inBrucellosisAge(born, DateTime(2026, 7, 14)), isFalse);
+    expect(inBrucellosisAge(born, DateTime(2026, 7, 15)), isTrue);
+    expect(inBrucellosisAge(born, DateTime(2026, 12, 14, 23)), isTrue);
+    expect(inBrucellosisAge(born, DateTime(2026, 12, 15)), isFalse);
+  });
+
+  // Os mesmos casos do teste do site.
+  test('meses completos de quem nasceu no fim do mês', () {
+    expect(completedMonths(DateTime(2026, 5, 31), DateTime(2027, 1, 30)), 7);
+    expect(completedMonths(DateTime(2026, 5, 31), DateTime(2027, 1, 31)), 8);
+    expect(completedMonths(DateTime(2026, 6, 30), DateTime(2027, 2, 28)), 7);
+    expect(completedMonths(DateTime(2026, 6, 30), DateTime(2027, 3, 1)), 8);
+    expect(completesMonths(DateTime(2026, 6, 30), 8), DateTime(2027, 3, 1));
+    expect(completesMonths(DateTime(2026, 5, 31), 8), DateTime(2027, 1, 31));
+    expect(completesMonths(DateTime(2026, 8, 31), 3), DateTime(2026, 12, 1));
   });
 }
