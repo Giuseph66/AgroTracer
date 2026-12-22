@@ -1,0 +1,89 @@
+.trough-summary { font-weight: 600; }
+
+.trough-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); }
+.trough-card { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 16px; min-width: 0; }
+.trough-card.pending { border: 2px solid var(--tag-deep); box-shadow: 0 0 0 3px var(--tag-bg); }
+.trough-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.trough-card-head h2 { min-width: 0; overflow-wrap: anywhere; font-size: calc(18px * var(--fs)); }
+.trough-card-head span { flex: none; }
+.trough-card-figure { display: flex; align-items: center; justify-content: center; gap: 18px; min-height: 88px; }
+.trough-score { display: grid; justify-items: center; font: 400 calc(34px * var(--fs))/1 var(--display); }
+.trough-score small { margin-top: 4px; font: 600 calc(13px * var(--fs))/1 var(--body); color: var(--ink-soft); }
+.trough-advice { padding: 10px 12px; border-radius: var(--radius-s); animation: trough-arrive 350ms ease-out; }
+.trough-advice > span { display: block; font-size: calc(13px * var(--fs)); font-weight: 600; }
+.trough-advice > strong { display: block; font: 400 calc(22px * var(--fs))/1.2 var(--display); }
+.trough-advice p { margin-top: 4px; }
+.trough-advice.none { display: grid; justify-items: start; gap: 4px; padding-inline: 0; color: var(--ink-soft); animation: none; }
+@keyframes trough-arrive { from { opacity: 0; transform: translateY(6px); } }
+.trough-moments { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: auto 0 0; }
+.trough-moments div { padding: 6px; border: 1px solid var(--line); border-radius: var(--radius-s); text-align: center; }
+.trough-moments dt { font-size: calc(13px * var(--fs)); font-weight: 600; color: var(--ink-soft); }
+.trough-moments dd { margin: 0; font: 400 calc(18px * var(--fs))/1.3 var(--display); }
+/* o cartão todo é o alvo do toque */
+.trough-card.tappable .trough-open::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius); }
+/* com o botão deslocado no toque, a área cobriria só ele e o toque no cartão se perdia */
+.trough-card.tappable .trough-open:active { transform: none; }
+.trough-card.tappable:hover { background: var(--row-hover); }
+
+/* O que a nota pede, sempre com a palavra junto da cor. */
+.trough-advice.licked, .trough-cell.licked, .trough-pill.licked, .trough-legend .licked { background: var(--sky-bg); color: var(--sky-ink); }
+.trough-advice.keep, .trough-cell.keep, .trough-pill.keep, .trough-legend .keep { background: var(--sage-bg); color: var(--sage-ink); }
+.trough-advice.less, .trough-cell.less, .trough-pill.less, .trough-legend .less { background: var(--tag-bg); color: var(--tag-ink); }
+.trough-advice.doubt, .trough-cell.doubt, .trough-pill.doubt, .trough-legend .doubt { background: var(--clay-bg); color: var(--clay-ink); }
+.trough-pill { display: inline-block; padding: 2px 10px; border-radius: 99px; font-weight: 700; }
+
+.trough-form { animation: trough-arrive 300ms ease-out; }
+.trough-grades { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.trough-grades legend { margin-bottom: 6px; padding: 0; font-weight: 600; font-size: calc(14px * var(--fs)); }
+.trough-grades label {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 8px; text-align: center; cursor: pointer;
+  border: 1px solid var(--field-line); border-radius: var(--radius-s); background: var(--field); line-height: 1.3;
+}
+.trough-grades label:has(:checked) { background: var(--tag-bg); border-color: var(--tag-deep); box-shadow: inset 0 0 0 2px var(--tag-deep); }
+.trough-grades label:has(:focus-visible) { outline: 3px solid var(--sky); outline-offset: 2px; }
+.trough-grades input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.trough-grades strong { display: block; }
+
+.trough-scale { display: grid; gap: 14px; margin: 0 0 16px; padding: 0; list-style: none; }
+.trough-scale li { display: flex; align-items: center; gap: 14px; }
+.trough-scale li > div { display: grid; justify-items: start; gap: 3px; min-width: 0; }
+
+.trough-history { padding-top: 12px; }
+.trough-history > h3 { padding: 16px 20px 0; }
+.trough-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 0; padding: 0 20px 10px; list-style: none; font-size: calc(13px * var(--fs)); }
+.trough-legend li { display: flex; align-items: center; gap: 6px; }
+.trough-legend i { width: 16px; height: 16px; border-radius: 4px; border: 1px solid currentColor; }
+.trough-board { table-layout: fixed; width: calc(100% - 12px); }
+.trough-board caption { padding: 0 20px 6px; text-align: left; color: var(--ink-soft); font-size: calc(13px * var(--fs)); }
+.trough-board th, .trough-board td { padding: 4px 2px; text-align: center; }
+.trough-board th:first-child { width: 22%; padding-left: 20px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.trough-board th:last-child, .trough-board td:last-child { padding-right: 2px; }
+.trough-board th button { display: block; width: 100%; min-height: 34px; text-align: left; line-height: 1.25; }
+.trough-board tr.chosen th button { font-weight: 800; color: var(--ink); text-decoration: underline; text-decoration-color: var(--tag-deep); text-decoration-thickness: 3px; }
+.trough-cell { display: grid; place-items: center; min-height: 32px; border-radius: 6px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.trough-cell.none { color: var(--ink-soft); font-weight: 400; }
+.trough-one { display: none; gap: 12px; padding: 0 16px; }
+.trough-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px 4px; margin: 0; padding: 0; list-style: none; text-align: center; }
+.trough-calendar small { display: block; color: var(--ink-soft); font-size: 11px; }
+.trough-calendar .trough-cell { min-height: 40px; }
+
+.trough-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 18px; padding: 12px 20px 18px; }
+.trough-chart { margin: 0; min-width: 0; }
+.trough-chart figcaption { margin-bottom: 6px; font-weight: 600; color: var(--ink-soft); font-size: calc(14px * var(--fs)); }
+.trough-chart ol { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 2px; margin: 0; padding: 0; list-style: none; text-align: center; }
+.trough-chart li { min-width: 0; }
+.trough-chart b { display: flex; justify-content: center; height: 16px; font-size: 11px; white-space: nowrap; }
+.trough-chart li > div { display: flex; align-items: flex-end; height: 88px; border-bottom: 1px solid var(--line); }
+/* nota zero também aparece: é um traço, não um buraco */
+.trough-chart i { width: 100%; min-height: 3px; border-radius: 3px 3px 0 0; background: var(--sage); }
+.trough-chart small { color: var(--ink-soft); font-size: 11px; }
+
+@media (max-width: 960px) {
+  .trough-board { display: none; }
+  .trough-one { display: grid; }
+}
+@media (max-width: 640px) {
+  .trough-grades { grid-template-columns: minmax(0, 1fr); }
+  .trough-grades label { flex-direction: row; gap: 14px; text-align: left; padding: 10px 12px; }
+  .trough-legend, .trough-history > h3, .trough-charts { padding-inline: 16px; }
+}

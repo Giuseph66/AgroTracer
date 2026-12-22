@@ -24,6 +24,7 @@ import { PlatformModule } from './platform/platform.module';
 import { AlertsModule } from './alerts/alerts.module';
 import { SettingsModule } from './settings/settings.module';
 import { NoticesModule } from './notices/notices.module';
+import { TroughModule } from './trough/trough.module';
 
 @Module({
   imports: [
@@ -51,6 +52,7 @@ import { NoticesModule } from './notices/notices.module';
     NoticesModule,
     PlatformModule,
     SettingsModule,
+    TroughModule,
   ],
 })
 export class AppModule {}
