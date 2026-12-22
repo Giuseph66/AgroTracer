@@ -41,6 +41,16 @@ class EventIdentity {
   final String appVersion;
   final String actorName;
   final String propertyName;
+
+  EventIdentity inFarm(String id, String name) => EventIdentity(
+    organizationId: organizationId,
+    actorId: actorId,
+    deviceId: deviceId,
+    propertyId: id,
+    appVersion: appVersion,
+    actorName: actorName,
+    propertyName: name,
+  );
 }
 
 /// Envelope canônico do evento (Doc 5 §1), montado no dispositivo.

@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
+import '../auth/auth_session.dart';
+
 import '../../domain/models.dart';
 import 'outbox.dart';
 
@@ -36,6 +38,7 @@ class SyncService extends ChangeNotifier {
     required this.baseUrl,
     this.tokenProvider,
     this.onUnauthorized,
+    this.session,
     http.Client? client,
   }) : _client = client ?? http.Client();
 
@@ -43,6 +46,9 @@ class SyncService extends ChangeNotifier {
   final String baseUrl;
   final String? Function()? tokenProvider;
   final VoidCallback? onUnauthorized;
+
+  /// Fazenda em uso, suspensão e papéis de quem está dentro.
+  final AuthSession? session;
   final http.Client _client;
 
   ConnectivityState _connectivity = ConnectivityState.offline;
@@ -122,18 +128,33 @@ class SyncService extends ChangeNotifier {
       )
       .toList();
 
+  bool get _suspended => session?.suspended ?? false;
+
   /// Verificação barata de alcance do servidor. Sem isso o app só descobre que
   /// tem rede quando há algo para enviar, e mostra "offline" com a fila vazia.
+  ///
+  /// `/auth/me` atende todo papel, e é aqui que se sabe que o cliente foi
+  /// suspenso ou liberado e que a fazenda em uso saiu do acesso.
   Future<void> ping() async {
     try {
       final res = await _client
-          .get(Uri.parse('$baseUrl/v1/anchors'), headers: _headers)
+          .get(Uri.parse('$baseUrl/v1/auth/me'), headers: _headers)
           .timeout(const Duration(seconds: 5));
       if (_expireSessionFor(res)) return;
       if (res.statusCode == 200) {
         _readClockSkew(res.headers);
         _connectivity = ConnectivityState.online;
         _lastError = null;
+        session?.setSuspended(false);
+      } else if (res.statusCode == 403 && session != null) {
+        // Respondeu: não é falta de internet.
+        _connectivity = ConnectivityState.online;
+        _lastError = null;
+        if (res.body.contains('ERR-ORG-SUSPENDED')) {
+          session!.noticeRefusal(res);
+        } else if (res.body.contains('ERR-AUTH-403')) {
+          await session!.leaveFarm();
+        }
       } else {
         _connectivity = ConnectivityState.offline;
       }
@@ -154,6 +175,11 @@ class SyncService extends ChangeNotifier {
   /// envios simultâneos, e reenviar é inofensivo por idempotência (R23).
   Future<void> sync() async {
     if (_inFlight) return;
+    if (_suspended) {
+      // Suspenso: a fila fica quieta até o servidor liberar.
+      await ping();
+      if (_suspended || _inFlight) return;
+    }
     final batch = outbox.pending.take(_batchSize).toList();
     if (batch.isEmpty) return;
 
@@ -176,7 +202,7 @@ class SyncService extends ChangeNotifier {
       // duplica no reenvio (Doc 8 §4).
       outbox.requeue(batch);
       _failureStreak++;
-      _lastError = err.toString();
+      _lastError = _suspended ? null : err.toString();
       _connectivity = ConnectivityState.offline;
     } finally {
       _inFlight = false;
@@ -272,6 +298,11 @@ class SyncService extends ChangeNotifier {
     if (_expireSessionFor(res)) {
       throw http.ClientException('sessão expirada');
     }
+    if (res.statusCode == 403) {
+      session?.noticeRefusal(res);
+      // Fazenda revogada: sem sair dela a fila ficaria presa aqui.
+      if (res.body.contains('ERR-AUTH-403')) await ping();
+    }
     return res;
   }
 
@@ -292,7 +323,8 @@ class SyncService extends ChangeNotifier {
   /// Consulta a prova de ancoragem dos eventos aceitos. A âncora é assíncrona:
   /// o evento já vale mesmo antes de confirmar (Doc 8 §5).
   Future<void> refreshAnchors(List<OutboxEntry> batch) async {
-    if (batch.isEmpty) return;
+    // A prova é de quem trabalha na fazenda; para o motorista a API recusa.
+    if (batch.isEmpty || (session?.onlyDrives ?? false)) return;
     for (final entry in batch) {
       if (entry.state != SyncState.acceptedByApi &&
           entry.state != SyncState.pendingBlockchain) {
@@ -327,6 +359,8 @@ class SyncService extends ChangeNotifier {
   }
 
   Map<String, String> get _headers {
+    final account = session;
+    if (account != null) return account.headers;
     final token = tokenProvider?.call();
     return token == null || token.isEmpty
         ? const {}

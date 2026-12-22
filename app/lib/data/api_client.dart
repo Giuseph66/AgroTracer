@@ -11,19 +11,23 @@ class ApiClient {
     required this.baseUrl,
     this.tokenProvider,
     this.onUnauthorized,
+    this.propertyIdProvider,
+    this.onRefusal,
     http.Client? client,
   }) : _client = client ?? http.Client();
 
   final String baseUrl;
   final String? Function()? tokenProvider;
   final void Function()? onUnauthorized;
+  final String Function()? propertyIdProvider;
+  final void Function(http.Response)? onRefusal;
   final http.Client _client;
 
   Map<String, String> get _headers {
     final token = tokenProvider?.call();
-    return token == null || token.isEmpty
-        ? const {}
-        : {'authorization': 'Bearer $token'};
+    if (token == null || token.isEmpty) return const {};
+    final farm = propertyIdProvider?.call();
+    return {'authorization': 'Bearer $token', 'x-property-id': ?farm};
   }
 
   Future<List<Animal>> animals(String propertyId) async {
@@ -291,6 +295,7 @@ class ApiClient {
   }
 
   void _checkUnauthorized(http.Response response) {
+    if (response.statusCode == 403) onRefusal?.call(response);
     if (response.statusCode != 401) return;
     onUnauthorized?.call();
     throw const SessionExpiredException();

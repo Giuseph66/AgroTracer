@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:http/http.dart' as http;
 
 import '../data/api_client.dart';
 import '../data/herd_repository.dart';
@@ -31,8 +32,9 @@ const apiBaseUrl = String.fromEnvironment(
 
 /// Serviços de longa duração do app, criados uma vez e injetados na árvore.
 class AppServices {
-  /// [session] só é injetada em teste; o app usa a sessão contra [apiBaseUrl].
-  AppServices({AuthSession? session, Voice? voice})
+  /// [session] e [client] só são injetados em teste; o app usa a sessão contra
+  /// [apiBaseUrl].
+  AppServices({AuthSession? session, Voice? voice, this.client})
     : outbox = Outbox(),
       voice = voice ?? Voice(),
       auth = session ?? AuthSession(baseUrl: apiBaseUrl) {
@@ -41,18 +43,27 @@ class AppServices {
       baseUrl: apiBaseUrl,
       tokenProvider: () => auth.token,
       onUnauthorized: _handleUnauthorized,
+      propertyIdProvider: () => auth.identity.propertyId,
+      onRefusal: auth.noticeRefusal,
+      client: client,
     );
     herd = HerdRepository(
       api: api,
       propertyIdProvider: () => auth.identity.propertyId,
+      enabled: () => !auth.onlyDrives,
     );
     sync = SyncService(
       outbox: outbox,
       baseUrl: apiBaseUrl,
       tokenProvider: () => auth.token,
       onUnauthorized: _handleUnauthorized,
+      session: auth,
+      client: client,
     );
+    auth.addListener(_followAuth);
   }
+
+  final http.Client? client;
 
   final Outbox outbox;
   final AuthSession auth;
@@ -63,6 +74,8 @@ class AppServices {
   late SyncService sync;
   bool _operationalStarted = false;
   bool _endingSession = false;
+  String? _farm;
+  bool _wasSuspended = false;
 
   void start() {
     unawaited(_start());
@@ -78,18 +91,46 @@ class AppServices {
   }
 
   Future<void> activate() async {
-    outbox.setIdentity(auth.identity);
-    herd.resetSession();
+    _wasSuspended = auth.suspended;
     if (!_operationalStarted) {
       _operationalStarted = true;
+      // A identidade vai antes: a fila começa a subir já em `start`.
+      outbox.setIdentity(auth.identity);
       sync.start();
     }
+    final opening = _openFarm();
+    unawaited(auth.loadFarms());
+    await opening;
+  }
+
+  /// O que se vê e o que se registrar daqui em diante é da fazenda em uso. O
+  /// que já está na fila não muda.
+  Future<void> _openFarm() async {
+    _farm = auth.identity.propertyId;
+    outbox.setIdentity(auth.identity);
+    herd.resetSession();
     await herd.restoreCache();
     await herd.refresh();
   }
 
-  Future<bool> login(String email, String password) async {
-    final ok = await auth.login(email, password);
+  void _followAuth() {
+    if (!_operationalStarted || !auth.isAuthenticated) return;
+    final released = _wasSuspended && !auth.suspended;
+    _wasSuspended = auth.suspended;
+    if (auth.identity.propertyId != _farm) {
+      unawaited(_openFarm());
+    } else if (released) {
+      unawaited(herd.refresh());
+      unawaited(auth.loadFarms());
+    }
+  }
+
+  Future<bool> login(
+    String email,
+    String password, {
+    String? twoStepCode,
+  }) async {
+    final ok = await auth.login(email, password, twoStepCode: twoStepCode);
     if (ok) await activate();
     return ok;
   }
@@ -119,6 +160,7 @@ class AppServices {
   }
 
   void dispose() {
+    auth.removeListener(_followAuth);
     sync.dispose();
     herd.dispose();
     api.close();

@@ -8,7 +8,44 @@ import 'package:uuid/uuid.dart';
 
 import '../sync/event_envelope.dart';
 
-enum AuthFeedbackKind { connection, credentials, tooManyTries, service }
+enum AuthFeedbackKind {
+  connection,
+  credentials,
+  twoStep,
+  twoStepWrong,
+  suspended,
+  tooManyTries,
+  service,
+}
+
+/// Fazenda que a pessoa alcança (`GET /v1/properties`).
+class Farm {
+  const Farm({
+    required this.id,
+    required this.name,
+    this.municipality = '',
+    this.active = true,
+  });
+
+  factory Farm.fromJson(Map raw) => Farm(
+    id: raw['id'] as String,
+    name: (raw['name'] as String?) ?? '',
+    municipality: (raw['municipality'] as String?) ?? '',
+    active: raw['active'] != false,
+  );
+
+  final String id;
+  final String name;
+  final String municipality;
+  final bool active;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'municipality': municipality,
+    'active': active,
+  };
+}
 
 /// Backoff do reteste automático de conectividade na tela de login (mesmo
 /// padrão do SyncService): a base pode estar subindo ou o sinal pode
@@ -31,6 +68,10 @@ class AuthSession extends ChangeNotifier {
   static const _identityKey = 'traceagro.auth.identity';
   static const _installationKey = 'traceagro.device.installation';
 
+  /// A escolha é da pessoa, não do aparelho, e sobrevive a sair e entrar.
+  String get _farmKey => 'traceagro.farm.${identity.actorId}';
+  String get _farmsKey => 'traceagro.farms.${identity.actorId}';
+
   String? accessToken;
   EventIdentity identity = DevIdentity.defaultIdentity;
   String? email;
@@ -43,6 +84,13 @@ class AuthSession extends ChangeNotifier {
   Timer? _retryTimer;
   int _retryStreak = 0;
 
+  /// Fazendas alcançadas, como o servidor listou da última vez.
+  List<Farm> farms = const [];
+
+  /// O cliente está suspenso na plataforma: a pessoa continua dentro e o que
+  /// registrar fica no aparelho até liberarem.
+  bool suspended = false;
+
   bool get requiresLogin => true;
 
   /// Uma sessão local persistida é válida até o próximo contato com a API
@@ -53,6 +101,19 @@ class AuthSession extends ChangeNotifier {
   bool can(String permission) => permissions.contains(permission);
   bool canAny(Iterable<String> wanted) => wanted.any(permissions.contains);
   bool hasAnyRole(Iterable<String> wanted) => wanted.any(roles.contains);
+
+  /// Quem só dirige vê e avisa apenas das próprias viagens (`onlyDrives` da
+  /// API): rebanho, piquetes e afins são recusados para ele.
+  bool get onlyDrives =>
+      roles.contains('TRAN') && roles.every((r) => r == 'TRAN' || r == 'PUBL');
+
+  /// Cabeçalhos de toda chamada: quem é e em que fazenda está.
+  Map<String, String> get headers => accessToken == null
+      ? const {}
+      : {
+          'authorization': 'Bearer $accessToken',
+          'x-property-id': identity.propertyId,
+        };
 
   /// Perfis antigos podem estar persistidos sem a lista de permissões que foi
   /// acrescentada ao RBAC. Eles só liberam a entrada visual; a API continua
@@ -65,7 +126,12 @@ class AuthSession extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       accessToken = prefs.getString(_tokenKey);
       final raw = prefs.getString(_identityKey);
-      if (raw != null) _applyPrincipal(jsonDecode(raw) as Map);
+      if (raw != null) {
+        final saved = jsonDecode(raw) as Map;
+        _applyPrincipal(saved);
+        suspended = saved['suspended'] == true;
+        farms = _readFarms(prefs);
+      }
     } catch (_) {
       accessToken = null;
       identity = DevIdentity.defaultIdentity;
@@ -86,14 +152,17 @@ class AuthSession extends ChangeNotifier {
         throw _AuthRequestException(res.statusCode, res.body);
       }
       if (accessToken != null) {
-        final me = await _client.get(
-          Uri.parse('$baseUrl/v1/auth/me'),
-          headers: {'authorization': 'Bearer $accessToken'},
-        );
+        var me = await _me(headers);
+        if (me.statusCode == 403 && _codeOf(me.body) == 'ERR-AUTH-403') {
+          // A fazenda guardada saiu do acesso: volta para a padrão.
+          await _forgetFarm();
+          me = await _me({'authorization': 'Bearer $accessToken'});
+        }
         final principal = me.statusCode == 200
             ? (jsonDecode(me.body) as Map)['data'] as Map
             : const {};
         if (principal['deviceId'] != null) {
+          suspended = false;
           _applyPrincipal(principal);
           await _persist();
           await _renew();
@@ -102,6 +171,11 @@ class AuthSession extends ChangeNotifier {
           // todo registro dela. Entrar de novo identifica este celular; a fila
           // continua guardada.
           await logout(notify: false);
+        } else if (me.statusCode == 403 &&
+            _codeOf(me.body) == 'ERR-ORG-SUSPENDED') {
+          // Cliente suspenso não é sessão vencida: fica dentro.
+          suspended = true;
+          await _persist();
         } else if (me.statusCode == 401 || me.statusCode == 403) {
           await logout(notify: false);
         } else {
@@ -130,6 +204,123 @@ class AuthSession extends ChangeNotifier {
     }
   }
 
+  Future<http.Response> _me(Map<String, String> headers) => _client
+      .get(Uri.parse('$baseUrl/v1/auth/me'), headers: headers)
+      .timeout(const Duration(seconds: 8));
+
+  /// Recusa que vale para a conta inteira, não para a tela que perguntou.
+  void noticeRefusal(http.Response response) {
+    if (response.statusCode == 403 &&
+        _codeOf(response.body) == 'ERR-ORG-SUSPENDED') {
+      setSuspended(true);
+    }
+  }
+
+  void setSuspended(bool value) {
+    if (accessToken == null || suspended == value) return;
+    suspended = value;
+    unawaited(_persist());
+    notifyListeners();
+  }
+
+  /// Baixa as fazendas da pessoa. Sem rede, vale a lista da última vez.
+  Future<void> loadFarms() async {
+    if (accessToken == null || onlyDrives) return;
+    final actor = identity.actorId;
+    try {
+      // Sem `x-property-id`: fazenda revogada não pode derrubar a consulta
+      // que descobre que ela foi revogada.
+      final res = await _client
+          .get(
+            Uri.parse('$baseUrl/v1/properties'),
+            headers: {'authorization': 'Bearer $accessToken'},
+          )
+          .timeout(const Duration(seconds: 8));
+      noticeRefusal(res);
+      if (res.statusCode != 200 || actor != identity.actorId) return;
+      farms = [
+        for (final raw in (jsonDecode(res.body) as Map)['data'] as List)
+          Farm.fromJson(raw as Map),
+      ];
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _farmsKey,
+        jsonEncode([for (final f in farms) f.toJson()]),
+      );
+      final current = farms.where((f) => f.id == identity.propertyId);
+      if (farms.isNotEmpty && current.isEmpty) {
+        await leaveFarm();
+        return;
+      }
+      if (current.isNotEmpty && current.first.name != identity.propertyName) {
+        identity = identity.inFarm(current.first.id, current.first.name);
+        await _persist();
+      }
+      notifyListeners();
+    } catch (_) {
+      // Fica a lista guardada.
+    }
+  }
+
+  /// Passa a trabalhar em [farm]. Vale na hora para o que for registrado; o
+  /// que já está na fila continua na fazenda em que foi feito.
+  Future<void> chooseFarm(Farm farm) async {
+    identity = identity.inFarm(farm.id, farm.name);
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_farmKey, jsonEncode(farm.toJson()));
+    await _persist();
+  }
+
+  /// O servidor não reconhece mais a fazenda em uso: volta para a padrão.
+  Future<void> leaveFarm() async {
+    final left = identity.propertyId;
+    await _forgetFarm();
+    try {
+      final res = await _me({'authorization': 'Bearer $accessToken'});
+      noticeRefusal(res);
+      if (res.statusCode != 200) return;
+      farms = [
+        for (final f in farms)
+          if (f.id != left) f,
+      ];
+      _applyPrincipal((jsonDecode(res.body) as Map)['data'] as Map);
+      await _persist();
+      notifyListeners();
+    } catch (_) {
+      // Sem rede: tenta de novo na próxima conferência.
+    }
+  }
+
+  Future<void> _forgetFarm() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_farmKey);
+  }
+
+  /// Entrar abre a fazenda padrão: a escolha da pessoa volta por cima, se ela
+  /// ainda alcançar aquela fazenda.
+  Future<void> _applyFarmChoice(Map principal) async {
+    final prefs = await SharedPreferences.getInstance();
+    farms = _readFarms(prefs);
+    final raw = prefs.getString(_farmKey);
+    if (raw == null) return;
+    final farm = Farm.fromJson(jsonDecode(raw) as Map);
+    final allowed = principal['propertyIds'];
+    if (allowed is List && !allowed.contains(farm.id)) {
+      await prefs.remove(_farmKey);
+      return;
+    }
+    identity = identity.inFarm(farm.id, farm.name);
+  }
+
+  List<Farm> _readFarms(SharedPreferences prefs) {
+    final raw = prefs.getString(_farmsKey);
+    if (raw == null) return const [];
+    return [
+      for (final farm in jsonDecode(raw) as List) Farm.fromJson(farm as Map),
+    ];
+  }
+
   void _scheduleRetry() {
     final delay =
         _bootstrapRetryBackoff[_retryStreak.clamp(
@@ -148,7 +339,7 @@ class AuthSession extends ChangeNotifier {
     try {
       final res = await _client.post(
         Uri.parse('$baseUrl/v1/auth/refresh'),
-        headers: {'authorization': 'Bearer $accessToken'},
+        headers: headers,
       );
       if (res.statusCode != 200) return;
       accessToken = (jsonDecode(res.body) as Map)['accessToken'] as String;
@@ -169,8 +360,12 @@ class AuthSession extends ChangeNotifier {
     return created;
   }
 
-  Future<bool> login(String email, String password) =>
-      _enter('dev-login', {'email': email, 'password': password});
+  Future<bool> login(String email, String password, {String? twoStepCode}) =>
+      _enter('dev-login', {
+        'email': email,
+        'password': password,
+        'twoStepCode': ?twoStepCode,
+      });
 
   Future<bool> pair(String code) => _enter('pair', {'code': code});
 
@@ -197,14 +392,25 @@ class AuthSession extends ChangeNotifier {
       }
       final body = jsonDecode(res.body) as Map;
       accessToken = body['accessToken'] as String;
-      _applyPrincipal(body['principal'] as Map);
+      final principal = body['principal'] as Map;
+      suspended = false;
+      _applyPrincipal(principal);
+      await _applyFarmChoice(principal);
       await _persist();
       return true;
     } catch (err) {
       final feedback = _friendlyFeedback(err);
-      error = route == 'pair' && feedback.kind == AuthFeedbackKind.credentials
-          ? 'Este código não confere ou já venceu. Peça um novo na fazenda.'
-          : feedback.message;
+      error = switch ((route, feedback.kind)) {
+        ('pair', AuthFeedbackKind.credentials) =>
+          'Este código não confere ou já venceu. Peça um novo na fazenda.',
+        // Quem ligou as duas etapas não entra só com o código de 8 números.
+        ('pair', AuthFeedbackKind.twoStep || AuthFeedbackKind.twoStepWrong) =>
+          'Você usa duas etapas. Toque em Entrar com e-mail.',
+        // A API gasta o código antes de ver que o cliente está suspenso.
+        ('pair', AuthFeedbackKind.suspended) =>
+          '${feedback.message} Depois peça um código novo.',
+        _ => feedback.message,
+      };
       feedbackKind = feedback.kind;
       return false;
     } finally {
@@ -219,6 +425,8 @@ class AuthSession extends ChangeNotifier {
     email = null;
     roles = const [];
     permissions = const [];
+    farms = const [];
+    suspended = false;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_tokenKey);
     await prefs.remove(_identityKey);
@@ -241,6 +449,7 @@ class AuthSession extends ChangeNotifier {
         'email': email,
         'roles': roles,
         'permissions': permissions,
+        'suspended': suspended,
       }),
     );
   }
@@ -268,6 +477,22 @@ class AuthSession extends ChangeNotifier {
 
   _AuthFeedback _friendlyFeedback(Object err) {
     if (err is _AuthRequestException) {
+      final refusal = switch (_codeOf(err.body)) {
+        'ERR-AUTH-2STEP' => const _AuthFeedback(
+          AuthFeedbackKind.twoStep,
+          'Agora digite os 6 números do aplicativo de verificação.',
+        ),
+        'ERR-AUTH-2STEP-WRONG' => const _AuthFeedback(
+          AuthFeedbackKind.twoStepWrong,
+          'O código não confere. Use o número que aparece agora.',
+        ),
+        'ERR-ORG-SUSPENDED' => const _AuthFeedback(
+          AuthFeedbackKind.suspended,
+          'O acesso da fazenda está parado. Fale com quem cuida da fazenda.',
+        ),
+        _ => null,
+      };
+      if (refusal != null) return refusal;
       return switch (err.status) {
         400 || 401 || 403 => const _AuthFeedback(
           AuthFeedbackKind.credentials,
@@ -308,6 +533,14 @@ class AuthSession extends ChangeNotifier {
       AuthFeedbackKind.service,
       'Não foi possível concluir o acesso agora. Tente novamente.',
     );
+  }
+
+  static String? _codeOf(String body) {
+    try {
+      return (jsonDecode(body) as Map)['code'] as String?;
+    } catch (_) {
+      return null;
+    }
   }
 
   @override

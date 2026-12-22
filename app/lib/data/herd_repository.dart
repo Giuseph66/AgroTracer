@@ -24,12 +24,22 @@ class TimelineResult {
 /// Enquanto o banco local (Drift) não entra, o "cache" é a base de demonstração
 /// — o contrato visto pelas telas já é o definitivo.
 class HerdRepository extends ChangeNotifier {
-  HerdRepository({required this.api, this.propertyIdProvider});
+  HerdRepository({required this.api, this.propertyIdProvider, this.enabled});
 
   String get _storageKey => 'traceagro.herd-cache.v2.$propertyId';
 
   final ApiClient api;
   final String Function()? propertyIdProvider;
+
+  /// Falso para quem só dirige: o rebanho é recusado para ele e o que está
+  /// guardado no aparelho é de outra pessoa; não se lê, não se apaga.
+  final bool Function()? enabled;
+
+  bool get _enabled => enabled?.call() ?? true;
+
+  /// Muda a cada troca de sessão ou de fazenda: resposta que chega depois é da
+  /// fazenda anterior e não pode entrar no cache desta.
+  int _generation = 0;
 
   String get propertyId => propertyIdProvider?.call() ?? DevIdentity.propertyId;
 
@@ -59,6 +69,7 @@ class HerdRepository extends ChangeNotifier {
   String? get lastError => _lastError;
 
   void resetSession() {
+    _generation++;
     _animals = const [];
     _vetProducts = const [];
     _paddocks = const [];
@@ -70,8 +81,11 @@ class HerdRepository extends ChangeNotifier {
   }
 
   Future<void> restoreCache() async {
+    if (!_enabled) return;
+    final generation = _generation;
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (generation != _generation) return;
       final raw = prefs.getString(_storageKey);
       if (raw == null || raw.isEmpty) return;
       final cache = jsonDecode(raw) as Map;
@@ -99,46 +113,73 @@ class HerdRepository extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
+    if (!_enabled) return;
+    final generation = _generation;
+    final farm = propertyId;
+    bool stale() => generation != _generation;
     _loading = true;
     notifyListeners();
     try {
-      _animals = await api.animals(propertyId);
+      final animals = await api.animals(farm);
+      if (stale()) return;
+      _animals = animals;
       // Catálogo e áreas são dados de apoio; uma falha neles não deve esconder
       // o rebanho já baixado.
       try {
-        _vetProducts = await api.vetProducts();
-        _paddocks = await api.paddocks(propertyId);
-        _shipments = await api.shipments(propertyId);
+        final products = await api.vetProducts();
+        if (stale()) return;
+        _vetProducts = products;
+        final paddocks = await api.paddocks(farm);
+        if (stale()) return;
+        _paddocks = paddocks;
+        final shipments = await api.shipments(farm);
+        if (stale()) return;
+        _shipments = shipments;
       } catch (_) {
         // Mantém o último cache conhecido.
       }
+      if (stale()) return;
       _loadedFromServer = true;
       _lastError = null;
       await _persistCache();
     } catch (err) {
       // Sem rede, o que já está carregado continua valendo — isso não é um
       // estado de erro para o operador, é o modo normal de trabalho no curral.
-      _lastError = err.toString();
+      if (!stale()) _lastError = err.toString();
     } finally {
-      _loading = false;
-      notifyListeners();
+      if (!stale()) {
+        _loading = false;
+        notifyListeners();
+      }
     }
   }
 
   Future<void> refreshCatalog() async {
-    _vetProducts = await api.vetProducts();
+    if (!_enabled) return;
+    final generation = _generation;
+    final products = await api.vetProducts();
+    if (generation != _generation) return;
+    _vetProducts = products;
     await _persistCache();
     notifyListeners();
   }
 
   Future<void> refreshAreas() async {
-    _paddocks = await api.paddocks(propertyId);
+    if (!_enabled) return;
+    final generation = _generation;
+    final paddocks = await api.paddocks(propertyId);
+    if (generation != _generation) return;
+    _paddocks = paddocks;
     await _persistCache();
     notifyListeners();
   }
 
   Future<void> refreshShipments() async {
-    _shipments = await api.shipments(propertyId);
+    if (!_enabled) return;
+    final generation = _generation;
+    final shipments = await api.shipments(propertyId);
+    if (generation != _generation) return;
+    _shipments = shipments;
     await _persistCache();
     notifyListeners();
   }
@@ -275,17 +316,18 @@ class HerdRepository extends ChangeNotifier {
   }
 
   Future<void> _persistCache() async {
+    if (!_enabled) return;
     try {
+      // Chave e conteúdo saem juntos, antes de esperar: a fazenda pode trocar.
+      final key = _storageKey;
+      final content = jsonEncode({
+        'animals': _animals.map(_animalToCache).toList(),
+        'vetProducts': _vetProducts.map(_productToCache).toList(),
+        'paddocks': _paddocks.map(_paddockToCache).toList(),
+        'shipments': _shipments.map(_shipmentToCache).toList(),
+      });
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        _storageKey,
-        jsonEncode({
-          'animals': _animals.map(_animalToCache).toList(),
-          'vetProducts': _vetProducts.map(_productToCache).toList(),
-          'paddocks': _paddocks.map(_paddockToCache).toList(),
-          'shipments': _shipments.map(_shipmentToCache).toList(),
-        }),
-      );
+      await prefs.setString(key, content);
     } catch (_) {
       // O cache é uma otimização; a sessão em memória continua funcionando.
     }
