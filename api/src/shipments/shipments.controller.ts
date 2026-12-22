@@ -54,7 +54,8 @@ const SHIPMENT = `
          COALESCE(s.status = 'DISPATCHED' AND (s.expected_arrival AT TIME ZONE $3)::date
            < (now() AT TIME ZONE $3)::date, false) AS late,
          (SELECT json_build_object('kind', c.kind, 'place', c.place, 'note', c.note,
-                                   'occurredAt', c.occurred_at)
+                                   'occurredAt', c.occurred_at,
+                                   'loadedCount', c.loaded_count, 'expectedCount', c.expected_count)
             FROM read_model.shipment_checkpoint c
            WHERE c.shipment_id = s.id ORDER BY c.occurred_at DESC LIMIT 1) AS "lastCheckpoint"
     FROM core.shipment s

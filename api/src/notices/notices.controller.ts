@@ -76,10 +76,11 @@ export class NoticesController {
         WHERE n.event_id = $1 AND e.organization_id = $4
           AND ($5::uuid[] IS NULL OR n.property_id = ANY($5::uuid[]))
        ON CONFLICT (notice_id) DO NOTHING
-       RETURNING notice_id AS id`,
+       RETURNING notice_id AS id,
+         (SELECT kind FROM read_model.field_notice WHERE event_id = notice_id) AS kind`,
       [id, user.actorId, note, user.organizationId, user.propertyIds]);
     if (!rows[0]) throw new NotFoundException('aviso não encontrado ou já resolvido');
-    await audit(this.pool, user, 'FIELD_NOTICE_RESOLVED', 'FIELD_NOTICE', id, { note });
-    return { data: rows[0] };
+    await audit(this.pool, user, 'FIELD_NOTICE_RESOLVED', 'FIELD_NOTICE', id, { kind: rows[0].kind, note });
+    return { data: { id } };
   }
 }

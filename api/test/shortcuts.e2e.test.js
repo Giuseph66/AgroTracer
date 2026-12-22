@@ -164,6 +164,8 @@ test('aviso do campo chega ao site, não mexe no animal e se resolve uma vez', a
   assert.equal((await call(path, { token: platform.token, support, body: {} })).body.code, 'ERR-SUPPORT-LIMIT');
   ok(await call(path, { token: owner.token, body: { note: 'enterrado' } }));
   assert.equal((await call(path, { token: owner.token, body: {} })).status, 404);
+  const [entry] = ok(await call('/audit', { token: owner.token })).filter((item) => item.action === 'FIELD_NOTICE_RESOLVED');
+  assert.equal(entry.detail.kind, 'FOUND_DEAD');
   const [closed] = await list(owner.token, farm, 'resolved');
   assert.deepEqual([closed.id, closed.resolvedBy, closed.resolutionNote], [dead.id, 'Dono Atalho', 'enterrado']);
 });
@@ -179,6 +181,8 @@ test('só a origem confere o caminhão carregado', async () => {
   assert.equal((await loaded(peon, { loadedCount: 3 })).code, 'ERR-EVT-DATA');
   assert.equal((await loaded(peon, { loadedCount: undefined })).code, 'ERR-EVT-DATA');
   assert.equal((await loaded(peon, { note: 'Faltou o 12' })).status, 'ACCEPTED');
+  const trip = ok(await call('/shipments', { token: owner.token, property: farm })).find((item) => (item.shipmentId ?? item.id) === shipmentId);
+  assert.equal(trip.lastCheckpoint.loadedCount, 1);
   const { checkpoints } = ok(await call(`/shipments/${shipmentId}`, { token: owner.token, property: farm }));
   assert.deepEqual([checkpoints[0].kind, checkpoints[0].loadedCount, checkpoints[0].expectedCount], ['LOADED', 1, 2]);
 });
