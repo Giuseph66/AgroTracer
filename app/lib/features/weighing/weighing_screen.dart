@@ -230,7 +230,6 @@ class _WeighAnimalState extends State<_WeighAnimal> {
 
   Widget _weightStep(BuildContext context, Animal animal) {
     final t = Theme.of(context).textTheme;
-    final short = MediaQuery.sizeOf(context).height < 850;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -239,22 +238,22 @@ class _WeighAnimalState extends State<_WeighAnimal> {
             EarTag(number: animal.visualTagNumber, size: EarTagSize.small),
             const SizedBox(width: TaSpace.md),
             Expanded(
-              child: Text(
-                animal.lastWeightKg > 0
-                    ? 'Última vez: ${_format(animal.lastWeightKg)} kg'
-                    : 'Sem peso anterior',
-                style: t.titleLarge,
-              ),
+              child: NumberDisplay(value: _typed, unit: 'kg'),
             ),
           ],
         ),
-        const SizedBox(height: TaSpace.sm),
-        NumberDisplay(value: _typed, unit: 'kg'),
-        const SizedBox(height: TaSpace.sm),
+        const SizedBox(height: TaSpace.xs),
+        Text(
+          animal.lastWeightKg > 0
+              ? 'Última vez: ${_format(animal.lastWeightKg)} kg'
+              : 'Sem peso anterior',
+          textAlign: TextAlign.center,
+          style: t.titleMedium,
+        ),
+        const SizedBox(height: TaSpace.xs),
         NumberPad(
           value: _typed,
           decimal: true,
-          keyHeight: short ? 64 : 76,
           onChanged: (value) => setState(() => _typed = value),
         ),
       ],

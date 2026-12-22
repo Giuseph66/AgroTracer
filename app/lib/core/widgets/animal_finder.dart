@@ -6,6 +6,7 @@ import '../hardware/rfid_hardware_capture.dart';
 import '../services.dart';
 import '../theme/tokens.dart';
 import 'ear_tag.dart';
+import 'guided.dart';
 import 'number_pad.dart';
 import 'ta_icons.dart';
 
@@ -20,6 +21,12 @@ class AnimalFinder extends StatefulWidget {
     required this.onFound,
     this.onUnknownRfid,
     this.where,
+    this.note,
+    this.warning,
+    this.skipKey,
+    this.skipLabel,
+    this.skipped = false,
+    this.onSkip,
   });
 
   final ValueChanged<Animal> onFound;
@@ -31,6 +38,19 @@ class AnimalFinder extends StatefulWidget {
   /// animal que está na fazenda.
   final bool Function(Animal animal)? where;
 
+  /// O que já foi escolhido ("3 animais"): aparece onde a pessoa acabou de
+  /// tocar, sem empurrar o teclado.
+  final String? note;
+
+  /// Recusa do último animal tocado, dita por quem usa a peça.
+  final String? warning;
+
+  /// Saída para quem não sabe o número ("Não sei"), ao lado do visor.
+  final Key? skipKey;
+  final String? skipLabel;
+  final bool skipped;
+  final VoidCallback? onSkip;
+
   @override
   State<AnimalFinder> createState() => _AnimalFinderState();
 }
@@ -39,8 +59,11 @@ class _AnimalFinderState extends State<AnimalFinder>
     with RfidHardwareCapture<AnimalFinder> {
   static const _maxResults = 6;
 
+  /// Altura de um [AnimalRow] com letra comum.
+  static const _slotHeight = 100.0;
+
   String _typed = '';
-  String? _warning;
+  late String? _warning = widget.warning;
 
   @override
   void initState() {
@@ -97,6 +120,9 @@ class _AnimalFinderState extends State<AnimalFinder>
   bool _allowed(Animal animal) =>
       animal.isOnFarm && (widget.where?.call(animal) ?? true);
 
+  Widget _row(Animal animal) =>
+      AnimalRow(animal: animal, onTap: () => widget.onFound(animal));
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
@@ -114,45 +140,87 @@ class _AnimalFinderState extends State<AnimalFinder>
           final refused = matches.isEmpty
               ? herd.byTag(_typed).firstOrNull
               : null;
+          // Só um, ou o número exato: é ele, e aparece grudado no número.
+          final best =
+              matches.length == 1 ||
+                  matches.firstOrNull?.visualTagNumber == _typed
+              ? matches.first
+              : null;
+          final others = matches.skip(best == null ? 0 : 1).toList();
+          // No meio de um formulário há rodapé e bolinhas disputando a altura.
+          final insideSteps =
+              context.findAncestorWidgetOfExactType<GuidedSteps>() != null;
+          final hint = _typed.isEmpty && _warning == null;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (_warning != null) ...[
-                _Warning(_warning!),
-                const SizedBox(height: TaSpace.md),
-              ],
-              _ReaderHint(empty: herd.animals.isEmpty),
-              const SizedBox(height: TaSpace.md),
-              NumberDisplay(value: _typed),
+              if (widget.skipLabel case final label?)
+                NumberOrNot(
+                  display: NumberDisplay(value: _typed),
+                  notKey: widget.skipKey ?? const ValueKey('finder-skip'),
+                  notLabel: label,
+                  not: widget.skipped,
+                  onNot: () {
+                    setState(() => _typed = '');
+                    widget.onSkip?.call();
+                  },
+                )
+              else
+                NumberDisplay(value: _typed),
               const SizedBox(height: TaSpace.sm),
-              for (final animal in matches.take(_maxResults)) ...[
-                AnimalRow(animal: animal, onTap: () => widget.onFound(animal)),
-                const SizedBox(height: TaSpace.sm),
-              ],
-              if (matches.length > _maxResults)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: TaSpace.sm),
-                  child: Text(
-                    'Digite mais um número. São ${matches.length} animais.',
-                    textAlign: TextAlign.center,
-                    style: t.bodyLarge,
-                  ),
+              // Espaço reservado: o teclado não pode sair do lugar enquanto a
+              // pessoa digita, senão o próximo dedo erra a tecla.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: MediaQuery.textScalerOf(
+                    context,
+                  ).scale(_slotHeight),
                 ),
-              if (_typed.isNotEmpty && matches.isEmpty) ...[
-                _Warning(
-                  refused == null
-                      ? 'Nenhum animal com o número $_typed.'
-                      : _whyNot(refused),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Visibility(
+                      visible: hint,
+                      maintainSize: true,
+                      maintainState: true,
+                      maintainAnimation: true,
+                      child: _ReaderHint(
+                        empty: herd.animals.isEmpty,
+                        note: widget.note,
+                      ),
+                    ),
+                    if (_warning != null)
+                      _Warning(_warning!)
+                    else if (best != null)
+                      _row(best)
+                    else if (!hint && matches.isEmpty)
+                      _Warning(
+                        refused == null
+                            ? 'Nenhum animal com o número $_typed.'
+                            : _whyNot(refused),
+                      )
+                    else if (!hint)
+                      Text(
+                        '${matches.length} animais. Digite mais um número.',
+                        textAlign: TextAlign.center,
+                        style: t.titleLarge,
+                      ),
+                  ],
                 ),
-                const SizedBox(height: TaSpace.sm),
-              ],
+              ),
+              const SizedBox(height: TaSpace.sm),
               NumberPad(
                 value: _typed,
+                compact: insideSteps,
                 onChanged: (value) => setState(() {
                   _typed = value;
                   _warning = null;
                 }),
               ),
+              for (final animal in others.take(_maxResults)) ...[
+                const SizedBox(height: TaSpace.sm),
+                _row(animal),
+              ],
             ],
           );
         },
@@ -235,9 +303,10 @@ class AnimalRow extends StatelessWidget {
 }
 
 class _ReaderHint extends StatelessWidget {
-  const _ReaderHint({required this.empty});
+  const _ReaderHint({required this.empty, this.note});
 
   final bool empty;
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -250,12 +319,16 @@ class _ReaderHint extends StatelessWidget {
     }
     return Row(
       children: [
-        Icon(Icons.sensors, size: 40, color: TaColors.pastureInk),
+        Icon(
+          note == null ? Icons.sensors : Icons.check_circle,
+          size: 40,
+          color: TaColors.pastureInk,
+        ),
         const SizedBox(width: TaSpace.md),
         Expanded(
           child: Text(
-            'Passe o leitor no brinco ou digite o número',
-            style: t.titleMedium,
+            note ?? 'Passe o leitor ou digite o número',
+            style: note == null ? t.titleMedium : t.titleLarge,
           ),
         ),
       ],

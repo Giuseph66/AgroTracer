@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../theme/tokens.dart';
 import '../voice/voice.dart';
+import 'number_pad.dart';
 
 /// Peças do estilo Passo a passo (Direção B do Novo Design): uma pergunta por
 /// tela, no máximo três botões gigantes, "Voltar" e "Próximo" sempre nos
@@ -581,7 +582,7 @@ class GuidedFootButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return OutlinedButton(
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size(0, 88),
+        minimumSize: Size(0, NumberPad.isLowScreen(context) ? 64 : 88),
         padding: const EdgeInsets.symmetric(
           horizontal: TaSpace.sm,
           vertical: TaSpace.sm,
@@ -684,6 +685,7 @@ class _GuidedStepsState extends State<GuidedSteps> {
         MediaQuery.sizeOf(context).height /
             MediaQuery.textScalerOf(context).scale(1) <
         640;
+    final low = NumberPad.isLowScreen(context);
     final question = Padding(
       padding: short
           ? EdgeInsets.zero
@@ -728,51 +730,53 @@ class _GuidedStepsState extends State<GuidedSteps> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    TaSpace.md,
-                    TaSpace.md,
-                    TaSpace.md,
-                    0,
-                  ),
-                  child: Semantics(
-                    label: 'Passo ${index + 1} de $total',
-                    excludeSemantics: true,
-                    child: Row(
-                      children: [
-                        for (var i = 0; i < total; i++) ...[
-                          if (i > 0) const SizedBox(width: TaSpace.sm),
-                          Container(
-                            width: 18,
-                            height: 18,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: i == index
-                                  ? TaColors.tagYellow
-                                  : (i < index ? TaColors.inkSoft : null),
-                              border: Border.all(
+                // Tela curta: a altura das bolinhas vale mais no teclado.
+                if (!low)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      TaSpace.md,
+                      TaSpace.md,
+                      TaSpace.md,
+                      0,
+                    ),
+                    child: Semantics(
+                      label: 'Passo ${index + 1} de $total',
+                      excludeSemantics: true,
+                      child: Row(
+                        children: [
+                          for (var i = 0; i < total; i++) ...[
+                            if (i > 0) const SizedBox(width: TaSpace.sm),
+                            Container(
+                              width: 18,
+                              height: 18,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
                                 color: i == index
                                     ? TaColors.tagYellow
-                                    : TaColors.edge,
-                                width: 3,
+                                    : (i < index ? TaColors.inkSoft : null),
+                                border: Border.all(
+                                  color: i == index
+                                      ? TaColors.tagYellow
+                                      : TaColors.edge,
+                                  width: 3,
+                                ),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(width: TaSpace.md),
+                          Flexible(
+                            child: Text(
+                              'Passo ${index + 1} de $total',
+                              style: t.bodyMedium!.copyWith(
+                                color: TaColors.inkSoft,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
                         ],
-                        const SizedBox(width: TaSpace.md),
-                        Flexible(
-                          child: Text(
-                            'Passo ${index + 1} de $total',
-                            style: t.bodyMedium!.copyWith(
-                              color: TaColors.inkSoft,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
                 if (!short) question,
                 Expanded(
                   child: ListView(
@@ -818,7 +822,7 @@ class _GuidedStepsState extends State<GuidedSteps> {
                             child: FilledButton.icon(
                               key: const ValueKey('guided-next'),
                               style: FilledButton.styleFrom(
-                                minimumSize: const Size(0, 88),
+                                minimumSize: Size(0, low ? 64 : 88),
                               ),
                               onPressed: step.canAdvance ? _next : null,
                               icon: Icon(

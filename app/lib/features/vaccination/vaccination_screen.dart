@@ -174,6 +174,36 @@ class _VaccinationScreenState extends State<VaccinationScreen> {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (_mode == _Mode.paddock) ..._paddockChoices(services),
+                if (_mode == _Mode.several ||
+                    (_mode == _Mode.one && count == 0))
+                  AnimalFinder(
+                    // Chave nova limpa o número para o próximo da fila.
+                    key: ValueKey('vac-finder-$_finderRound'),
+                    note: count == 0
+                        ? null
+                        : (count == 1 ? '1 animal' : '$count animais'),
+                    onFound: (animal) => setState(() {
+                      _selected[animal.animalId] = animal;
+                      _finderRound++;
+                    }),
+                  ),
+                if (count > 0) ...[
+                  const SizedBox(height: TaSpace.md),
+                  Wrap(
+                    spacing: TaSpace.sm,
+                    runSpacing: TaSpace.sm,
+                    children: [
+                      for (final animal in _selected.values)
+                        _RemovableTag(
+                          animal: animal,
+                          onRemove: () =>
+                              setState(() => _selected.remove(animal.animalId)),
+                        ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: TaSpace.md),
                 OutlinedButton.icon(
                   key: const ValueKey('vac-change-mode'),
                   style: OutlinedButton.styleFrom(
@@ -187,33 +217,6 @@ class _VaccinationScreenState extends State<VaccinationScreen> {
                   icon: const Icon(Icons.swap_horiz),
                   label: const Text('Outro jeito'),
                 ),
-                const SizedBox(height: TaSpace.md),
-                if (_mode == _Mode.paddock) ..._paddockChoices(services),
-                if (count > 0) ...[
-                  Wrap(
-                    spacing: TaSpace.sm,
-                    runSpacing: TaSpace.sm,
-                    children: [
-                      for (final animal in _selected.values)
-                        _RemovableTag(
-                          animal: animal,
-                          onRemove: () =>
-                              setState(() => _selected.remove(animal.animalId)),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: TaSpace.md),
-                ],
-                if (_mode == _Mode.several ||
-                    (_mode == _Mode.one && count == 0))
-                  AnimalFinder(
-                    // Chave nova limpa o número para o próximo da fila.
-                    key: ValueKey('vac-finder-$_finderRound'),
-                    onFound: (animal) => setState(() {
-                      _selected[animal.animalId] = animal;
-                      _finderRound++;
-                    }),
-                  ),
               ],
             ),
     );

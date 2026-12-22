@@ -15,7 +15,7 @@ class NumberPad extends StatelessWidget {
     required this.onChanged,
     this.maxLength = 6,
     this.decimal = false,
-    this.keyHeight = 76,
+    this.compact = false,
   });
 
   /// Texto digitado até agora, com vírgula se [decimal].
@@ -25,7 +25,9 @@ class NumberPad extends StatelessWidget {
 
   /// Mostra a vírgula (peso). Aceita uma casa depois dela.
   final bool decimal;
-  final double keyHeight;
+
+  /// Pergunta com mais coisa na tela: deita o teclado também em celular comum.
+  final bool compact;
 
   void _press(String key) {
     HapticFeedback.selectionClick();
@@ -47,40 +49,58 @@ class NumberPad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final height = usableHeight(context);
+    // Tecla que só aparece rolando não existe para quem não lê: o teclado
+    // inteiro tem de caber. Em tela baixa ele deita (4 colunas, 3 linhas).
+    final flat = height < _flatBelow || (compact && height < 850);
+    final key = flat ? 58.0 : (height < 850 ? 60.0 : 76.0);
+    Widget digit(String name, {String? semantics}) =>
+        _digit(name, key, semantics: semantics);
+    final comma = decimal ? digit(',', semantics: 'vírgula') : const SizedBox();
+    final erase = _key(
+      keyName: 'erase',
+      semantics: 'Apagar',
+      height: key,
+      onTap: _erase,
+      child: Icon(Icons.backspace_outlined, size: 34, color: TaColors.ink),
+    );
+    final rows = flat
+        ? [
+            [digit('1'), digit('2'), digit('3'), erase],
+            [digit('4'), digit('5'), digit('6'), comma],
+            [digit('7'), digit('8'), digit('9'), digit('0')],
+          ]
+        : [
+            [digit('1'), digit('2'), digit('3')],
+            [digit('4'), digit('5'), digit('6')],
+            [digit('7'), digit('8'), digit('9')],
+            [comma, digit('0'), erase],
+          ];
     return Center(
       child: ConstrainedBox(
         // Em tablet as teclas não esticam até virar faixa.
         constraints: const BoxConstraints(maxWidth: 520),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final row in const [
-              ['1', '2', '3'],
-              ['4', '5', '6'],
-              ['7', '8', '9'],
-            ])
-              Padding(
-                padding: const EdgeInsets.only(bottom: TaSpace.sm),
-                child: _row([for (final key in row) _digit(key)]),
-              ),
-            _row([
-              decimal ? _digit(',', semantics: 'vírgula') : const SizedBox(),
-              _digit('0'),
-              _key(
-                keyName: 'erase',
-                semantics: 'Apagar',
-                onTap: _erase,
-                child: Icon(
-                  Icons.backspace_outlined,
-                  size: 34,
-                  color: TaColors.ink,
-                ),
-              ),
-            ]),
-          ],
+          spacing: TaSpace.sm,
+          children: [for (final row in rows) _row(row)],
         ),
       ),
     );
+  }
+
+  static const _flatBelow = 700.0;
+
+  /// Aparelho antigo, de tela curta: as peças em volta também encolhem.
+  static bool isLowScreen(BuildContext context) =>
+      usableHeight(context) < _flatBelow;
+
+  /// Altura sem as barras do aparelho.
+  static double usableHeight(BuildContext context) {
+    final view = View.of(context);
+    return MediaQuery.sizeOf(context).height -
+        view.viewPadding.top / view.devicePixelRatio -
+        view.viewPadding.bottom / view.devicePixelRatio;
   }
 
   Widget _row(List<Widget> keys) => Row(
@@ -92,7 +112,8 @@ class NumberPad extends StatelessWidget {
     ],
   );
 
-  Widget _digit(String key, {String? semantics}) => _key(
+  Widget _digit(String key, double height, {String? semantics}) => _key(
+    height: height,
     keyName: key,
     semantics: semantics ?? key,
     onTap: () => _press(key),
@@ -110,6 +131,7 @@ class NumberPad extends StatelessWidget {
   Widget _key({
     required String keyName,
     required String semantics,
+    required double height,
     required VoidCallback onTap,
     required Widget child,
   }) => Semantics(
@@ -129,7 +151,7 @@ class NumberPad extends StatelessWidget {
         canRequestFocus: false,
         onTap: onTap,
         child: SizedBox(
-          height: keyHeight,
+          height: height,
           child: Center(child: child),
         ),
       ),
@@ -147,6 +169,7 @@ class NumberDisplay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final flat = NumberPad.isLowScreen(context);
     return Semantics(
       label: value.isEmpty ? 'Nada digitado' : '$value ${unit ?? ''}'.trim(),
       excludeSemantics: true,
@@ -173,7 +196,10 @@ class NumberDisplay extends StatelessWidget {
               Text(
                 value.isEmpty ? '–' : value,
                 textScaler: TextScaler.noScaling,
-                style: t.displayLarge!.copyWith(fontSize: 60, height: 1.1),
+                style: t.displayLarge!.copyWith(
+                  fontSize: flat ? 44 : 60,
+                  height: 1.1,
+                ),
               ),
               if (unit != null) ...[
                 const SizedBox(width: TaSpace.sm),
@@ -186,6 +212,77 @@ class NumberDisplay extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// O número e, ao lado, a saída para quem não o tem. Lado a lado para o teclado
+/// inteiro caber embaixo sem rolar.
+class NumberOrNot extends StatelessWidget {
+  const NumberOrNot({
+    super.key,
+    required this.display,
+    required this.notKey,
+    required this.notLabel,
+    required this.not,
+    required this.onNot,
+  });
+
+  final Widget display;
+  final Key notKey;
+  final String notLabel;
+  final bool not;
+  final VoidCallback onNot;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = not ? TaColors.stamp : TaColors.ink;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(flex: 3, child: display),
+          const SizedBox(width: TaSpace.sm),
+          Expanded(
+            flex: 2,
+            child: Semantics(
+              button: true,
+              selected: not,
+              label: notLabel,
+              excludeSemantics: true,
+              onTap: onNot,
+              child: Material(
+                key: notKey,
+                color: not ? TaColors.tagYellow : TaColors.paper,
+                shape: RoundedRectangleBorder(
+                  borderRadius: const BorderRadius.all(TaRadius.rLg),
+                  side: BorderSide(color: TaColors.edge, width: 2),
+                ),
+                child: InkWell(
+                  borderRadius: const BorderRadius.all(TaRadius.rLg),
+                  onTap: onNot,
+                  child: Padding(
+                    padding: const EdgeInsets.all(TaSpace.xs),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(not ? Icons.check : Icons.block, color: ink),
+                        Text(
+                          notLabel,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(
+                            context,
+                          ).textTheme.titleMedium!.copyWith(color: ink),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

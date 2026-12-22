@@ -334,12 +334,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       if (_right)
         Icon(TaIcons.cow, size: 140, color: TaColors.ink)
       else
-        NumberPad(
-          value: _typed,
-          onChanged: _type,
-          maxLength: _tag.length,
-          keyHeight: 64,
-        ),
+        NumberPad(value: _typed, onChanged: _type, maxLength: _tag.length),
     ];
   }
 

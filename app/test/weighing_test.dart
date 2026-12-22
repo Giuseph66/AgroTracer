@@ -22,11 +22,7 @@ Future<AppServices> _open(
   addTearDown(services.dispose);
   await seedHerd(services, animals: [testAnimal('4201', weight: 198)]);
   await tester.pumpWidget(
-    appWith(
-      services,
-      WeighingScreen(animal: animal),
-      textScaler: textScaler,
-    ),
+    appWith(services, WeighingScreen(animal: animal), textScaler: textScaler),
   );
   await tester.pumpAndSettle();
   return services;
@@ -90,9 +86,7 @@ void main() {
     final services = await _open(tester);
     await seedHerd(
       services,
-      animals: [
-        testAnimal('4201', status: 'inTransit'),
-      ],
+      animals: [testAnimal('4201', status: 'inTransit')],
     );
     await tester.pumpAndSettle();
     await _type(tester, '4201');
@@ -175,16 +169,32 @@ void main() {
   testWidgets('estilo Padrão em tablet deitado chega à conferência', (
     tester,
   ) async {
-    await _open(
-      tester,
-      style: UiStyle.standard,
-      size: const Size(1280, 800),
-    );
+    await _open(tester, style: UiStyle.standard, size: const Size(1280, 800));
     await _type(tester, '4201');
     await _tap(tester, _row);
     await _type(tester, '200');
     await _tap(tester, _next);
     expect(find.text('200 kg'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  // Regressão: a lista de resultados empurrava o teclado para fora da tela, e
+  // não dava para digitar o segundo número.
+  testWidgets('o teclado fica parado enquanto a lista muda', (tester) async {
+    final services = await _open(tester, size: const Size(360, 740));
+    await seedHerd(
+      services,
+      animals: [for (var n = 4201; n < 4215; n++) testAnimal('$n')],
+    );
+    await tester.pumpAndSettle();
+    final pad = find.byKey(const ValueKey('pad-2'));
+    final before = tester.getCenter(pad);
+    for (final key in '4207'.split('')) {
+      await tester.tap(find.byKey(ValueKey('pad-$key')));
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(pad), before, reason: 'depois do $key');
+    }
+    final row = find.byKey(const ValueKey('animal-row-animal-4207'));
+    expect(tester.getBottomLeft(row).dy, lessThan(before.dy));
   });
 }

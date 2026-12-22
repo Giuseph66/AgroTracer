@@ -142,39 +142,35 @@ class _ReadScreenState extends State<ReadScreen> {
     return GuidedPage(
       key: ValueKey('read-found-${animal.animalId}'),
       title: 'Ler brinco',
-      question: 'O que fazer com ele?',
+      question: 'O que fazer?',
       speech:
           'Brinco $digits. $sex. ${state.label}. $weight. $pasture. '
-          'O que fazer com ele?',
+          'O que fazer?',
       onBack: _restart,
       footer: _again('Ler outro'),
       children: [
-        Center(
-          // A placa tem tamanho fixo: cresce a figura inteira, não só o texto.
-          child: SizedBox(
-            width: 180,
-            child: FittedBox(
-              child: EarTag(
-                number: animal.visualTagNumber,
-                size: EarTagSize.large,
+        // Brinco e dados lado a lado: o que dá para fazer tem de aparecer sem
+        // rolar.
+        Row(
+          children: [
+            EarTag(number: animal.visualTagNumber),
+            const SizedBox(width: TaSpace.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: TaSpace.xs,
+                children: [
+                  _Fact(animal.sex == 'F' ? TaIcons.female : TaIcons.male, sex),
+                  _Fact(TaIcons.weightKg, weight),
+                  _Fact(TaIcons.grass, pasture),
+                ],
               ),
             ),
-          ),
+          ],
         ),
         const SizedBox(height: TaSpace.md),
         _StateBanner(state),
         const SizedBox(height: TaSpace.md),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: TaSpace.lg,
-          runSpacing: TaSpace.sm,
-          children: [
-            _Fact(animal.sex == 'F' ? TaIcons.female : TaIcons.male, sex),
-            _Fact(TaIcons.weightKg, weight),
-            _Fact(TaIcons.grass, pasture),
-          ],
-        ),
-        const SizedBox(height: TaSpace.lg),
         _grid(actions),
       ],
     );
@@ -304,7 +300,10 @@ class _StateBanner extends StatelessWidget {
     final color = state.alert ? TaColors.clay : TaColors.sage;
     return Container(
       key: const ValueKey('read-state'),
-      padding: const EdgeInsets.all(TaSpace.md),
+      padding: const EdgeInsets.symmetric(
+        horizontal: TaSpace.md,
+        vertical: TaSpace.sm,
+      ),
       decoration: BoxDecoration(
         color: state.alert ? TaColors.clayBg : TaColors.sageBg,
         borderRadius: const BorderRadius.all(TaRadius.rLg),
@@ -312,7 +311,7 @@ class _StateBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(state.icon, size: 52, color: color),
+          Icon(state.icon, size: 40, color: color),
           const SizedBox(width: TaSpace.md),
           Expanded(
             child: Text(
@@ -339,10 +338,10 @@ class _Fact extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Icon(icon, size: 36, color: TaColors.ink),
+      Icon(icon, size: 30, color: TaColors.ink),
       const SizedBox(width: TaSpace.sm),
       Flexible(
-        child: Text(text, style: Theme.of(context).textTheme.titleLarge),
+        child: Text(text, style: Theme.of(context).textTheme.titleMedium),
       ),
     ],
   );

@@ -100,7 +100,7 @@ class _MoveScreenState extends State<MoveScreen> {
     final count = moving.length;
 
     return GuidedSteps(
-      title: 'Mudar de pasto',
+      title: 'Mudar pasto',
       finishLabel: count == 1 ? 'Mover animal' : 'Mover $count',
       finishIcon: Icons.check,
       onFinish: () => _record(services, destination!, moving),
@@ -211,18 +211,7 @@ class _MoveScreenState extends State<MoveScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        OutlinedButton.icon(
-          key: const ValueKey('move-change-who'),
-          onPressed: () => setState(() {
-            who = null;
-            warning = null;
-            chosen.clear();
-          }),
-          icon: const Icon(Icons.swap_horiz),
-          label: const Text('Trocar o jeito'),
-        ),
-        const SizedBox(height: TaSpace.md),
-        if (moving.isNotEmpty) ...[
+        if (mode == _Who.paddock && moving.isNotEmpty) ...[
           Text(
             moving.length == 1
                 ? '1 animal escolhido'
@@ -231,15 +220,8 @@ class _MoveScreenState extends State<MoveScreen> {
             style: t.titleLarge,
           ),
           const SizedBox(height: TaSpace.sm),
-          if (mode != _Who.paddock) ...[
-            _Tags(
-              moving,
-              onRemove: (a) => setState(() => chosen.remove(a.animalId)),
-            ),
-            const SizedBox(height: TaSpace.md),
-          ],
         ],
-        if (warning != null) ...[
+        if (mode == _Who.paddock && warning != null) ...[
           Semantics(
             liveRegion: true,
             child: Text(
@@ -278,8 +260,32 @@ class _MoveScreenState extends State<MoveScreen> {
         ] else if (mode == _Who.many || moving.isEmpty)
           AnimalFinder(
             key: ValueKey('move-finder-$picks'),
+            warning: warning,
+            note: moving.isEmpty
+                ? null
+                : (moving.length == 1
+                      ? '1 animal escolhido'
+                      : '${moving.length} animais escolhidos'),
             onFound: (a) => _add(a, destination),
           ),
+        if (mode != _Who.paddock && moving.isNotEmpty) ...[
+          const SizedBox(height: TaSpace.md),
+          _Tags(
+            moving,
+            onRemove: (a) => setState(() => chosen.remove(a.animalId)),
+          ),
+        ],
+        const SizedBox(height: TaSpace.md),
+        OutlinedButton.icon(
+          key: const ValueKey('move-change-who'),
+          onPressed: () => setState(() {
+            who = null;
+            warning = null;
+            chosen.clear();
+          }),
+          icon: const Icon(Icons.swap_horiz),
+          label: const Text('Trocar o jeito'),
+        ),
       ],
     );
   }
@@ -518,7 +524,7 @@ class _Blocked extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GuidedPage(
-    title: 'Mudar de pasto',
+    title: 'Mudar pasto',
     question: message,
     children: [Icon(TaIcons.fence, size: 96, color: TaColors.inkSoft)],
   );

@@ -263,6 +263,10 @@ ButtonStyleButton _nextButton(WidgetTester tester) =>
 Future<void> _tap(WidgetTester tester, String key) async {
   final target = find.byKey(ValueKey(key));
   await tester.ensureVisible(target);
+  // A pergunta, lá no alto da lista, só é medida ao rolar: a primeira posição
+  // é estimativa.
+  await tester.pump();
+  await tester.ensureVisible(target);
   await tester.pump();
   // Com letra grande o cartão pode ser mais alto que a área visível: toca
   // perto do canto de cima, não no meio.

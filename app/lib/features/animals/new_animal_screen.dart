@@ -106,7 +106,6 @@ class _NewAnimalScreenState extends State<NewAnimalScreen> {
               const SizedBox(height: TaSpace.sm),
               NumberPad(
                 value: _tag,
-                keyHeight: MediaQuery.sizeOf(context).height < 850 ? 64 : 76,
                 onChanged: (value) => setState(() => _tag = value),
               ),
             ],

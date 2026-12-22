@@ -245,7 +245,6 @@ class _LoginScreenState extends State<LoginScreen> {
         value: _code,
         onChanged: _type,
         maxLength: LoginScreen.codeLength,
-        keyHeight: box.maxHeight >= 700 ? 76 : 64,
       ),
       const SizedBox(height: TaSpace.md),
       LoginButton(

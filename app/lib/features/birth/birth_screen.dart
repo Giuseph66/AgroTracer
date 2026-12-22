@@ -138,19 +138,17 @@ class _BirthScreenState extends State<BirthScreen> {
               label: const Text('Outra vaca'),
             ),
           ] else ...[
-            GuidedChoice(
-              key: const ValueKey('birth-unknown-mother'),
-              label: 'Não sei',
-              selected: _unknownMother,
-              onTap: () => setState(() => _unknownMother = !_unknownMother),
+            AnimalFinder(
+              where: (a) => a.sex == 'F',
+              onFound: (a) => setState(() {
+                _mother = a;
+                _unknownMother = false;
+              }),
+              skipKey: const ValueKey('birth-unknown-mother'),
+              skipLabel: 'Não sei',
+              skipped: _unknownMother,
+              onSkip: () => setState(() => _unknownMother = !_unknownMother),
             ),
-            if (!_unknownMother) ...[
-              const SizedBox(height: TaSpace.md),
-              AnimalFinder(
-                where: (a) => a.sex == 'F',
-                onFound: (a) => setState(() => _mother = a),
-              ),
-            ],
           ],
         ],
       ),
@@ -194,17 +192,16 @@ class _BirthScreenState extends State<BirthScreen> {
       builder: (_) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          GuidedChoice(
-            key: const ValueKey('birth-no-tag'),
-            label: 'Ainda não',
-            selected: _noTag,
-            onTap: () => setState(() {
+          NumberOrNot(
+            display: NumberDisplay(value: _tag),
+            notKey: const ValueKey('birth-no-tag'),
+            notLabel: 'Ainda não',
+            not: _noTag,
+            onNot: () => setState(() {
               _noTag = !_noTag;
               _tag = '';
             }),
           ),
-          const SizedBox(height: TaSpace.md),
-          NumberDisplay(value: _tag),
           const SizedBox(height: TaSpace.sm),
           if (taken) ...[
             _Warning('Já tem animal com o brinco $_tag.'),
@@ -233,17 +230,16 @@ class _BirthScreenState extends State<BirthScreen> {
       builder: (_) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          GuidedChoice(
-            key: const ValueKey('birth-not-weighed'),
-            label: 'Não pesei',
-            selected: _notWeighed,
-            onTap: () => setState(() {
+          NumberOrNot(
+            display: NumberDisplay(value: _weight, unit: 'kg'),
+            notKey: const ValueKey('birth-not-weighed'),
+            notLabel: 'Não pesei',
+            not: _notWeighed,
+            onNot: () => setState(() {
               _notWeighed = !_notWeighed;
               _weight = '';
             }),
           ),
-          const SizedBox(height: TaSpace.md),
-          NumberDisplay(value: _weight, unit: 'kg'),
           const SizedBox(height: TaSpace.sm),
           NumberPad(
             value: _weight,
