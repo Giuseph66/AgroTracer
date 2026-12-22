@@ -53,18 +53,29 @@ docker compose -f compose.app.yml up -d --build
 
 A imagem da API já traz o site: ele abre no mesmo endereço, em `/`.
 
-O primeiro boot do Postgres roda `api/db/migrations/001..011` e, depois delas,
+O primeiro boot do Postgres roda `api/db/migrations/001..013` e, depois delas,
 `db/zz-app-role-password.sh`, que troca a senha do papel `traceagro_app` pela do
 `.env`.
 
-Banco que já existia não roda migração sozinho. Aplique a 011 antes de subir a
-API nova (faça cópia do banco antes):
+Banco que já existia não roda migração sozinho. Faça cópia do banco e aplique as
+que faltam com a imagem nova da API, antes de colocá-la no ar:
 
 ```bash
-docker compose -f compose.app.yml exec -T postgres \
-  sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
-  < ../api/db/migrations/011_devices_pairing_web.sql
+docker compose -f compose.app.yml build api
+docker compose -f compose.app.yml run --rm \
+  -e MIGRATE_USER=traceagro -e MIGRATE_PASSWORD="$POSTGRES_SUPERUSER_PASSWORD" \
+  api npm run migrate
 ```
+
+Crie o administrador da plataforma, a conta que cadastra os clientes. O comando
+pergunta a senha; rode de novo com o mesmo e-mail para trocá-la:
+
+```bash
+docker compose -f compose.app.yml run --rm api \
+  npm run platform:admin -- voce@seudominio.com "Seu Nome"
+```
+
+Entre no site com ela e ligue a verificação em duas etapas em Ajustes.
 
 **Passo obrigatório antes de expor**: as migrações 009/010 semeiam contas de
 laboratório com senha conhecida — inclusive uma com papel `ADMO`, cuja senha
@@ -179,18 +190,10 @@ git pull
 docker compose -f compose.app.yml up -d --build api
 ```
 
-**Migrações novas**: as migrações entram na imagem do Postgres por COPY, e o
-`/docker-entrypoint-initdb.d` só roda com o volume vazio. Uma migração
-`011_*.sql` criada depois do primeiro boot **não** é aplicada por um `up`, nem
-por um rebuild — ela só valeria num banco novo. Aplique à mão no banco existente:
-
-```bash
-docker compose -f compose.app.yml exec -T postgres \
-  psql -v ON_ERROR_STOP=1 -U traceagro -d traceagro < ../api/db/migrations/011_x.sql
-```
-
-e reconstrua a imagem (`up -d --build postgres`) para que um banco criado do
-zero no futuro já nasça com ela.
+**Migrações novas**: o `/docker-entrypoint-initdb.d` só roda com o volume vazio.
+Em banco que já existe use o `npm run migrate` mostrado em "Banco que já existia",
+e reconstrua a imagem do Postgres (`up -d --build postgres`) para que um banco
+criado do zero já nasça com elas.
 
 ## Limites conhecidos
 

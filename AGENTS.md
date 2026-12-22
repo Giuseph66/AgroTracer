@@ -3,7 +3,7 @@
 Guia obrigatório para qualquer agente ou pessoa que escreva código neste
 repositório. Leia antes de tocar em qualquer arquivo. Ordem de leitura:
 este arquivo → `docs/18-IMPLEMENTACAO-ATUAL.md` (o que existe) →
-`docs/19-BACKLOG-IMPLEMENTACAO.md` (o que fazer) → documento de especificação
+`docs/19-BACKLOG-IMPLEMENTACAO.md` e `docs/afazeres/` (o que fazer) → documento de especificação
 citado pelo item que você for implementar (`docs/00-INDICE.md` é o índice).
 
 ## 1. O que é o produto
@@ -184,14 +184,26 @@ CPF, nomes de pessoa, coordenadas precisas, documentos, preços: **nunca**
 on-chain (R21, lista proibitiva no Doc 11 §3), nunca em tela pública, nunca em
 log. Coordenadas de propriedade são P3.
 
-### 3.7 Qualidade mínima por entrega
+### 3.7 Vários clientes no mesmo banco (Doc 7 §6)
+
+- Toda consulta filtra por `user.organizationId` ou por fazenda já conferida, e
+  respeita `user.propertyIds` (nulo = todas). Rota nova entra em
+  `api/test/isolation.e2e.test.js` ou `platform.e2e.test.js`.
+- Leitura de rebanho começa com `requireRole(user, FARM_STAFF)`; motorista só
+  passa por rota que filtra a viagem dele (`onlyDrives`).
+- Em suporte (`user.support`) o `actorId` é o administrador da plataforma. Ação
+  que o suporte não pode fazer usa `refuseSupport`; mudança grava por `audit()`,
+  que põe a marca.
+- `/v1/platform/*` devolve contagem de cliente, nunca o conteúdo.
+
+### 3.8 Qualidade mínima por entrega
 
 - `flutter analyze` limpo; `flutter test` verde; `npm test` verde; se tocou ingestão/regras: `npm run test:e2e` verde (exige compose + API no ar).
 - Bug encontrado ⇒ teste de regressão junto da correção (padrão do Doc 18 §5).
 - Interface do `Outbox` e contratos da API são estáveis: mudar exige atualizar Doc 18 e os testes dos dois lados.
 - Commits/PRs em inglês convencional; código comentado apenas onde há regra de domínio ou restrição não óbvia (citar R-número/Doc).
 
-### 3.8 Stack fixada
+### 3.9 Stack fixada
 
 Flutter/Dart (app) · React+Vite (site, Doc 21 §2) · NestJS+Fastify+TypeScript (API) · PostgreSQL+PostGIS ·
 Drift+SQLCipher (local, backlog B11) · Hyperledger Fabric (Fase 4; gateway
@@ -278,7 +290,7 @@ mostra o que mudou. Bug corrigido: descreva causa e efeito, como no
 2. `npm run build` e `npm test` verdes na API e no site; se tocou ingestão/regras, `npm run test:e2e` também.
 3. **Nunca commitar código que não compila.** Se encontrar a árvore quebrada por trabalho de outro, conserte ou pare e relate — não empacote o defeito.
 4. Conferir `git status` e o diff staged: nenhum segredo, nenhum `node_modules/`, `build/`, `.dart_tool/`, `.env` ou material de Fabric (o `.gitignore` cobre, mas confira).
-5. Atualizar `docs/18-IMPLEMENTACAO-ATUAL.md` quando o estado do sistema mudar, e marcar o item concluído em `docs/19-BACKLOG-IMPLEMENTACAO.md`.
+5. Atualizar `docs/18-IMPLEMENTACAO-ATUAL.md` quando o estado do sistema mudar, marcar o item concluído em `docs/19-BACKLOG-IMPLEMENTACAO.md` e na lista viva `docs/afazeres/`.
 
 ### 5.4 Segredos
 

@@ -38,6 +38,8 @@ WORKDIR /app
 COPY --from=deps  /app/node_modules ./node_modules
 COPY --from=build /app/dist         ./dist
 COPY api/package.json ./package.json
+# Migrações e o comando que cria o administrador da plataforma.
+COPY api/db ./db
 
 # main.ts resolve o painel em resolve(__dirname, '..', '..', 'blockchain',
 # 'dashboard'). Com dist em /app/dist isso aponta para /blockchain/dashboard —
