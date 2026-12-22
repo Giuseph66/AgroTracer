@@ -1,15 +1,18 @@
-import { useQuery } from '@tanstack/react-query';
-import { Pencil, Plus } from 'lucide-react';
-import { useState } from 'react';
+import './fleet.css';
+
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Copy, MessageCircle, Pencil, Plus, Smartphone } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
-import { get } from '../lib/api';
+import { get, send } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { VEHICLE_KINDS } from '../lib/labels';
-import { plural } from '../lib/format';
+import { dateTime, plural } from '../lib/format';
 import { useDrivers, usePartners, useVehicles } from '../lib/queries';
+import { inSupport } from '../lib/support';
 import type { Driver, Person, Vehicle } from '../lib/types';
-import { Badge, Button, Card, Choice, Empty, Field, Loaded, messageOf, Notice, PageHead, Tabs, useToast } from '../ui/kit';
+import { Badge, Button, Card, Choice, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, Tabs, useToast } from '../ui/kit';
 import {
   ActiveButton, AnttHint, changes, Expiry, expiry, FormDialog, inSituation, matches, Phone, SituationFilter,
   useCanEdit, useSaveRegistry, type Situation,
@@ -19,6 +22,7 @@ const LICENSES = ['A', 'B', 'C', 'D', 'E', 'AB', 'AC', 'AD', 'AE'];
 type Tab = 'veiculos' | 'motoristas';
 /** Motorista ligado a quem entra no sistema. */
 type LinkedDriver = Driver & { userId: string | null; userName: string | null };
+type Access = { driver: LinkedDriver; code?: { code: string; expiresAt: string }; error?: string };
 
 const warns = (value: string | null | undefined) => ['late', 'soon'].includes(expiry(value) ?? '');
 
@@ -35,6 +39,26 @@ export function FleetPage() {
   const [driver, setDriver] = useState<LinkedDriver | 'new' | null>(null);
   const [search, setSearch] = useState('');
   const [situation, setSituation] = useState<Situation>('active');
+  const { user, can } = useAuth();
+  // O código abre o aplicativo como o motorista: o suporte não gera.
+  const givesAccess = can('users.manage') && !inSupport(user);
+  const client = useQueryClient();
+  const [access, setAccess] = useState<Access | null>(null);
+  const request = useRef(0);
+  // O código é uma credencial: fica só neste estado. Cada pedido cancela o anterior, por isso parte do clique.
+  const generate = async (driver: LinkedDriver) => {
+    const current = ++request.current;
+    setAccess({ driver });
+    try {
+      const result = await send<{ data: NonNullable<Access['code']> }>('POST', `/registry/drivers/${driver.id}/access`);
+      if (current === request.current) setAccess({ driver, code: result.data });
+    } catch (error) {
+      if (current === request.current) setAccess({ driver, error: messageOf(error) });
+    }
+    // Mesmo com erro a pessoa pode ter sido criada.
+    void client.invalidateQueries({ queryKey: ['drivers'] });
+    void client.invalidateQueries({ queryKey: ['people'] });
+  };
   const carrierRntrc = (id: string | null) => partners.find((partner) => partner.id === id)?.rntrcValidUntil;
 
   const filters = (placeholder: string) => (
@@ -133,9 +157,10 @@ export function FleetPage() {
                         <div className="row">
                           {row.autonomous && <Badge tone="info">Autônomo</Badge>}
                           <Trip shipmentId={row.openShipmentId} active={row.active} />
+                          {row.userId && <Badge tone="ok" icon={Smartphone}>Com acesso ao aplicativo</Badge>}
                         </div>
                         <Phone value={row.phone} />
-                        {row.userName && <p className="small">Entra no sistema como {row.userName}</p>}
+                        {row.userName && row.userName !== row.name && <p className="small">Entra no sistema como {row.userName}</p>}
                         {row.licenseCategory && <p>CNH categoria {row.licenseCategory}</p>}
                         <Expiry label="CNH" value={row.licenseValidUntil} />
                         {row.rntrc && <p className="small">RNTRC próprio <span className="mono">{row.rntrc}</span></p>}
@@ -143,10 +168,15 @@ export function FleetPage() {
                         {row.carrierName && <p className="small soft">Transportadora: {row.carrierName}</p>}
                         <Expiry label="RNTRC da transportadora" value={carrierRntrc(row.carrierPartnerId)} />
                         {row.notes && <p className="small soft">{row.notes}</p>}
-                        {canEdit && (
+                        {(canEdit || givesAccess) && (
                           <div className="row reg-actions">
-                            <Button small icon={Pencil} onClick={() => setDriver(row)}>Editar</Button>
-                            <ActiveButton name="drivers" id={row.id} active={row.active} />
+                            {givesAccess && row.active && (
+                              <Button small variant={row.userId ? undefined : 'primary'} icon={Smartphone} onClick={() => void generate(row)}>
+                                {row.userId ? 'Novo código' : 'Dar acesso ao aplicativo'}
+                              </Button>
+                            )}
+                            {canEdit && <Button small icon={Pencil} onClick={() => setDriver(row)}>Editar</Button>}
+                            {canEdit && <ActiveButton name="drivers" id={row.id} active={row.active} />}
                           </div>
                         )}
                       </article>
@@ -160,7 +190,79 @@ export function FleetPage() {
       </Card>
       {vehicle && <VehicleDialog vehicle={vehicle === 'new' ? undefined : vehicle} carriers={carriers} onClose={() => setVehicle(null)} />}
       {driver && <DriverDialog driver={driver === 'new' ? undefined : driver} carriers={carriers} onClose={() => setDriver(null)} />}
+      {access && (
+        <AccessDialog
+          access={access}
+          onRetry={() => void generate(access.driver)}
+          onClose={() => {
+            request.current++;
+            setAccess(null);
+          }}
+        />
+      )}
     </>
+  );
+}
+
+/** Código de entrada do motorista no aplicativo, para entregar na mão ou pelo WhatsApp. */
+function AccessDialog({ access, onClose, onRetry }: { access: Access; onClose: () => void; onRetry: () => void }) {
+  const { driver, code, error } = access;
+  const [copied, setCopied] = useState('');
+  const grouped = code ? `${code.code.slice(0, 4)} ${code.code.slice(4)}` : '';
+  const digits = (driver.phone ?? '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+  // Abre a conversa com o texto pronto; quem envia é a pessoa que clicou.
+  const whatsapp = code && /^[1-9]\d{9,10}$/.test(digits) && `https://wa.me/55${digits}?text=${encodeURIComponent(
+    `${driver.name}, este é o seu código do Soberano: ${grouped}\nBaixe o aplicativo Soberano, na entrada toque no caminhão e digite o código.\nVale uma vez só, até ${dateTime(code.expiresAt)}. Não passe para ninguém.`,
+  )}`;
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code!.code);
+      setCopied('Código copiado.');
+    } catch {
+      setCopied('Não deu para copiar. Anote os números.');
+    }
+  };
+
+  return (
+    <Dialog
+      title={`Aplicativo de ${driver.name}`}
+      onClose={onClose}
+      footer={code && (
+        <>
+          {whatsapp && (
+            <a className="btn" href={whatsapp} target="_blank" rel="noreferrer">
+              <MessageCircle size={18} aria-hidden />Mandar no WhatsApp
+            </a>
+          )}
+          <Button icon={Copy} onClick={() => void copy()}>Copiar</Button>
+          <Button variant="primary" onClick={onClose}>Fechar código</Button>
+        </>
+      )}
+    >
+      {error && (
+        <div className="stack">
+          <Notice tone="warn">{error}</Notice>
+          <div className="row"><Button onClick={onRetry}>Tentar de novo</Button></div>
+        </div>
+      )}
+      {!code && !error && <p className="soft" role="status">Gerando o código…</p>}
+      {code && (
+        <div className="stack">
+          <p className="fleet-code" aria-label={`Código ${grouped.split('').join(' ')}`}>
+            {grouped.split(' ').map((half, index) => <span key={index} aria-hidden>{half}</span>)}
+          </p>
+          <ol className="fleet-steps">
+            <li>Baixe o aplicativo Soberano.</li>
+            <li>Na entrada, toque no caminhão.</li>
+            <li>Digite este código.</li>
+          </ol>
+          <Notice>Vale uma vez só, até {dateTime(code.expiresAt)}. Gerar outro código cancela este.</Notice>
+          {!whatsapp && <p className="soft small">Para mandar pelo WhatsApp, coloque o telefone com DDD no cadastro do motorista.</p>}
+          {copied && <p className="soft small" role="status">{copied}</p>}
+        </div>
+      )}
+    </Dialog>
   );
 }
 
