@@ -22,6 +22,7 @@ import { ReproductionModule } from './reproduction/reproduction.module';
 import { SlaughterModule } from './slaughter/slaughter.module';
 import { PlatformModule } from './platform/platform.module';
 import { AlertsModule } from './alerts/alerts.module';
+import { SettingsModule } from './settings/settings.module';
 import { NoticesModule } from './notices/notices.module';
 
 @Module({
@@ -49,6 +50,7 @@ import { NoticesModule } from './notices/notices.module';
     AlertsModule,
     NoticesModule,
     PlatformModule,
+    SettingsModule,
   ],
 })
 export class AppModule {}

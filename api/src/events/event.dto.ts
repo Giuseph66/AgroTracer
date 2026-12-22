@@ -52,6 +52,7 @@ export enum EventType {
   DOCUMENT_ATTACHED = 'DOCUMENT_ATTACHED',
   CORRECTED = 'CORRECTED',
   FIELD_NOTICE = 'FIELD_NOTICE',
+  TROUGH_READING = 'TROUGH_READING',
 }
 
 export enum SourceSystem {

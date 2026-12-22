@@ -1,31 +1,22 @@
 import {
-  Baby, Beef, Boxes, Building2, CalendarDays, ChevronDown, ClipboardList, Drumstick, FileSpreadsheet, FileText, FlaskConical, Handshake, History, MapPinned, Megaphone, ScrollText, FileBarChart, Fence, House, LayoutDashboard, LogOut, Menu, Search, Settings, ShieldCheck,
-  Smartphone, Syringe, TriangleAlert, Truck, UserRoundCog, Users, X, type LucideIcon,
+  Boxes, Building2, CalendarDays, ChartColumn, ClipboardList, Drumstick, FileSpreadsheet, FileText, FlaskConical, Handshake, History, KeyRound, LogOut, MapPinned, Megaphone, Menu, ScrollText, FileBarChart, LayoutDashboard, Search, ShieldCheck,
+  Smartphone, TriangleAlert, UserRoundCog, Users,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 
 import { AuthGate, useAuth } from './lib/auth';
 import { kg, time } from './lib/format';
-import { useAnimals, useConflicts, useNotices, useProperties } from './lib/queries';
+import { useAnimals, useProperties } from './lib/queries';
 import { LoginPage } from './pages/login';
 import { useAppearanceOwner } from './lib/appearance';
 import { NoticeBell } from './ui/attention';
 import { Entrance } from './ui/entrance';
+import { Barn, Calf, Cow, Fence, Needle, Trough, Truck } from './ui/field-icons';
 import { Avatar, Button, Card, EarTag, Empty, messageOf } from './ui/kit';
 import { PasswordForm } from './ui/password';
+import { Sidebar, WaitingCount, type Page } from './ui/sidebar';
 
-type Page = {
-  path: string;
-  label: string;
-  /** Nome curto, para a barra de baixo do celular. */
-  short?: string;
-  icon: LucideIcon;
-  group: string;
-  /** Papéis que enxergam (Doc 7 §3 e o que a API deixa ler). */
-  roles: string[];
-  screen: ComponentType;
-};
 
 const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
   lazy(async () => ({ default: (await load())[name] }));
@@ -60,14 +51,20 @@ const PublicLotPage = page(() => import('./pages/public-lot'), 'PublicLotPage');
 const ImportPage = page(() => import('./pages/import'), 'ImportPage');
 const OrganizationPage = page(() => import('./pages/organization'), 'OrganizationPage');
 
+const InsightsPage = page(() => import('./pages/insights'), 'InsightsPage');
+const TroughPage = page(() => import('./pages/trough'), 'TroughPage');
+const RolesPage = page(() => import('./pages/roles'), 'RolesPage');
+const HelpPage = page(() => import('./pages/help'), 'HelpPage');
 const ProfilePage = page(() => import('./pages/profile'), 'ProfilePage');
 const SettingsPage = page(() => import('./pages/settings'), 'SettingsPage');
 const ClientsPage = page(() => import('./pages/clients'), 'ClientsPage');
 const ClientPage = page(() => import('./pages/clients'), 'ClientPage');
 const SupportPage = page(() => import('./pages/support'), 'SupportPage');
 
-const HERD = 'Rebanho e sanidade';
-const MOVE = 'Embarque e operação';
+const HERD = 'Rebanho';
+const CARE = 'Sanidade';
+const ROADS = 'Transporte';
+const DAILY = 'Dia a dia';
 const BASE = 'Cadastros';
 const PROOF = 'Comprovação';
 
@@ -77,32 +74,35 @@ const FARM = STAFF.filter((role) => role !== 'FRIG');
 const ROAD = [...STAFF, 'TRAN'];
 
 const PAGES: Page[] = [
-  { path: '/', label: 'Painel', icon: LayoutDashboard, group: '', roles: STAFF, screen: DashboardPage },
-  { path: '/rebanho', label: 'Animais', icon: Beef, group: HERD, roles: STAFF, screen: HerdPage },
-  { path: '/pastos', label: 'Pastos', icon: Fence, group: HERD, roles: FARM, screen: PaddocksPage },
-  { path: '/lotes', label: 'Lotes', icon: Boxes, group: HERD, roles: FARM, screen: LotsPage },
-  { path: '/sanidade', label: 'Vacinas e remédios', icon: Syringe, group: HERD, roles: FARM, screen: HealthPage },
-  { path: '/calendario', label: 'Calendário', icon: CalendarDays, group: HERD, roles: FARM, screen: CalendarPage },
-  { path: '/exames', label: 'Exames', icon: FlaskConical, group: HERD, roles: FARM, screen: ExamsPage },
-  { path: '/reproducao', label: 'Reprodução', icon: Baby, group: HERD, roles: FARM, screen: ReproductionPage },
-  { path: '/embarques', label: 'Embarques', icon: Truck, group: MOVE, roles: STAFF, screen: ShipmentsPage },
-  { path: '/viagens', label: 'Viagens', icon: MapPinned, group: MOVE, roles: ROAD, screen: RoutesPage },
-  { path: '/gta', label: 'GTA', icon: ScrollText, group: MOVE, roles: ROAD, screen: GtaPage },
-  { path: '/abate', label: 'Abate', icon: Drumstick, group: MOVE, roles: ['PROD', 'TECN', 'VETE', 'FRIG', 'CERT', 'AUDI', 'ADMO', 'ADMP'], screen: SlaughterPage },
-  { path: '/registros', label: 'Registros do campo', icon: ClipboardList, group: MOVE, roles: FARM, screen: JournalPage },
-  { path: '/avisos', label: 'Avisos do campo', short: 'Avisos', icon: Megaphone, group: MOVE, roles: STAFF, screen: NoticesPage },
-  { path: '/pendencias', label: 'Pendências', icon: TriangleAlert, group: MOVE, roles: STAFF.filter((role) => role !== 'CERT'), screen: ConflictsPage },
-  { path: '/pessoas', label: 'Pessoas', icon: Users, group: BASE, roles: ['ADMO', 'ADMP'], screen: PeoplePage },
-  { path: '/aparelhos', label: 'Aparelhos', icon: Smartphone, group: BASE, roles: ['PROD', 'TECN', 'ADMO', 'ADMP', 'AUDI'], screen: DevicesPage },
-  { path: '/propriedades', label: 'Propriedades', icon: House, group: BASE, roles: STAFF, screen: PropertiesPage },
-  { path: '/parceiros', label: 'Parceiros', icon: Handshake, group: BASE, roles: STAFF, screen: PartnersPage },
-  { path: '/frota', label: 'Frota', icon: Truck, group: BASE, roles: STAFF, screen: FleetPage },
-  { path: '/documentos', label: 'Documentos', icon: FileText, group: BASE, roles: STAFF, screen: DocumentsPage },
-  { path: '/organizacao', label: 'Organização', icon: Building2, group: BASE, roles: ['PROD', 'ADMO', 'ADMP'], screen: OrganizationPage },
-  { path: '/importar', label: 'Trazer planilha', icon: FileSpreadsheet, group: BASE, roles: ['OPER', 'PROD', 'TECN'], screen: ImportPage },
-  { path: '/relatorios', label: 'Relatórios', icon: FileBarChart, group: PROOF, roles: ['PROD', 'TECN', 'VETE', 'CERT', 'FRIG', 'AUDI', 'ADMO', 'ADMP'], screen: ReportsPage },
-  { path: '/provas', label: 'Provas', icon: ShieldCheck, group: PROOF, roles: STAFF, screen: ProofsPage },
-  { path: '/auditoria', label: 'Quem mexeu', icon: UserRoundCog, group: PROOF, roles: ['PROD', 'AUDI', 'ADMO', 'ADMP'], screen: AuditPage },
+  { path: '/', label: 'Painel', icon: LayoutDashboard, group: '', roles: STAFF, screen: DashboardPage, words: 'início começo resumo hoje precisa de você' },
+  { path: '/indicadores', label: 'Indicadores', icon: ChartColumn, group: '', roles: FARM, screen: InsightsPage, words: 'gráficos dashboard desempenho números ganho de peso gmd evolução' },
+  { path: '/rebanho', label: 'Animais', icon: Cow, group: HERD, roles: STAFF, screen: HerdPage, words: 'boi vaca gado rebanho brinco chip peso cadastrar animal' },
+  { path: '/pastos', label: 'Pastos', icon: Fence, group: HERD, roles: FARM, screen: PaddocksPage, words: 'piquete área mapa cerca lotação' },
+  { path: '/lotes', label: 'Lotes', icon: Boxes, group: HERD, roles: FARM, screen: LotsPage, words: 'grupo turma separar' },
+  { path: '/cocho', label: 'Leitura de cocho', short: 'Cocho', icon: Trough, group: HERD, roles: FARM, screen: TroughPage, words: 'trato ração comida confinamento sobra nota' },
+  { path: '/reproducao', label: 'Reprodução', icon: Calf, group: HERD, roles: FARM, screen: ReproductionPage, words: 'cria bezerro parto prenhez inseminação cobertura touro nascimento' },
+  { path: '/sanidade', label: 'Vacinas e remédios', icon: Needle, group: CARE, roles: FARM, screen: HealthPage, words: 'vacinar tratamento vermífugo carência quarentena doença' },
+  { path: '/calendario', label: 'Calendário', icon: CalendarDays, group: CARE, roles: FARM, screen: CalendarPage, words: 'agenda protocolo próxima vacina aftosa brucelose' },
+  { path: '/exames', label: 'Exames', icon: FlaskConical, group: CARE, roles: FARM, screen: ExamsPage, words: 'laboratório resultado tuberculose brucelose sangue' },
+  { path: '/embarques', label: 'Embarques', icon: Truck, group: ROADS, roles: STAFF, screen: ShipmentsPage, words: 'pasta do embarque carregar venda saída nota fiscal imprimir motorista caminhão' },
+  { path: '/viagens', label: 'Viagens', icon: MapPinned, group: ROADS, roles: ROAD, screen: RoutesPage, words: 'rastrear mapa onde está caminhão ao vivo tempo real chegada' },
+  { path: '/gta', label: 'GTA', icon: ScrollText, group: ROADS, roles: ROAD, screen: GtaPage, words: 'guia de trânsito animal documento validade' },
+  { path: '/frota', label: 'Frota', icon: Truck, group: ROADS, roles: STAFF, screen: FleetPage, words: 'caminhão motorista placa cnh veículo transportadora código do motorista' },
+  { path: '/avisos', label: 'Avisos do campo', short: 'Avisos', icon: Megaphone, group: DAILY, roles: STAFF, screen: NoticesPage, words: 'cerca quebrada sem água doente sumiu' },
+  { path: '/pendencias', label: 'Pendências', icon: TriangleAlert, group: DAILY, roles: STAFF.filter((role) => role !== 'CERT'), screen: ConflictsPage, words: 'conflito recusado problema resolver erro' },
+  { path: '/registros', label: 'Registros do campo', icon: ClipboardList, group: DAILY, roles: FARM, screen: JournalPage, words: 'histórico o que foi feito diário' },
+  { path: '/abate', label: 'Abate', icon: Drumstick, group: DAILY, roles: ['PROD', 'TECN', 'VETE', 'FRIG', 'CERT', 'AUDI', 'ADMO', 'ADMP'], screen: SlaughterPage, words: 'frigorífico carcaça corte carne qr' },
+  { path: '/pessoas', label: 'Pessoas', icon: Users, group: BASE, roles: ['ADMO', 'ADMP'], screen: PeoplePage, words: 'usuário funcionário acesso senha convidar código do celular' },
+  { path: '/papeis', label: 'Papéis e acessos', short: 'Papéis', icon: KeyRound, group: BASE, roles: ['ADMO'], screen: RolesPage, words: 'permissão perfil cargo função o que cada um pode' },
+  { path: '/aparelhos', label: 'Aparelhos', icon: Smartphone, group: BASE, roles: ['PROD', 'TECN', 'ADMO', 'ADMP', 'AUDI'], screen: DevicesPage, words: 'celular bloquear perdido' },
+  { path: '/propriedades', label: 'Propriedades', icon: Barn, group: BASE, roles: STAFF, screen: PropertiesPage, words: 'fazenda sítio endereço localização' },
+  { path: '/parceiros', label: 'Parceiros', icon: Handshake, group: BASE, roles: STAFF, screen: PartnersPage, words: 'comprador fornecedor cliente frigorífico transportadora' },
+  { path: '/documentos', label: 'Documentos', icon: FileText, group: BASE, roles: STAFF, screen: DocumentsPage, words: 'arquivo pdf foto anexo papel nota laudo' },
+  { path: '/organizacao', label: 'Organização', icon: Building2, group: BASE, roles: ['PROD', 'ADMO', 'ADMP'], screen: OrganizationPage, words: 'empresa cnpj suporte integração cópia dos dados backup' },
+  { path: '/importar', label: 'Trazer planilha', icon: FileSpreadsheet, group: BASE, roles: ['OPER', 'PROD', 'TECN'], screen: ImportPage, words: 'importar excel csv' },
+  { path: '/provas', label: 'Blockchain', icon: ShieldCheck, group: PROOF, roles: STAFF, screen: ProofsPage, words: 'provas comprovação hash autenticidade conferir' },
+  { path: '/relatorios', label: 'Relatórios', icon: FileBarChart, group: PROOF, roles: ['PROD', 'TECN', 'VETE', 'CERT', 'FRIG', 'AUDI', 'ADMO', 'ADMP'], screen: ReportsPage, words: 'imprimir exportar planilha certificadora' },
+  { path: '/auditoria', label: 'Quem mexeu', icon: UserRoundCog, group: PROOF, roles: ['PROD', 'AUDI', 'ADMO', 'ADMP'], screen: AuditPage, words: 'auditoria mudança quem alterou' },
 ];
 
 /** Quem é da plataforma, fora do suporte, não tem fazenda: cuida dos clientes. */
@@ -225,6 +225,7 @@ function Shell() {
               {!has('/') && <Route path="/" element={<Navigate to={home} replace />} />}
               <Route path="/perfil" element={<ProfilePage />} />
               <Route path="/ajustes" element={<SettingsPage />} />
+              <Route path="/ajuda" element={<HelpPage />} />
               {has('/rebanho') && <Route path="/rebanho/:animalId" element={<AnimalPage />} />}
               {has('/clientes') && <Route path="/clientes/:id" element={<ClientPage />} />}
               <Route path="*" element={(
@@ -262,113 +263,6 @@ function SupportBar() {
       <p>Suporte em <strong>{support.organizationName}</strong> · até {time(support.expiresAt)} · tudo fica registrado no seu nome</p>
       <Button small busy={busy} onClick={() => { setBusy(true); void exitSupport().finally(() => setBusy(false)); }}>Sair do suporte</Button>
     </div>
-  );
-}
-
-const MENU_KEY = 'soberano.menu';
-
-function savedGroups(): string[] {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(MENU_KEY) ?? '[]');
-    return Array.isArray(saved) ? saved : [];
-  } catch {
-    return [];
-  }
-}
-
-/** O que espera decisão nas páginas dadas: o item do menu conta o seu, o grupo fechado soma. */
-function WaitingCount({ paths }: { paths: string[] }) {
-  const wantsConflicts = paths.includes('/pendencias');
-  const wantsNotices = paths.includes('/avisos');
-  const conflicts = useConflicts(wantsConflicts).data;
-  const notices = useNotices('open', wantsNotices).data;
-  const pending = wantsConflicts ? conflicts?.length ?? 0 : 0;
-  const open = wantsNotices ? notices?.length ?? 0 : 0;
-  if (pending + open === 0) return null;
-  const words = [open > 0 && 'avisos do campo', pending > 0 && 'pendências'].filter(Boolean).join(' e ');
-  return <span className="nav-count">{pending + open}<span className="sr-only"> {words}</span></span>;
-}
-
-function Sidebar({ pages, open, onClose }: { pages: Page[]; open: boolean; onClose: () => void }) {
-  const { user, signOut } = useAuth();
-  const { pathname } = useLocation();
-  const nav = useRef<HTMLElement>(null);
-  const closeButton = useRef<HTMLButtonElement>(null);
-  const [opened, setOpened] = useState(savedGroups);
-  /** O grupo da página atual abre sozinho; fechá-lo vale até a pessoa mudar de página. */
-  const [shut, setShut] = useState('');
-  const current = pages.find((item) => item.path !== '/' && (pathname === item.path || pathname.startsWith(`${item.path}/`)))?.group;
-  const groups = [...new Set(pages.map((item) => item.group))];
-
-  useEffect(() => setShut(''), [pathname]);
-  useEffect(() => { nav.current?.querySelector('.active')?.scrollIntoView({ block: 'nearest' }); }, [pathname, open]);
-  useEffect(() => { if (open) closeButton.current?.focus(); }, [open]);
-
-  /** Grupo aberto lá embaixo rola até aparecer. */
-  const reveal = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    reveal.current?.scrollIntoView({ block: 'nearest' });
-    reveal.current = null;
-  });
-
-  const flip = (group: string, show: boolean) => {
-    const next = show ? [...opened.filter((name) => name !== group), group] : opened.filter((name) => name !== group);
-    setOpened(next);
-    setShut(!show && group === current ? group : '');
-    try {
-      localStorage.setItem(MENU_KEY, JSON.stringify(next));
-    } catch { /* sem armazenamento, vale só enquanto a aba estiver aberta */ }
-  };
-
-  const link = (item: Page) => (
-    <NavLink key={item.path} to={item.path} end={item.path === '/'} className="nav-link" onClick={onClose}>
-      <item.icon size={20} aria-hidden />
-      {item.label}
-      <WaitingCount paths={[item.path]} />
-    </NavLink>
-  );
-
-  return (
-    <aside className={`side ${open ? 'open' : ''}`} role={open ? 'dialog' : undefined} aria-modal={open || undefined} aria-label="Menu">
-      <div className="side-head">
-        <Link className="brand" to="/" onClick={onClose}><img src="/favicon.svg" alt="" /><strong>Soberano</strong></Link>
-        <button ref={closeButton} type="button" className="side-close" aria-label="Fechar menu" onClick={onClose}><X size={22} aria-hidden /></button>
-      </div>
-      {user.support && <p className="side-support">Suporte em {user.support.organizationName}</p>}
-      <nav ref={nav} aria-label="Principal">
-        {groups.map((group, index) => {
-          const items = pages.filter((item) => item.group === group);
-          if (!group) return <div key={group}>{items.map(link)}</div>;
-          const shown = group === current ? shut !== group : opened.includes(group);
-          return (
-            <div key={group} className="nav-group">
-              <button
-                type="button" aria-expanded={shown} aria-controls={`menu-${index}`}
-                onClick={(event) => {
-                  if (!shown) reveal.current = event.currentTarget.parentElement;
-                  flip(group, !shown);
-                }}
-              >
-                <span>{group}</span>
-                {!shown && <WaitingCount paths={items.map((item) => item.path)} />}
-                <ChevronDown size={18} aria-hidden />
-              </button>
-              <div id={`menu-${index}`} hidden={!shown}>{shown && items.map(link)}</div>
-            </div>
-          );
-        })}
-      </nav>
-      <div className="side-bottom">
-        <NavLink to="/ajustes" className="nav-link" onClick={onClose}><Settings size={20} aria-hidden />Ajustes</NavLink>
-        <div className="side-foot">
-          <NavLink to="/perfil" onClick={onClose} title="Meu perfil">
-            <Avatar name={user.name} size={36} />
-            <strong>{user.name}</strong>
-          </NavLink>
-          <button type="button" onClick={signOut} aria-label="Sair" title="Sair"><LogOut size={20} aria-hidden /></button>
-        </div>
-      </div>
-    </aside>
   );
 }
 

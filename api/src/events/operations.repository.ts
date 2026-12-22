@@ -212,6 +212,17 @@ export class OperationsRepository {
             str(p['note'])?.trim() || null, e.occurredAt]);
         return;
 
+      case EventType.TROUGH_READING:
+        await client.query(
+          `INSERT INTO read_model.trough_reading
+             (event_id, property_id, paddock_id, score, meaning, adjust_pct, moment,
+              offered_kg, note, occurred_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+          [e.eventId, e.propertyId, p['paddockId'], num(p['score']), str(p['meaning'])!.trim(),
+            num(p['adjustPct']) ?? null, p['moment'], num(p['offeredKg']) ?? null,
+            str(p['note'])?.trim() || null, e.occurredAt]);
+        return;
+
       case EventType.BREEDING:
       case EventType.INSEMINATION:
       case EventType.PREGNANCY_CHECK:

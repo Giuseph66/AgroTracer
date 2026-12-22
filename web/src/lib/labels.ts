@@ -29,6 +29,7 @@ export const EVENTS: Record<string, string> = {
   SHIPMENT_CANCELLED: 'Embarque cancelado',
   SHIPMENT_CHECKPOINT: 'Aviso da viagem',
   FIELD_NOTICE: 'Aviso do campo',
+  TROUGH_READING: 'Leitura de cocho',
   CUSTODY_TRANSFERRED: 'Troca de custódia',
   GTA_REGISTERED: 'GTA informada',
   SLAUGHTER: 'Abate',
@@ -61,7 +62,7 @@ export const STATUS: Record<string, string> = {
 };
 
 export const SHIPMENT_STATUS: Record<string, string> = {
-  DRAFT: 'Rascunho',
+  DRAFT: 'Em preparo',
   DISPATCHED: 'Em viagem',
   RECEIVED: 'Recebido',
   RECEIVED_WITH_DISCREPANCY: 'Recebido com diferença',

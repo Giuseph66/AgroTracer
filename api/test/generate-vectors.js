@@ -27,6 +27,10 @@ const inputs = [
   },
   { name: 'acentos em UTF-8', value: { note: 'vacinação aplicada às 14h' } },
   {
+    name: 'leitura de cocho com meia nota e nota inteira',
+    value: { paddockId: '019b0000-0000-7000-8000-000000000001', score: 0.5, adjustPct: -20.0, moment: 'MORNING', meaning: 'Cocho limpo, menos de 2% de sobra', offeredKg: 1250.5 },
+  },
+  {
     name: 'payload de vacinação completo',
     value: {
       productRef: 'AFTOSA-BIV',

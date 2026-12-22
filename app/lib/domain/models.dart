@@ -66,6 +66,7 @@ enum EventKind {
   slaughter('Abate'),
   carcassCreated('Carcaça'),
   fieldNotice('Aviso do campo'),
+  troughReading('Leitura de cocho'),
   corrected('Correção');
 
   const EventKind(this.label);
@@ -106,6 +107,7 @@ enum EventKind {
     EventKind.slaughter => 'SLAUGHTER',
     EventKind.carcassCreated => 'CARCASS_CREATED',
     EventKind.fieldNotice => 'FIELD_NOTICE',
+    EventKind.troughReading => 'TROUGH_READING',
     EventKind.corrected => 'CORRECTED',
   };
 

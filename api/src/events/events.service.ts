@@ -68,6 +68,7 @@ const EVENT_ROLES: Partial<Record<EventType, string[]>> = {
   DOCUMENT_ATTACHED: [...HERD_ROLES, 'FRIG', 'ADMO'],
   CORRECTED: FIELD_ROLES,
   FIELD_NOTICE: HERD_ROLES,
+  TROUGH_READING: HERD_ROLES,
 };
 
 /** Fatos que não são de um animal só; todos os outros exigem `animalId`. */
@@ -81,6 +82,7 @@ const WITHOUT_ANIMAL = new Set<EventType>([
   EventType.GTA_REGISTERED,
   EventType.DOCUMENT_ATTACHED,
   EventType.FIELD_NOTICE,
+  EventType.TROUGH_READING,
 ]);
 
 /**

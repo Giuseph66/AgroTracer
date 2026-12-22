@@ -61,6 +61,19 @@
       "sha256": "706346e8fb0569bc79b20419384cd5440d1d3148e04db648a76504029a1db697"
     },
     {
+      "name": "leitura de cocho com meia nota e nota inteira",
+      "value": {
+        "paddockId": "019b0000-0000-7000-8000-000000000001",
+        "score": 0.5,
+        "adjustPct": -20,
+        "moment": "MORNING",
+        "meaning": "Cocho limpo, menos de 2% de sobra",
+        "offeredKg": 1250.5
+      },
+      "canonical": "{\"adjustPct\":-20,\"meaning\":\"Cocho limpo, menos de 2% de sobra\",\"moment\":\"MORNING\",\"offeredKg\":1250.5,\"paddockId\":\"019b0000-0000-7000-8000-000000000001\",\"score\":0.5}",
+      "sha256": "ce13ab994fd8a6a8209fa14b9d7f506b95e18e6197da447b25ad321a8ffdc0d7"
+    },
+    {
       "name": "payload de vacinação completo",
       "value": {
         "productRef": "AFTOSA-BIV",

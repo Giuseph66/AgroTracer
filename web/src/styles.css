@@ -122,6 +122,17 @@ button { cursor: pointer; }
 .brand strong { font: 400 calc(19px * var(--fs))/1 var(--display); }
 .side-close { display: none; background: none; border: 0; padding: 11px; border-radius: var(--radius-s); color: var(--paper-ink); }
 .side-support { display: none; }
+.side-search { position: relative; margin: 2px 12px 8px; }
+.side-search svg { position: absolute; left: 11px; top: 50%; translate: 0 -50%; color: var(--paper-ink-soft); pointer-events: none; }
+.side-search input[type='search'] {
+  width: 100%; min-height: 42px; padding: 8px 10px 8px 37px; border: 1px solid var(--pasture-line); border-radius: var(--radius-s);
+  background: var(--pasture-deep); color: var(--paper-ink);
+}
+.side-search input::placeholder { color: var(--paper-ink-soft); opacity: 1; }
+.side-found .nav-link { width: 100%; background: none; border: 0; text-align: left; }
+.side-found .nav-link.on, .side-found .nav-link:hover { background: var(--pasture-deep); }
+.side-found p { padding: 10px; color: var(--paper-ink-soft); }
+.side-found p button { background: none; border: 0; padding: 6px 0; color: var(--tag); font-weight: 700; text-decoration: underline; }
 /* a sombra clara avisa que há mais itens para cima ou para baixo */
 .side nav {
   flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 12px 12px;
@@ -570,6 +581,7 @@ dialog::backdrop { background: rgb(18 32 21 / 55%); }
   .rep-scroll th:first-child, .rep-scroll td:first-child { padding-left: 16px; }
   .rep-scroll th:last-child, .rep-scroll td:last-child { padding-right: 16px; }
 }
+:root[data-motion='menos'] *, :root[data-motion='menos'] ::before, :root[data-motion='menos'] ::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition: none !important; }
 }

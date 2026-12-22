@@ -70,6 +70,7 @@ const WEB_EVENTS: Partial<Record<EventType, Rule>> = {
   DOCUMENT_ATTACHED: { roles: ['OPER', 'PROD', 'TECN', 'VETE', 'FRIG', 'ADMO'] },
   SLAUGHTER: SLAUGHTER,
   CARCASS_CREATED: SLAUGHTER,
+  TROUGH_READING: HERD,
   CUT_LOT_CREATED: { roles: ['FRIG'], permission: 'slaughter.operate' },
 };
 
@@ -184,6 +185,7 @@ export class WebEventsController {
 function subjectType(body: WebEventDto): string {
   if (body.animalId) return 'ANIMAL';
   if (body.eventType === EventType.CUT_LOT_CREATED) return 'CUT_LOT';
+  if (body.eventType === EventType.TROUGH_READING) return 'PADDOCK';
   if (body.eventType === EventType.DOCUMENT_ATTACHED && body.payload['subjectType'] === 'PROPERTY') {
     return 'PROPERTY';
   }

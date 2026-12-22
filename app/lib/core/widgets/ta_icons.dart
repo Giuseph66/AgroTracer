@@ -29,5 +29,7 @@ abstract final class TaIcons {
   static const shovel = IconData(0xF0710, fontFamily: _family);
   static const sickness = IconData(0xF0ED5, fontFamily: _family);
   static const dog = IconData(0xF0A44, fontFamily: _family);
+  /// Desenho próprio, somado à fonte: não existe cocho no conjunto original.
+  static const trough = IconData(0xF8001, fontFamily: _family);
   static const snake = IconData(0xF150E, fontFamily: _family);
 }

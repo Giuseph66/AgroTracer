@@ -78,6 +78,13 @@ export function describe(type: string, payload: Record<string, unknown> | null |
         .filter(Boolean).join(', ');
       return [what, text(payload.note)].filter(Boolean).join(': ');
     }
+    case 'TROUGH_READING': {
+      const paddock = text(payload.paddockId);
+      return [
+        paddock && (names.paddock?.(paddock) ?? 'outro pasto'),
+        `nota ${number(payload.score as number, 1)}`, text(payload.meaning).toLowerCase(),
+      ].filter(Boolean).join(', ');
+    }
     case 'DOCUMENT_ATTACHED':
       return label(DOCUMENT_CLASSES, text(payload.documentClass));
     case 'EXAM':

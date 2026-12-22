@@ -14,6 +14,7 @@ export const CHECKPOINT_KINDS = ['PASSED', 'STOPPED', 'RESUMED', 'PROBLEM', 'NEA
 export const NOTICE_KINDS = [
   'SICK', 'FOUND_DEAD', 'MISSING', 'LOST_TAG', 'NO_WATER', 'BROKEN_FENCE', 'OTHER',
 ];
+export const TROUGH_MOMENTS = ['MORNING', 'AFTERNOON', 'NIGHT'];
 export const PREGNANCY_RESULTS = ['PREGNANT', 'OPEN', 'UNCERTAIN'];
 
 /** Perda de processamento tolerada no balanço de massa (R34). */
@@ -55,6 +56,32 @@ export async function checkOperationRules(
       if (!e.propertyId) return rejected('ERR-EVT-DATA', 'o aviso é de uma fazenda');
       const paddock = e.payload['paddockId'];
       return paddock === undefined || await repo.paddockOf(uuid(paddock), e.propertyId)
+        ? undefined : rejected('ERR-EVT-DATA', 'pasto não encontrado nesta fazenda');
+    }
+
+    // Nota do cocho: do curral, não de um animal. O que ela queria dizer vai junto.
+    case EventType.TROUGH_READING: {
+      if (e.animalId) return rejected('ERR-EVT-DATA', 'a leitura é do cocho, sem animal');
+      const [score, adjust, offered] = [e.payload['score'], e.payload['adjustPct'], e.payload['offeredKg']];
+      if (typeof score !== 'number' || score < 0 || score > 5 || !Number.isInteger(score * 2)) {
+        return rejected('ERR-COC-001', 'a nota do cocho vai de meio em meio');
+      }
+      const meaning = str(e.payload['meaning'])?.trim();
+      if (!meaning || meaning.length > 120) return rejected('ERR-COC-001', 'falta dizer o que a nota significa');
+      if (!TROUGH_MOMENTS.includes(str(e.payload['moment']) ?? '')) {
+        return rejected('ERR-COC-001', 'informe se a leitura foi de manhã, à tarde ou à noite');
+      }
+      if (adjust !== undefined && (typeof adjust !== 'number' || adjust < -100 || adjust > 100)) {
+        return rejected('ERR-COC-001', 'mudança do trato fora da faixa');
+      }
+      if (offered !== undefined && (typeof offered !== 'number' || offered < 0 || offered > 1_000_000)) {
+        return rejected('ERR-COC-001', 'quantidade de trato fora da faixa');
+      }
+      if ((str(e.payload['note'])?.length ?? 0) > 300) {
+        return rejected('ERR-EVT-DATA', 'a observação vai até 300 letras');
+      }
+      const paddock = uuid(e.payload['paddockId']);
+      return e.propertyId && paddock && await repo.paddockOf(paddock, e.propertyId)
         ? undefined : rejected('ERR-EVT-DATA', 'pasto não encontrado nesta fazenda');
     }
 

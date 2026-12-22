@@ -35,6 +35,7 @@ const EVENTS: Record<string, string> = {
   DOCUMENT_ATTACHED: 'Documento anexado',
   CORRECTED: 'Correção',
   FIELD_NOTICE: 'Aviso do campo',
+  TROUGH_READING: 'Leitura de cocho',
 };
 
 const STATUS: Record<string, string> = {
