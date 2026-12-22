@@ -1,10 +1,13 @@
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsEmail,
   IsIn,
   IsOptional,
   IsString,
+  IsUUID,
   MinLength,
   ValidateIf,
 } from 'class-validator';
@@ -22,6 +25,7 @@ import {
 import { RequirePermission } from '../auth/permission.decorator';
 import { ROLE_CODES } from '../auth/policy.service';
 import { AuthPrincipal } from '../auth/auth.types';
+import { Phone } from '../database/phone';
 import { AdminService } from './admin.service';
 
 class CreateUserDto {
@@ -39,10 +43,20 @@ class CreateUserDto {
   @MinLength(8)
   password?: string;
 
+  @Phone()
+  phone?: string | null;
+
   @IsArray()
   @ArrayMinSize(1)
   @IsIn(ROLE_CODES, { each: true })
   roles: string[];
+
+  /** Fazendas em que trabalha; vazio = todas. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsUUID(undefined, { each: true })
+  propertyIds?: string[];
 }
 
 class UpdateUserDto {
@@ -69,6 +83,20 @@ class UpdateUserDto {
   @ArrayMinSize(1)
   @IsIn(ROLE_CODES, { each: true })
   roles?: string[];
+
+  @Phone()
+  phone?: string | null;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsUUID(undefined, { each: true })
+  propertyIds?: string[];
+
+  /** Perdeu o celular da verificação: volta a entrar só com a senha. */
+  @IsOptional()
+  @IsBoolean()
+  resetTwoStep?: boolean;
 }
 
 @Controller('admin')

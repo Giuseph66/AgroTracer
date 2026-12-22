@@ -49,7 +49,8 @@ const WEB_EVENTS: Partial<Record<EventType, Rule>> = {
   // No site a troca de brinco já nasce aprovada: só quem aprova registra.
   REIDENTIFICATION: { roles: ['PROD', 'TECN'], permission: 'field.operate' },
   CORRECTED: { roles: ['PROD', 'TECN'], permission: 'field.operate' },
-  VACCINATION: { roles: ['OPER', 'TECN', 'VETE'], permission: 'health.apply' },
+  // O operador vacina pelo aplicativo, junto do animal; no site, não (Doc 22 L1).
+  VACCINATION: { roles: ['PROD', 'TECN', 'VETE'], permission: 'health.apply' },
   QUARANTINE: PRIVATE_HEALTH,
   RELEASE: PRIVATE_HEALTH,
   TREATMENT: PRIVATE_HEALTH,
@@ -65,8 +66,8 @@ const WEB_EVENTS: Partial<Record<EventType, Rule>> = {
   CALVING: HERD,
   OFFSPRING_LINK: HERD,
   SHIPMENT_CANCELLED: { roles: ['PROD', 'TECN'], permission: 'field.operate' },
-  SHIPMENT_CHECKPOINT: FIELD,
-  DOCUMENT_ATTACHED: { roles: ['OPER', 'PROD', 'TECN', 'VETE', 'FRIG'] },
+  SHIPMENT_CHECKPOINT: { roles: ['OPER', 'PROD', 'TECN', 'TRAN'] },
+  DOCUMENT_ATTACHED: { roles: ['OPER', 'PROD', 'TECN', 'VETE', 'FRIG', 'ADMO'] },
   SLAUGHTER: SLAUGHTER,
   CARCASS_CREATED: SLAUGHTER,
   CUT_LOT_CREATED: { roles: ['FRIG'], permission: 'slaughter.operate' },
@@ -191,6 +192,7 @@ function subjectType(body: WebEventDto): string {
 
 function allowed(user: AuthPrincipal, type: EventType): boolean {
   const rule = WEB_EVENTS[type];
-  return !!rule && rule.roles.some((role) => user.roles.includes(role)) &&
+  // Suporte da plataforma não registra fato de campo (Doc 7 §4.1).
+  return !!rule && !user.support && rule.roles.some((role) => user.roles.includes(role)) &&
     (!rule.permission || user.permissions.includes(rule.permission));
 }

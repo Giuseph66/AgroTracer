@@ -42,6 +42,22 @@ export class OperationsRepository {
          FROM read_model.animal_state WHERE animal_id = $1`, [id]);
   }
 
+  worksInField(actorId: string, organizationId: string) {
+    return this.exists(
+      `SELECT 1 FROM core.user_role_binding
+        WHERE user_id = $1 AND organization_id = $2 AND role_code IN ('OPER', 'PROD', 'TECN')
+          AND valid_from <= now() AND (valid_to IS NULL OR valid_to > now())`,
+      [actorId, organizationId]);
+  }
+
+  /** É a pessoa que dirige esta viagem, pelo cadastro de motoristas. */
+  drives(shipmentId: string | undefined, actorId: string, organizationId: string) {
+    return this.exists(
+      `SELECT 1 FROM core.shipment s JOIN core.driver d ON d.id = s.driver_id
+        WHERE s.id = $1 AND d.user_id = $2 AND d.organization_id = $3 AND d.active`,
+      [shipmentId ?? null, actorId, organizationId]);
+  }
+
   officialTaken(number: string) {
     return this.exists('SELECT 1 FROM core.animal WHERE official_animal_id = $1', [number]);
   }

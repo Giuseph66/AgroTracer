@@ -3,6 +3,7 @@ import { Body, Controller, ForbiddenException, Get, Post, Req } from '@nestjs/co
 import { EventEnvelopeDto, SyncBatchDto } from './event.dto';
 import { EventsService } from './events.service';
 import { AuthPrincipal } from '../auth/auth.types';
+import { FARM_STAFF, refuseSupport, requireRole } from '../auth/require-role';
 
 @Controller()
 export class EventsController {
@@ -10,8 +11,9 @@ export class EventsController {
 
   /** Ingestão de 1 evento online (Doc 9 §4.4). */
   @Post('events')
-  ingestOne(@Body() dto: EventEnvelopeDto, @Req() request: { user: AuthPrincipal }) {
-    return this.events.ingestOne(scopeEvent(dto, request.user));
+  async ingestOne(@Body() dto: EventEnvelopeDto, @Req() request: { user: AuthPrincipal }) {
+    const farms = await this.events.recordingProperties(request.user);
+    return this.events.ingestOne(scopeEvent(dto, request.user, farms));
   }
 
   /**
@@ -22,9 +24,10 @@ export class EventsController {
   @Post('sync/batches')
   async ingestBatch(@Body() dto: SyncBatchDto, @Req() request: { user: AuthPrincipal }) {
     const user = request.user;
+    const farms = await this.events.recordingProperties(user);
     const { syncJobId, results } = await this.events.ingestBatch(
       deviceOf(user),
-      dto.events.map((event) => scopeEvent(event, user)),
+      dto.events.map((event) => scopeEvent(event, user, farms)),
       dto.clockSkewMs,
     );
     return { batchId: dto.batchId, syncJobId, results };
@@ -33,23 +36,31 @@ export class EventsController {
   /** Conflitos abertos aguardando resolução humana (Doc 8 §7). */
   @Get('sync/conflicts')
   async conflicts(@Req() request: { user: AuthPrincipal }) {
+    requireRole(request.user, FARM_STAFF);
     return { data: await this.events.conflicts(request.user.organizationId) };
   }
 }
 
-/** Dono do registro sai da sessão, nunca do que o aparelho declara. */
-function scopeEvent(event: EventEnvelopeDto, user: AuthPrincipal): EventEnvelopeDto {
+/**
+ * Dono do registro sai da sessão, nunca do que o aparelho declara. A fazenda é
+ * a do registro, quando a pessoa trabalha nela: a fila pode subir depois de ela
+ * ter trocado de fazenda no celular.
+ */
+function scopeEvent(
+  event: EventEnvelopeDto, user: AuthPrincipal, farms: Set<string>,
+): EventEnvelopeDto {
   return {
     ...event,
     actorId: user.actorId,
     organizationId: user.organizationId,
     deviceId: deviceOf(user),
-    propertyId: user.propertyId,
+    propertyId: event.propertyId && farms.has(event.propertyId) ? event.propertyId : user.propertyId,
   };
 }
 
 /** A sessão do site não tem fila: grava por `/events/web`. */
 function deviceOf(user: AuthPrincipal): string {
+  refuseSupport(user, 'registrar fato de campo');
   if (user.deviceId) return user.deviceId;
   throw new ForbiddenException({
     code: 'ERR-DEV-001',

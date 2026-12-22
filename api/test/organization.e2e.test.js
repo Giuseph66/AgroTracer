@@ -140,7 +140,9 @@ test('propriedade: edita, guarda o ponto e não vaza para outra organização', 
   const saved = await farmOf(sessions.admin, id);
   assert.deepEqual([saved.name, saved.lat, saved.lon, saved.active], [`Retiro ${stamp}`, -17.879123, -51.714456, true]);
 
-  const found = (await call(`/properties/search?q=Retiro ${stamp}`, sessions.stranger)).body.data;
+  // Pelo nome não se descobre fazenda de outro cliente; pelo código oficial, sim.
+  assert.deepEqual((await call(`/properties/search?q=Retiro ${stamp}`, sessions.stranger)).body.data, []);
+  const found = (await call(`/properties/search?q=${code}`, sessions.stranger)).body.data;
   assert.equal(found.length, 1);
   assert.deepEqual(Object.keys(found[0]).sort(), ['id', 'municipality', 'name', 'own', 'uf']);
 

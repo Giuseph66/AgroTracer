@@ -10,6 +10,7 @@ import {
 import { Pool } from 'pg';
 
 import { AuthPrincipal } from '../auth/auth.types';
+import { FARM_STAFF, requireRole } from '../auth/require-role';
 import { PG_POOL } from '../database/database.module';
 
 @Controller('anchors')
@@ -22,6 +23,7 @@ export class AnchorController {
     @Param('subjectId') subjectId: string,
     @Req() request: { user: AuthPrincipal },
   ) {
+    requireRole(request.user, FARM_STAFF);
     const { rows } = await this.pool.query(
       `SELECT id, subject_type AS "subjectType", subject_id AS "subjectId",
               payload_hash AS "payloadHash", channel, chaincode_fn AS "chaincodeFn",
@@ -45,6 +47,7 @@ export class AnchorController {
   /** Painel de saúde da ancoragem — alimenta o alerta de SLA do Doc 14 §5. */
   @Get()
   async summary(@Req() request: { user: AuthPrincipal }) {
+    requireRole(request.user, FARM_STAFF);
     const [summary, confirmed] = await Promise.all([
       this.pool.query(
         `SELECT a.status, count(*)::int AS count
@@ -101,7 +104,8 @@ export class AnchorController {
 
   /** Cobertura por animal: eventos da API versus âncoras da Fabric atual. */
   @Get('animals')
-  async animals(@Req() request: { user?: AuthPrincipal }) {
+  async animals(@Req() request: { user: AuthPrincipal }) {
+    requireRole(request.user, FARM_STAFF);
     const propertyId = request.user?.propertyId;
     if (!propertyId) return { data: [], summary: emptyAnimalCoverage() };
 

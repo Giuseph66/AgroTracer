@@ -1,6 +1,8 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { createPublicKey, verify as verifySignature } from 'node:crypto';
 
+import { AuthPrincipal } from '../auth/auth.types';
+import { FARM_STAFF } from '../auth/require-role';
 import { payloadHash as computeHash } from './canonical';
 import { EventEnvelopeDto, EventType, EventVerdict } from './event.dto';
 import { CorrectionRace, EventsRepository, StoredVerdict } from './events.repository';
@@ -42,7 +44,7 @@ const EVENT_ROLES: Partial<Record<EventType, string[]>> = {
   PADDOCK_CHANGE: HERD_ROLES,
   DIET_CHANGE: HERD_ROLES,
   BODY_SCORE: HERD_ROLES,
-  VACCINATION: ['OPER', 'TECN', 'VETE'],
+  VACCINATION: HERD_ROLES,
   EXAM: ['TECN', 'VETE'],
   WITHDRAWAL_PERIOD: ['TECN', 'VETE'],
   BREEDING: HERD_ROLES,
@@ -55,14 +57,15 @@ const EVENT_ROLES: Partial<Record<EventType, string[]>> = {
   SHIPMENT_DISPATCHED: FIELD_ROLES,
   SHIPMENT_RECEIVED: [...FIELD_ROLES, 'FRIG'],
   SHIPMENT_CANCELLED: ['PROD', 'TECN'],
-  SHIPMENT_CHECKPOINT: FIELD_ROLES,
+  // Motorista só da viagem dele: a regra do tipo confere (Doc 7 §3).
+  SHIPMENT_CHECKPOINT: [...FIELD_ROLES, 'TRAN'],
   GTA_REGISTERED: FIELD_ROLES,
   // O produtor informa o abate de gado que entregou a um parceiro de fora do
   // sistema, com o romaneio na mão (Doc 22); a regra do tipo confere isso.
   SLAUGHTER: ['FRIG', 'PROD'],
   CARCASS_CREATED: ['FRIG', 'PROD'],
   CUT_LOT_CREATED: ['FRIG'],
-  DOCUMENT_ATTACHED: [...HERD_ROLES, 'FRIG'],
+  DOCUMENT_ATTACHED: [...HERD_ROLES, 'FRIG', 'ADMO'],
   CORRECTED: FIELD_ROLES,
 };
 
@@ -954,29 +957,36 @@ export class EventsService {
   }
 
   /** Leitura por animal só dentro da própria organização (Doc 7 — ABAC). */
-  async timeline(animalId: string, organizationId: string) {
-    await this.assertVisible(animalId, organizationId);
+  /** Fazendas em que o registro desta pessoa pode ter sido feito. */
+  recordingProperties(user: AuthPrincipal): Promise<Set<string>> {
+    return this.repo.recordingProperties(user.actorId, user.organizationId);
+  }
+
+  async timeline(animalId: string, user: AuthPrincipal) {
+    await this.assertVisible(animalId, user);
     return this.repo.timeline(animalId);
   }
 
-  async identifiers(animalId: string, organizationId: string) {
-    await this.assertVisible(animalId, organizationId);
+  async identifiers(animalId: string, user: AuthPrincipal) {
+    await this.assertVisible(animalId, user);
     return this.repo.identifiers(animalId);
   }
 
-  async relations(animalId: string, organizationId: string) {
-    await this.assertVisible(animalId, organizationId);
+  async relations(animalId: string, user: AuthPrincipal) {
+    await this.assertVisible(animalId, user);
     return this.repo.relations(animalId);
   }
 
-  async weights(animalId: string, organizationId: string) {
-    await this.assertVisible(animalId, organizationId);
+  async weights(animalId: string, user: AuthPrincipal) {
+    await this.assertVisible(animalId, user);
     return this.repo.weights(animalId);
   }
 
-  private async assertVisible(animalId: string, organizationId: string) {
-    if (!UUID.test(animalId) ||
-        !(await this.repo.animalInOrganization(animalId, organizationId))) {
+  /** Animal da organização e, para quem tem fazendas marcadas, de uma delas. */
+  private async assertVisible(animalId: string, user: AuthPrincipal) {
+    if (!FARM_STAFF.some((role) => user.roles.includes(role)) || !UUID.test(animalId) ||
+        !(await this.repo.animalInOrganization(
+          animalId, user.organizationId, user.propertyIds))) {
       throw new NotFoundException('animal não encontrado');
     }
   }

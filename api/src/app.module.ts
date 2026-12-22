@@ -20,6 +20,7 @@ import { HealthModule } from './health/health.module';
 import { OrganizationModule } from './organization/organization.module';
 import { ReproductionModule } from './reproduction/reproduction.module';
 import { SlaughterModule } from './slaughter/slaughter.module';
+import { PlatformModule } from './platform/platform.module';
 import { AlertsModule } from './alerts/alerts.module';
 
 @Module({
@@ -45,6 +46,7 @@ import { AlertsModule } from './alerts/alerts.module';
     ReproductionModule,
     SlaughterModule,
     AlertsModule,
+    PlatformModule,
   ],
 })
 export class AppModule {}

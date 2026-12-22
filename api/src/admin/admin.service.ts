@@ -12,23 +12,45 @@ import { Pool, PoolClient } from 'pg';
 import { AuthPrincipal } from '../auth/auth.types';
 import { hashPassword } from '../auth/password';
 import { PolicyService } from '../auth/policy.service';
+import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
 import { DeviceIdentityService } from '../devices/device-identity.service';
 
 export type CreateUserInput = {
   name: string;
   email?: string;
+  phone?: string | null;
   password?: string;
   roles: string[];
+  propertyIds?: string[];
 };
 
 export type UpdateUserInput = {
   name?: string;
   email?: string;
+  phone?: string | null;
   password?: string;
+  propertyIds?: string[];
+  resetTwoStep?: boolean;
   status?: 'ACTIVE' | 'SUSPENDED';
   roles?: string[];
 };
+
+/** Uma pessoa por linha; $1 é a organização. */
+const PEOPLE = `
+  SELECT u.id, u.name, u.email, u.phone, u.status,
+         u.professional_credential AS "professionalCredential",
+         u.created_at AS "createdAt",
+         u.totp_enabled_at IS NOT NULL AS "twoStep",
+         ARRAY(SELECT DISTINCT b.role_code FROM core.user_role_binding b
+                WHERE b.user_id = u.id AND b.organization_id = u.organization_id
+                  AND b.valid_from <= now() AND (b.valid_to IS NULL OR b.valid_to > now())
+                ORDER BY b.role_code) AS roles,
+         ARRAY(SELECT f.property_id FROM core.user_property_binding f
+                WHERE f.user_id = u.id AND f.organization_id = u.organization_id
+                  AND f.valid_to IS NULL) AS "propertyIds"
+    FROM core.app_user u
+   WHERE u.organization_id = $1::uuid`;
 
 @Injectable()
 export class AdminService {
@@ -46,19 +68,7 @@ export class AdminService {
 
   async users(principal: AuthPrincipal) {
     const { rows } = await this.pool.query(
-      `SELECT u.id, u.name, u.email, u.status,
-              u.professional_credential AS "professionalCredential",
-              u.created_at AS "createdAt",
-              COALESCE(array_agg(b.role_code ORDER BY b.role_code)
-                FILTER (WHERE b.role_code IS NOT NULL AND
-                  b.valid_from <= now() AND
-                  (b.valid_to IS NULL OR b.valid_to > now())), '{}') AS roles
-         FROM core.app_user u
-         LEFT JOIN core.user_role_binding b
-           ON b.user_id = u.id AND b.organization_id = u.organization_id
-        WHERE u.organization_id = $1::uuid
-        GROUP BY u.id
-        ORDER BY (u.status = 'ACTIVE') DESC, lower(u.name)`,
+      `${PEOPLE} ORDER BY (u.status = 'ACTIVE') DESC, lower(u.name)`,
       [principal.organizationId],
     );
     return rows;
@@ -71,8 +81,9 @@ export class AdminService {
       try {
         await client.query(
           `INSERT INTO core.app_user
-             (id, oidc_subject, name, email, password_hash, organization_id)
-           VALUES ($1::uuid, $2, $3, $6, $4, $5::uuid)`,
+             (id, oidc_subject, name, email, password_hash, organization_id, phone,
+              must_change_password)
+           VALUES ($1::uuid, $2, $3, $6, $4, $5::uuid, $7, $4::text IS NOT NULL)`,
           [
             id,
             input.email?.toLowerCase() ?? id,
@@ -80,6 +91,7 @@ export class AdminService {
             input.password === undefined ? null : hashPassword(input.password),
             principal.organizationId,
             input.email?.toLowerCase() ?? null,
+            input.phone ?? null,
           ],
         );
       } catch (error) {
@@ -92,8 +104,11 @@ export class AdminService {
         throw error;
       }
       await this.addRoles(client, id, principal.organizationId, input.roles);
-      await this.audit(client, principal, 'USER_CREATED', id, {
-        roles: input.roles,
+      if (input.propertyIds?.length) {
+        await this.setProperties(client, principal, id, input.propertyIds);
+      }
+      await audit(client, principal, 'USER_CREATED', 'USER', id, {
+        name: input.name.trim(), roles: input.roles,
       });
       return this.user(client, principal.organizationId, id);
     });
@@ -111,6 +126,12 @@ export class AdminService {
         message: 'use outro administrador para suspender sua própria conta',
       });
     }
+    if (userId === principal.actorId && (input.password !== undefined || input.resetTwoStep)) {
+      throw new BadRequestException({
+        code: 'ERR-AUTH-SELF',
+        message: 'troque a própria senha e a verificação em Ajustes',
+      });
+    }
     if (
       userId === principal.actorId &&
       input.roles &&
@@ -123,20 +144,20 @@ export class AdminService {
     }
 
     return this.transaction(async (client) => {
-      const exists = await client.query(
-        `SELECT 1 FROM core.app_user
-          WHERE id = $1::uuid AND organization_id = $2::uuid`,
-        [userId, principal.organizationId],
-      );
-      if (exists.rowCount === 0) {
+      const target = await this.user(client, principal.organizationId, userId);
+      if (!target) {
         throw new NotFoundException({
           code: 'ERR-AUTH-USER-NOT-FOUND',
           message: 'pessoa não encontrada nesta organização',
         });
       }
+      // Trocar a senha ou o e-mail de alguém é entrar no lugar dele: vale a
+      // mesma barreira de conceder o papel.
+      this.assertAssignableRoles(principal, target.roles);
 
       if (input.name !== undefined || input.email !== undefined ||
-          input.password !== undefined || input.status !== undefined) {
+          input.password !== undefined || input.status !== undefined ||
+          input.phone !== undefined || input.resetTwoStep) {
         try {
           await client.query(
             `UPDATE core.app_user
@@ -144,6 +165,16 @@ export class AdminService {
                     email = COALESCE($4, email),
                     oidc_subject = COALESCE($4, oidc_subject),
                     password_hash = COALESCE($5, password_hash),
+                    -- senha posta por outra pessoa: troca-se na entrada, e o
+                    -- que estava aberto no site cai
+                    must_change_password = CASE WHEN $5::text IS NULL THEN must_change_password
+                                                ELSE $1::uuid <> $7::uuid END,
+                    sessions_valid_from = CASE WHEN $5::text IS NULL THEN sessions_valid_from
+                                               ELSE date_trunc('second', now()) END,
+                    phone = CASE WHEN $8 THEN $9 ELSE phone END,
+                    totp_secret = CASE WHEN $10 THEN NULL ELSE totp_secret END,
+                    totp_enabled_at = CASE WHEN $10 THEN NULL ELSE totp_enabled_at END,
+                    totp_last_step = CASE WHEN $10 THEN NULL ELSE totp_last_step END,
                     status = COALESCE($6, status),
                     revoked_at = CASE
                       WHEN $6 = 'SUSPENDED' THEN now()
@@ -158,6 +189,10 @@ export class AdminService {
               input.email?.toLowerCase(),
               input.password === undefined ? undefined : hashPassword(input.password),
               input.status,
+              principal.actorId,
+              input.phone !== undefined,
+              input.phone ?? null,
+              input.resetTwoStep === true,
             ],
           );
         } catch (error) {
@@ -196,11 +231,19 @@ export class AdminService {
         );
       }
 
-      await this.audit(client, principal, 'USER_ACCESS_UPDATED', userId, {
+      if (input.propertyIds !== undefined) {
+        await this.setProperties(client, principal, userId, input.propertyIds);
+      }
+
+      // E-mail e telefone ficam de fora: só se diz que mudaram.
+      await audit(client, principal, 'USER_ACCESS_UPDATED', 'USER', userId, {
         name: input.name,
-        email: input.email,
+        emailChanged: input.email !== undefined || undefined,
+        phoneChanged: input.phone !== undefined || undefined,
         status: input.status,
         roles: input.roles,
+        properties: input.propertyIds?.length,
+        twoStepReset: input.resetTwoStep || undefined,
         passwordChanged: input.password !== undefined,
       });
       return this.user(client, principal.organizationId, userId);
@@ -222,7 +265,7 @@ export class AdminService {
       principal.organizationId, userId, principal.actorId,
     );
     await this.transaction((client) =>
-      this.audit(client, principal, 'PAIRING_CODE_CREATED', userId, {}));
+      audit(client, principal, 'PAIRING_CODE_CREATED', 'USER', userId));
     return code;
   }
 
@@ -248,6 +291,28 @@ export class AdminService {
     }
   }
 
+  /** Vazio = todas. Encerra a vigência do que saiu; nunca apaga (Doc 7 §5). */
+  private async setProperties(
+    client: PoolClient, principal: AuthPrincipal, userId: string, propertyIds: string[],
+  ) {
+    const wanted = [...new Set(propertyIds)];
+    const { rowCount } = await client.query(
+      `SELECT 1 FROM core.property WHERE organization_id = $1 AND id = ANY($2::uuid[])`,
+      [principal.organizationId, wanted]);
+    if (rowCount !== wanted.length) {
+      throw new BadRequestException('escolha fazendas da sua organização');
+    }
+    await client.query(
+      `UPDATE core.user_property_binding SET valid_to = now()
+        WHERE user_id = $1 AND valid_to IS NULL AND NOT (property_id = ANY($2::uuid[]))`,
+      [userId, wanted]);
+    await client.query(
+      `INSERT INTO core.user_property_binding (user_id, organization_id, property_id)
+       SELECT $1, $2, unnest($3::uuid[])
+       ON CONFLICT (user_id, property_id) WHERE valid_to IS NULL DO NOTHING`,
+      [userId, principal.organizationId, wanted]);
+  }
+
   private assertAssignableRoles(principal: AuthPrincipal, roles: string[]) {
     if (roles.includes('ADMP') && !principal.roles.includes('ADMP')) {
       throw new ForbiddenException({
@@ -259,43 +324,8 @@ export class AdminService {
 
   private async user(client: PoolClient, organizationId: string, userId: string) {
     const { rows } = await client.query(
-      `SELECT u.id, u.name, u.email, u.status,
-              u.professional_credential AS "professionalCredential",
-              u.created_at AS "createdAt",
-              COALESCE(array_agg(b.role_code ORDER BY b.role_code)
-                FILTER (WHERE b.role_code IS NOT NULL AND
-                  b.valid_from <= now() AND
-                  (b.valid_to IS NULL OR b.valid_to > now())), '{}') AS roles
-         FROM core.app_user u
-         LEFT JOIN core.user_role_binding b
-           ON b.user_id = u.id AND b.organization_id = u.organization_id
-        WHERE u.id = $1::uuid AND u.organization_id = $2::uuid
-        GROUP BY u.id`,
-      [userId, organizationId],
-    );
+      `${PEOPLE} AND u.id = $2::uuid`, [organizationId, userId]);
     return rows[0];
-  }
-
-  private async audit(
-    client: PoolClient,
-    principal: AuthPrincipal,
-    action: string,
-    targetId: string,
-    detail: object,
-  ) {
-    await client.query(
-      `INSERT INTO core.audit_log
-         (id, actor_id, organization_id, action, target_type, target_id, detail)
-       VALUES ($1::uuid, $2::uuid, $3::uuid, $4, 'USER', $5, $6::jsonb)`,
-      [
-        uuidv7(),
-        principal.actorId,
-        principal.organizationId,
-        action,
-        targetId,
-        JSON.stringify(detail),
-      ],
-    );
   }
 
   private async transaction<T>(work: (client: PoolClient) => Promise<T>) {

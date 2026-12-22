@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Ip, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Ip, Patch, Post, Req } from '@nestjs/common';
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsEmail,
@@ -10,9 +11,12 @@ import {
   MinLength,
 } from 'class-validator';
 
+import { Phone } from '../database/phone';
 import { AuthService } from './auth.service';
 import { AuthPrincipal } from './auth.types';
 import { Public } from './public.decorator';
+
+type Scoped = { user: AuthPrincipal };
 
 class DeviceInfoDto {
   /** Gerado uma vez por instalação do app; dá sequência própria ao aparelho. */
@@ -44,7 +48,35 @@ class ChangePasswordDto {
   newPassword: string;
 }
 
+class ProfileDto {
+  @IsOptional()
+  @IsString({ message: 'informe o nome' })
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
+  @MinLength(2, { message: 'o nome precisa de pelo menos 2 letras' })
+  @MaxLength(120, { message: 'nome longo demais' })
+  name?: string;
+
+  @Phone()
+  phone?: string | null;
+}
+
+class PasswordDto {
+  @IsString({ message: 'informe a senha' })
+  @MinLength(1, { message: 'informe a senha' })
+  @MaxLength(200, { message: 'senha longa demais' })
+  password: string;
+}
+
+class CodeDto {
+  @Matches(/^\d{6}$/, { message: 'o código tem 6 números' })
+  code: string;
+}
+
 class DevLoginDto extends DeviceInfoDto {
+  @IsOptional()
+  @Matches(/^\d{6}$/, { message: 'o código tem 6 números' })
+  twoStepCode?: string;
+
   @IsOptional()
   @IsBoolean()
   web?: boolean;
@@ -95,6 +127,35 @@ export class AuthController {
   @HttpCode(200)
   changePassword(@Body() body: ChangePasswordDto, @Req() request: { user?: AuthPrincipal }) {
     return this.auth.changePassword(request.user!, body.currentPassword, body.newPassword);
+  }
+
+  @Patch('me')
+  updateMe(@Body() body: ProfileDto, @Req() request: Scoped) {
+    return this.auth.updateProfile(request.user, body);
+  }
+
+  @Post('sessions/end')
+  @HttpCode(200)
+  endSessions(@Req() request: Scoped) {
+    return this.auth.endOtherSessions(request.user);
+  }
+
+  @Post('two-step/start')
+  @HttpCode(200)
+  startTwoStep(@Body() body: PasswordDto, @Req() request: Scoped) {
+    return this.auth.startTwoStep(request.user, body.password);
+  }
+
+  @Post('two-step/confirm')
+  @HttpCode(200)
+  confirmTwoStep(@Body() body: CodeDto, @Req() request: Scoped) {
+    return this.auth.confirmTwoStep(request.user, body.code);
+  }
+
+  @Post('two-step/disable')
+  @HttpCode(200)
+  disableTwoStep(@Body() body: PasswordDto, @Req() request: Scoped) {
+    return this.auth.disableTwoStep(request.user, body.password);
   }
 
   @Get('me')

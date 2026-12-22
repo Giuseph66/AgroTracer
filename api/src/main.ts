@@ -10,8 +10,10 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { AppModule } from './app.module';
+import { assertProductionSecret } from './auth/secret';
 
 async function bootstrap() {
+  assertProductionSecret();
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
     // Atrás do túnel, o IP de quem chama vem no cabeçalho; conta-se quantos
@@ -37,7 +39,7 @@ async function bootstrap() {
   // chegar ao servidor.
   app.enableCors({
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['content-type', 'authorization', 'idempotency-key', 'x-property-id'],
+    allowedHeaders: ['content-type', 'authorization', 'idempotency-key', 'x-property-id', 'x-support-session'],
   });
 
   // Painel apenas de desenvolvimento: os dados continuam protegidos pelas

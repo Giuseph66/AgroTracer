@@ -1,7 +1,9 @@
 import { BadRequestException, Controller, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Query, Req } from '@nestjs/common';
 import { Pool } from 'pg';
 
+import { ApiKeyReadable } from '../auth/api-key';
 import { AuthPrincipal } from '../auth/auth.types';
+import { FARM_STAFF, onlyDrives, requireRole } from '../auth/require-role';
 import { PG_POOL } from '../database/database.module';
 
 type Scoped = { user: AuthPrincipal };
@@ -12,6 +14,13 @@ const shipmentIdPipe = new ParseUUIDPipe({
 
 /** Embarques que saem ou chegam na fazenda em foco. */
 const SCOPE = '(s.origin_property_id = $1 OR s.destination_property_id = $1)';
+
+/** Quem só dirige: as próprias viagens, de qualquer fazenda da organização. */
+const DRIVING = `s.driver_id IN (SELECT d.id FROM core.driver d
+  WHERE d.active AND d.organization_id = $2 AND d.user_id = $1)`;
+
+const scope = (user: AuthPrincipal) => onlyDrives(user)
+  ? { sql: DRIVING, id: user.actorId } : { sql: SCOPE, id: user.propertyId };
 
 /**
  * $1 fazenda em foco, $2 organização, $3 fuso. Motorista, documento da guia e
@@ -61,11 +70,14 @@ export class ShipmentsController {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
   @Get()
+  @ApiKeyReadable()
   async list(@Query('status') status: string | undefined, @Req() request: Scoped) {
-    const { propertyId, organizationId, timeZone } = request.user;
+    const { organizationId, timeZone } = request.user;
+    requireRole(request.user, [...FARM_STAFF, 'TRAN']);
+    const mine = scope(request.user);
     const { rows } = await this.pool.query(
       `SELECT t.*, n.*
-         FROM (${SHIPMENT} WHERE ${SCOPE} AND ($4::text IS NULL OR s.status = $4)) t
+         FROM (${SHIPMENT} WHERE ${mine.sql} AND ($4::text IS NULL OR s.status = $4)) t
         CROSS JOIN LATERAL (
           SELECT count(*)::int AS "animalCount",
                  count(*) FILTER (WHERE sa.received)::int AS "receivedCount",
@@ -77,7 +89,7 @@ export class ShipmentsController {
             LEFT JOIN read_model.animal_state st ON st.animal_id = sa.animal_id
            WHERE sa.shipment_id = t."shipmentId") n
         ORDER BY t."dispatchedAt" DESC NULLS LAST`,
-      [propertyId, organizationId, timeZone, typeof status === 'string' ? status : null],
+      [mine.id, organizationId, timeZone, typeof status === 'string' ? status : null],
     );
     return { data: rows };
   }
@@ -85,6 +97,7 @@ export class ShipmentsController {
   /** Precisa vir antes de `:shipmentId`. */
   @Get('stats')
   async stats(@Req() request: Scoped) {
+    requireRole(request.user, FARM_STAFF);
     const { propertyId, organizationId, timeZone } = request.user;
     const [status, months, destinations, carriers, travel] = await Promise.all([
       this.pool.query(
@@ -139,11 +152,14 @@ export class ShipmentsController {
   }
 
   @Get(':shipmentId')
+  @ApiKeyReadable()
   async detail(@Param('shipmentId', shipmentIdPipe) shipmentId: string, @Req() request: Scoped) {
-    const { propertyId, organizationId, timeZone } = request.user;
+    const { organizationId, timeZone } = request.user;
+    requireRole(request.user, [...FARM_STAFF, 'TRAN']);
+    const mine = scope(request.user);
     const shipment = await this.pool.query(
-      `${SHIPMENT} WHERE s.id = $4 AND ${SCOPE}`,
-      [propertyId, organizationId, timeZone, shipmentId],
+      `${SHIPMENT} WHERE s.id = $4 AND ${mine.sql}`,
+      [mine.id, organizationId, timeZone, shipmentId],
     );
     if (!shipment.rows.length) throw new NotFoundException('embarque não encontrado');
     const [points, checkpoints, animals] = await Promise.all([

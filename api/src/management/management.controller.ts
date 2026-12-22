@@ -31,6 +31,7 @@ import {
 import { Pool } from 'pg';
 import { v7 as uuidv7 } from 'uuid';
 
+import { ApiKeyReadable } from '../auth/api-key';
 import { AuthPrincipal } from '../auth/auth.types';
 import { requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
@@ -316,6 +317,8 @@ export class ManagementController {
       `SELECT l.id, l.action, l.target_type AS "targetType",
               l.target_id AS "targetId", l.detail, l.at,
               actor.name AS "actorName",
+              -- feito por quem é da plataforma, não por gente da fazenda
+              (actor.organization_id <> l.organization_id) AS "bySupport",
               COALESCE(target.name, device.label) AS "targetName"
          FROM core.audit_log l
          LEFT JOIN core.app_user actor ON actor.id = l.actor_id
@@ -331,6 +334,7 @@ export class ManagementController {
   }
 
   @Get('properties')
+  @ApiKeyReadable()
   async properties(@Req() request: Scoped) {
     const { rows } = await this.pool.query(
       `SELECT p.id, p.name, p.municipality, p.uf,
@@ -341,16 +345,17 @@ export class ManagementController {
                 WHERE s.lifecycle_status IN ('ACTIVE', 'QUARANTINED'))::int AS "animalCount"
          FROM core.property p
          LEFT JOIN read_model.animal_state s ON s.current_property_id = p.id
-        WHERE p.organization_id = $1
+        WHERE p.organization_id = $1 AND ($2::uuid[] IS NULL OR p.id = ANY($2::uuid[]))
         GROUP BY p.id ORDER BY p.created_at, p.name`,
-      [request.user.organizationId],
+      [request.user.organizationId, request.user.propertyIds],
     );
     return { data: rows };
   }
 
   /**
-   * Destinos possíveis de um embarque. Fora da própria organização devolve só
-   * nome e município: inscrição e contorno são P3 (Doc 11 §3).
+   * Destinos possíveis de um embarque. Fazenda de outro cliente só aparece para
+   * quem já sabe o código oficial inteiro: procurar por nome mostraria a lista
+   * de clientes da plataforma. Dela sai só nome e município (Doc 11 §3).
    */
   @Get('properties/search')
   async searchProperties(@Req() request: Scoped, @Query('q') q = '') {
@@ -361,9 +366,9 @@ export class ManagementController {
               (p.organization_id = $2) AS own
          FROM core.property p
          JOIN core.organization o ON o.id = p.organization_id AND o.status = 'ACTIVE'
-        WHERE p.id <> $3 AND p.active AND (p.name ILIKE '%' || $1 || '%'
-              OR p.municipality ILIKE '%' || $1 || '%'
-              OR p.official_property_code = $1)
+        WHERE p.id <> $3 AND p.active AND (p.official_property_code = $1
+              OR (p.organization_id = $2 AND (p.name ILIKE '%' || $1 || '%'
+                  OR p.municipality ILIKE '%' || $1 || '%')))
         ORDER BY own DESC, p.name LIMIT 20`,
       [term, request.user.organizationId, request.user.propertyId],
     );
@@ -379,7 +384,7 @@ export class ManagementController {
          (id, organization_id, name, municipality, uf, state_registration,
           official_property_code)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
-       ON CONFLICT (state_registration, uf) DO NOTHING
+       ON CONFLICT (organization_id, state_registration, uf) DO NOTHING
        RETURNING id, name, municipality, uf`,
       [
         id, request.user.organizationId, body.name.trim(), body.municipality.trim(),
@@ -393,7 +398,7 @@ export class ManagementController {
         message: 'já existe propriedade com esta inscrição estadual',
       });
     }
-    await this.log(request.user, 'PROPERTY_CREATED', 'PROPERTY', id, { name: body.name });
+    await audit(this.pool, request.user, 'PROPERTY_CREATED', 'PROPERTY', id, { name: body.name });
     return { data: rows[0] };
   }
 
@@ -496,21 +501,10 @@ export class ManagementController {
       [id, request.user.organizationId, body.outcome, request.user.actorId, body.note.trim()],
     );
     if (!rows[0]) throw new NotFoundException('pendência não encontrada ou já resolvida');
-    await this.log(request.user, 'CONFLICT_RESOLVED', 'CONFLICT', id, {
+    await audit(this.pool, request.user, 'CONFLICT_RESOLVED', 'CONFLICT', id, {
       outcome: body.outcome, note: body.note.trim(), type: rows[0].type,
     });
     return { data: rows[0] };
-  }
-
-  private async log(
-    user: AuthPrincipal, action: string, type: string, id: string, detail: object,
-  ) {
-    await this.pool.query(
-      `INSERT INTO core.audit_log
-         (id, actor_id, organization_id, action, target_type, target_id, detail)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
-      [uuidv7(), user.actorId, user.organizationId, action, type, id, JSON.stringify(detail)],
-    );
   }
 }
 

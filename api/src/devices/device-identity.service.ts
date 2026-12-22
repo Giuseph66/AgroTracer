@@ -9,6 +9,7 @@ import { createHmac, randomInt } from 'node:crypto';
 import { Pool, PoolClient } from 'pg';
 import { v7 as uuidv7 } from 'uuid';
 
+import { appSecret } from '../auth/secret';
 import { PG_POOL } from '../database/database.module';
 
 export type DeviceInfo = { installationId?: string; model?: string };
@@ -180,6 +181,5 @@ export class DeviceIdentityService {
 }
 
 function hashCode(code: string): string {
-  const secret = process.env.AUTH_JWT_SECRET ?? 'traceagro-dev-secret-change-me';
-  return createHmac('sha256', secret).update(`pair:${code}`).digest('hex');
+  return createHmac('sha256', appSecret()).update(`pair:${code}`).digest('hex');
 }

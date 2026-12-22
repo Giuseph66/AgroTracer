@@ -14,8 +14,12 @@ import { PG_POOL } from '../database/database.module';
 import { DeviceIdentityService, DeviceInfo } from '../devices/device-identity.service';
 import { PolicyService } from './policy.service';
 import { farmZone } from './farm-zone';
+import { refuseSupport } from './require-role';
 import { AuthConfig, AuthPrincipal } from './auth.types';
+import { hashApiKey } from './api-key';
 import { hashPassword, verifyPassword } from './password';
+import { appSecret, seal, unseal } from './secret';
+import { newTotpSecret, totpStep, totpUri } from './totp';
 
 type JwtClaims = Record<string, unknown> & {
   sub?: string;
@@ -34,6 +38,9 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 /** Mesmo limite do código de entrada: erra-se pouco antes de travar. */
 const PASSWORD_WINDOW_MS = 15 * 60 * 1000;
 const MAX_PASSWORD_FAILURES = 10;
+
+/** Como achar a pessoa: cada entrada usa um só, nunca "qualquer um que case". */
+type Lookup = { id: string } | { email: string; password: string } | { subject: string };
 
 /** Organização sem propriedade: id que não casa com nenhuma linha. */
 const NO_PROPERTY = '00000000-0000-4000-8000-000000000000';
@@ -61,14 +68,16 @@ export class AuthService {
   }
 
   async devLogin(
-    email: string, password: string, device: DeviceInfo & { web?: boolean } = {}, ip = '',
+    email: string, password: string, device: DeviceInfo & { web?: boolean; twoStepCode?: string } = {},
+    ip = '',
   ) {
     this.assertLocalLogin();
     // Com o IP na chave, quem erra de propósito não tranca a conta do dono.
     const key = `${email.toLowerCase()}|${ip}`;
     this.countPasswordTry(key);
-    const principal = await this.findPrincipal(email, password);
+    const principal = await this.findPrincipal({ email, password });
     if (!principal) throw new UnauthorizedException('credenciais inválidas');
+    if (principal.twoStep) await this.checkSecondStep(principal.actorId, device.twoStepCode);
     this.passwordFailures.delete(key);
     const deviceId = await this.devices.deviceFor(
       principal.organizationId, principal.actorId, device,
@@ -81,7 +90,7 @@ export class AuthService {
   async pair(code: string, device: DeviceInfo, ip: string) {
     this.assertLocalLogin();
     const { userId, deviceId } = await this.devices.redeem(code, device, ip);
-    const principal = await this.findPrincipal(userId);
+    const principal = await this.findPrincipal({ id: userId });
     if (!principal) throw new UnauthorizedException('usuário não cadastrado');
     return this.session(principal, deviceId ?? null);
   }
@@ -109,10 +118,10 @@ export class AuthService {
   }
 
   /**
-   * Troca a própria senha. Nada aqui responde 401: o site entende 401 como
-   * sessão vencida e tiraria a pessoa da tela por errar a senha atual.
+   * Confere a senha de quem já entrou. Nada aqui responde 401: o site entende
+   * 401 como sessão vencida e tiraria a pessoa da tela por errar a senha atual.
    */
-  async changePassword(user: AuthPrincipal, current: string, next: string) {
+  private async confirmPassword(user: AuthPrincipal, password: string) {
     if (this.config().mode !== 'dev') {
       throw new BadRequestException('a senha é trocada no serviço de entrada da organização');
     }
@@ -123,18 +132,110 @@ export class AuthService {
     );
     const hash = rows[0]?.hash;
     if (!hash) throw new BadRequestException('sua entrada é por código, não há senha para trocar');
-    if (!verifyPassword(current, hash)) {
+    if (!verifyPassword(password, hash)) {
       throw new BadRequestException('a senha atual não confere');
     }
     this.passwordFailures.delete(user.actorId);
+  }
+
+  /** Troca a própria senha e derruba as outras sessões do site. */
+  async changePassword(user: AuthPrincipal, current: string, next: string) {
+    refuseSupport(user, 'mudar a própria conta por aqui');
+    await this.confirmPassword(user, current);
+    if (current === next) throw new BadRequestException('a senha nova precisa ser diferente da atual');
+    await this.updateSelf(user, 'PASSWORD_CHANGED',
+      `password_hash = $2, must_change_password = false,
+       sessions_valid_from = date_trunc('second', now())`, [hashPassword(next)]);
+    return { data: { changed: true, ...this.session(user, user.deviceId) } };
+  }
+
+  /** Encerra o site aberto em outros computadores; celular se bloqueia em Aparelhos. */
+  async endOtherSessions(user: AuthPrincipal) {
+    refuseSupport(user, 'mudar a própria conta por aqui');
+    await this.updateSelf(user, 'SESSIONS_ENDED',
+      `sessions_valid_from = date_trunc('second', now())`, []);
+    return { data: this.session(user, user.deviceId) };
+  }
+
+  async updateProfile(user: AuthPrincipal, input: { name?: string; phone?: string | null }) {
+    refuseSupport(user, 'mudar a própria conta por aqui');
+    const fields = (['name', 'phone'] as const).filter((key) => input[key] !== undefined);
+    if (!fields.length) throw new BadRequestException('nada para mudar');
+    await this.updateSelf(user, 'PROFILE_UPDATED',
+      fields.map((key, index) => `${key} = $${index + 2}`).join(', '),
+      fields.map((key) => input[key]), { fields });
+    return { data: { changed: true } };
+  }
+
+  /** Primeiro passo: gera o segredo. Só vale depois do código conferido. */
+  async startTwoStep(user: AuthPrincipal, password: string) {
+    refuseSupport(user, 'mudar a própria conta por aqui');
+    await this.confirmPassword(user, password);
+    if (user.twoStep) throw new BadRequestException('a verificação em duas etapas já está ligada');
+    const secret = newTotpSecret();
+    await this.pool.query(
+      `UPDATE core.app_user SET totp_secret = $2, totp_last_step = NULL
+        WHERE id = $1 AND totp_enabled_at IS NULL`, [user.actorId, seal(secret)]);
+    return { data: { secret, uri: totpUri(secret, user.email ?? user.name) } };
+  }
+
+  async confirmTwoStep(user: AuthPrincipal, code: string) {
+    refuseSupport(user, 'mudar a própria conta por aqui');
+    if (user.twoStep) throw new BadRequestException('a verificação em duas etapas já está ligada');
+    if (!(await this.acceptCode(user.actorId, code))) {
+      throw new BadRequestException('o código não confere; use o número que aparece agora');
+    }
+    await this.updateSelf(user, 'TWO_STEP_ENABLED', 'totp_enabled_at = now()', []);
+    return { data: { enabled: true } };
+  }
+
+  async disableTwoStep(user: AuthPrincipal, password: string) {
+    refuseSupport(user, 'mudar a própria conta por aqui');
+    await this.confirmPassword(user, password);
+    await this.updateSelf(user, 'TWO_STEP_DISABLED',
+      'totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL', []);
+    return { data: { enabled: false } };
+  }
+
+  private async checkSecondStep(actorId: string, code?: string) {
+    if (!code) {
+      throw new UnauthorizedException({
+        code: 'ERR-AUTH-2STEP', message: 'informe o código do aplicativo de verificação',
+      });
+    }
+    if (!(await this.acceptCode(actorId, code))) {
+      throw new UnauthorizedException({
+        code: 'ERR-AUTH-2STEP-WRONG', message: 'o código não confere; use o número que aparece agora',
+      });
+    }
+  }
+
+  /** O intervalo aceito é gravado na mesma consulta: código não vale duas vezes. */
+  private async acceptCode(actorId: string, code: string): Promise<boolean> {
+    const key = `2step:${actorId}`;
+    this.countPasswordTry(key);
+    const { rows } = await this.pool.query(
+      `SELECT totp_secret AS secret, totp_last_step AS last FROM core.app_user WHERE id = $1`,
+      [actorId]);
+    if (!rows[0]?.secret) return false;
+    const last = rows[0].last === null ? null : Number(rows[0].last);
+    const step = totpStep(unseal(rows[0].secret), code, last);
+    if (step === undefined) return false;
+    const { rowCount } = await this.pool.query(
+      `UPDATE core.app_user SET totp_last_step = $2
+        WHERE id = $1 AND (totp_last_step IS NULL OR totp_last_step < $2)`, [actorId, step]);
+    if (rowCount) this.passwordFailures.delete(key);
+    return !!rowCount;
+  }
+
+  private async updateSelf(
+    user: AuthPrincipal, action: string, set: string, values: unknown[], detail: object = {},
+  ) {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      await client.query(
-        `UPDATE core.app_user SET password_hash = $2 WHERE id = $1`,
-        [user.actorId, hashPassword(next)],
-      );
-      await audit(client, user, 'PASSWORD_CHANGED', 'USER', user.actorId);
+      await client.query(`UPDATE core.app_user SET ${set} WHERE id = $1`, [user.actorId, ...values]);
+      await audit(client, user, action, 'USER', user.actorId, detail);
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');
@@ -142,7 +243,6 @@ export class AuthService {
     } finally {
       client.release();
     }
-    return { data: { changed: true } };
   }
 
   /** Conta antes de conferir: uma rajada em paralelo não fura o limite. */
@@ -165,14 +265,16 @@ export class AuthService {
   async withProperty(principal: AuthPrincipal, propertyId: string): Promise<AuthPrincipal> {
     const { rows } = UUID.test(propertyId)
       ? await this.pool.query(
-        `SELECT id, name, uf FROM core.property WHERE id = $1 AND organization_id = $2`,
-        [propertyId, principal.organizationId],
+        `SELECT id, name, uf FROM core.property
+          WHERE id = $1 AND organization_id = $2
+            AND ($3::uuid[] IS NULL OR id = ANY($3::uuid[]))`,
+        [propertyId, principal.organizationId, principal.propertyIds],
       )
       : { rows: [] };
     if (!rows[0]) {
       throw new ForbiddenException({
         code: 'ERR-AUTH-403',
-        message: 'propriedade fora da sua organização',
+        message: 'esta fazenda não está no seu acesso',
       });
     }
     return {
@@ -180,6 +282,93 @@ export class AuthService {
       propertyId: rows[0].id,
       propertyName: rows[0].name,
       timeZone: farmZone(rows[0].uf),
+    };
+  }
+
+  /**
+   * Põe o administrador dentro da conta do cliente. A pessoa continua a mesma:
+   * tudo o que fizer sai no nome dele, marcado como suporte.
+   */
+  async withSupport(admin: AuthPrincipal, supportId: string): Promise<AuthPrincipal> {
+    const { rows } = UUID.test(supportId) && admin.permissions.includes('platform.manage')
+      ? await this.pool.query(
+        `SELECT s.id, s.reason, s.expires_at AS "expiresAt",
+                o.id AS "organizationId", o.org_type AS "organizationType",
+                COALESCE(o.trade_name, o.legal_name) AS "organizationName",
+                p.id AS "propertyId", p.name AS "propertyName", p.uf
+           FROM core.support_session s
+           JOIN core.organization o ON o.id = s.organization_id
+           LEFT JOIN LATERAL (
+             SELECT id, name, uf FROM core.property
+              WHERE organization_id = o.id ORDER BY active DESC, created_at LIMIT 1
+           ) p ON true
+          WHERE s.id = $1 AND s.admin_id = $2 AND s.ended_at IS NULL
+            AND s.expires_at > now() AND o.support_allowed AND o.org_type <> 'FOUNDATION'`,
+        [supportId, admin.actorId])
+      : { rows: [] };
+    const row = rows[0];
+    if (!row) {
+      throw new ForbiddenException({
+        code: 'ERR-SUPPORT-ENDED', message: 'o acesso de suporte terminou',
+      });
+    }
+    const roles = ['ADMO'];
+    return {
+      ...admin,
+      organizationId: row.organizationId,
+      organizationName: row.organizationName,
+      organizationType: row.organizationType,
+      propertyId: row.propertyId ?? NO_PROPERTY,
+      propertyName: row.propertyName ?? 'Sem propriedade cadastrada',
+      timeZone: farmZone(row.uf),
+      propertyIds: null,
+      deviceId: null,
+      roles,
+      permissions: this.policy.permissionsFor(roles),
+      support: {
+        id: row.id,
+        organizationName: row.organizationName,
+        reason: row.reason,
+        expiresAt: new Date(row.expiresAt).toISOString(),
+      },
+    };
+  }
+
+  /** Outro sistema do cliente: só leitura, e só nas rotas marcadas. */
+  async apiKeyPrincipal(key: string): Promise<AuthPrincipal> {
+    const { rows } = await this.pool.query(
+      `UPDATE core.api_key k SET last_used_at = now()
+         FROM core.organization o
+        WHERE k.key_hash = $1 AND k.revoked_at IS NULL
+          AND o.id = k.organization_id AND o.status = 'ACTIVE'
+        RETURNING k.name, k.created_by AS "actorId", o.id AS "organizationId",
+                  o.org_type AS "organizationType",
+                  COALESCE(o.trade_name, o.legal_name) AS "organizationName",
+                  (SELECT json_build_object('id', p.id, 'name', p.name, 'uf', p.uf)
+                     FROM core.property p WHERE p.organization_id = o.id
+                    ORDER BY p.active DESC, p.created_at LIMIT 1) AS property`,
+      [hashApiKey(key)]);
+    const row = rows[0];
+    if (!row) throw new UnauthorizedException('chave de integração inválida ou cancelada');
+    return {
+      actorId: row.actorId,
+      organizationId: row.organizationId,
+      organizationName: row.organizationName,
+      organizationType: row.organizationType,
+      propertyId: row.property?.id ?? NO_PROPERTY,
+      propertyName: row.property?.name ?? 'Sem propriedade cadastrada',
+      timeZone: farmZone(row.property?.uf),
+      propertyIds: null,
+      deviceId: null,
+      subject: row.actorId,
+      name: `Integração ${row.name}`,
+      email: null,
+      phone: null,
+      roles: ['AUDI'],
+      permissions: this.policy.permissionsFor(['AUDI']),
+      mustChangePassword: false,
+      twoStep: false,
+      support: null,
     };
   }
 
@@ -213,67 +402,104 @@ export class AuthService {
       throw new UnauthorizedException('token expirado');
     }
 
-    const principal = await this.findPrincipal(subject);
-    if (!principal) throw new UnauthorizedException('usuário não cadastrado');
-    if (this.config().mode === 'oidc' && this.config().issuer &&
-        claims.iss !== this.config().issuer) {
+    const oidc = this.config().mode === 'oidc';
+    if (oidc && this.config().issuer && claims.iss !== this.config().issuer) {
       throw new UnauthorizedException('issuer OIDC inválido');
     }
+    // A sessão local vale pelo id: e-mail muda e pode passar para outra pessoa.
+    const actorId = stringValue(claims.actor_id);
+    if (!oidc && !actorId) throw new UnauthorizedException('token inválido');
+    const principal = await this.findPrincipal(oidc ? { subject } : { id: actorId! });
+    if (!principal) throw new UnauthorizedException('usuário não cadastrado');
     const deviceId = stringValue(claims.device_id);
     if (deviceId) await this.devices.assertUsable(deviceId);
-    return { ...principal, deviceId: deviceId ?? principal.deviceId };
+    else if (principal.sessionsValidFrom && Number(claims.iat) * 1000 < principal.sessionsValidFrom) {
+      throw new UnauthorizedException('sessão encerrada; entre de novo');
+    }
+    const { sessionsValidFrom, ...user } = principal;
+    return { ...user, deviceId: deviceId ?? user.deviceId };
   }
 
   private async findPrincipal(
-    subjectOrEmail: string,
-    password?: string,
-  ): Promise<AuthPrincipal | undefined> {
+    who: Lookup,
+  ): Promise<(AuthPrincipal & { sessionsValidFrom: number | null }) | undefined> {
+    const [where, value] = 'id' in who ? ['u.id = $1::uuid', who.id]
+      : 'email' in who ? ['lower(u.email) = lower($1)', who.email]
+      : ['u.oidc_subject = $1', who.subject];
+    if ('id' in who && !UUID.test(who.id)) return undefined;
     const { rows } = await this.pool.query(
       `SELECT u.id AS "actorId", u.oidc_subject AS subject,
-              u.name, u.email, u.organization_id AS "organizationId",
+              u.name, u.email, u.phone, u.organization_id AS "organizationId",
+              COALESCE(o.trade_name, o.legal_name) AS "organizationName",
+              o.org_type AS "organizationType", o.status AS "organizationStatus",
               p.id AS "ownPropertyId", p.name AS "propertyName", p.uf,
-              u.password_hash AS "passwordHash",
-              u.status, COALESCE(array_agg(b.role_code)
-                FILTER (WHERE b.role_code IS NOT NULL AND
-                  b.valid_from <= now() AND (b.valid_to IS NULL OR b.valid_to > now())),
-                '{}') AS roles
+              u.password_hash AS "passwordHash", u.must_change_password AS "mustChangePassword",
+              u.totp_enabled_at IS NOT NULL AS "twoStep",
+              u.sessions_valid_from AS "sessionsValidFrom",
+              u.status, access.roles, access.farms
          FROM core.app_user u
+         JOIN core.organization o ON o.id = u.organization_id
+        CROSS JOIN LATERAL (
+          SELECT ARRAY(
+                   SELECT DISTINCT b.role_code FROM core.user_role_binding b
+                    WHERE b.user_id = u.id AND b.organization_id = u.organization_id
+                      AND b.valid_from <= now() AND (b.valid_to IS NULL OR b.valid_to > now())
+                      -- papel da plataforma só existe dentro da própria plataforma
+                      AND (b.role_code <> 'ADMP' OR o.org_type = 'FOUNDATION')) AS roles,
+                 ARRAY(
+                   SELECT f.property_id FROM core.user_property_binding f
+                    WHERE f.user_id = u.id AND f.organization_id = u.organization_id
+                      AND f.valid_to IS NULL) AS farms
+         ) access
          -- A propriedade padrão só vale para quem é da organização dela;
-         -- os demais entram na primeira propriedade da própria organização.
+         -- os demais entram na primeira propriedade a que têm acesso.
          LEFT JOIN LATERAL (
            SELECT id, name, uf FROM core.property
             WHERE organization_id = u.organization_id
+              AND (cardinality(access.farms) = 0 OR 'ADMO' = ANY(access.roles)
+                   OR id = ANY(access.farms))
             ORDER BY active DESC, (id = $2::uuid) DESC, created_at
             LIMIT 1
          ) p ON true
-         LEFT JOIN core.user_role_binding b
-           ON b.user_id = u.id AND b.organization_id = u.organization_id
-        WHERE (lower(u.email) = lower($1) OR u.oidc_subject = $1 OR u.id::text = $1)
-        GROUP BY u.id, p.id, p.name, p.uf
-        LIMIT 1`,
-      [subjectOrEmail, process.env.AUTH_PROPERTY_ID ?? DEV_PROPERTY_ID],
+        WHERE ${where}`,
+      [value, process.env.AUTH_PROPERTY_ID ?? DEV_PROPERTY_ID],
     );
     const row = rows[0];
     if (!row || row.status !== 'ACTIVE') return undefined;
-    if (password !== undefined &&
-        (!row.passwordHash || !verifyPassword(password, row.passwordHash))) {
+    if ('password' in who &&
+        (!row.passwordHash || !verifyPassword(who.password, row.passwordHash))) {
       return undefined;
     }
+    // Depois da senha: quem erra não descobre a situação do cliente.
+    if (row.organizationStatus !== 'ACTIVE') {
+      throw new ForbiddenException({
+        code: 'ERR-ORG-SUSPENDED',
+        message: 'o acesso desta fazenda está suspenso; fale com o suporte',
+      });
+    }
+    const roles: string[] = row.roles;
     return {
       actorId: row.actorId,
       organizationId: row.organizationId,
+      organizationName: row.organizationName,
+      organizationType: row.organizationType,
       propertyId: row.ownPropertyId ?? NO_PROPERTY,
       propertyName: row.propertyName ?? 'Sem propriedade cadastrada',
       timeZone: farmZone(row.uf),
+      // Quem administra a conta sempre alcança todas as fazendas.
+      propertyIds: row.farms.length && !roles.includes('ADMO') ? row.farms : null,
       // Sem aparelho identificado não há fila para receber registro (R25).
       deviceId: process.env.AUTH_DEVICE_ID ?? null,
       subject: row.subject ?? row.actorId,
       name: row.name,
       email: row.email,
-      roles: Array.isArray(row.roles) ? row.roles : [],
-      permissions: this.policy.permissionsFor(
-        Array.isArray(row.roles) ? row.roles : [],
-      ),
+      phone: row.phone,
+      roles,
+      permissions: this.policy.permissionsFor(roles),
+      mustChangePassword: row.mustChangePassword && !!row.passwordHash,
+      twoStep: row.twoStep,
+      support: null,
+      sessionsValidFrom: row.sessionsValidFrom ? new Date(row.sessionsValidFrom).getTime() : null,
     };
   }
 
@@ -297,7 +523,7 @@ export class AuthService {
       exp: now + this.tokenTtlSeconds(),
     });
     const input = `${header}.${payload}`;
-    const signature = createHmac('sha256', this.jwtSecret())
+    const signature = createHmac('sha256', appSecret())
       .update(input)
       .digest('base64url');
     return `${input}.${signature}`;
@@ -316,7 +542,7 @@ export class AuthService {
     } catch {
       throw new UnauthorizedException('token inválido');
     }
-    const expected = createHmac('sha256', this.jwtSecret())
+    const expected = createHmac('sha256', appSecret())
       .update(`${header}.${payload}`)
       .digest('base64url');
     if (!safeEqual(expected, signature)) {
@@ -369,10 +595,6 @@ export class AuthService {
       this.jwks = { keys: body.keys ?? [], expiresAt: now + 5 * 60 * 1000 };
     }
     return this.jwks.keys.find((key) => key.kid === kid);
-  }
-
-  private jwtSecret(): string {
-    return process.env.AUTH_JWT_SECRET ?? 'traceagro-dev-secret-change-me';
   }
 
   /// Prazo do token dev. Revogação/suspensão são revalidadas no banco a cada

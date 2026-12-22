@@ -13,7 +13,7 @@ export const ROLE_CATALOG = [
     code: 'PROD',
     name: 'Produtor / gestor',
     description: 'Visão da propriedade, relatórios e aprovações.',
-    permissions: ['field.operate', 'reports.export', 'users.read'],
+    permissions: ['field.operate', 'health.apply', 'reports.export', 'users.read'],
   },
   {
     code: 'TECN',
@@ -36,7 +36,7 @@ export const ROLE_CATALOG = [
   {
     code: 'TRAN',
     name: 'Transportador',
-    description: 'Embarques sob custódia da transportadora.',
+    description: 'Motorista: vê e avisa das próprias viagens.',
     permissions: ['shipment.transport'],
   },
   {
@@ -55,12 +55,12 @@ export const ROLE_CATALOG = [
     code: 'ADMO',
     name: 'Administrador da organização',
     description: 'Usuários, perfis e dispositivos da própria organização.',
-    permissions: ['users.read', 'users.manage', 'devices.manage'],
+    permissions: ['users.read', 'users.manage', 'devices.manage', 'reports.export'],
   },
   {
     code: 'ADMP',
     name: 'Administrador da plataforma',
-    description: 'Administração da plataforma sem operar eventos de campo.',
+    description: 'Cuida dos clientes e dá suporte, sem registrar eventos de campo.',
     permissions: ['platform.manage', 'users.read', 'users.manage'],
   },
   {

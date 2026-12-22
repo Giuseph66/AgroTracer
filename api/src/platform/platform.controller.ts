@@ -1,0 +1,342 @@
+import {
+  BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Inject,
+  NotFoundException, Param, ParseUUIDPipe, Patch, Post, Req,
+} from '@nestjs/common';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsDefined, IsEmail, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min,
+  MinLength, ValidateIf, ValidateNested,
+} from 'class-validator';
+import { randomInt } from 'node:crypto';
+import { Pool, PoolClient } from 'pg';
+import { v7 as uuidv7 } from 'uuid';
+
+import { AuthPrincipal } from '../auth/auth.types';
+import { hashPassword } from '../auth/password';
+import { RequirePermission } from '../auth/permission.decorator';
+import { audit } from '../database/audit';
+import { PG_POOL } from '../database/database.module';
+import { Phone } from '../database/phone';
+
+type Scoped = { user: AuthPrincipal };
+
+const Trim = () => Transform(({ value }) =>
+  typeof value === 'string' ? value.trim() || null : value);
+
+class ClientFields {
+  @Trim() @IsOptional()
+  @IsString() @MaxLength(160, { message: 'nome fantasia longo demais' })
+  tradeName?: string | null;
+
+  @Transform(({ value }) => typeof value === 'string'
+    ? value.replace(/[.\/\s-]/g, '').toUpperCase() || null : value)
+  @IsOptional()
+  @Matches(/^[0-9A-Z]{12}\d{2}$/, { message: 'o CNPJ tem 14 posições' })
+  cnpj?: string | null;
+
+  @Phone()
+  phone?: string | null;
+
+  @Trim() @IsOptional()
+  @IsEmail({}, { message: 'confira o e-mail do cliente' })
+  @MaxLength(120)
+  email?: string | null;
+
+  @Trim() @IsOptional()
+  @IsString() @MaxLength(80, { message: 'município longo demais' })
+  municipality?: string | null;
+
+  @Trim() @IsOptional()
+  @Matches(/^(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$/, { message: 'escolha a UF' })
+  uf?: string | null;
+
+  @Trim() @IsOptional()
+  @IsString() @MaxLength(2000, { message: 'anotação longa demais' })
+  note?: string | null;
+}
+
+class FirstUserDto {
+  @Trim() @IsString({ message: 'informe o nome de quem vai administrar' })
+  @MinLength(2, { message: 'informe o nome de quem vai administrar' })
+  @MaxLength(120)
+  name: string;
+
+  @Trim() @IsEmail({}, { message: 'confira o e-mail de quem vai administrar' })
+  @MaxLength(120)
+  email: string;
+
+  @Phone()
+  phone?: string | null;
+}
+
+class CreateClientDto extends ClientFields {
+  @Trim() @IsString({ message: 'informe o nome do cliente' })
+  @MinLength(2, { message: 'informe o nome do cliente' })
+  @MaxLength(160, { message: 'nome longo demais' })
+  legalName: string;
+
+  @IsIn(['PRODUCER', 'SLAUGHTERHOUSE'], { message: 'escolha o tipo de cliente' })
+  type: 'PRODUCER' | 'SLAUGHTERHOUSE';
+
+  @IsDefined({ message: 'informe quem vai administrar a conta' })
+  @ValidateNested() @Type(() => FirstUserDto)
+  admin: FirstUserDto;
+}
+
+class UpdateClientDto extends ClientFields {
+  @Trim() @ValidateIf((_, value) => value !== undefined)
+  @IsString({ message: 'informe o nome do cliente' })
+  @MinLength(2, { message: 'informe o nome do cliente' })
+  @MaxLength(160, { message: 'nome longo demais' })
+  legalName?: string;
+
+  @IsOptional()
+  @IsIn(['ACTIVE', 'SUSPENDED'], { message: 'situação inválida' })
+  status?: 'ACTIVE' | 'SUSPENDED';
+
+  @Trim() @IsOptional()
+  @IsString() @MaxLength(300, { message: 'motivo longo demais' })
+  suspendReason?: string | null;
+}
+
+class StartSupportDto {
+  @Trim() @IsString({ message: 'escreva o motivo do acesso' })
+  @MinLength(5, { message: 'escreva o motivo do acesso' })
+  @MaxLength(300, { message: 'motivo longo demais' })
+  reason: string;
+
+  @IsOptional() @IsInt() @Min(15) @Max(240)
+  minutes?: number;
+}
+
+const COLUMNS = {
+  legalName: 'legal_name', tradeName: 'trade_name', cnpj: 'cnpj', phone: 'phone',
+  email: 'email', municipality: 'municipality', uf: 'uf', note: 'platform_note',
+} as const;
+
+/** Quem abre a conta manda nela: administra e usa. */
+const FIRST_ROLES = { PRODUCER: ['PROD', 'ADMO'], SLAUGHTERHOUSE: ['FRIG', 'ADMO'] };
+
+const CLIENTS = `
+  SELECT o.id, o.legal_name AS "legalName", o.trade_name AS "tradeName", o.cnpj,
+         o.phone, o.email, o.municipality, o.uf, o.org_type AS type, o.status,
+         o.platform_note AS note, o.suspended_at AS "suspendedAt",
+         o.suspend_reason AS "suspendReason", o.support_allowed AS "supportAllowed",
+         o.created_at AS "createdAt",
+         (SELECT count(*)::int FROM core.property p
+           WHERE p.organization_id = o.id AND p.active) AS properties,
+         (SELECT count(*)::int FROM core.app_user u
+           WHERE u.organization_id = o.id AND u.status = 'ACTIVE') AS people,
+         (SELECT count(*)::int FROM read_model.animal_state s
+            JOIN core.property p ON p.id = s.current_property_id
+           WHERE p.organization_id = o.id
+             AND s.lifecycle_status IN ('ACTIVE', 'QUARANTINED', 'IN_TRANSIT')) AS animals,
+         (SELECT max(e.received_at) FROM core.event e
+           WHERE e.organization_id = o.id) AS "lastRecordAt"
+    FROM core.organization o
+   WHERE o.org_type <> 'FOUNDATION'`;
+
+const SESSIONS = `
+  SELECT s.id, s.organization_id AS "organizationId",
+         COALESCE(o.trade_name, o.legal_name) AS "organizationName",
+         a.name AS "adminName", s.reason, s.started_at AS "startedAt",
+         s.expires_at AS "expiresAt", s.ended_at AS "endedAt",
+         (s.ended_at IS NULL AND s.expires_at > now()) AS open
+    FROM core.support_session s
+    JOIN core.organization o ON o.id = s.organization_id
+    JOIN core.app_user a ON a.id = s.admin_id`;
+
+/**
+ * Clientes da plataforma (Doc 7 §6). Mostra contagem, nunca o conteúdo: para
+ * ver dado de cliente é preciso abrir um acesso de suporte, com motivo e prazo.
+ */
+@Controller('platform')
+@RequirePermission('platform.manage')
+export class PlatformController {
+  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+
+  @Get('clients')
+  async clients() {
+    const { rows } = await this.pool.query(
+      `${CLIENTS} ORDER BY (o.status = 'ACTIVE') DESC, lower(COALESCE(o.trade_name, o.legal_name))`);
+    return { data: rows };
+  }
+
+  @Get('clients/:id')
+  async client(@Param('id', new ParseUUIDPipe()) id: string) {
+    const client = await this.find(this.pool, id);
+    const [admins, support] = await Promise.all([
+      this.pool.query(
+        `SELECT u.id, u.name, u.email, u.phone, u.status
+           FROM core.app_user u
+          WHERE u.organization_id = $1 AND EXISTS (
+            SELECT 1 FROM core.user_role_binding b
+             WHERE b.user_id = u.id AND b.organization_id = u.organization_id
+               AND b.role_code = 'ADMO' AND b.valid_to IS NULL)
+          ORDER BY lower(u.name)`, [id]),
+      this.pool.query(
+        `${SESSIONS} WHERE s.organization_id = $1 ORDER BY s.started_at DESC LIMIT 50`, [id]),
+    ]);
+    return { data: { ...client, admins: admins.rows, support: support.rows } };
+  }
+
+  /** Cliente e primeira pessoa nascem juntos: conta sem dono não serve. */
+  @Post('clients')
+  async create(@Body() body: CreateClientDto, @Req() request: Scoped) {
+    const id = uuidv7();
+    const userId = uuidv7();
+    const password = temporaryPassword();
+    const email = body.admin.email.toLowerCase();
+    return this.transaction(async (client) => {
+      const keys = Object.keys(COLUMNS) as (keyof typeof COLUMNS)[];
+      await client.query(
+        `INSERT INTO core.organization (id, org_type, ${keys.map((key) => COLUMNS[key]).join(', ')})
+         VALUES ($1, $2, ${keys.map((_, index) => `$${index + 3}`).join(', ')})`,
+        [id, body.type, ...keys.map((key) => body[key] ?? null)]);
+      await client.query(
+        `INSERT INTO core.app_user
+           (id, oidc_subject, name, email, phone, password_hash, organization_id, must_change_password)
+         VALUES ($1::uuid, $2::text, $3, $2::text, $4, $5, $6, true)`,
+        [userId, email, body.admin.name, body.admin.phone ?? null, hashPassword(password), id]);
+      await client.query(
+        `INSERT INTO core.user_role_binding (user_id, organization_id, role_code, valid_from)
+         SELECT $1, $2, unnest($3::text[]), now()`,
+        [userId, id, FIRST_ROLES[body.type]]);
+      await this.log(client, request.user, id, 'CLIENT_CREATED', { name: body.legalName });
+      // A senha sai uma vez só, para ser entregue à pessoa.
+      return {
+        data: {
+          ...(await this.find(client, id)),
+          admin: { id: userId, name: body.admin.name, email, temporaryPassword: password },
+        },
+      };
+    });
+  }
+
+  @Patch('clients/:id')
+  async update(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: UpdateClientDto, @Req() request: Scoped,
+  ) {
+    return this.transaction(async (client) => {
+      const before = await this.find(client, id);
+      const fields = (Object.keys(COLUMNS) as (keyof typeof COLUMNS)[])
+        .filter((key) => body[key] !== undefined);
+      if (fields.length) {
+        await client.query(
+          `UPDATE core.organization
+              SET ${fields.map((key, index) => `${COLUMNS[key]} = $${index + 2}`).join(', ')}
+            WHERE id = $1`, [id, ...fields.map((key) => body[key])]);
+        await this.log(client, request.user, id, 'CLIENT_UPDATED',
+          { name: body.legalName ?? before.legalName, fields });
+      }
+      if (body.status && body.status !== before.status) {
+        const suspend = body.status === 'SUSPENDED';
+        await client.query(
+          `UPDATE core.organization
+              SET status = $2, suspended_at = CASE WHEN $3 THEN now() END,
+                  suspend_reason = CASE WHEN $3 THEN $4 END
+            WHERE id = $1`, [id, body.status, suspend, body.suspendReason ?? null]);
+        await this.log(client, request.user, id,
+          suspend ? 'CLIENT_SUSPENDED' : 'CLIENT_REACTIVATED', { name: before.legalName });
+      }
+      return { data: await this.find(client, id) };
+    });
+  }
+
+  /** Abre o acesso: motivo obrigatório, prazo curto, à vista do cliente. */
+  @Post('clients/:id/support')
+  async startSupport(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: StartSupportDto, @Req() request: Scoped,
+  ) {
+    return this.transaction(async (client) => {
+      const target = await this.find(client, id);
+      if (!target.supportAllowed) {
+        throw new ConflictException({
+          code: 'ERR-SUPPORT-CLOSED',
+          message: 'este cliente fechou o acesso do suporte; peça para ele abrir em Organização',
+        });
+      }
+      // Uma conta por vez: evita mexer no cliente errado.
+      await client.query(
+        `UPDATE core.support_session SET ended_at = now()
+          WHERE admin_id = $1 AND ended_at IS NULL`, [request.user.actorId]);
+      const sessionId = uuidv7();
+      await client.query(
+        `INSERT INTO core.support_session (id, admin_id, organization_id, reason, expires_at)
+         VALUES ($1, $2, $3, $4, now() + make_interval(mins => $5))`,
+        [sessionId, request.user.actorId, id, body.reason, body.minutes ?? 60]);
+      await this.log(client, request.user, id, 'SUPPORT_STARTED',
+        { reason: body.reason, support: sessionId });
+      const { rows } = await client.query(`${SESSIONS} WHERE s.id = $1`, [sessionId]);
+      return { data: rows[0] };
+    });
+  }
+
+  @Post('support/:id/end')
+  @HttpCode(200)
+  async endSupport(@Param('id', new ParseUUIDPipe()) id: string, @Req() request: Scoped) {
+    return this.transaction(async (client) => {
+      const { rows } = await client.query(
+        `UPDATE core.support_session SET ended_at = now()
+          WHERE id = $1 AND admin_id = $2 AND ended_at IS NULL
+          RETURNING organization_id AS "organizationId"`, [id, request.user.actorId]);
+      if (rows[0]) {
+        await this.log(client, request.user, rows[0].organizationId, 'SUPPORT_ENDED', { support: id });
+      }
+      return { data: { ended: true } };
+    });
+  }
+
+  @Get('support')
+  async support() {
+    const { rows } = await this.pool.query(`${SESSIONS} ORDER BY s.started_at DESC LIMIT 200`);
+    return { data: rows };
+  }
+
+  private async find(db: Pool | PoolClient, id: string) {
+    const { rows } = await db.query(`${CLIENTS} AND o.id = $1`, [id]);
+    if (!rows[0]) throw new NotFoundException('cliente não encontrado');
+    return rows[0];
+  }
+
+  /** Fica nos dois lados: no livro da plataforma e no do cliente. */
+  private async log(
+    client: PoolClient, user: AuthPrincipal, organizationId: string, action: string, detail: object,
+  ) {
+    for (const target of new Set([user.organizationId, organizationId])) {
+      await audit(client, { ...user, organizationId: target }, action,
+        'ORGANIZATION', organizationId, detail);
+    }
+  }
+
+  private async transaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await work(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      const { code, constraint } = error as { code?: string; constraint?: string };
+      if (code === '23505') {
+        throw new ConflictException(constraint?.includes('cnpj')
+          ? 'este CNPJ já está em outro cadastro'
+          : 'já existe uma pessoa com este e-mail');
+      }
+      if (code === '22021') throw new BadRequestException('há um caractere inválido no texto');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+}
+
+/** Ditável por telefone: sem letra que se confunde com número. */
+function temporaryPassword(): string {
+  const letters = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const part = () => Array.from({ length: 4 }, () => letters[randomInt(letters.length)]).join('');
+  return `${part()}-${part()}-${part()}`;
+}

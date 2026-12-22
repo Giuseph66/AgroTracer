@@ -11,15 +11,15 @@ import { Pool, PoolClient } from 'pg';
 import { v7 as uuidv7 } from 'uuid';
 
 import { AuthPrincipal } from '../auth/auth.types';
-import { requireRole } from '../auth/require-role';
+import { FARM_STAFF, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
 
 type Scoped = { user: AuthPrincipal };
 type Row = Record<string, unknown>;
 
-/** Toda pessoa da organização lê; PUBL não. */
-const READERS = ['OPER', 'PROD', 'TECN', 'VETE', 'CERT', 'TRAN', 'FRIG', 'AUDI', 'ADMO', 'ADMP'];
+/** Toda pessoa da organização lê; motorista e PUBL não. */
+const READERS = FARM_STAFF;
 const WRITERS = ['PROD', 'TECN', 'ADMO'];
 
 const UFS = ['AC', 'AL', 'AM', 'AP', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MG', 'MS', 'MT',
@@ -175,6 +175,10 @@ class DriverDto {
   @clean() @Clearable(Carrier())
   carrierPartnerId?: string | null;
 
+  /** Pessoa que entra no sistema como este motorista. */
+  @clean() @Clearable(IsUUID(undefined, say('pessoa inválida')))
+  userId?: string | null;
+
   @clean() @Clearable(Text('observação', 500))
   notes?: string | null;
 
@@ -243,15 +247,17 @@ const DRIVERS: Resource = {
     name: 'name', phone: 'phone', licenseCategory: 'license_category',
     licenseValidUntil: 'license_valid_until', autonomous: 'autonomous', rntrc: 'rntrc',
     rntrcValidUntil: 'rntrc_valid_until',
-    carrierPartnerId: 'carrier_partner_id', notes: 'notes', active: 'active',
+    carrierPartnerId: 'carrier_partner_id', userId: 'user_id', notes: 'notes', active: 'active',
   },
   select: `SELECT t.id, t.name, t.phone, t.license_category AS "licenseCategory",
       to_char(t.license_valid_until, 'YYYY-MM-DD') AS "licenseValidUntil",
       t.autonomous, t.rntrc,
       to_char(t.rntrc_valid_until, 'YYYY-MM-DD') AS "rntrcValidUntil",
       t.carrier_partner_id AS "carrierPartnerId", c.name AS "carrierName",
+      t.user_id AS "userId", person.name AS "userName",
       t.notes, t.active, ${openShipment('driver_id')}
-    FROM core.driver t LEFT JOIN core.partner c ON c.id = t.carrier_partner_id`,
+    FROM core.driver t LEFT JOIN core.partner c ON c.id = t.carrier_partner_id
+    LEFT JOIN core.app_user person ON person.id = t.user_id`,
   order: 'lower(t.name), t.id',
 };
 
@@ -386,7 +392,10 @@ export class RegistryController {
       return { data: saved };
     } catch (error) {
       await client.query('ROLLBACK');
-      // A única repetição proibida nestas tabelas é a placa.
+      if ((error as { constraint?: string }).constraint === 'driver_user_uq') {
+        throw new ConflictException('esta pessoa já está ligada a outro motorista');
+      }
+      // Fora essa, a única repetição proibida nestas tabelas é a placa.
       if ((error as { code?: string }).code === '23505') {
         const { rows } = await client.query(
           'SELECT active FROM core.vehicle WHERE organization_id = $1 AND plate = $2',
@@ -406,6 +415,16 @@ export class RegistryController {
   ) {
     if (resource === PARTNERS && ((result.lat ?? null) === null) !== ((result.lon ?? null) === null)) {
       throw new BadRequestException('informe latitude e longitude juntas, ou deixe as duas vazias');
+    }
+    if (changed.includes('userId') && result.userId) {
+      const { rowCount } = await client.query(
+        `SELECT 1 FROM core.app_user u
+          WHERE u.id = $1 AND u.organization_id = $2 AND u.status = 'ACTIVE' AND EXISTS (
+            SELECT 1 FROM core.user_role_binding b
+             WHERE b.user_id = u.id AND b.organization_id = u.organization_id
+               AND b.role_code = 'TRAN' AND b.valid_to IS NULL)`,
+        [result.userId, user.organizationId]);
+      if (!rowCount) throw new BadRequestException('escolha uma pessoa ativa com o papel Transportador');
     }
     // Só quando a transportadora muda: quem ficou preso a uma desativada ainda se edita.
     if (changed.includes('carrierPartnerId') && result.carrierPartnerId) {

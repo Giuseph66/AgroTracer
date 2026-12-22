@@ -8,7 +8,8 @@
     "start": "node --env-file-if-exists=.env dist/main.js",
     "dev": "node --env-file-if-exists=.env -r ts-node/register src/main.ts",
     "migrate": "node --env-file-if-exists=.env db/migrate.cjs",
-    "test": "node --test test/canonical.test.js test/fabric.gateway.unit.test.js test/signature.test.js test/farm-zone.test.js",
+    "platform:admin": "node --env-file-if-exists=.env db/platform-admin.cjs",
+    "test": "node --test test/canonical.test.js test/fabric.gateway.unit.test.js test/signature.test.js test/farm-zone.test.js test/totp.test.js",
     "test:e2e": "node --test --test-concurrency=1 test/*.e2e.test.js",
     "vectors": "node test/generate-vectors.js"
   },

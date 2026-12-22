@@ -1,6 +1,7 @@
 import { Controller, Get, Header, Inject, NotFoundException, Param, ParseUUIDPipe, Query, Req } from '@nestjs/common';
 import { Pool } from 'pg';
 
+import { ApiKeyReadable } from '../auth/api-key';
 import { AuthPrincipal } from '../auth/auth.types';
 import { farmZone } from '../auth/farm-zone';
 import { RequirePermission } from '../auth/permission.decorator';
@@ -15,6 +16,7 @@ export class ReportsController {
 
   /** Relatório para a tela: `stock`, `movements`, `gain`, `health`, `withdrawal`, `identification`. */
   @Get('tables/:report')
+  @ApiKeyReadable()
   async table(
     @Param('report') report: string,
     @Query() query: Period,

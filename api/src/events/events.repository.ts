@@ -408,18 +408,39 @@ export class EventsRepository {
     return rows;
   }
 
+  /**
+   * Sem fazenda marcada, todas da organização. Com marca, também as que já
+   * saíram do acesso: a fila offline pode trazer registro de quando valia (R28).
+   */
+  async recordingProperties(userId: string, organizationId: string): Promise<Set<string>> {
+    const { rows } = await this.pool.query(
+      `SELECT p.id FROM core.property p
+        WHERE p.organization_id = $2
+          AND (NOT EXISTS (SELECT 1 FROM core.user_property_binding b
+                            WHERE b.user_id = $1 AND b.valid_to IS NULL)
+               OR EXISTS (SELECT 1 FROM core.user_property_binding b
+                           WHERE b.user_id = $1 AND b.property_id = p.id))`,
+      [userId, organizationId],
+    );
+    return new Set(rows.map((row) => row.id));
+  }
+
   /** Animal hoje em propriedade da organização, ou com evento dela na história. */
-  async animalInOrganization(animalId: string, organizationId: string): Promise<boolean> {
+  async animalInOrganization(
+    animalId: string, organizationId: string, propertyIds: string[] | null,
+  ): Promise<boolean> {
     const { rowCount } = await this.pool.query(
       `SELECT 1
          FROM read_model.animal_state s
          JOIN core.property p ON p.id = s.current_property_id
         WHERE s.animal_id = $1 AND p.organization_id = $2
+          AND ($3::uuid[] IS NULL OR p.id = ANY($3::uuid[]))
        UNION ALL
        SELECT 1 FROM core.event
         WHERE animal_id = $1 AND organization_id = $2
+          AND ($3::uuid[] IS NULL OR property_id = ANY($3::uuid[]))
         LIMIT 1`,
-      [animalId, organizationId],
+      [animalId, organizationId, propertyIds],
     );
     return (rowCount ?? 0) > 0;
   }

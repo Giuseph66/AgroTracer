@@ -12,11 +12,11 @@ import {
 } from '@nestjs/common';
 import { IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { Pool } from 'pg';
-import { v7 as uuidv7 } from 'uuid';
 
 import { AuthPrincipal } from '../auth/auth.types';
 import { RequirePermission } from '../auth/permission.decorator';
 import { requireRole } from '../auth/require-role';
+import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
 
 class UpdateDeviceDto {
@@ -73,12 +73,7 @@ export class DevicesController {
       [id, request.user.organizationId, body.label?.trim() ?? null, body.status ?? null],
     );
     if (!rows[0]) throw new NotFoundException('aparelho não encontrado');
-    await this.pool.query(
-      `INSERT INTO core.audit_log
-         (id, actor_id, organization_id, action, target_type, target_id, detail)
-       VALUES ($1, $2, $3, 'DEVICE_UPDATED', 'DEVICE', $4, $5::jsonb)`,
-      [uuidv7(), request.user.actorId, request.user.organizationId, id, JSON.stringify(body)],
-    );
+    await audit(this.pool, request.user, 'DEVICE_UPDATED', 'DEVICE', id, body);
     return { data: rows[0] };
   }
 

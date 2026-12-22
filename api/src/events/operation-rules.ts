@@ -104,8 +104,11 @@ export async function checkOperationRules(
 
     case EventType.SHIPMENT_CHECKPOINT: {
       const shipment = await repo.shipment(shipmentOf(e));
-      if (!shipment || ![shipment.origin_property_id, shipment.destination_property_id]
-        .includes(e.propertyId ?? '')) {
+      const here = !!shipment && (
+        [shipment.origin_property_id, shipment.destination_property_id].includes(e.propertyId ?? '') &&
+          await repo.worksInField(e.actorId, e.organizationId) ||
+        await repo.drives(shipmentOf(e), e.actorId, e.organizationId));
+      if (!shipment || !here) {
         return conflict('SUBJECT_UNKNOWN', 'embarque não é desta propriedade');
       }
       if (shipment.status !== 'DISPATCHED') {

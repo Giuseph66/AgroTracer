@@ -16,6 +16,7 @@ import { Type } from 'class-transformer';
 import { Pool } from 'pg';
 
 import { AuthPrincipal } from '../auth/auth.types';
+import { FARM_STAFF, requireRole } from '../auth/require-role';
 import { RequirePermission } from '../auth/permission.decorator';
 import { PG_POOL } from '../database/database.module';
 
@@ -264,10 +265,12 @@ export class AreasController {
 
   /** Contorno de piquete é coordenada de propriedade (P3): só a própria organização. */
   private async assertOwn(propertyId: string, user: AuthPrincipal) {
+    requireRole(user, FARM_STAFF);
     if (propertyId === user.propertyId) return;
     const { rowCount } = await this.pool.query(
-      `SELECT 1 FROM core.property WHERE id::text = $1 AND organization_id = $2`,
-      [propertyId, user.organizationId],
+      `SELECT 1 FROM core.property WHERE id::text = $1 AND organization_id = $2
+          AND ($3::uuid[] IS NULL OR id = ANY($3::uuid[]))`,
+      [propertyId, user.organizationId, user.propertyIds],
     );
     if (!rowCount) throw new NotFoundException('propriedade não encontrada');
   }

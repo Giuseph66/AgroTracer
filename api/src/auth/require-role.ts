@@ -11,3 +11,27 @@ export function requireRole(user: AuthPrincipal, roles: string[]) {
     });
   }
 }
+
+/**
+ * Suporte olha e arruma cadastro; não registra fato de campo, não leva cópia
+ * dos dados e não cria credencial de longa duração (Doc 7 §4.1).
+ */
+export function refuseSupport(user: AuthPrincipal, action: string) {
+  if (user.support) {
+    throw new ForbiddenException({
+      code: 'ERR-SUPPORT-LIMIT',
+      message: `o suporte não pode ${action}; peça para a fazenda fazer`,
+    });
+  }
+}
+
+/** Quem só dirige vê e avisa apenas das próprias viagens. */
+export function onlyDrives(user: AuthPrincipal): boolean {
+  return user.roles.includes('TRAN') &&
+    user.roles.every((role) => role === 'TRAN' || role === 'PUBL');
+}
+
+/** Dentro da fazenda; transportador e consulta pública ficam de fora (Doc 7 §3). */
+export const FARM_STAFF = [
+  'OPER', 'PROD', 'TECN', 'VETE', 'CERT', 'FRIG', 'AUDI', 'ADMO', 'ADMP',
+];

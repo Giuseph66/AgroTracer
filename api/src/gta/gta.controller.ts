@@ -2,7 +2,7 @@ import { Controller, Get, Inject, Req } from '@nestjs/common';
 import { Pool } from 'pg';
 
 import { AuthPrincipal } from '../auth/auth.types';
-import { requireRole } from '../auth/require-role';
+import { onlyDrives, requireRole } from '../auth/require-role';
 import { PG_POOL } from '../database/database.module';
 
 const READERS = ['OPER', 'PROD', 'TECN', 'VETE', 'CERT', 'AUDI', 'ADMO', 'ADMP', 'TRAN', 'FRIG'];
@@ -20,6 +20,12 @@ const FROM_TRIP = `
   LEFT JOIN core.property d ON d.id = s.destination_property_id
   LEFT JOIN core.partner p ON p.id = s.destination_partner_id`;
 
+/** Fazendas da pessoa e, para quem só dirige, as próprias viagens. */
+const reach = (farms: string, driver: string) => `
+  (${farms}::uuid[] IS NULL OR s.origin_property_id = ANY(${farms}::uuid[]))
+  AND (${driver}::uuid IS NULL OR s.driver_id IN (
+    SELECT id FROM core.driver WHERE active AND user_id = ${driver}))`;
+
 /** Controle das guias que saíram desta organização. A guia é emitida no órgão do estado. */
 @Controller('gta')
 export class GtaController {
@@ -28,7 +34,8 @@ export class GtaController {
   @Get()
   async list(@Req() request: { user: AuthPrincipal }) {
     requireRole(request.user, READERS);
-    const { organizationId, timeZone } = request.user;
+    const { organizationId, timeZone, propertyIds } = request.user;
+    const driver = onlyDrives(request.user) ? request.user.actorId : null;
     const [guides, missing] = await Promise.all([
       this.pool.query(
         `SELECT g.event_id AS id, g.number, g.series, g.uf,
@@ -48,18 +55,18 @@ export class GtaController {
            FROM read_model.gta_record g
            JOIN core.shipment s ON s.id = g.shipment_id
            ${FROM_TRIP}
-          WHERE o.organization_id = $1
+          WHERE o.organization_id = $1 AND ${reach('$3', '$4')}
           ORDER BY g.active DESC, g.occurred_at DESC`,
-        [organizationId, timeZone]),
+        [organizationId, timeZone, propertyIds, driver]),
       this.pool.query(
         `SELECT ${TRIP}
            FROM core.shipment s
            ${FROM_TRIP}
-          WHERE o.organization_id = $1 AND s.status = 'DISPATCHED'
+          WHERE o.organization_id = $1 AND s.status = 'DISPATCHED' AND ${reach('$2', '$3')}
             AND NOT EXISTS (SELECT 1 FROM read_model.gta_record g
                              WHERE g.shipment_id = s.id AND g.active)
           ORDER BY s.dispatched_at`,
-        [organizationId]),
+        [organizationId, propertyIds, driver]),
     ]);
     return { data: { guides: guides.rows, missing: missing.rows } };
   }
