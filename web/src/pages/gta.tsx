@@ -1,10 +1,11 @@
 import './gta.css';
 
 import { Download, FilePlus2, Printer } from 'lucide-react';
+import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
 
-import { saveBlob } from '../lib/api';
+import { download, saveBlob } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { onlyDrives } from '../lib/driver';
 import { date, NONE, number, plural, today } from '../lib/format';
@@ -198,6 +199,16 @@ export function GtaPage() {
   );
 }
 
+/** O motorista precisa da guia na mão na barreira. */
+function GuideFile({ row }: { row: Row }) {
+  const toast = useToast();
+  const file = useMutation({
+    mutationFn: () => download(`/documents/${row.documentId}/content`, `gta-${row.number.replace(/\W+/g, '-')}`),
+    onError: (error) => toast(messageOf(error)),
+  });
+  return <Button small icon={Download} busy={file.isPending} aria-label={`Baixar guia ${code(row)}`} onClick={() => file.mutate()}>Baixar guia</Button>;
+}
+
 function Content({ guides, missing, onEdit }: { guides: Row[]; missing: Trip[]; onEdit: (target: GtaTarget) => void }) {
   const { user, canRecord } = useAuth();
   const [text, setText] = useState('');
@@ -252,7 +263,12 @@ function Content({ guides, missing, onEdit }: { guides: Row[]; missing: Trip[]; 
     {
       id: 'action',
       label: '',
-      render: (row) => (row.situation === 'DONE' || old(row) ? null : <span className="gta-nowrap">{action(row, row)}</span>),
+      render: (row) => (
+        <div className="row">
+          {row.documentId && !old(row) && <GuideFile row={row} />}
+          {row.situation !== 'DONE' && !old(row) && <span className="gta-nowrap">{action(row, row)}</span>}
+        </div>
+      ),
     },
   ];
 

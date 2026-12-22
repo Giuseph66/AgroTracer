@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronDown, ChevronUp, ClipboardPen, Download, Pencil, RefreshCw, Ruler, Scale, ShieldAlert, ShieldCheck, Skull, Tag, Wheat } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, ClipboardPen, Download, Pencil, RefreshCw, Ruler, Scale, ShieldAlert, ShieldCheck, Skull, Syringe, Tag, Wheat } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
@@ -16,6 +16,7 @@ import { AttachedDocuments } from '../ui/documents';
 import { Badge, Button, Card, Choice, Code, Dialog, EarTag, Empty, Field, Loaded, messageOf, Notice, useToast } from '../ui/kit';
 import { DataTable } from '../ui/table';
 
+import { RecordDialog } from './health';
 import './animal.css';
 
 const MIN_KG = 15;
@@ -53,7 +54,7 @@ export function AnimalPage() {
 }
 
 type Open =
-  | { kind: 'weigh' | 'tag' | 'link' | 'quarantine' | 'release' | 'death' | 'registration' | 'diet' | 'score' }
+  | { kind: 'weigh' | 'vaccine' | 'tag' | 'link' | 'quarantine' | 'release' | 'death' | 'registration' | 'diet' | 'score' }
   | { kind: 'correct'; record: WeightRecord };
 
 function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
@@ -101,6 +102,7 @@ function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
     {
       title: 'Saúde e baixa',
       actions: [
+        { kind: 'vaccine', text: 'Registrar vacina ou remédio', icon: Syringe, show: onFarm(animal) && canRecord('VACCINATION') },
         { kind: 'quarantine', text: 'Pôr em quarentena', icon: ShieldAlert, show: herd && !animal.quarantined && canRecord('QUARANTINE') },
         { kind: 'release', text: 'Liberar da quarentena', icon: ShieldCheck, show: herd && !!animal.quarantined && canRecord('RELEASE') },
         { kind: 'death', text: 'Registrar morte', icon: Skull, show: herd && canRecord('DEATH') },
@@ -252,6 +254,7 @@ function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
       {(open?.kind === 'quarantine' || open?.kind === 'release') && (
         <QuarantineDialog animal={animal} title={title} release={open.kind === 'release'} onClose={close} />
       )}
+      {open?.kind === 'vaccine' && <RecordDialog kind="VACCINATION" animalIds={[id]} onClose={close} />}
       {open?.kind === 'death' && <DeathDialog animal={animal} onClose={close} />}
       {open?.kind === 'registration' && <RegistrationDialog animal={animal} onClose={close} />}
       {open?.kind === 'diet' && <DietDialog animal={animal} title={title} onClose={close} />}

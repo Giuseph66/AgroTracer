@@ -42,6 +42,9 @@ const MAX_PASSWORD_FAILURES = 10;
 /** Como achar a pessoa: cada entrada usa um só, nunca "qualquer um que case". */
 type Lookup = { id: string } | { email: string; password: string } | { subject: string };
 
+/** Como sai do banco; a data de corte das sessões não vai para fora. */
+type Found = AuthPrincipal & { sessionsValidFrom?: number | null };
+
 /** Quando e como a pessoa entrou; renovar a sessão não muda isso. */
 type Entry = { enteredAt?: number; byCode?: boolean };
 
@@ -386,7 +389,8 @@ export class AuthService {
   }
 
   private session(principal: AuthPrincipal, deviceId: string | null, entry: Entry = {}) {
-    const scoped = { ...principal, deviceId: deviceId ?? principal.deviceId };
+    const { sessionsValidFrom: _, ...person } = principal as Found;
+    const scoped = { ...person, deviceId: deviceId ?? principal.deviceId };
     return {
       accessToken: this.signDevToken(scoped, deviceId, entry),
       tokenType: 'Bearer',
@@ -431,7 +435,7 @@ export class AuthService {
 
   private async findPrincipal(
     who: Lookup,
-  ): Promise<(AuthPrincipal & { sessionsValidFrom: number | null }) | undefined> {
+  ): Promise<Found | undefined> {
     const [where, value] = 'id' in who ? ['u.id = $1::uuid', who.id]
       : 'email' in who ? ['lower(u.email) = lower($1)', who.email]
       : ['u.oidc_subject = $1', who.subject];

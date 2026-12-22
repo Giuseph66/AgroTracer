@@ -85,10 +85,15 @@ export async function fileUrl(path: string): Promise<string> {
   return URL.createObjectURL(await (await request(path)).blob());
 }
 
-/** Baixa um arquivo protegido por sessão (link comum não leva o token). */
+const EXTENSIONS: Record<string, string> = {
+  'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp',
+};
+
+/** Baixa um arquivo protegido por sessão (link comum não leva o token). Nome sem extensão ganha a do tipo. */
 export async function download(path: string, filename: string) {
   const blob = await (await request(path)).blob();
-  saveBlob(blob, filename);
+  const extension = EXTENSIONS[blob.type];
+  saveBlob(blob, filename.includes('.') || !extension ? filename : `${filename}.${extension}`);
 }
 
 export function saveBlob(blob: Blob, filename: string) {

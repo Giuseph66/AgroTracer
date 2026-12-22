@@ -300,7 +300,7 @@ export class PlatformController {
          VALUES ($1, $2, $3, $4, now() + make_interval(mins => $5))`,
         [sessionId, request.user.actorId, id, body.reason, body.minutes ?? 60]);
       await this.log(client, request.user, id, 'SUPPORT_STARTED',
-        { reason: body.reason, support: sessionId });
+        { name: target.legalName, reason: body.reason, support: sessionId });
       const { rows } = await client.query(`${SESSIONS} WHERE s.id = $1`, [sessionId]);
       return { data: rows[0] };
     });
@@ -315,7 +315,9 @@ export class PlatformController {
           WHERE id = $1 AND admin_id = $2 AND ended_at IS NULL
           RETURNING organization_id AS "organizationId"`, [id, request.user.actorId]);
       if (rows[0]) {
-        await this.log(client, request.user, rows[0].organizationId, 'SUPPORT_ENDED', { support: id });
+        const { legalName } = await this.find(client, rows[0].organizationId);
+        await this.log(client, request.user, rows[0].organizationId, 'SUPPORT_ENDED',
+          { name: legalName, support: id });
       }
       return { data: { ended: true } };
     });
