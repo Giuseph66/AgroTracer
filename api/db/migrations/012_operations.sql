@@ -126,6 +126,7 @@ CREATE TABLE IF NOT EXISTS core.driver (
   -- TAC: transportador autônomo de cargas, dono do próprio RNTRC
   autonomous          boolean NOT NULL DEFAULT false,
   rntrc               text,
+  rntrc_valid_until   date,
   carrier_partner_id  uuid REFERENCES core.partner(id),
   notes               text,
   active              boolean NOT NULL DEFAULT true,

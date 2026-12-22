@@ -13,6 +13,7 @@ import { EventsModule } from './events/events.module';
 import { ShipmentsModule } from './shipments/shipments.module';
 import { ManagementModule } from './management/management.module';
 import { ReportsModule } from './reports/reports.module';
+import { RegistryModule } from './registry/registry.module';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { ReportsModule } from './reports/reports.module';
     AnchorModule,
     DevicesModule,
     ManagementModule,
+    RegistryModule,
   ],
 })
 export class AppModule {}
