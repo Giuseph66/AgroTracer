@@ -64,6 +64,7 @@ const PEOPLE = `
    WHERE u.organization_id = $1::uuid`;
 
 type PersonRow = {
+  id: string;
   roles: string[]; readyRoles: string[]; customRoles: { id: string; name: string }[];
   status: string; twoStep: boolean;
 };
@@ -127,7 +128,7 @@ export class AdminService {
       await audit(client, principal, 'USER_CREATED', 'USER', id, {
         name: input.name.trim(), roles: [...given.roles, ...given.names],
       });
-      return this.user(client, principal.organizationId, id);
+      return (await this.user(client, principal.organizationId, id))!;
     });
   }
 

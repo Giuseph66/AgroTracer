@@ -1,10 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Pool, PoolClient } from 'pg';
 
-import { hiddenEvents } from '../auth/access';
 import { AuthPrincipal } from '../auth/auth.types';
 import { conflictInFarms } from '../auth/farm-scope';
-import { Area, writesAt } from '../auth/access';
+import { Area, hiddenEvents, writesAt } from '../auth/access';
 import { PG_POOL } from '../database/database.module';
 import { EventEnvelopeDto, EventVerdict } from './event.dto';
 

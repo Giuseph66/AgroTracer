@@ -138,6 +138,10 @@ const ROUTES: Record<string, Rule> = {
   'shipments': 'SHIPMENTS',
   'gta': 'SHIPMENTS',
   'driver': 'SHIPMENTS',
+  'tracking': 'SHIPMENTS',
+  'GET insights': 'REPORTS',
+  'GET insights/agenda': 'FREE',
+  'GET onboarding': 'FREE',
   'registry/vehicles': 'SHIPMENTS',
   'registry/drivers': 'SHIPMENTS',
   // Cria a pessoa e o código dela.
