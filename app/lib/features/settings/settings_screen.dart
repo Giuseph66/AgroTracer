@@ -15,6 +15,8 @@ import '../../core/widgets/ta_icons.dart';
 import '../../core/widgets/ui_style_selector.dart';
 import '../farm/farm_picker_screen.dart';
 import '../onboarding/onboarding_screen.dart';
+import '../shortcuts/shortcut_actions.dart';
+import '../shortcuts/shortcuts_screen.dart';
 
 /// Ajustes: quem está operando, se a fila está subindo, e o essencial deste
 /// aparelho — sem repetir o que já aparece em outras telas.
@@ -32,16 +34,20 @@ class SettingsScreen extends StatelessWidget {
 class _GuidedSettings extends StatelessWidget {
   const _GuidedSettings();
 
-  static const _speech =
-      'Ajustes. Som, letra, aprender de novo, sair ou mais opções.';
+  static String _speech(bool shortcuts) =>
+      'Ajustes. Som, letra, ${shortcuts ? 'atalhos, ' : ''}'
+      'aprender de novo, sair ou mais opções.';
 
   @override
   Widget build(BuildContext context) {
     final services = Services.of(context);
     final t = Theme.of(context).textTheme;
 
+    // Sem nenhum atalho permitido não há o que ligar.
+    final shortcuts = allowedShortcuts(services.auth).isNotEmpty;
+
     return AutoSpeak(
-      text: _speech,
+      text: _speech(shortcuts),
       child: SafeArea(
         child: ListenableBuilder(
           listenable: Listenable.merge([services.auth, services.voice]),
@@ -122,6 +128,14 @@ class _GuidedSettings extends StatelessWidget {
                             selected: false,
                             onTap: () => _chooseLetter(context),
                           ),
+                          if (shortcuts)
+                            GuidedPicture(
+                              key: const ValueKey('settings-shortcuts'),
+                              icon: Icons.bolt,
+                              label: 'Atalhos',
+                              selected: false,
+                              onTap: () => _chooseShortcuts(context),
+                            ),
                           GuidedPicture(
                             key: const ValueKey('settings-learn'),
                             icon: Icons.school,
@@ -191,6 +205,10 @@ void _chooseLetter(BuildContext context) => Navigator.of(context).push(
     ),
   ),
 );
+
+void _chooseShortcuts(BuildContext context) => Navigator.of(
+  context,
+).push(MaterialPageRoute(builder: (_) => const ShortcutSettingsScreen()));
 
 void _learnAgain(BuildContext context) => Navigator.of(context).push(
   MaterialPageRoute(
@@ -406,6 +424,17 @@ class _FullSettings extends StatelessWidget {
                           onTap: () => _chooseLetter(context),
                         ),
                         const Divider(height: 1),
+                        if (allowedShortcuts(auth).isNotEmpty) ...[
+                          ListTile(
+                            key: const ValueKey('settings-shortcuts'),
+                            minTileHeight: TaMetrics.tap,
+                            leading: const Icon(Icons.bolt),
+                            title: const Text('Atalhos'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => _chooseShortcuts(context),
+                          ),
+                          const Divider(height: 1),
+                        ],
                         ListTile(
                           key: const ValueKey('settings-learn'),
                           minTileHeight: TaMetrics.tap,

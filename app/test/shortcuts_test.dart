@@ -1,0 +1,249 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:traceagro_app/core/services.dart';
+import 'package:traceagro_app/core/ui_profile/ui_preferences.dart';
+import 'package:traceagro_app/core/ui_profile/ui_profile.dart';
+import 'package:traceagro_app/core/ui_profile/ui_style.dart';
+import 'package:traceagro_app/features/pass/brucellosis_screen.dart';
+import 'package:traceagro_app/features/pass/pass_screen.dart';
+import 'package:traceagro_app/features/notice/notice_screen.dart';
+import 'package:traceagro_app/features/shipment/loading_screen.dart';
+import 'package:traceagro_app/features/shortcuts/shortcut_actions.dart';
+import 'package:traceagro_app/features/shortcuts/shortcuts_screen.dart';
+import 'package:traceagro_app/main.dart';
+
+import 'support/fake_api.dart' show phone, tap;
+import 'support/test_session.dart';
+
+const _all = {
+  'vaccine-official',
+  'brucellosis',
+  'notice',
+  'several',
+  'loading',
+};
+
+const _byRole = <String, Set<String>>{
+  // Vacina é por delegação (health.apply), que OPER não tem por padrão.
+  'OPER': {'brucellosis', 'notice', 'several', 'loading'},
+  'PROD': _all,
+  'TECN': _all,
+  'VETE': {'brucellosis', 'notice'},
+  'CERT': {},
+  'TRAN': {},
+  'FRIG': {},
+  'AUDI': {},
+  'ADMO': {},
+  'ADMP': {},
+  'PUBL': {},
+};
+
+Finder _key(String name) => find.byKey(ValueKey(name));
+
+final _entry = _key('home-action-shortcuts');
+
+Future<AppServices> _shell(
+  WidgetTester tester, {
+  List<String> roles = const ['PROD'],
+  UiStyle style = UiStyle.guided,
+  Size size = const Size(412, 1600),
+  TextScaler? textScaler,
+}) async {
+  phone(tester, size);
+  final services = await signedInServices(roles, style: style);
+  addTearDown(services.dispose);
+  await tester.pumpWidget(
+    appWith(services, const AppShell(), textScaler: textScaler),
+  );
+  await tester.pumpAndSettle();
+  return services;
+}
+
+/// Ajustes, pela aba no estilo comum e por "Mais coisas" no guiado.
+Future<void> _openShortcutSettings(WidgetTester tester, UiStyle style) async {
+  if (style.isGuided) {
+    await tap(tester, _key('guided-more'));
+    await tap(tester, _key('more-action-settings'));
+  } else {
+    await tap(tester, find.text('Ajustes'));
+  }
+  await tap(tester, _key('settings-shortcuts'));
+}
+
+Future<void> _goHome(WidgetTester tester, UiStyle style) async {
+  await tap(tester, _key('guided-appbar-back'));
+  await tap(tester, style.isGuided ? _key('guided-home') : find.text('Início'));
+}
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+  tearDown(UiStyle.standard.apply);
+
+  test('cada papel só vê os atalhos que pode usar', () async {
+    for (final MapEntry(key: role, value: allowed) in _byRole.entries) {
+      final auth = await signedInSession([role]);
+      expect(
+        allowedShortcuts(auth).map((a) => a.id).toSet(),
+        allowed,
+        reason: role,
+      );
+    }
+  });
+
+  test('OPER com delegação de vacina ganha vacina e brinco oficial', () async {
+    final auth = await signedInSession(
+      ['OPER'],
+      permissions: ['field.operate', 'health.apply'],
+    );
+    expect(allowedShortcuts(auth).map((a) => a.id).toSet(), _all);
+  });
+
+  test('sessão antiga sem permissões não presume vacinar', () async {
+    final oper = await signedInSession(['OPER'], permissions: const []);
+    expect(allowedShortcuts(oper).map((a) => a.id).toSet(), _byRole['OPER']);
+    final prod = await signedInSession(['PROD'], permissions: const []);
+    expect(allowedShortcuts(prod).map((a) => a.id).toSet(), _all);
+  });
+
+  test('a escolha é de cada pessoa e sobrevive a reabrir', () async {
+    final auth = await signedInSession(['PROD']);
+    final ui = UiPreferences(auth);
+    await ui.init();
+    expect(visibleShortcuts(auth, ui), hasLength(5));
+    await ui.setShortcut('notice', false);
+    await ui.setShortcut('loading', false);
+    await ui.setShortcut('loading', true);
+    ui.dispose();
+
+    final again = UiPreferences(auth);
+    await again.init();
+    expect(again.shortcutsOff, {'notice'});
+    again.dispose();
+
+    final other = await signedInSession(['PROD'], actorId: 'actor-2');
+    final theirs = UiPreferences(other);
+    await theirs.init();
+    expect(theirs.shortcutsOff, isEmpty);
+    theirs.dispose();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getStringList('traceagro.ui.shortcuts.actor-1'), ['notice']);
+  });
+
+  testWidgets('cada atalho abre a tela combinada', (tester) async {
+    await tester.pumpWidget(const SizedBox());
+    final context = tester.element(find.byType(SizedBox));
+    Widget open(String id) => shortcutCatalog
+        .singleWhere((a) => a.id == id)
+        .screen!(context, UiProfile.operator);
+
+    final vaccine = open('vaccine-official') as PassScreen;
+    expect(vaccine.services, {PassService.vaccinate, PassService.official});
+    expect((open('several') as PassScreen).services, isNull);
+    expect(open('brucellosis'), isA<BrucellosisScreen>());
+    expect(open('notice'), isA<NoticeScreen>());
+    expect(open('loading'), isA<LoadingScreen>());
+  });
+
+  for (final style in UiStyle.values) {
+    testWidgets('uma entrada no Início abre os atalhos (${style.name})', (
+      tester,
+    ) async {
+      await _shell(tester, roles: ['VETE'], style: style);
+      expect(_entry, findsOneWidget);
+      await tap(tester, _entry);
+      expect(find.byType(ShortcutsScreen), findsOneWidget);
+      expect(find.text('Avisar o patrão'), findsOneWidget);
+      expect(find.text('Bezerras da brucelose'), findsOneWidget);
+      expect(find.text('Carregar o caminhão'), findsNothing);
+    });
+
+    testWidgets('desligados todos a entrada some; Ajustes religa '
+        '(${style.name})', (tester) async {
+      final services = await _shell(tester, roles: ['VETE'], style: style);
+      await _openShortcutSettings(tester, style);
+      expect(_key('shortcut-toggle-loading'), findsNothing);
+      await tap(tester, _key('shortcut-toggle-notice'));
+      await tap(tester, _key('shortcut-toggle-brucellosis'));
+      expect(services.ui.shortcutsOff, {'notice', 'brucellosis'});
+      await _goHome(tester, style);
+      expect(_entry, findsNothing);
+
+      await _openShortcutSettings(tester, style);
+      await tap(tester, _key('shortcut-toggle-notice'));
+      await _goHome(tester, style);
+      expect(_entry, findsOneWidget);
+      await tap(tester, _entry);
+      expect(find.text('Avisar o patrão'), findsOneWidget);
+      expect(find.text('Bezerras da brucelose'), findsNothing);
+    });
+
+    testWidgets('cabe em 360×640 com letra grande (${style.name})', (
+      tester,
+    ) async {
+      await _shell(
+        tester,
+        style: style,
+        size: const Size(360, 640),
+        textScaler: const TextScaler.linear(1.8),
+      );
+      expect(tester.takeException(), isNull);
+      // A lista do Início comum só monta o que está perto de aparecer.
+      await tester.scrollUntilVisible(
+        _entry,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tap(tester, _entry);
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(
+        _key('shortcut-loading'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(tester.takeException(), isNull);
+
+      final services = await signedInServices(['PROD'], style: style);
+      addTearDown(services.dispose);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        appWith(
+          services,
+          const ShortcutSettingsScreen(),
+          textScaler: const TextScaler.linear(1.8),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(
+        _key('shortcut-toggle-loading'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Scrollable &&
+              axisDirectionToAxis(w.axisDirection) == Axis.horizontal,
+        ),
+        findsNothing,
+      );
+    });
+  }
+
+  testWidgets('quem não tem atalho não vê a entrada nem o ajuste', (
+    tester,
+  ) async {
+    await _shell(tester, roles: ['CERT'], style: UiStyle.standard);
+    expect(_entry, findsNothing);
+    await tap(tester, find.text('Ajustes'));
+    expect(_key('settings-shortcuts'), findsNothing);
+  });
+
+  testWidgets('motorista não vê atalhos', (tester) async {
+    await _shell(tester, roles: ['TRAN']);
+    expect(_entry, findsNothing);
+    expect(find.text('Atalhos'), findsNothing);
+  });
+}

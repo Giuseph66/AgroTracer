@@ -52,10 +52,10 @@ class HomeScreen extends StatelessWidget {
         builder: (context, _) {
           final pending = services.outbox.pendingCount;
           final conflicts = services.outbox.conflictCount;
-          final actions = homeActionsFor(
-            homeActionCatalog,
+          final actions = homeActions(
             profile,
             services.auth,
+            UiProfileScope.of(context),
           );
 
           return CustomScrollView(

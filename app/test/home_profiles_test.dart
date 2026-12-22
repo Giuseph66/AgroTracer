@@ -16,11 +16,11 @@ import 'support/test_session.dart';
 /// É a referência do teste: se o catálogo de ações mudar, isto tem que mudar
 /// junto, de propósito.
 const _allowedByRole = <String, Set<String>>{
-  'OPER': {'read', 'weighing', 'animals', 'alerts', 'birth', 'paddocks', 'shipments', 'pending'},
+  'OPER': {'read', 'weighing', 'animals', 'alerts', 'birth', 'paddocks', 'shipments', 'pending', 'shortcuts'},
   // D5: PROD tem field.operate, mas o Doc 7 não lhe dá "C" de pesagem.
-  'PROD': {'read', 'animals', 'alerts', 'vaccination', 'birth', 'paddocks', 'shipments', 'pending', 'death'},
-  'TECN': {'read', 'weighing', 'animals', 'alerts', 'vaccination', 'birth', 'paddocks', 'shipments', 'pending'},
-  'VETE': {'animals', 'alerts', 'vaccination', 'pending', 'death'},
+  'PROD': {'read', 'animals', 'alerts', 'vaccination', 'birth', 'paddocks', 'shipments', 'pending', 'death', 'shortcuts'},
+  'TECN': {'read', 'weighing', 'animals', 'alerts', 'vaccination', 'birth', 'paddocks', 'shipments', 'pending', 'shortcuts'},
+  'VETE': {'animals', 'alerts', 'vaccination', 'pending', 'death', 'shortcuts'},
   'CERT': {'animals', 'alerts', 'pending'},
   // Motorista: a viagem é o Início dele (`driverTripAction`); rebanho e avisos
   // a API recusa.
@@ -79,7 +79,7 @@ void main() {
       final oper = await signedInSession(['OPER'], permissions: const []);
       expect(
         _ids(homeActionsFor(homeActionCatalog, UiProfile.operator, oper)),
-        {'read', 'weighing', 'animals', 'birth', 'paddocks', 'shipments', 'pending'},
+        {'read', 'weighing', 'animals', 'birth', 'paddocks', 'shipments', 'pending', 'shortcuts'},
       );
       // Delegação de vacina não se presume: só quem já tem health.apply por
       // padrão no catálogo passa.

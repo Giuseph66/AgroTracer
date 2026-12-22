@@ -46,13 +46,28 @@ class GuidedHomeScreen extends StatelessWidget {
         builder: (context, _) {
           final pending = services.outbox.pendingCount;
           final conflicts = services.outbox.conflictCount;
-          final actions = homeActionsFor(
-            homeActionCatalog,
+          final all = homeActions(
             profile,
             services.auth,
+            UiProfileScope.of(context),
           );
+          // Os atalhos têm linha própria: não tomam o lugar de nenhuma das
+          // figuras nem se escondem em "Mais coisas".
+          final shortcuts = all
+              .where((a) => a.id == shortcutsActionId)
+              .firstOrNull;
+          final actions = all.where((a) => a != shortcuts).toList();
           final first = actions.take(guidedHomeLimit).toList();
           final rest = actions.skip(guidedHomeLimit).toList();
+
+          void openMore() {
+            final tabs = ShellTabs.maybeOf(context);
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => GuidedMoreScreen(actions: rest, tabs: tabs),
+              ),
+            );
+          }
 
           final name = services.auth.identity.actorName.split(' ').first;
           final hello = _greeting(DateTime.now());
@@ -60,7 +75,7 @@ class GuidedHomeScreen extends StatelessWidget {
           return AutoSpeak(
             text:
                 '$greeting O que você quer fazer? '
-                '${first.map((a) => a.shortLabel).join('. ')}.',
+                '${[...first, ?shortcuts].map((a) => a.shortLabel).join('. ')}.',
             child: SafeArea(
               child: ListView(
                 padding: const EdgeInsets.all(TaSpace.md),
@@ -146,21 +161,44 @@ class GuidedHomeScreen extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 12),
-                        GuidedRow(
-                          key: const ValueKey('guided-more'),
-                          icon: Icons.more_horiz,
-                          label: 'Mais coisas',
-                          detail: rest.isEmpty ? 'Pendências e ajustes' : null,
-                          onTap: () {
-                            final tabs = ShellTabs.maybeOf(context);
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    GuidedMoreScreen(actions: rest, tabs: tabs),
+                        // Os atalhos dividem a linha de "Mais coisas": nada do
+                        // Início muda de lugar nem some para baixo da tela.
+                        if (shortcuts != null)
+                          EqualHeightGrid(
+                            columnsFor: (width) =>
+                                (width /
+                                        MediaQuery.textScalerOf(
+                                          context,
+                                        ).scale(150))
+                                    .floor()
+                                    .clamp(1, 2),
+                            spacing: 12,
+                            children: [
+                              GuidedFootButton(
+                                key: const ValueKey('home-action-shortcuts'),
+                                icon: shortcuts.icon,
+                                label: shortcuts.shortLabel,
+                                onPressed: () =>
+                                    openUiAction(context, shortcuts, profile),
                               ),
-                            );
-                          },
-                        ),
+                              GuidedFootButton(
+                                key: const ValueKey('guided-more'),
+                                icon: Icons.more_horiz,
+                                label: 'Mais coisas',
+                                onPressed: openMore,
+                              ),
+                            ],
+                          )
+                        else
+                          GuidedRow(
+                            key: const ValueKey('guided-more'),
+                            icon: Icons.more_horiz,
+                            label: 'Mais coisas',
+                            detail: rest.isEmpty
+                                ? 'Pendências e ajustes'
+                                : null,
+                            onTap: openMore,
+                          ),
                       ],
                     ),
                   ),

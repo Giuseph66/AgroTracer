@@ -34,6 +34,9 @@ class UiPreferences extends ChangeNotifier {
   static String letterStorageKey(String actorId) =>
       'traceagro.ui.letter.$actorId';
 
+  static String shortcutsStorageKey(String actorId) =>
+      'traceagro.ui.shortcuts.$actorId';
+
   final AuthSession _auth;
   SharedPreferences? _prefs;
   String? _actorId;
@@ -42,6 +45,25 @@ class UiPreferences extends ChangeNotifier {
   UiStyle? _stylePreference;
   UiStyle? _lastStyle;
   LetterSize _letterSize = LetterSize.normal;
+  Set<String> _shortcutsOff = const {};
+
+  /// Atalhos que a pessoa desligou. Guardar os desligados faz quem nunca
+  /// escolheu, e todo atalho novo, começar ligado.
+  Set<String> get shortcutsOff => _shortcutsOff;
+
+  Future<void> setShortcut(String id, bool on) async {
+    final actor = _actorId;
+    if (actor == null || on != _shortcutsOff.contains(id)) return;
+    _shortcutsOff = on
+        ? ({..._shortcutsOff}..remove(id))
+        : {..._shortcutsOff, id};
+    notifyListeners();
+    final prefs = _prefs ??= await SharedPreferences.getInstance();
+    await prefs.setStringList(
+      shortcutsStorageKey(actor),
+      _shortcutsOff.toList(),
+    );
+  }
 
   /// Usuário cuja preferência está carregada; nulo sem sessão.
   String? get actorId => _actorId;
@@ -87,14 +109,17 @@ class UiPreferences extends ChangeNotifier {
     final stored = _read(_actorId);
     final storedStyle = _readStyle(_actorId);
     final storedLetter = _readLetter(_actorId);
+    final storedShortcuts = _readShortcuts(_actorId);
     final last = UiStyle.fromStorage(_prefs!.getString(lastStyleKey));
     if (stored != _preference ||
         storedStyle != _stylePreference ||
         storedLetter != _letterSize ||
+        !setEquals(storedShortcuts, _shortcutsOff) ||
         last != _lastStyle) {
       _preference = stored;
       _stylePreference = storedStyle;
       _letterSize = storedLetter;
+      _shortcutsOff = storedShortcuts;
       _lastStyle = last;
       notifyListeners();
     }
@@ -140,6 +165,7 @@ class UiPreferences extends ChangeNotifier {
       _preference = _read(actor);
       _stylePreference = _readStyle(actor);
       _letterSize = _readLetter(actor);
+      _shortcutsOff = _readShortcuts(actor);
       if (actor != null) _rememberLastStyle(style);
     }
     notifyListeners();
@@ -154,6 +180,10 @@ class UiPreferences extends ChangeNotifier {
   UiStyle? _readStyle(String? actor) => actor == null
       ? null
       : UiStyle.fromStorage(_prefs?.getString(styleStorageKey(actor)));
+
+  Set<String> _readShortcuts(String? actor) => actor == null
+      ? const {}
+      : {...?_prefs?.getStringList(shortcutsStorageKey(actor))};
 
   LetterSize _readLetter(String? actor) =>
       LetterSize.fromStorage(

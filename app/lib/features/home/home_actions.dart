@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../core/auth/auth_session.dart';
 import '../../core/services.dart';
 import '../../core/ui_profile/shell_tabs.dart';
 import '../../core/ui_profile/ui_access.dart';
 import '../../core/ui_profile/ui_action.dart';
+import '../../core/ui_profile/ui_preferences.dart';
 import '../../core/ui_profile/ui_profile.dart';
 import '../../core/ui_profile/ui_profile_scope.dart';
 import '../../core/widgets/ta_icons.dart';
@@ -14,6 +16,8 @@ import '../birth/birth_screen.dart';
 import '../death/death_screen.dart';
 import '../read/read_screen.dart';
 import '../shipment/shipment_screen.dart';
+import '../shortcuts/shortcut_actions.dart';
+import '../shortcuts/shortcuts_screen.dart';
 import '../vaccination/vaccination_screen.dart';
 import '../weighing/weighing_screen.dart';
 
@@ -55,6 +59,10 @@ const driverTripAction = UiAction(
   ),
   tab: ShellTab.home,
 );
+
+/// Entrada única dos atalhos opcionais.
+const shortcutsActionId = 'shortcuts';
+const _shortcutRoles = {'OPER', 'PROD', 'TECN', 'VETE'};
 
 const _management = UiProfile.management;
 const _field = UiProfile.field;
@@ -205,4 +213,32 @@ final homeActionCatalog = <UiAction>[
     screen: (_, _) => const DeathScreen(),
     homeOrder: const {_management: 8, _field: 8, _operator: 8, _technical: 7},
   ),
+  // Último em todo perfil: não muda o lugar do que já existia. O Início só a
+  // desenha com algum atalho ligado e permitido (`homeActions`).
+  UiAction(
+    id: shortcutsActionId,
+    label: 'Atalhos',
+    icon: Icons.bolt,
+    access: const UiAccess(
+      permissions: {'field.operate', 'health.apply', 'health.private'},
+      roles: _shortcutRoles,
+      legacyRoles: _shortcutRoles,
+    ),
+    screen: (_, _) => const ShortcutsScreen(),
+    homeOrder: const {_management: 9, _field: 9, _operator: 9, _technical: 8},
+  ),
 ];
+
+/// Ações do Início de quem está usando: as do perfil, sem a entrada de atalhos
+/// quando não sobra nenhum atalho para mostrar.
+List<UiAction> homeActions(
+  UiProfile profile,
+  AuthSession auth,
+  UiPreferences ui,
+) {
+  final shortcuts = visibleShortcuts(auth, ui).isNotEmpty;
+  return [
+    for (final a in homeActionsFor(homeActionCatalog, profile, auth))
+      if (shortcuts || a.id != shortcutsActionId) a,
+  ];
+}

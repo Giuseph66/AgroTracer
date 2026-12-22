@@ -1,0 +1,88 @@
+import 'package:flutter/material.dart';
+
+import '../../core/auth/auth_session.dart';
+import '../../core/ui_profile/ui_access.dart';
+import '../../core/ui_profile/ui_action.dart';
+import '../../core/ui_profile/ui_preferences.dart';
+import '../../core/widgets/ta_icons.dart';
+import '../notice/notice_screen.dart';
+import '../pass/brucellosis_screen.dart';
+import '../pass/pass_screen.dart';
+import '../shipment/loading_screen.dart';
+
+const _fieldTeam = {'OPER', 'PROD', 'TECN'};
+const _withVet = {'OPER', 'PROD', 'TECN', 'VETE'};
+
+/// Regra da vacinação (só OPER com delegação) cortada a quem também pode pôr
+/// o número oficial (Doc 7: sem VETE).
+const vaccineAndOfficialAccess = UiAccess(
+  permissions: {'health.apply'},
+  roles: _fieldTeam,
+  legacyRoles: {'PROD', 'TECN'},
+);
+
+const brucellosisAccess = UiAccess(
+  permissions: {'field.operate', 'health.apply'},
+  roles: _withVet,
+  legacyRoles: _withVet,
+);
+
+const severalServicesAccess = UiAccess(
+  permissions: {'field.operate'},
+  roles: _fieldTeam,
+  legacyRoles: _fieldTeam,
+);
+
+/// Atalhos opcionais: caminhos mais curtos para serviços que já existem. Cada
+/// pessoa liga e desliga os seus em Ajustes; a permissão sempre filtra antes.
+final shortcutCatalog = <UiAction>[
+  UiAction(
+    id: 'vaccine-official',
+    label: 'Vacina e brinco oficial',
+    icon: TaIcons.needle,
+    access: vaccineAndOfficialAccess,
+    screen: (_, _) => const PassScreen(
+      services: {PassService.vaccinate, PassService.official},
+    ),
+  ),
+  UiAction(
+    id: 'brucellosis',
+    label: 'Bezerras da brucelose',
+    icon: TaIcons.calf,
+    access: brucellosisAccess,
+    screen: (_, _) => const BrucellosisScreen(),
+  ),
+  UiAction(
+    id: 'notice',
+    label: 'Avisar o patrão',
+    icon: Icons.campaign,
+    access: noticeAccess,
+    screen: (_, _) => const NoticeScreen(),
+  ),
+  UiAction(
+    id: 'several',
+    label: 'Vários serviços',
+    icon: Icons.view_list,
+    access: severalServicesAccess,
+    screen: (_, _) => const PassScreen(),
+  ),
+  UiAction(
+    id: 'loading',
+    label: 'Carregar o caminhão',
+    icon: TaIcons.truck,
+    access: loadingAccess,
+    screen: (_, _) => const LoadingScreen(),
+  ),
+];
+
+/// Os que a sessão pode usar, ligados ou não.
+List<UiAction> allowedShortcuts(AuthSession auth) => [
+  for (final a in shortcutCatalog)
+    if (a.access.allows(auth)) a,
+];
+
+/// Os que aparecem: permitidos e ligados por quem está usando.
+List<UiAction> visibleShortcuts(AuthSession auth, UiPreferences ui) => [
+  for (final a in allowedShortcuts(auth))
+    if (!ui.shortcutsOff.contains(a.id)) a,
+];
