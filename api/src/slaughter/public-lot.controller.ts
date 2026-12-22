@@ -2,6 +2,7 @@ import { Controller, Get, HttpException, Inject, Ip, NotFoundException, Param } 
 import { Pool } from 'pg';
 
 import { Public } from '../auth/public.decorator';
+import { simulatedTxSql } from '../anchor/fabric.gateway';
 import { PG_POOL } from '../database/database.module';
 
 /** Alfabeto e tamanho de `publicCode` (R39). Fora disso nem chega ao banco. */
@@ -65,7 +66,8 @@ export class PublicLotController {
       `SELECT count(*)::int AS total,
               count(*) FILTER (WHERE EXISTS (
                 SELECT 1 FROM core.blockchain_anchor b
-                 WHERE b.subject_type = 'EVENT' AND b.subject_id = e.id AND b.status = 'CONFIRMED'))::int AS confirmed
+                 WHERE b.subject_type = 'EVENT' AND b.subject_id = e.id AND b.status = 'CONFIRMED'
+                   AND NOT ${simulatedTxSql('b')}))::int AS confirmed
          FROM core.event e
         WHERE e.animal_id = ANY($1::uuid[]) OR e.id = $2`,
       [animals.map((animal) => animal.id), lot.eventId]);

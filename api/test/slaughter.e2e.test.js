@@ -159,10 +159,14 @@ test('lote de cortes: balanço do grupo e página pública só com o que pode', 
   for (const secret of [sold.tag, sold.chip, sold.official, '66999990000', 'João', 'Pessoa de Teste', 'Frigorífico do teste']) {
     assert.ok(!page.text.includes(secret), secret);
   }
-  // Com todas as âncoras confirmadas, a página diz que foi tudo conferido.
-  await db.query(
-    `UPDATE core.blockchain_anchor SET status = 'CONFIRMED' WHERE subject_id IN
+  const confirm = (tx) => db.query(
+    `UPDATE core.blockchain_anchor SET status = 'CONFIRMED', tx_id = ${tx} WHERE subject_id IN
        (SELECT id FROM core.event WHERE animal_id = $1 OR subject_id = $2)`, [sold.id, lotId]);
+  // Envio simulado não é prova: quem compra a carne não pode ler que foi conferido.
+  await confirm("encode(sha256(convert_to(subject_id::text || ':' || payload_hash, 'UTF8')), 'hex')");
+  assert.equal((await publicLot(lot.publicCode)).body.data.proof, 'NONE');
+  // Com todas as âncoras confirmadas, a página diz que foi tudo conferido.
+  await confirm("encode(sha256(convert_to('rede' || subject_id::text, 'UTF8')), 'hex')");
   assert.equal((await publicLot(lot.publicCode.toLowerCase())).body.data.proof, 'ALL');
 });
 

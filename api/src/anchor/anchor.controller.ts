@@ -12,6 +12,9 @@ import { Pool } from 'pg';
 import { AuthPrincipal } from '../auth/auth.types';
 import { FARM_STAFF, requireRole } from '../auth/require-role';
 import { PG_POOL } from '../database/database.module';
+import { payloadHash } from '../events/canonical';
+import { expectedOrgs, networkInfo, networkKind } from './anchor.network';
+import { simulatedTxSql } from './fabric.gateway';
 
 @Controller('anchors')
 export class AnchorController {
@@ -30,7 +33,12 @@ export class AnchorController {
               tx_id AS "txId", block_number AS "blockNumber", status,
               attempt, endorsing_orgs AS "endorsingOrgs",
               submitted_at AS "submittedAt", confirmed_at AS "confirmedAt",
-              last_error AS "lastError"
+              last_error AS "lastError",
+              ${simulatedTxSql('blockchain_anchor')} AS simulated,
+              (SELECT p.canonical_json FROM core.event_payload p
+                WHERE p.event_id = blockchain_anchor.subject_id) AS payload,
+              (SELECT e.payload_hash FROM core.event e
+                WHERE e.id = blockchain_anchor.subject_id) AS "eventHash"
          FROM core.blockchain_anchor
         WHERE subject_id = $1
           AND EXISTS (SELECT 1 FROM core.event e
@@ -42,7 +50,14 @@ export class AnchorController {
       [subjectId, request.user.organizationId, request.user.propertyIds],
     );
     if (rows.length === 0) throw new NotFoundException();
-    return { ...rows[0], network: this.networkKind(rows[0].endorsingOrgs) };
+    const { payload, eventHash, ...anchor } = rows[0];
+    return {
+      ...anchor,
+      network: networkKind(anchor.endorsingOrgs),
+      // Doc 11 §5: refaz o código do que está guardado e compara com o enviado.
+      intact: payload === null ? null
+        : payloadHash(payload) === eventHash && anchor.payloadHash === eventHash,
+    };
   }
 
   /** Painel de saúde da ancoragem — alimenta o alerta de SLA do Doc 14 §5. */
@@ -51,21 +66,24 @@ export class AnchorController {
     requireRole(request.user, FARM_STAFF);
     const [summary, confirmed] = await Promise.all([
       this.pool.query(
-        `SELECT a.status, count(*)::int AS count
+        `SELECT a.status, count(*)::int AS count,
+                count(*) FILTER (WHERE ${simulatedTxSql('a')})::int AS simulated
            FROM core.blockchain_anchor a
            JOIN core.event e ON e.id = a.subject_id
           WHERE e.organization_id = $1
+            AND ($2::uuid[] IS NULL OR e.property_id = ANY($2::uuid[]))
           GROUP BY a.status`,
-        [request.user.organizationId],
+        [request.user.organizationId, request.user.propertyIds],
       ),
-      this.currentNetworkConfirmed(request.user.organizationId),
+      this.currentNetworkConfirmed(request.user),
     ]);
     return {
-      data: summary.rows,
+      data: summary.rows.map(({ status, count }) => ({ status, count })),
       network: {
-        mode: process.env.FABRIC_MODE === 'real' ? 'real' : 'simulated',
-        expectedOrgs: this.expectedOrgs(),
+        ...networkInfo(),
+        expectedOrgs: expectedOrgs(),
         confirmed,
+        simulated: summary.rows.find((row) => row.status === 'CONFIRMED')?.simulated ?? 0,
       },
     };
   }
@@ -87,7 +105,8 @@ export class AnchorController {
               block_number AS "blockNumber", status, attempt,
               endorsing_orgs AS "endorsingOrgs", created_at AS "createdAt",
               submitted_at AS "submittedAt", confirmed_at AS "confirmedAt",
-              last_error AS "lastError"
+              last_error AS "lastError",
+              ${simulatedTxSql('blockchain_anchor')} AS simulated
          FROM core.blockchain_anchor
         WHERE EXISTS (SELECT 1 FROM core.event e
                        WHERE e.id = blockchain_anchor.subject_id
@@ -100,7 +119,7 @@ export class AnchorController {
     return {
       data: rows.map((row) => ({
         ...row,
-        network: this.networkKind(row.endorsingOrgs),
+        network: networkKind(row.endorsingOrgs),
       })),
     };
   }
@@ -112,7 +131,7 @@ export class AnchorController {
     const propertyId = request.user?.propertyId;
     if (!propertyId) return { data: [], summary: emptyAnimalCoverage() };
 
-    const expected = this.expectedOrgs();
+    const expected = expectedOrgs();
     const expectedJson = JSON.stringify(
       expected.length > 0 ? expected : ['__fabric_not_configured__'],
     );
@@ -125,11 +144,13 @@ export class AnchorController {
               count(e.id) FILTER (
                 WHERE ba.status = 'CONFIRMED'
                   AND ba.endorsing_orgs @> $2::jsonb
+                  AND NOT ${simulatedTxSql('ba')}
               )::int AS "currentFabricEventCount",
               count(e.id) FILTER (
                 WHERE e.event_type = 'REGISTER_ANIMAL'
                   AND ba.status = 'CONFIRMED'
                   AND ba.endorsing_orgs @> $2::jsonb
+                  AND NOT ${simulatedTxSql('ba')}
               )::int AS "currentFabricRegistrationCount",
               (array_agg(e.event_type ORDER BY e.occurred_at DESC)
                 FILTER (WHERE e.id IS NOT NULL))[1] AS "lastEventType",
@@ -168,31 +189,18 @@ export class AnchorController {
     };
   }
 
-  private expectedOrgs(): string[] {
-    return (process.env.FABRIC_ENDORSING_ORGS ?? '')
-      .split(',')
-      .map((org) => org.trim())
-      .filter(Boolean);
-  }
-
-  private networkKind(endorsingOrgs: unknown): 'CURRENT_FABRIC' | 'OTHER_OR_SIMULATED' {
-    const expected = this.expectedOrgs();
-    const received = Array.isArray(endorsingOrgs) ? endorsingOrgs : [];
-    return expected.length > 0 && expected.every((org) => received.includes(org))
-      ? 'CURRENT_FABRIC'
-      : 'OTHER_OR_SIMULATED';
-  }
-
-  private async currentNetworkConfirmed(organizationId: string): Promise<number> {
-    const expected = this.expectedOrgs();
+  private async currentNetworkConfirmed(user: AuthPrincipal): Promise<number> {
+    const expected = expectedOrgs();
     if (expected.length === 0) return 0;
     const { rows } = await this.pool.query(
       `SELECT count(*)::int AS count
          FROM core.blockchain_anchor a
          JOIN core.event e ON e.id = a.subject_id
         WHERE a.status = 'CONFIRMED' AND a.endorsing_orgs @> $1::jsonb
-          AND e.organization_id = $2`,
-      [JSON.stringify(expected), organizationId],
+          AND NOT ${simulatedTxSql('a')}
+          AND e.organization_id = $2
+          AND ($3::uuid[] IS NULL OR e.property_id = ANY($3::uuid[]))`,
+      [JSON.stringify(expected), user.organizationId, user.propertyIds],
     );
     return rows[0].count;
   }
