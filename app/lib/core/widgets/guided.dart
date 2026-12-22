@@ -158,7 +158,9 @@ PreferredSizeWidget guidedAppBar(
   VoidCallback? onBack,
 }) => AppBar(
   toolbarHeight: isShortScreen(context) ? 68 : 84,
-  titleSpacing: 0,
+  titleSpacing: Navigator.of(context).canPop() || onBack != null
+      ? 0
+      : TaSpace.md,
   // Encolhe antes de cortar: "Receber ga…" não diz nada.
   title: FittedBox(fit: BoxFit.scaleDown, child: Text(title)),
   backgroundColor: TaColors.pasture,
