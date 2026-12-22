@@ -1,12 +1,12 @@
 # Ideias para o site
 
-Nada aqui existe ainda. Tamanho: **P** pequeno, **M** médio, **G** grande.
+Tamanho: **P** pequeno, **M** médio, **G** grande.
 
 ## Para o produtor
 
 - [ ] **Comprovante da brucelose.** Lista do semestre com bezerras, veterinário e lote da vacina, para levar ao órgão. Avisa antes de 10 de julho e 10 de janeiro. (M)
 - [ ] **Painel do PNIB.** Quem falta identificar, o prazo de cada grupo e quantos brincos restam. (M)
-- [ ] **Avisos do campo.** Fila com o que o aplicativo avisou (doente, sumido, cerca), com "resolvido". (M)
+- [x] **Avisos do campo.** _(22/12/2026)_ Fila com o que o aplicativo avisou (doente, sumido, cerca), com "resolvido". (M)
 - [ ] **Tarefas da equipe.** Quem faz, onde e até quando. (M)
 - [ ] **Folha para o frigorífico.** Lote com idade, carência, GTA e documentos num PDF só. (M)
 - [ ] **Nota junto da venda.** Anexa a nota emitida fora do sistema. (P)

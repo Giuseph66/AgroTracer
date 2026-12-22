@@ -61,6 +61,7 @@ Colunas: **V** visualizar · **C** criar · **E** editar antes da sync (rascunho
 | Transferência de propriedade | ✖ | ✔ C Ap Rj | ✖ | ✖ | V | ✖ | ✔ Ap(compra) | V | V | V | ✖ |
 | GTA (registrar/associar) | V C | ✔ C Dc | ✔ C Dc | V | V | ✔ C Dc | ✔ C Dc | V | V | V | ✖ |
 | Documentos | V Dc | V Dc Ex | V Dc | V Dc | V Dc(escopo) | V(guia da própria viagem) | V Dc | V Ex | V Dc | V(suporte, auditado) | ✖ |
+| Avisos do campo (FIELD_NOTICE) | V C | ✔ C, resolve | V C, resolve | V C, resolve | V | ✖ | V | V | V, resolve | V | ✖ |
 | Certificação | ✖ | V(solicitar) | ✖ | ✖ | V C Ap Rj X | ✖ | V | V Ex | V | V | V(pública) |
 | Frigorífico (SLAUGHTER, carcaça, cortes) | ✖ | V(seus animais) | ✖ | V | V | ✖ | ✔ C X | V | V | V | ✖ |
 | Sincronização / conflitos | V(própr.) | ✔ Ap Rj | ✔ Ap Rj | V | ✖ | V(própr.) | ✔(própr.) | V | ✔ Ap Rj | V | ✖ |

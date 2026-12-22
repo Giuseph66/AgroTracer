@@ -26,6 +26,7 @@
 | 20 | Perfis de Interface | `20-PERFIS-DE-INTERFACE.md` | Produto, design, engenharia mobile |
 | 21 | O que é do app e o que é do site | `21-APP-E-SITE.md` | Produto, design, engenharia |
 | 22 | Levantamento: o que faltava e o que foi feito | `22-LEVANTAMENTO-SOBERANO.md` | Diretoria, produto, engenharia |
+| 23 | Atalhos do campo | `23-ATALHOS-DO-CAMPO.md` | Produto, engenharia |
 | — | **Afazeres**: o que falta, pontos de atenção e ideias (lista viva) | [`afazeres/`](afazeres/README.md) | Todos |
 
 Convenções de código e design system para quem implementa: **`AGENTS.md`** na

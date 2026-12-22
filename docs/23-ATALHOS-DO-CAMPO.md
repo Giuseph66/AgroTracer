@@ -1,0 +1,55 @@
+# Documento 23 — Atalhos do campo
+
+Pedido do dono (2026-12-22): cinco tarefas que juntam passos, **opcionais, como
+atalhos**. Os caminhos de sempre continuam iguais.
+
+## 1. O que são
+
+| Atalho | O que faz | Grava |
+|---|---|---|
+| Vacina e brinco oficial | Vacina e lê o número oficial do mesmo animal, sem ele voltar ao brete | `VACCINATION`, `LINK_IDENTIFIER` |
+| Bezerras da brucelose | Lista as fêmeas de 3 a 8 meses sem a dose, a mais urgente primeiro | os mesmos, se vacinar dali |
+| Avisar o patrão | Um toque na figura do que viu | `FIELD_NOTICE` |
+| Vários serviços | Escolhe uma vez pesar, vacinar, mudar pasto e número oficial; depois só passa o gado | um evento por serviço e animal |
+| Carregar o caminhão | Confere cada boi que sobe contra a lista do embarque | `SHIPMENT_CHECKPOINT` `LOADED` |
+
+Ficam numa entrada só do Início, "Atalhos". Em Ajustes cada pessoa liga e desliga
+os seus; começam ligados. A permissão da sessão sempre filtra (Doc 20 §8), e o
+motorista não tem atalho.
+
+## 2. Decisões
+
+- **DECISÃO — aviso não é baixa nem diagnóstico.** `FIELD_NOTICE` não muda
+  situação, peso nem carência. "Achei morto" pede que alguém registre a morte.
+- **DECISÃO — resolver fica fora do evento.** O aviso é fato e não muda.
+  `core.notice_resolution` guarda quem resolveu, quando e a nota, com auditoria
+  (`FIELD_NOTICE_RESOLVED`). Refazer as projeções não reabre aviso resolvido.
+- **DECISÃO — a vacina de brucelose é marcada no catálogo** (`vet_product.target`),
+  nunca adivinhada pelo nome. Sem produto marcado, o app diz que falta marcar.
+- **DECISÃO — macho não recebe** (`ERR-SAN-006`): o PNCEBT proíbe em qualquer
+  idade. A idade só avisa, porque a data de nascimento pode estar errada e o
+  estado pode ter regra própria.
+- **DECISÃO — a carência não é sugerida.** Não achamos o prazo em fonte oficial:
+  quem cadastra o produto informa o da bula.
+- **DECISÃO — número oficial entra por `LINK_IDENTIFIER`** e o operador pode. Só
+  uma vez por animal (R5); corrigir número errado continua fora do app.
+- **DECISÃO — conferir o caminhão não muda o embarque.** O que faltou fica escrito
+  na viagem, com quantos subiram e quantos eram. Quem tira o animal do embarque é
+  o site (cancelar e refazer) ou a conferência da chegada.
+- **DECISÃO — só a origem confere.** O motorista não vê a lista de animais (Doc 7).
+
+## 3. Fazenda marcada, no que faltava
+
+Documentos, aparelhos, pendências e abates mostravam a organização inteira a quem
+trabalha numa fazenda só. Agora seguem as fazendas marcadas
+(`api/src/auth/farm-scope.ts`):
+
+- **Documento:** o que está preso a fazenda, animal ou embarque dela, e o que a
+  própria pessoa guardou.
+- **Aparelho:** o próprio e o de quem tem uma dessas fazendas marcada.
+- **Pendência:** pela fazenda do registro. As antigas não guardavam a fazenda, e
+  aí vale o aparelho.
+- **Abate, carcaça e lote:** pela fazenda em que foram registrados.
+
+Fontes: [manual do MVC, PNCEBT](https://www.gov.br/agricultura/pt-br/assuntos/sanidade-animal-e-vegetal/saude-animal/programas-de-saude-animal/pncebt/manual-do-mvc.pdf) ·
+[IN 33/2007, RB51](https://goias.gov.br/agrodefesa/wp-content/uploads/sites/49/2014/09/pncebt-in-33-de-24-08-2007-formularios-rb51-246.pdf)

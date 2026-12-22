@@ -29,5 +29,3 @@
 - [ ] **Baixar só o que mudou** ao sincronizar o celular. Hoje baixa a lista inteira da fazenda.
 - [ ] **Mesma pessoa em dois clientes.** Um e-mail pertence a um cliente só. Veterinário que atende várias fazendas precisa hoje de um e-mail por cliente.
 - [ ] **Permissão sob medida.** Os papéis são fixos. Falta deixar o produtor ligar e desligar uma ação para uma pessoa.
-- [ ] **Limite por fazenda no que sobrou.** Quem trabalha numa fazenda só ainda vê a lista de documentos, aparelhos, pendências e abates da organização toda.
-- [ ] **Obrigar a troca da senha provisória também no aplicativo.** Hoje só o site obriga.

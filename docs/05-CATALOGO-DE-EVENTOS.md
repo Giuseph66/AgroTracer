@@ -65,7 +65,7 @@ Corr.: pode ser alvo de `correctionOf`.
 | eventType | Descrição | Ator | Pré-condições principais | Muda estado derivado | Endosso | Corr. |
 |-----------|-----------|------|--------------------------|----------------------|:-:|:-:|
 | REGISTER_ANIMAL | Cria identidade digital do animal | OP/TE/PR | Propriedade ativa; identificadores livres | Cria Animal `ACTIVE` | P | ✔ |
-| LINK_IDENTIFIER | Associa identificador físico/oficial | OP/TE | R3, R4; animal ativo | AnimalIdentifier ativo | P | ✔ |
+| LINK_IDENTIFIER | Associa chip, brinco ou número oficial | OP/TE/PR | R3, R4; animal ativo | AnimalIdentifier ativo | P | ✔ |
 | REIDENTIFICATION | Troca identificador com motivo | OP+aprovação TE/PR | Identificador anterior ativo; motivo | Inativa anterior, ativa novo | **R** | ✔ |
 | CORRECT_REGISTRATION | Corrige dados cadastrais do animal | TE/PR | Animal existente | Campos cadastrais | P | ✔ |
 | WEIGHING | Pesagem | OP | Animal ativo; peso em faixa | Peso atual, GMD | P | ✔ |
@@ -101,6 +101,7 @@ Corr.: pode ser alvo de `correctionOf`.
 | DOCUMENT_ATTACHED | Anexo de documento a sujeito | vários | Documento carregado com hash | Vínculo doc-sujeito | P | ✔ |
 | CERTIFIED | Certificação emitida | CE | Dossiê avaliado; sem conflito de interesse | Certificate `ACTIVE` | **R** | ✖ (revoga via REJECTED/evento de revogação) |
 | REJECTED | Rejeição/revogação de certificação | CE | Solicitação ou certificado existente; motivo | Certificate `REVOKED`/negado | **R** | ✖ |
+| FIELD_NOTICE | Aviso do campo: o que alguém viu (Doc 23) | OP/TE/PR/VE | Fazenda da pessoa; animal e pasto opcionais | Nenhum; entra na lista de avisos | P | ✖ |
 | CORRECTED | Correção genérica de evento | autor original ou superior | Evento alvo aceito; janela/permissão Doc 7 | Marca alvo como corrigido; projeções recalculam | P | ✖ (corrige-se a correção com nova CORRECTED) |
 | BLOCKCHAIN_ANCHORED | Confirmação de âncora (interno) | SY | Tx confirmada | Event.blockchainTxId | — (é a âncora) | ✖ |
 | RECORD_CLOSED | Encerramento formal do registro | SY/AD | Ciclo encerrado + pendências resolvidas | `CLOSED` (R14) | **R** | ✖ |
@@ -182,8 +183,9 @@ Com parceiro de destino, quem registra SHIPMENT_RECEIVED é a origem. O animal
 entregue fica `CLOSED` ("Saiu da fazenda"); o que faltou volta por
 PROPERTY_ENTRY da origem.
 SHIPMENT_CANCELLED: **shipmentId**, **reason**. Só a origem, só em viagem.
-SHIPMENT_CHECKPOINT: **shipmentId**, **kind** (`PASSED/STOPPED/RESUMED/PROBLEM/NEAR`),
-**place**, note, lat e lon juntos. É aviso de quem está na estrada, não
+SHIPMENT_CHECKPOINT: **shipmentId**, **kind** (`PASSED/STOPPED/RESUMED/PROBLEM/NEAR/LOADED`),
+**place**, note, lat e lon juntos. `LOADED` é da origem e leva **loadedCount** e
+**expectedCount**. É aviso de quem está na estrada, não
 rastreador.
 GTA_REGISTERED: **shipmentId**, **gtaNumber**, **gtaUf**, gtaSeries, issuedOn,
 validUntil, animalCount, documentId. Número já usado em outro embarque é
@@ -238,6 +240,12 @@ Pré: documento carregado com sha256 conferido. Resultado: vínculo consultável
 linha do tempo do sujeito; hash do documento passa a compor o dossiê verificável.
 
 O `sha256` do payload tem de ser o do arquivo guardado (`ERR-DOC-001`).
+
+### 4.11.0 FIELD_NOTICE
+
+**kind** (`SICK/FOUND_DEAD/MISSING/LOST_TAG/NO_WATER/BROKEN_FENCE/OTHER`),
+paddockId (da mesma fazenda), note (até 300 letras). Com animal, o sujeito é o
+animal; sem ele, a propriedade. Aceito com o ciclo do animal encerrado.
 
 ### 4.11.1 Manejo, reprodução e exame
 
