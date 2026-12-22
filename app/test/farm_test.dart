@@ -22,6 +22,10 @@ void _weigh(AppServices services, String animalId) => services.outbox.enqueue(
   payload: {'weightKg': 300},
 );
 
+/// O que se lê no botão da fazenda, na tela que está à frente.
+Finder _shown(String name) =>
+    find.descendant(of: _key('farm-button'), matching: find.text(name));
+
 Future<void> _settle() =>
     Future<void>.delayed(const Duration(milliseconds: 20));
 
@@ -50,7 +54,8 @@ void main() {
         await tap(tester, _key('farm-button'));
         expect(find.text('Em qual fazenda você está?'), findsOneWidget);
         await tap(tester, _key('farm-farm-B'));
-        expect(services.auth.identity.propertyName, 'Fazenda B');
+        expect(_shown('Fazenda B'), findsOneWidget);
+        expect(_shown('Fazenda A'), findsNothing);
         // Sem cache da B e sem rede: nada da A aparece nela.
         expect(_tags(services), isEmpty);
         _weigh(services, 'animal-B');
@@ -97,9 +102,12 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, _key('guided-more'));
     await tap(tester, _key('more-action-settings'));
+    expect(find.text('Fazenda A'), findsOneWidget);
     await tap(tester, _key('settings-farm'));
     await tap(tester, _key('farm-farm-B'));
     expect(services.auth.identity.propertyId, 'farm-B');
+    expect(find.text('Fazenda B'), findsOneWidget);
+    expect(find.text('Fazenda A'), findsNothing);
     services.sync.stop();
   });
 

@@ -70,7 +70,15 @@ class FarmButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = Services.of(context).auth.identity.propertyName;
+    final auth = Services.of(context).auth;
+    // É usado como `const`: sem ouvir a sessão, o nome antigo ficaria na tela.
+    return ListenableBuilder(
+      listenable: auth,
+      builder: (context, _) => _button(context, auth.identity.propertyName),
+    );
+  }
+
+  Widget _button(BuildContext context, String name) {
     final color = onDark ? TaColors.paperInk : TaColors.ink;
     return Semantics(
       button: true,
