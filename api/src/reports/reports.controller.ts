@@ -1,4 +1,4 @@
-import { Controller, Get, Header, Inject, NotFoundException, Param, Query, Req } from '@nestjs/common';
+import { Controller, Get, Header, Inject, NotFoundException, Param, ParseUUIDPipe, Query, Req } from '@nestjs/common';
 import { Pool } from 'pg';
 
 import { AuthPrincipal } from '../auth/auth.types';
@@ -6,11 +6,40 @@ import { farmZone } from '../auth/farm-zone';
 import { RequirePermission } from '../auth/permission.decorator';
 import { PG_POOL } from '../database/database.module';
 import { breedLabel, day, decimal, eventLabel, moment, sexLabel, statusLabel } from './labels';
+import { Column, csvFile, Period, TABLES } from './tables';
 
 @Controller('reports')
 @RequirePermission('reports.export')
 export class ReportsController {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+
+  /** Relatório para a tela: `stock`, `movements`, `gain`, `health`, `withdrawal`, `identification`. */
+  @Get('tables/:report')
+  async table(
+    @Param('report') report: string,
+    @Query() query: Period,
+    @Req() request: { user: AuthPrincipal },
+  ) {
+    return { data: await this.build(report, query, request.user) };
+  }
+
+  @Get('sheets/:report')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  async sheet(
+    @Param('report') report: string,
+    @Query() query: Period,
+    @Req() request: { user: AuthPrincipal },
+  ) {
+    const table = await this.build(report, query, request.user);
+    return csvFile(table.columns, table.rows);
+  }
+
+  private build(report: string, query: Period, user: AuthPrincipal) {
+    const make = Object.hasOwn(TABLES, report) ? TABLES[report] : undefined;
+    if (!make) throw new NotFoundException('relatório não existe');
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: user.timeZone }).format(new Date());
+    return make(this.pool, { user, today }, query);
+  }
 
   @Get('animals.csv')
   @Header('Content-Type', 'text/csv; charset=utf-8')
@@ -46,10 +75,10 @@ export class ReportsController {
     // Planilha para abrir no Excel daqui: ponto e vírgula, vírgula decimal e
     // BOM para os acentos.
     const zone = request.user?.timeZone ?? farmZone(null);
-    const columns: [string, (row: Record<string, unknown>) => unknown][] = [
-      ['Brinco', (row) => row.visual],
-      ['Chip', (row) => row.rfid],
-      ['Número oficial', (row) => row.official],
+    const columns: [string, (row: Record<string, unknown>) => unknown, Column['kind']?][] = [
+      ['Brinco', (row) => row.visual, 'code'],
+      ['Chip', (row) => row.rfid, 'code'],
+      ['Número oficial', (row) => row.official, 'code'],
       ['Sexo', (row) => sexLabel(row.sex)],
       ['Raça', (row) => breedLabel(row.breed)],
       ['Situação', (row) => statusLabel(row.status)],
@@ -59,16 +88,15 @@ export class ReportsController {
       ['Ganho por dia (kg)', (row) => decimal(row.gmd_kg_day, 2)],
       ['Carência até', (row) => day(row.withdrawal_until, zone)],
     ];
-    const lines = [
-      columns.map(([title]) => title),
-      ...rows.map((row) => columns.map(([, read]) => read(row))),
-    ];
-    return `\uFEFF${lines.map((line) => line.map(csv).join(';')).join('\r\n')}`;
+    return csvFile(
+      columns.map(([label, , kind]) => ({ label, kind })),
+      rows.map((row) => columns.map(([, read]) => read(row))),
+    );
   }
 
   @Get('animals/:animalId.json')
   async animalDossier(
-    @Param('animalId') animalId: string,
+    @Param('animalId', new ParseUUIDPipe()) animalId: string,
     @Req() request: { user?: AuthPrincipal },
   ) {
     return this.dossier(animalId, request.user?.propertyId);
@@ -78,7 +106,7 @@ export class ReportsController {
   @Header('Content-Type', 'application/pdf')
   @Header('Content-Disposition', 'attachment; filename="soberano-dossie.pdf"')
   async animalDossierPdf(
-    @Param('animalId') animalId: string,
+    @Param('animalId', new ParseUUIDPipe()) animalId: string,
     @Req() request: { user?: AuthPrincipal },
   ) {
     const dossier = await this.dossier(animalId, request.user?.propertyId);
@@ -157,14 +185,6 @@ export class ReportsController {
       events: events.rows,
     };
   }
-}
-
-function csv(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  const raw = String(value);
-  // Texto começado por = + - @ viraria fórmula na planilha.
-  const text = /^[=+\-@]/.test(raw) && !/^-?\d+(,\d+)?$/.test(raw) ? `'${raw}` : raw;
-  return /[";\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
 const PDF_LINES_PER_PAGE = 53;

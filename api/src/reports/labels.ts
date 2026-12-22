@@ -8,6 +8,7 @@ const EVENTS: Record<string, string> = {
   LOT_CHANGE: 'Troca de lote',
   PADDOCK_CHANGE: 'Troca de pasto',
   DIET_CHANGE: 'Troca de dieta',
+  BODY_SCORE: 'Escore corporal',
   VACCINATION: 'Vacinação',
   EXAM: 'Exame',
   DIAGNOSIS: 'Diagnóstico',
@@ -24,9 +25,13 @@ const EVENTS: Record<string, string> = {
   PROPERTY_EXIT: 'Saída da propriedade',
   SHIPMENT_DISPATCHED: 'Embarque',
   SHIPMENT_RECEIVED: 'Recebimento de embarque',
+  SHIPMENT_CANCELLED: 'Embarque cancelado',
+  SHIPMENT_CHECKPOINT: 'Aviso da viagem',
   GTA_REGISTERED: 'GTA informada',
   SLAUGHTER: 'Abate',
   DEATH: 'Morte',
+  CARCASS_CREATED: 'Carcaça',
+  CUT_LOT_CREATED: 'Lote de cortes',
   DOCUMENT_ATTACHED: 'Documento anexado',
   CORRECTED: 'Correção',
 };
@@ -37,7 +42,7 @@ const STATUS: Record<string, string> = {
   IN_TRANSIT: 'Em viagem',
   SLAUGHTERED: 'Abatido',
   DEAD: 'Morto',
-  CLOSED: 'Encerrado',
+  CLOSED: 'Saiu da fazenda',
 };
 
 const BREEDS: Record<string, string> = {
