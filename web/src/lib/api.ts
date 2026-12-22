@@ -36,7 +36,7 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   const headers = new Headers(init.headers);
   if (token) headers.set('authorization', `Bearer ${token}`);
   if (token && property) headers.set('x-property-id', property);
-  if (init.body) headers.set('content-type', 'application/json');
+  if (init.body && !headers.has('content-type')) headers.set('content-type', 'application/json');
 
   let response: Response;
   try {
@@ -70,6 +70,19 @@ export async function send<T>(method: 'POST' | 'PATCH' | 'PUT', path: string, bo
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   return response.json() as Promise<T>;
+}
+
+/** Envia um arquivo como bytes crus; os dados dele vão no endereço. */
+export async function upload<T>(path: string, file: Blob, params: Record<string, string>): Promise<T> {
+  const response = await request(`${path}?${new URLSearchParams(params)}`, {
+    method: 'POST', body: file, headers: { 'content-type': 'application/octet-stream' },
+  });
+  return response.json() as Promise<T>;
+}
+
+/** Arquivo protegido por sessão, para mostrar na tela. Quem chama revoga a URL. */
+export async function fileUrl(path: string): Promise<string> {
+  return URL.createObjectURL(await (await request(path)).blob());
 }
 
 /** Baixa um arquivo protegido por sessão (link comum não leva o token). */

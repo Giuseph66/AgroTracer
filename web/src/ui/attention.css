@@ -1,0 +1,4 @@
+.todo a span { min-width: 0; overflow-wrap: anywhere; }
+.todo a span small { display: block; }
+.todo a span .urgent { color: var(--clay-ink); }
+.bell-panel { overflow-x: hidden; }

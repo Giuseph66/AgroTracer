@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { get } from './api';
 import { useAuth } from './auth';
-import type { Animal, Conflict, Dashboard, Paddock, Product, Property, Shipment } from './types';
+import type { Animal, Conflict, Dashboard, Driver, Paddock, Partner, Product, Property, Shipment, StoredDocument, Vehicle } from './types';
 
 const data = <T>(path: string) => async () => (await get<{ data: T }>(path)).data;
 
@@ -13,6 +13,14 @@ export const useConflicts = () => useQuery({ queryKey: ['conflicts'], queryFn: d
 export const useProperties = () => useQuery({ queryKey: ['properties'], queryFn: data<Property[]>('/properties') });
 export const useProducts = (all = false) =>
   useQuery({ queryKey: ['products', all], queryFn: data<Product[]>(`/catalog/vet-products?active=${all ? 'all' : 'true'}`) });
+
+/** Sem `all`, só os ativos: é o que se oferece num formulário. */
+const registry = <T>(name: string) => (all = false) =>
+  useQuery({ queryKey: [name, all], queryFn: data<T[]>(`/registry/${name}?active=${all ? 'all' : 'true'}`) });
+export const usePartners = registry<Partner>('partners');
+export const useVehicles = registry<Vehicle>('vehicles');
+export const useDrivers = registry<Driver>('drivers');
+export const useDocuments = () => useQuery({ queryKey: ['documents'], queryFn: data<StoredDocument[]>('/documents') });
 
 export function usePaddocks() {
   const { user } = useAuth();

@@ -20,7 +20,12 @@ export type Animal = {
   breedCode: string | null;
   birthDate: string | null;
   rfidCode: string | null;
+  /** Segundo chip do brinco de dupla frequência. */
+  secondaryRfidCode: string | null;
   visualTagNumber: string | null;
+  diet: string | null;
+  bodyScore: Numeric;
+  bodyScoreAt: string | null;
   lifecycleStatus: string | null;
   quarantined: boolean | null;
   herdLot: string | null;
@@ -131,9 +136,48 @@ export type Shipment = {
   receivedCount: number;
   discrepancyCount: number;
   missingCount: number;
+  destinationPartnerId: string | null;
+  originMunicipality: string | null;
+  originUf: string | null;
+  destinationMunicipality: string | null;
+  destinationUf: string | null;
+  carrierName: string | null;
+  vehicleId: string | null;
+  /** Só a organização de origem recebe o motorista. */
+  driverName: string | null;
+  driverPhone: string | null;
+  routeNote: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  /** Passou da previsão e segue em viagem. */
+  late: boolean;
+  /** Guia que está valendo; as substituídas ficam no controle de GTA. */
+  gta: {
+    number: string;
+    series: string;
+    uf: string;
+    issuedOn: string | null;
+    validUntil: string | null;
+    animalCount: number | null;
+    documentId: string | null;
+  } | null;
+  lastCheckpoint: { kind: string; place: string; note: string | null; occurredAt: string } | null;
 };
 
 export type ShipmentDetail = Omit<Shipment, 'animalCount' | 'receivedCount' | 'discrepancyCount' | 'missingCount' | 'totalWeightKg'> & {
+  originLat: number | null;
+  originLon: number | null;
+  destinationLat: number | null;
+  destinationLon: number | null;
+  checkpoints: {
+    id: string;
+    kind: string;
+    place: string;
+    note: string | null;
+    occurredAt: string;
+    lat: number | null;
+    lon: number | null;
+  }[];
   animals: {
     animalId: string;
     received: boolean | null;
@@ -141,6 +185,7 @@ export type ShipmentDetail = Omit<Shipment, 'animalCount' | 'receivedCount' | 'd
     lifecycleStatus: string | null;
     visualTagNumber: string | null;
     rfidCode: string | null;
+    secondaryRfidCode: string | null;
   }[];
 };
 
@@ -196,6 +241,10 @@ export type Property = {
   stateRegistration: string | null;
   officialPropertyCode: string | null;
   animalCount: number;
+  /** Ponto da sede; só a própria organização recebe. */
+  lat: number | null;
+  lon: number | null;
+  active: boolean;
 };
 
 export type Person = {
@@ -255,4 +304,75 @@ export type Verdict = {
   code?: string;
   detail?: string;
   conflictId?: string;
+};
+
+/** Cadastros de apoio: `GET/POST /registry/<nome>` e `PATCH /registry/<nome>/:id`. */
+export type Partner = {
+  id: string;
+  kind: 'SLAUGHTERHOUSE' | 'CARRIER' | 'AUCTION' | 'FARM' | 'OTHER';
+  name: string;
+  cnpj: string | null;
+  municipality: string | null;
+  uf: string | null;
+  phone: string | null;
+  inspectionCode: string | null;
+  rntrc: string | null;
+  rntrcValidUntil: string | null;
+  lat: Numeric;
+  lon: Numeric;
+  notes: string | null;
+  active: boolean;
+  shipmentCount: number;
+};
+
+export type Vehicle = {
+  id: string;
+  plate: string;
+  kind: 'TRUCK' | 'TRAILER' | 'SEMI_TRAILER' | 'PICKUP' | 'OTHER';
+  description: string | null;
+  capacityHead: number | null;
+  carrierPartnerId: string | null;
+  carrierName: string | null;
+  licenseValidUntil: string | null;
+  notes: string | null;
+  active: boolean;
+  /** Viagem aberta que usa este veículo agora. */
+  openShipmentId: string | null;
+};
+
+export type Driver = {
+  id: string;
+  name: string;
+  phone: string | null;
+  licenseCategory: string | null;
+  licenseValidUntil: string | null;
+  autonomous: boolean;
+  rntrc: string | null;
+  rntrcValidUntil: string | null;
+  carrierPartnerId: string | null;
+  carrierName: string | null;
+  notes: string | null;
+  active: boolean;
+  openShipmentId: string | null;
+};
+
+export type StoredDocument = {
+  id: string;
+  documentClass: 'GTA' | 'HEALTH_CERTIFICATE' | 'EXAM_REPORT' | 'PRESCRIPTION' | 'INVOICE'
+    | 'PHOTO' | 'LICENSE' | 'SLAUGHTER_REPORT' | 'OTHER';
+  title: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  sha256: string;
+  number: string | null;
+  issuer: string | null;
+  issuedOn: string | null;
+  validUntil: string | null;
+  previousVersionId: string | null;
+  /** Existe versão mais nova deste documento. */
+  replaced: boolean;
+  createdByName: string;
+  createdAt: string;
+  links: { subjectType: 'ANIMAL' | 'SHIPMENT' | 'PROPERTY'; subjectId: string; label: string }[];
 };

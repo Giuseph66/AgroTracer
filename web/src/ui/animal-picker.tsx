@@ -19,7 +19,7 @@ export function AnimalPicker({ animals, paddocks, selected, onChange }: {
     const term = query.trim().toLowerCase();
     return animals.filter((animal) =>
       (!paddockId || animal.paddockId === paddockId) &&
-      (!term || [animal.visualTagNumber, animal.rfidCode, animal.officialAnimalId, animal.herdLot]
+      (!term || [animal.visualTagNumber, animal.rfidCode, animal.secondaryRfidCode, animal.officialAnimalId, animal.herdLot]
         .some((value) => value?.toLowerCase().includes(term))));
   }, [animals, paddockId, query]);
   const allOn = visible.length > 0 && visible.every((animal) => selected.has(animal.animalId));

@@ -1,54 +1,61 @@
-/** "Precisa de você": a mesma lista no painel e no sino do alto. */
-import { Bell, ChevronRight, FileWarning, PackageX, Radio, Scale, ShieldAlert, Smartphone, Tag, TriangleAlert, type LucideIcon } from 'lucide-react';
+/** "Precisa de você": a mesma lista no painel e no sino do alto. Quem conta é o servidor. */
+import {
+  Baby, Bell, CalendarClock, ChevronRight, ClipboardList, Clock, FileText, FileWarning, FlaskConical, PackageX,
+  Radio, Scale, ShieldAlert, Smartphone, Syringe, Tag, TriangleAlert, Truck, type LucideIcon,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
-import { useAuth } from '../lib/auth';
 import { number } from '../lib/format';
-import { useDashboard } from '../lib/queries';
-import type { Dashboard } from '../lib/types';
+import { useList } from '../lib/queries';
 import { Button, Empty, Loaded } from './kit';
+import './attention.css';
 
-type Item = { count: number; text: string; to: string; icon: LucideIcon; warn?: boolean };
+type Alert = { key: string; tone: 'urgent' | 'warn' | 'info'; title: string; detail: string; count: number; to: string };
 
-function useAttention(data: Dashboard | undefined): Item[] {
-  const { hasRole } = useAuth();
-  if (!data) return [];
-  const { herd, shipments } = data;
-  const items: Item[] = [
-    { count: data.conflicts, text: 'registros do campo recusados', to: '/pendencias', icon: TriangleAlert, warn: true },
-    { count: shipments.withoutGta, text: 'embarques sem GTA', to: '/embarques', icon: FileWarning, warn: true },
-    { count: shipments.withDiscrepancy, text: 'embarques com animal faltando', to: '/embarques', icon: PackageX, warn: true },
-    { count: herd.quarantined, text: 'animais em quarentena', to: '/rebanho?situacao=quarentena', icon: ShieldAlert, warn: true },
-    { count: herd.withoutRfid, text: 'animais sem chip', to: '/rebanho?situacao=sem-chip', icon: Radio },
-    { count: herd.withoutOfficial, text: 'animais sem número oficial', to: '/rebanho?situacao=sem-oficial', icon: Tag },
-    { count: herd.neverWeighed + herd.weighedLongAgo, text: 'animais sem pesagem há mais de 60 dias', to: '/rebanho?situacao=sem-peso', icon: Scale },
-    // Mesmos papéis da rota /aparelhos: aviso que não abre não é aviso.
-    { count: hasRole('PROD', 'TECN', 'ADMO', 'ADMP', 'AUDI') ? data.silentDevices : 0, text: 'aparelhos sem aparecer há uma semana', to: '/aparelhos', icon: Smartphone },
-  ];
-  return items.filter((item) => item.count > 0);
-}
+// Começa com 'dashboard' para ser recarregado junto com o painel.
+const useAlerts = () => useList<Alert[]>(['dashboard', 'alerts'], '/alerts');
 
-export function AttentionList({ data, onPick }: { data: Dashboard; onPick?: () => void }) {
-  const items = useAttention(data);
-  if (items.length === 0) return <Empty title="Tudo em dia">Nenhuma pendência nesta propriedade.</Empty>;
+const ICONS: Record<string, LucideIcon> = {
+  'positive-exam': FlaskConical, 'late-shipment': Clock, 'no-gta': FileWarning, 'gta-expiring': FileWarning,
+  'missing-arrival': PackageX, conflicts: TriangleAlert, 'late-vaccine': Syringe, 'pending-exam': FlaskConical,
+  quarantine: ShieldAlert, calving: Baby, 'withdrawal-ending': CalendarClock, 'silent-devices': Smartphone,
+  documents: FileText, 'driver-license': Truck, 'vehicle-license': Truck, rntrc: FileText,
+  'no-chip': Radio, 'no-official': Tag, 'no-weight': Scale,
+};
+
+export function AttentionList({ onPick }: { onPick?: () => void }) {
+  const query = useAlerts();
   return (
-    <div className="todo">
-      {items.map((item) => (
-        <Link key={item.text} to={item.to} className={item.warn ? 'warn' : ''} onClick={onPick}>
-          <b>{number(item.count)}</b>
-          <item.icon size={20} aria-hidden />
-          <span>{item.text}</span>
-          <ChevronRight size={18} aria-hidden />
-        </Link>
-      ))}
-    </div>
+    <Loaded query={query}>
+      {(items) => items.length === 0
+        ? <Empty title="Tudo em dia">Nada precisa de você nesta fazenda.</Empty>
+        : (
+          <div className="todo">
+            {items.map((item) => {
+              const Icon = ICONS[item.key.split(':')[0]!] ?? ClipboardList;
+              return (
+                <Link key={item.key} to={item.to} className={item.tone === 'info' ? '' : 'warn'} onClick={onPick}>
+                  <b>{number(item.count)}</b>
+                  <Icon size={20} aria-hidden />
+                  <span>
+                    {item.tone === 'urgent' && <strong className="urgent">Urgente: </strong>}
+                    {item.title}
+                    <small className="soft">{item.detail}</small>
+                  </span>
+                  <ChevronRight size={18} aria-hidden />
+                </Link>
+              );
+            })}
+          </div>
+        )}
+    </Loaded>
   );
 }
 
 export function NoticeBell() {
-  const query = useDashboard();
-  const count = useAttention(query.data).length;
+  // Só o que pede ação entra no número do sino; o resto é lembrete.
+  const count = useAlerts().data?.filter((item) => item.tone !== 'info').length ?? 0;
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
@@ -80,7 +87,7 @@ export function NoticeBell() {
       {open && (
         <section className="bell-panel" aria-label="Avisos">
           <h2>Precisa de você</h2>
-          <Loaded query={query}>{(data) => <AttentionList data={data} onPick={() => setOpen(false)} />}</Loaded>
+          <AttentionList onPick={() => setOpen(false)} />
         </section>
       )}
     </div>

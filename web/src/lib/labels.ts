@@ -9,6 +9,7 @@ export const EVENTS: Record<string, string> = {
   LOT_CHANGE: 'Troca de lote',
   PADDOCK_CHANGE: 'Troca de pasto',
   DIET_CHANGE: 'Troca de dieta',
+  BODY_SCORE: 'Escore corporal',
   VACCINATION: 'Vacinação',
   EXAM: 'Exame',
   DIAGNOSIS: 'Diagnóstico',
@@ -25,11 +26,14 @@ export const EVENTS: Record<string, string> = {
   PROPERTY_EXIT: 'Saída da propriedade',
   SHIPMENT_DISPATCHED: 'Embarque',
   SHIPMENT_RECEIVED: 'Recebimento de embarque',
+  SHIPMENT_CANCELLED: 'Embarque cancelado',
+  SHIPMENT_CHECKPOINT: 'Aviso da viagem',
   CUSTODY_TRANSFERRED: 'Troca de custódia',
   GTA_REGISTERED: 'GTA informada',
   SLAUGHTER: 'Abate',
   DEATH: 'Morte',
   CARCASS_CREATED: 'Carcaça',
+  CUT_LOT_CREATED: 'Lote de cortes',
   DOCUMENT_ATTACHED: 'Documento anexado',
   CORRECTED: 'Correção',
 };
@@ -52,7 +56,7 @@ export const STATUS: Record<string, string> = {
   IN_TRANSIT: 'Em viagem',
   SLAUGHTERED: 'Abatido',
   DEAD: 'Morto',
-  CLOSED: 'Encerrado',
+  CLOSED: 'Saiu da fazenda',
 };
 
 export const SHIPMENT_STATUS: Record<string, string> = {
@@ -94,6 +98,65 @@ export const PURPOSES: Record<string, string> = {
   LEILAO: 'Leilão',
   EXPOSICAO: 'Exposição',
   TRANSFERENCIA: 'Transferência',
+  OTHER: 'Outro',
+};
+
+export const EXAM_TYPES: Record<string, string> = {
+  BRUCELLOSIS: 'Brucelose',
+  TUBERCULOSIS: 'Tuberculose',
+  FMD: 'Febre aftosa',
+  ANEMIA: 'Anemia',
+  PARASITE: 'Parasitas',
+  BLOOD: 'Sangue',
+  OTHER: 'Outro exame',
+};
+
+export const EXAM_RESULTS: Record<string, string> = {
+  PENDING: 'Esperando resultado',
+  NEGATIVE: 'Negativo',
+  POSITIVE: 'Positivo',
+  INCONCLUSIVE: 'Não deu para concluir',
+};
+
+export const PREGNANCY_RESULTS: Record<string, string> = {
+  PREGNANT: 'Prenhe',
+  OPEN: 'Vazia',
+  UNCERTAIN: 'Não deu para saber',
+};
+
+export const CHECKPOINTS: Record<string, string> = {
+  PASSED: 'Passou por aqui',
+  STOPPED: 'Parou',
+  RESUMED: 'Seguiu viagem',
+  PROBLEM: 'Problema',
+  NEAR: 'Está chegando',
+};
+
+export const PARTNER_KINDS: Record<string, string> = {
+  SLAUGHTERHOUSE: 'Frigorífico',
+  CARRIER: 'Transportadora',
+  AUCTION: 'Leilão',
+  FARM: 'Fazenda de fora',
+  OTHER: 'Outro',
+};
+
+export const VEHICLE_KINDS: Record<string, string> = {
+  TRUCK: 'Caminhão',
+  TRAILER: 'Reboque',
+  SEMI_TRAILER: 'Carreta',
+  PICKUP: 'Caminhonete',
+  OTHER: 'Outro',
+};
+
+export const DOCUMENT_CLASSES: Record<string, string> = {
+  GTA: 'GTA',
+  HEALTH_CERTIFICATE: 'Atestado',
+  EXAM_REPORT: 'Laudo de exame',
+  PRESCRIPTION: 'Receita',
+  INVOICE: 'Nota fiscal',
+  PHOTO: 'Foto',
+  LICENSE: 'Licença',
+  SLAUGHTER_REPORT: 'Romaneio de abate',
   OTHER: 'Outro',
 };
 
@@ -145,6 +208,70 @@ export const PROBLEMS: Record<string, { title: string; fix: string }> = {
     title: 'Só a fazenda de destino recebe este embarque',
     fix: 'Troque para a fazenda de destino no alto da tela, ou peça a quem está lá para conferir.',
   },
+  'ERR-MOV-007': {
+    title: 'O destino do embarque não está certo',
+    fix: 'Escolha uma fazenda do sistema ou um parceiro cadastrado, só um dos dois.',
+  },
+  'ERR-MOV-008': {
+    title: 'Parceiro, veículo ou motorista fora do cadastro',
+    fix: 'Confira em Parceiros e em Frota se ele está ativo.',
+  },
+  'ERR-GTA-001': {
+    title: 'Esta GTA já está em outro embarque',
+    fix: 'Confira o número, a série e o estado na guia de papel.',
+  },
+  'ERR-REP-001': {
+    title: 'O sexo do animal não combina com este registro',
+    fix: 'Confira o brinco. Se o cadastro está errado, corrija o sexo na ficha.',
+  },
+  'ERR-SAN-004': {
+    title: 'A quarentena já está assim',
+    fix: 'Abra a ficha do animal e confira a situação dele.',
+  },
+  'ERR-SAN-005': {
+    title: 'Este exame já tem resultado',
+    fix: 'Abra a lista de exames e confira.',
+  },
+  'ERR-FRI-001': {
+    title: 'O animal não está pronto para este registro',
+    fix: 'Confira se ele foi recebido e se o abate já foi registrado.',
+  },
+  'ERR-FRI-002': {
+    title: 'Animal em quarentena ou em carência na data do abate',
+    fix: 'Confira a data do abate e a ficha do animal.',
+  },
+  'ERR-FRI-003': {
+    title: 'Este animal já tem carcaça registrada',
+    fix: 'Cada animal tem uma carcaça só. Confira o brinco.',
+  },
+  'ERR-POS-001': {
+    title: 'Os cortes pesam mais do que as carcaças',
+    fix: 'Confira o peso do lote e quais carcaças entraram nele.',
+  },
+  'ERR-POS-002': {
+    title: 'Carcaça não encontrada',
+    fix: 'Escolha de novo as carcaças deste lote.',
+  },
+  'ERR-DOC-001': {
+    title: 'Documento não encontrado',
+    fix: 'Envie o arquivo de novo e tente outra vez.',
+  },
+  'ERR-ANI-008': {
+    title: 'O sexo deste animal não pode mudar',
+    fix: 'Ele já tem cria ou registro de reprodução.',
+  },
+  'ERR-ANI-009': {
+    title: 'O animal já tem número oficial',
+    fix: 'O número oficial não se troca depois de gravado.',
+  },
+  'ERR-IDF-002': {
+    title: 'Número oficial fora do padrão',
+    fix: 'Ele começa com 076 e tem 15 números ao todo.',
+  },
+  'ERR-MAN-001': {
+    title: 'Escore corporal fora da faixa',
+    fix: 'Use de 1 a 5, de meio em meio.',
+  },
   'ERR-IDF-003': {
     title: 'Faltou dizer o que mudou no brinco',
     fix: 'Informe o brinco antigo, o número novo e o motivo da troca.',
@@ -181,6 +308,19 @@ export const AUDIT: Record<string, string> = {
   DEVICE_UPDATED: 'alterou o aparelho',
   PROPERTY_CREATED: 'cadastrou a propriedade',
   CONFLICT_RESOLVED: 'resolveu a pendência',
+  PARTNER_CREATED: 'cadastrou o parceiro',
+  PARTNER_UPDATED: 'alterou o parceiro',
+  VEHICLE_CREATED: 'cadastrou o veículo',
+  VEHICLE_UPDATED: 'alterou o veículo',
+  DRIVER_CREATED: 'cadastrou o motorista',
+  DRIVER_UPDATED: 'alterou o motorista',
+  DOCUMENT_STORED: 'guardou o documento',
+  HEALTH_PROTOCOL_CREATED: 'criou a regra do calendário',
+  HEALTH_PROTOCOL_UPDATED: 'alterou a regra do calendário',
+  PROPERTY_UPDATED: 'alterou a propriedade',
+  ORGANIZATION_UPDATED: 'alterou os dados da organização',
+  PASSWORD_CHANGED: 'trocou a própria senha',
+  BACKUP_EXPORTED: 'baixou a cópia dos dados',
 };
 
 export function label(map: Record<string, string>, code: string | null | undefined): string {

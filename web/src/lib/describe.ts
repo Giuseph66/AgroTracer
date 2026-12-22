@@ -1,5 +1,7 @@
 import { date, kg, NONE, number } from './format';
-import { BREEDS, DEATH_CAUSES, label, PURPOSES, TAG_REASONS } from './labels';
+import {
+  BREEDS, CHECKPOINTS, DEATH_CAUSES, DOCUMENT_CLASSES, EXAM_RESULTS, EXAM_TYPES, label, PREGNANCY_RESULTS, PURPOSES, TAG_REASONS,
+} from './labels';
 
 const text = (value: unknown) => typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 
@@ -37,7 +39,7 @@ export function describe(type: string, payload: Record<string, unknown> | null |
       return `Novo ${text(next?.visualTagNumber) || text(next?.rfidCode) || NONE}: ${label(TAG_REASONS, text(payload.reason)).toLowerCase()}`;
     }
     case 'LINK_IDENTIFIER':
-      return text(payload.visualTagNumber) || text(payload.rfidCode) || NONE;
+      return text(payload.visualTagNumber) || text(payload.rfidCode) || text(payload.secondaryRfidCode) || NONE;
     case 'DEATH':
       return [label(DEATH_CAUSES, text(payload.causeCategory)), text(payload.causeDetail)].filter(Boolean).join(': ');
     case 'QUARANTINE':
@@ -49,6 +51,35 @@ export function describe(type: string, payload: Record<string, unknown> | null |
       return `${Array.isArray(payload.readAnimalIds) ? payload.readAnimalIds.length : 0} animais conferidos`;
     case 'GTA_REGISTERED':
       return `${text(payload.gtaNumber)} ${text(payload.gtaUf)}`;
+    case 'SHIPMENT_CANCELLED':
+      return text(payload.reason) || NONE;
+    case 'SHIPMENT_CHECKPOINT':
+      return [label(CHECKPOINTS, text(payload.kind)), text(payload.place)].filter(Boolean).join(': ');
+    case 'DOCUMENT_ATTACHED':
+      return label(DOCUMENT_CLASSES, text(payload.documentClass));
+    case 'EXAM':
+      return `${label(EXAM_TYPES, text(payload.examType))}: ${label(EXAM_RESULTS, text(payload.result)).toLowerCase()}`;
+    case 'DIAGNOSIS':
+      return text(payload.condition) || text(payload.diagnosis) || NONE;
+    case 'DIET_CHANGE':
+      return text(payload.diet) || NONE;
+    case 'BODY_SCORE':
+      return `Escore ${number(payload.score as number, 1)}`;
+    case 'PREGNANCY_CHECK':
+      return [
+        label(PREGNANCY_RESULTS, text(payload.result)),
+        text(payload.expectedCalving) && `parto previsto ${date(text(payload.expectedCalving))}`,
+      ].filter(Boolean).join(', ');
+    case 'INSEMINATION':
+      return `Sêmen ${text(payload.semenRef) || NONE}`;
+    case 'BREEDING':
+      return text(payload.sireRef) ? `Touro ${text(payload.sireRef)}` : 'Touro da fazenda';
+    case 'CORRECT_REGISTRATION':
+      return text(payload.reason) || NONE;
+    case 'CARCASS_CREATED':
+      return kg(payload.carcassWeightKg as number, 1);
+    case 'CUT_LOT_CREATED':
+      return `${text(payload.cutName)}, ${kg(payload.outputWeightKg as number, 1)}`;
     default:
       return text(payload.notes) || text(payload.note) || NONE;
   }

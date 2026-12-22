@@ -9,15 +9,24 @@ import { AttentionList } from '../ui/attention';
 import { Bars, DayBars } from '../ui/charts';
 import { Card, Empty, Loaded, PageHead } from '../ui/kit';
 
+// Os mesmos que a API deixa ler os números do rebanho.
+const FARM_READERS = ['OPER', 'PROD', 'TECN', 'VETE', 'CERT', 'AUDI', 'ADMO', 'ADMP'];
+
 export function DashboardPage() {
-  const { user } = useAuth();
-  const query = useDashboard();
+  const { user, hasRole } = useAuth();
   return (
     <>
       <PageHead title={user.propertyName}>O que o campo registrou e o que precisa de você.</PageHead>
-      <Loaded query={query}>{(data) => <Content data={data} />}</Loaded>
+      {hasRole(...FARM_READERS)
+        ? <Herd />
+        : <Card title="Precisa de você" flush><AttentionList /></Card>}
     </>
   );
+}
+
+function Herd() {
+  const query = useDashboard();
+  return <Loaded query={query}>{(data) => <Content data={data} />}</Loaded>;
 }
 
 function Content({ data }: { data: Dashboard }) {
@@ -34,7 +43,7 @@ function Content({ data }: { data: Dashboard }) {
       </section>
 
       <div className="grid-2">
-        <Card title="Precisa de você" flush><AttentionList data={data} /></Card>
+        <Card title="Precisa de você" flush><AttentionList /></Card>
         <Card title="Registros nos últimos 30 dias">
           {recorded ? <DayBars days={data.activity} /> : <Empty title="Nenhum registro no período">Quando o campo registrar, o movimento aparece aqui.</Empty>}
         </Card>
