@@ -20,7 +20,11 @@ type Organization = {
   uf: string | null;
 };
 
-type Session = Principal & { organizationType?: string; support?: { organizationName: string } | null };
+type Session = Principal & {
+  organizationType?: string;
+  propertyIds?: string[] | null;
+  support?: { organizationName: string } | null;
+};
 
 type SupportAccess = {
   allowed: boolean;
@@ -41,7 +45,7 @@ const STATES = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS R
 
 export function OrganizationPage() {
   const { user, hasRole } = useAuth();
-  const { organizationType, support } = user as Session;
+  const { organizationType, support, propertyIds } = user as Session;
   // A plataforma não recebe suporte nem tem dados de fazenda para outro sistema ler.
   const client = organizationType !== 'FOUNDATION';
   const query = useQuery({
@@ -57,7 +61,8 @@ export function OrganizationPage() {
         </Card>
         {client && hasRole('PROD', 'ADMO', 'AUDI') && <Support canChange={!support && hasRole('PROD', 'ADMO')} />}
         {client && hasRole('ADMO') && <Integrations canCreate={!support} />}
-        {!support && hasRole('PROD', 'ADMO') && <Backup />}
+        {/* A cópia leva todas as fazendas: não sai para o suporte nem para quem só alcança algumas. */}
+        {!support && !propertyIds && hasRole('PROD', 'ADMO') && <Backup />}
       </div>
     </>
   );

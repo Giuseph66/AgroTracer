@@ -7,6 +7,7 @@ import { inHerd } from '../lib/animals';
 import { useAuth } from '../lib/auth';
 import { date, NONE, number, today } from '../lib/format';
 import { useAnimals, useList } from '../lib/queries';
+import { inSupport } from '../lib/support';
 import type { Animal } from '../lib/types';
 import { Bars } from '../ui/charts';
 import { Button, Card, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
@@ -23,19 +24,21 @@ export function ReportsPage() {
   const { can, user } = useAuth();
   const animals = useAnimals();
   const exports = can('reports.export');
+  // Planilha do servidor não sai em suporte; o relatório na tela e a impressão continuam.
+  const sheets = exports && !inSupport(user);
   return (
     <div className="rep">
       <PageHead title="Relatórios">Veja na tela, imprima ou baixe a planilha.</PageHead>
       <div className="stack">
         {exports
-          ? <div className="rep-table"><Report property={user.propertyName} /></div>
+          ? <div className="rep-table"><Report property={user.propertyName} sheets={sheets} /></div>
           : <Notice>Seu acesso não permite gerar relatórios nem baixar arquivos. Peça a quem cuida da fazenda.</Notice>}
         <div className="rep-official">
           <Card
             title="Identificação oficial (PNIB e SISBOV)"
             action={(
               <span className="actions">
-                {exports && <CsvButton path="/reports/sheets/identification" filename={`identificacao-oficial-${today()}.csv`}>Baixar lista completa</CsvButton>}
+                {sheets && <CsvButton path="/reports/sheets/identification" filename={`identificacao-oficial-${today()}.csv`}>Baixar lista completa</CsvButton>}
                 <Button small icon={Printer} disabled={!animals.data?.some(inHerd)} onClick={() => printBlock('official')}>Imprimir situação</Button>
               </span>
             )}
@@ -43,7 +46,7 @@ export function ReportsPage() {
             <Loaded query={animals}>{(list) => <Official animals={list.filter(inHerd)} property={user.propertyName} />}</Loaded>
           </Card>
         </div>
-        {exports && <div className="rep-downloads"><Downloads animals={animals} /></div>}
+        {exports && <div className="rep-downloads"><Downloads animals={animals} sheets={sheets} /></div>}
       </div>
     </div>
   );
@@ -91,7 +94,7 @@ const REPORTS = [
 
 const daysAgo = (days: number) => new Date(Date.parse(today()) - days * 86_400_000).toISOString().slice(0, 10);
 
-function Report({ property }: { property: string }) {
+function Report({ property, sheets }: { property: string; sheets: boolean }) {
   const [id, setId] = useState<string>(REPORTS[0].id);
   const [from, setFrom] = useState(() => daysAgo(29));
   const [to, setTo] = useState(today);
@@ -108,7 +111,7 @@ function Report({ property }: { property: string }) {
       flush
       action={(
         <span className="actions">
-          {rows > 0 && <CsvButton path={`/reports/sheets/${id}?${search}`} filename={`${chosen.label.toLowerCase().replace(/[^a-zà-ú]+/g, '-')}-${today()}.csv`}>Baixar planilha</CsvButton>}
+          {rows > 0 && sheets && <CsvButton path={`/reports/sheets/${id}?${search}`} filename={`${chosen.label.toLowerCase().replace(/[^a-zà-ú]+/g, '-')}-${today()}.csv`}>Baixar planilha</CsvButton>}
           <Button small icon={Printer} disabled={rows === 0} onClick={() => printBlock('table')}>Imprimir relatório</Button>
         </span>
       )}
@@ -175,7 +178,7 @@ const animalLabel = (animal: Animal) => animal.visualTagNumber
   : animal.rfidCode ? `Chip ${animal.rfidCode}`
     : animal.officialAnimalId ? `Oficial ${animal.officialAnimalId}` : 'Animal sem identificação';
 
-function Downloads({ animals }: { animals: ReturnType<typeof useAnimals> }) {
+function Downloads({ animals, sheets }: { animals: ReturnType<typeof useAnimals>; sheets: boolean }) {
   const toast = useToast();
   const [chosen, setChosen] = useState('');
   const [busy, setBusy] = useState('');
@@ -204,7 +207,7 @@ function Downloads({ animals }: { animals: ReturnType<typeof useAnimals> }) {
     <div className="stack">
       {error && <Notice tone="warn">{error}</Notice>}
       <div className="grid-2">
-        <Card title="Planilha do rebanho">
+        {sheets && <Card title="Planilha do rebanho">
           <div className="form">
             <p className="soft">Um animal por linha: brinco, chip, número oficial, peso, pasto e carência.</p>
             <div className="row">
@@ -213,7 +216,7 @@ function Downloads({ animals }: { animals: ReturnType<typeof useAnimals> }) {
               </Button>
             </div>
           </div>
-        </Card>
+        </Card>}
         <Card title="Dossiê de um animal">
           <Loaded query={animals}>{(list) => list.length === 0
             ? <Empty title="Nenhum animal cadastrado">Quando o campo cadastrar um animal, escolha o brinco aqui.</Empty>

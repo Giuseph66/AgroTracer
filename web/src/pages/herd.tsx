@@ -8,6 +8,7 @@ import { useAuth } from '../lib/auth';
 import { age, ago, kg, NONE, number, today } from '../lib/format';
 import { BREEDS, label } from '../lib/labels';
 import { useAnimals, usePaddocks } from '../lib/queries';
+import { inSupport } from '../lib/support';
 import { useRecord } from '../lib/record';
 import type { Animal, Paddock } from '../lib/types';
 import { uuidv7 } from '../lib/uuid';
@@ -32,7 +33,7 @@ const SITUATIONS: { id: string; label: string; match: (animal: Animal) => boolea
 ];
 
 export function HerdPage() {
-  const { can, canRecord } = useAuth();
+  const { user, can, canRecord } = useAuth();
   const query = useAnimals();
   const [registering, setRegistering] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -60,7 +61,7 @@ export function HerdPage() {
         title="Animais"
         actions={(
           <>
-            {can('reports.export') && <Button icon={Download} busy={downloading} onClick={exportSheet}>Baixar planilha</Button>}
+            {can('reports.export') && !inSupport(user) && <Button icon={Download} busy={downloading} onClick={exportSheet}>Baixar planilha</Button>}
             {register}
           </>
         )}

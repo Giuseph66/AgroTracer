@@ -7,6 +7,7 @@ import { send } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { dateTime, plural } from '../lib/format';
 import { useList, useProperties } from '../lib/queries';
+import { inSupport } from '../lib/support';
 import type { Person, Principal, Role } from '../lib/types';
 import { Badge, Button, Card, Choice, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
 import { DataTable } from '../ui/table';
@@ -87,6 +88,7 @@ export function PeoplePage() {
 
   const properties = useProperties();
   const platform = isPlatform(user);
+  const support = inSupport(user);
   const roleName = (code: string) => roles.data?.find((role) => role.code === code)?.name ?? code;
   /** Só se escreve algo quando a pessoa não alcança todas as fazendas. */
   const farms = (person: Member) => {
@@ -102,7 +104,9 @@ export function PeoplePage() {
           title={platform ? 'Equipe' : 'Pessoas'}
           actions={<Button variant="primary" icon={UserPlus} onClick={() => setCreating(true)}>Cadastrar pessoa</Button>}
         >
-          {platform ? 'Quem da plataforma entra no sistema.' : 'Quem usa o celular no campo não precisa de e-mail nem senha, só de um código.'}
+          {platform ? 'Quem da plataforma entra no sistema.'
+            : support ? 'Em suporte, o código do celular e a senha de cada pessoa ficam com a fazenda.'
+              : 'Quem usa o celular no campo não precisa de e-mail nem senha, só de um código.'}
         </PageHead>
         <Card flush>
           <Loaded query={people}>{(rows) => rows.length === 0
@@ -156,9 +160,10 @@ export function PeoplePage() {
                     label: 'Ações',
                     render: (person) => (
                       <div className="row">
-                        {person.status === 'ACTIVE' && (
-                          <Button small variant="primary" icon={KeyRound} onClick={() => void generate(person)}>Gerar código do celular</Button>
-                        )}
+                        {/* Com duas etapas a API não dá código: o celular entra com a senha. */}
+                        {person.status === 'ACTIVE' && !support && (person.twoStep
+                          ? <span className="soft small">No celular entra com e-mail, senha e o código do aplicativo.</span>
+                          : <Button small variant="primary" icon={KeyRound} onClick={() => void generate(person)}>Gerar código do celular</Button>)}
                         <Button small onClick={() => setEditing(person)}>Mudar acesso</Button>
                       </div>
                     ),
@@ -176,7 +181,7 @@ export function PeoplePage() {
           onClose={() => setCreating(false)}
           onSaved={(person) => {
             setCreating(false);
-            if (!person.email) void generate(person);
+            if (!person.email && !support) void generate(person);
           }}
         />
       )}
@@ -203,11 +208,13 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
 }) {
   const { user } = useAuth();
   const platform = isPlatform(user);
+  // Em suporte não se mexe em entrada de ninguém nem no papel de administrador.
+  const support = inSupport(user);
   const client = useQueryClient();
   const toast = useToast();
   const [name, setName] = useState(person?.name ?? '');
   const [phone, setPhone] = useState(person?.phone ? phoneText(person.phone) : '');
-  const [use, setUse] = useState<'phone' | 'site'>(platform ? 'site' : 'phone');
+  const [use, setUse] = useState<'phone' | 'site'>(platform && !support ? 'site' : 'phone');
   const [email, setEmail] = useState(person?.email ?? '');
   const [password, setPassword] = useState('');
   const [status, setStatus] = useState<Person['status']>(person?.status ?? 'ACTIVE');
@@ -297,7 +304,7 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
         <Field label="Telefone" hint="Com DDD. Serve para mandar o código pelo WhatsApp.">
           <input type="tel" maxLength={30} value={phone} onChange={(event) => setPhone(event.target.value)} autoComplete="off" />
         </Field>
-        {!person && (
+        {!person && !support && (
           <Choice
             label="Vai usar"
             value={use}
@@ -305,10 +312,16 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
             options={[{ value: 'phone', label: 'Só o celular' }, { value: 'site', label: 'Celular e site' }]}
           />
         )}
-        {person && !person.email && (
+        {person && !person.email && !support && (
           <p className="soft small">Hoje entra com código no celular. Para entrar também no site, preencha e-mail e senha.</p>
         )}
-        {(person || use === 'site') && (
+        {person && support && (
+          <p className="soft small">
+            {person.email ? <>Entra com <strong className="break">{person.email}</strong>. </> : 'Entra com o código do celular. '}
+            E-mail e senha quem muda é a fazenda.
+          </p>
+        )}
+        {!support && (person || use === 'site') && (
           <div className="form-row">
             <Field label="E-mail">
               <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="off" />
@@ -342,10 +355,11 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
                     <label key={role.code} className="check">
                       <input
                         type="checkbox"
+                        disabled={support && role.code === 'ADMO'}
                         checked={chosen.includes(role.code)}
                         onChange={(event) => setChosen(event.target.checked ? [...chosen, role.code] : chosen.filter((code) => code !== role.code))}
                       />
-                      <div>{role.name}<small>{role.description}</small></div>
+                      <div>{role.name}<small>{role.description}{support && role.code === 'ADMO' && ' O suporte não dá nem tira este papel.'}</small></div>
                     </label>
                   ))}
                 </div>
