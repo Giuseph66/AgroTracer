@@ -1,5 +1,5 @@
 import {
-  Beef, Boxes, ClipboardList, FileBarChart, Fence, House, LayoutDashboard, LogOut, Menu, Search, Settings, ShieldCheck,
+  Baby, Beef, Boxes, Building2, CalendarDays, ClipboardList, Drumstick, FileSpreadsheet, FileText, FlaskConical, Handshake, MapPinned, ScrollText, FileBarChart, Fence, House, LayoutDashboard, LogOut, Menu, Search, Settings, ShieldCheck,
   Smartphone, Syringe, TriangleAlert, Truck, UserRoundCog, Users, type LucideIcon,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
@@ -42,6 +42,19 @@ const ReportsPage = page(() => import('./pages/reports'), 'ReportsPage');
 const ProofsPage = page(() => import('./pages/proofs'), 'ProofsPage');
 const AuditPage = page(() => import('./pages/audit'), 'AuditPage');
 
+const DocumentsPage = page(() => import('./pages/documents'), 'DocumentsPage');
+const PartnersPage = page(() => import('./pages/partners'), 'PartnersPage');
+const FleetPage = page(() => import('./pages/fleet'), 'FleetPage');
+const GtaPage = page(() => import('./pages/gta'), 'GtaPage');
+const RoutesPage = page(() => import('./pages/routes'), 'RoutesPage');
+const ExamsPage = page(() => import('./pages/exams'), 'ExamsPage');
+const CalendarPage = page(() => import('./pages/calendar'), 'CalendarPage');
+const ReproductionPage = page(() => import('./pages/reproduction'), 'ReproductionPage');
+const SlaughterPage = page(() => import('./pages/slaughter'), 'SlaughterPage');
+const PublicLotPage = page(() => import('./pages/public-lot'), 'PublicLotPage');
+const ImportPage = page(() => import('./pages/import'), 'ImportPage');
+const OrganizationPage = page(() => import('./pages/organization'), 'OrganizationPage');
+
 const SettingsPage = page(() => import('./pages/settings'), 'SettingsPage');
 
 const HERD = 'Rebanho e sanidade';
@@ -55,18 +68,39 @@ const PAGES: Page[] = [
   { path: '/pastos', label: 'Pastos', icon: Fence, group: HERD, screen: PaddocksPage },
   { path: '/lotes', label: 'Lotes', icon: Boxes, group: HERD, screen: LotsPage },
   { path: '/sanidade', label: 'Vacinas e remédios', icon: Syringe, group: HERD, screen: HealthPage },
-  { path: '/embarques', label: 'Embarques e GTA', icon: Truck, group: MOVE, screen: ShipmentsPage },
+  { path: '/calendario', label: 'Calendário', icon: CalendarDays, group: HERD, screen: CalendarPage },
+  { path: '/exames', label: 'Exames', icon: FlaskConical, group: HERD, screen: ExamsPage },
+  { path: '/reproducao', label: 'Reprodução', icon: Baby, group: HERD, roles: ['OPER', 'PROD', 'TECN', 'VETE', 'CERT', 'AUDI', 'ADMO', 'ADMP'], screen: ReproductionPage },
+  { path: '/embarques', label: 'Embarques', icon: Truck, group: MOVE, screen: ShipmentsPage },
+  { path: '/viagens', label: 'Viagens', icon: MapPinned, group: MOVE, screen: RoutesPage },
+  { path: '/gta', label: 'GTA', icon: ScrollText, group: MOVE, screen: GtaPage },
+  { path: '/abate', label: 'Abate', icon: Drumstick, group: MOVE, roles: ['PROD', 'TECN', 'VETE', 'FRIG', 'CERT', 'AUDI', 'ADMO', 'ADMP'], screen: SlaughterPage },
   { path: '/registros', label: 'Registros do campo', icon: ClipboardList, group: MOVE, screen: JournalPage },
   { path: '/pendencias', label: 'Pendências', icon: TriangleAlert, group: MOVE, screen: ConflictsPage },
   { path: '/pessoas', label: 'Pessoas', icon: Users, group: BASE, roles: ['ADMO', 'ADMP'], screen: PeoplePage },
   { path: '/aparelhos', label: 'Aparelhos', icon: Smartphone, group: BASE, roles: ['PROD', 'TECN', 'ADMO', 'ADMP', 'AUDI'], screen: DevicesPage },
   { path: '/propriedades', label: 'Propriedades', icon: House, group: BASE, screen: PropertiesPage },
+  { path: '/parceiros', label: 'Parceiros', icon: Handshake, group: BASE, screen: PartnersPage },
+  { path: '/frota', label: 'Frota', icon: Truck, group: BASE, screen: FleetPage },
+  { path: '/documentos', label: 'Documentos', icon: FileText, group: BASE, screen: DocumentsPage },
+  { path: '/organizacao', label: 'Organização', icon: Building2, group: BASE, roles: ['PROD', 'ADMO', 'ADMP'], screen: OrganizationPage },
+  { path: '/importar', label: 'Trazer planilha', icon: FileSpreadsheet, group: BASE, roles: ['OPER', 'PROD', 'TECN'], screen: ImportPage },
   { path: '/relatorios', label: 'Relatórios', icon: FileBarChart, group: PROOF, roles: ['PROD', 'TECN', 'VETE', 'CERT', 'FRIG', 'AUDI', 'ADMO', 'ADMP'], screen: ReportsPage },
   { path: '/provas', label: 'Provas', icon: ShieldCheck, group: PROOF, screen: ProofsPage },
   { path: '/auditoria', label: 'Quem mexeu', icon: UserRoundCog, group: PROOF, roles: ['PROD', 'AUDI', 'ADMO', 'ADMP'], screen: AuditPage },
 ];
 
 export function App() {
+  return (
+    <Routes>
+      {/* Página do QR da carne: qualquer pessoa abre, sem entrar no sistema. */}
+      <Route path="/carne/:code" element={<Suspense fallback={null}><PublicLotPage /></Suspense>} />
+      <Route path="*" element={<Private />} />
+    </Routes>
+  );
+}
+
+function Private() {
   return (
     <AuthGate
       login={(onDone) => <LoginPage onDone={onDone} />}
@@ -160,7 +194,7 @@ function Sidebar({ pages, open }: { pages: Page[]; open: boolean }) {
 
 function PropertySelect() {
   const { user, chooseProperty } = useAuth();
-  const properties = useProperties().data ?? [];
+  const properties = (useProperties().data ?? []).filter((item) => item.active || item.id === user.propertyId);
   if (properties.length < 2) return <strong>{user.propertyName}</strong>;
   return (
     <select aria-label="Propriedade" value={user.propertyId} onChange={(event) => chooseProperty(event.target.value)}>
@@ -190,7 +224,7 @@ function GlobalSearch() {
 
   const term = query.trim().toLowerCase();
   const found = useMemo(() => term && animals
-    ? animals.filter((animal) => [animal.visualTagNumber, animal.rfidCode, animal.officialAnimalId]
+    ? animals.filter((animal) => [animal.visualTagNumber, animal.rfidCode, animal.secondaryRfidCode, animal.officialAnimalId]
       .some((value) => value?.toLowerCase().includes(term)))
       .sort((a, b) => Number(b.visualTagNumber?.toLowerCase() === term) - Number(a.visualTagNumber?.toLowerCase() === term))
       .slice(0, 7)

@@ -5,36 +5,167 @@ import { Link } from 'react-router-dom';
 import { download } from '../lib/api';
 import { inHerd } from '../lib/animals';
 import { useAuth } from '../lib/auth';
-import { date, number, today } from '../lib/format';
-import { useAnimals } from '../lib/queries';
+import { date, NONE, number, today } from '../lib/format';
+import { useAnimals, useList } from '../lib/queries';
 import type { Animal } from '../lib/types';
 import { Bars } from '../ui/charts';
 import { Button, Card, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
+import './reports.css';
 
-const PRINT = `@media print {
-  .reports-downloads { display: none !important; }
-}`;
+/** Imprime só o bloco pedido; sem isso o navegador imprime a página toda. */
+function printBlock(block: 'table' | 'official') {
+  document.documentElement.dataset.print = block;
+  window.addEventListener('afterprint', () => delete document.documentElement.dataset.print, { once: true });
+  window.print();
+}
 
 export function ReportsPage() {
   const { can, user } = useAuth();
   const animals = useAnimals();
+  const exports = can('reports.export');
+  return (
+    <div className="rep">
+      <PageHead title="Relatórios">Veja na tela, imprima ou baixe a planilha.</PageHead>
+      <div className="stack">
+        {exports
+          ? <div className="rep-table"><Report property={user.propertyName} /></div>
+          : <Notice>Seu acesso não permite gerar relatórios nem baixar arquivos. Peça a quem cuida da fazenda.</Notice>}
+        <div className="rep-official">
+          <Card
+            title="Identificação oficial (PNIB e SISBOV)"
+            action={(
+              <span className="actions">
+                {exports && <CsvButton path="/reports/sheets/identification" filename={`identificacao-oficial-${today()}.csv`}>Baixar lista completa</CsvButton>}
+                <Button small icon={Printer} disabled={!animals.data?.some(inHerd)} onClick={() => printBlock('official')}>Imprimir situação</Button>
+              </span>
+            )}
+          >
+            <Loaded query={animals}>{(list) => <Official animals={list.filter(inHerd)} property={user.propertyName} />}</Loaded>
+          </Card>
+        </div>
+        {exports && <div className="rep-downloads"><Downloads animals={animals} /></div>}
+      </div>
+    </div>
+  );
+}
+
+function CsvButton({ path, filename, children }: { path: string; filename: string; children: string }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const fetchFile = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await download(path, filename);
+      toast('Arquivo baixado.');
+    } catch (failure) {
+      setError(messageOf(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <>
-      <style>{PRINT}</style>
-      <PageHead title="Relatórios">Arquivos para baixar e a situação da identificação do rebanho.</PageHead>
-      <div className="stack">
-        <div className="reports-downloads">
-          {can('reports.export')
-            ? <Downloads animals={animals} />
-            : <Notice>Seu acesso não permite baixar arquivos. Peça a quem cuida da fazenda.</Notice>}
-        </div>
-        <Card
-          title="Situação do rebanho para o PNIB"
-          action={<span className="actions"><Button small icon={Printer} disabled={!animals.data?.some(inHerd)} onClick={() => window.print()}>Imprimir situação</Button></span>}
-        >
-          <Loaded query={animals}>{(list) => <Pnib animals={list.filter(inHerd)} property={user.propertyName} />}</Loaded>
-        </Card>
+      <Button small icon={Download} busy={busy} onClick={() => void fetchFile()}>{children}</Button>
+      {error && <Notice tone="warn">{error}</Notice>}
+    </>
+  );
+}
+
+type Table = {
+  title: string;
+  columns: { label: string; kind?: 'number' | 'code' }[];
+  rows: string[][];
+  summary: { label: string; value: string }[];
+  note: string;
+};
+
+const REPORTS = [
+  { id: 'stock', label: 'Rebanho por fase e sexo', dates: 'day', empty: 'Nenhum animal registrado nessa data. Escolha outra data.' },
+  { id: 'movements', label: 'Entradas e saídas', dates: 'period', empty: 'Nenhuma entrada ou saída no período. Escolha outras datas.' },
+  { id: 'gain', label: 'Ganho de peso por lote', dates: 'period', empty: 'Para calcular, um animal precisa de dois pesos em dias diferentes no período.' },
+  { id: 'health', label: 'Vacinas, remédios e exames', dates: 'period', empty: 'Nenhum registro de sanidade no período. Escolha outras datas.' },
+  { id: 'withdrawal', label: 'Animais em carência', dates: 'none', empty: 'Nenhum animal em carência hoje.' },
+] as const;
+
+const daysAgo = (days: number) => new Date(Date.parse(today()) - days * 86_400_000).toISOString().slice(0, 10);
+
+function Report({ property }: { property: string }) {
+  const [id, setId] = useState<string>(REPORTS[0].id);
+  const [from, setFrom] = useState(() => daysAgo(29));
+  const [to, setTo] = useState(today);
+  const [day, setDay] = useState(today);
+  const chosen = REPORTS.find((item) => item.id === id)!;
+  const params: Record<string, string> = chosen.dates === 'period' ? { from, to } : chosen.dates === 'day' ? { date: day } : {};
+  const search = new URLSearchParams(params).toString();
+  const query = useList<Table>(['reports', id, search], `/reports/tables/${id}?${search}`);
+  const rows = query.data?.rows.length ?? 0;
+
+  return (
+    <Card
+      title="Relatórios da fazenda"
+      flush
+      action={(
+        <span className="actions">
+          {rows > 0 && <CsvButton path={`/reports/sheets/${id}?${search}`} filename={`${chosen.label.toLowerCase().replace(/[^a-zà-ú]+/g, '-')}-${today()}.csv`}>Baixar planilha</CsvButton>}
+          <Button small icon={Printer} disabled={rows === 0} onClick={() => printBlock('table')}>Imprimir relatório</Button>
+        </span>
+      )}
+    >
+      <div className="filters">
+        <Field label="Qual relatório" className="grow">
+          <select value={id} onChange={(event) => setId(event.target.value)}>
+            {REPORTS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+          </select>
+        </Field>
+        {chosen.dates === 'period' && (
+          <>
+            <Field label="De"><input type="date" value={from} max={to} onChange={(event) => setFrom(event.target.value)} /></Field>
+            <Field label="Até"><input type="date" value={to} min={from} onChange={(event) => setTo(event.target.value)} /></Field>
+          </>
+        )}
+        {chosen.dates === 'day' && (
+          <Field label="Na data"><input type="date" value={day} max={today()} onChange={(event) => setDay(event.target.value)} /></Field>
+        )}
       </div>
+      <Loaded query={query}>{(table) => <Result table={table} property={property} empty={chosen.empty} />}</Loaded>
+    </Card>
+  );
+}
+
+function Result({ table, property, empty }: { table: Table; property: string; empty: string }) {
+  return (
+    <>
+      <div className="rep-head">
+        <h3>{table.title}</h3>
+        <p className="soft small">{property}. Gerado em {date(today())}.</p>
+      </div>
+      {table.summary.length > 0 && (
+        <dl className="rep-summary">
+          {table.summary.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}
+        </dl>
+      )}
+      {table.rows.length === 0 ? <Empty title="Nada para mostrar">{empty}</Empty> : (
+        // Todas as linhas na tela: o que se imprime é o relatório inteiro.
+        <div className="table-wrap rep-scroll">
+          <table>
+            <thead>
+              <tr>{table.columns.map((column) => <th key={column.label} className={column.kind === 'number' ? 'num' : ''}>{column.label}</th>)}</tr>
+            </thead>
+            <tbody>
+              {table.rows.map((row, index) => (
+                <tr key={index}>
+                  {row.map((cell, at) => (
+                    <td key={at} className={table.columns[at]?.kind === 'number' ? 'num' : ''}>{cell || NONE}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {table.note && <p className="rep-note soft small">{table.note}</p>}
     </>
   );
 }
@@ -110,28 +241,59 @@ function Downloads({ animals }: { animals: ReturnType<typeof useAnimals> }) {
   );
 }
 
-function Pnib({ animals, property }: { animals: Animal[]; property: string }) {
+const VALID_OFFICIAL = /^076\d{12}$/;
+
+function Official({ animals, property }: { animals: Animal[]; property: string }) {
+  const [all, setAll] = useState(false);
   const total = animals.length;
   if (total === 0) return <Empty title="Nenhum animal no rebanho">Cadastre os animais no campo para ver a situação.</Empty>;
+  const valid = animals.filter((animal) => VALID_OFFICIAL.test(animal.officialAnimalId ?? '')).length;
+  const pending = animals
+    .filter((animal) => !VALID_OFFICIAL.test(animal.officialAnimalId ?? ''))
+    .sort((a, b) => animalLabel(a).localeCompare(animalLabel(b), 'pt-BR', { numeric: true }));
   const chip = animals.filter((animal) => animal.rfidCode).length;
-  const official = animals.filter((animal) => animal.officialAnimalId).length;
-  const neither = animals.filter((animal) => !animal.rfidCode && !animal.officialAnimalId).length;
   // Arredonda para baixo: 100% só quando não falta nenhum.
   const row = (text: string, value: number) => ({ label: `${text} (${number(Math.floor((value / total) * 100))}%)`, value });
   return (
     <div className="stack">
-      <p>O PNIB torna obrigatória a identificação individual para movimentar bovinos, de forma progressiva, de 2027 a 2032.</p>
+      <p className="soft small">{property}, em {date(today())}.</p>
       <Bars rows={[
         row('No rebanho', total),
+        row('Com número oficial válido', valid),
+        row('Sem número oficial válido', pending.length),
         row('Com chip', chip),
-        row('Com número oficial', official),
-        row('Sem chip e sem número oficial', neither),
       ]} />
-      <div className="row">
-        {total > chip && <Link to="/rebanho?situacao=sem-chip">Ver {number(total - chip)} sem chip</Link>}
-        {total > official && <Link to="/rebanho?situacao=sem-oficial">Ver {number(total - official)} sem número oficial</Link>}
-      </div>
-      <p className="soft small">{property}, em {date(today())}.</p>
+      <p>
+        O número oficial válido começa com 076 e tem 15 algarismos. O sistema não envia nada ao governo:
+        baixe a lista e leve à certificadora ou ao órgão de defesa agropecuária. Os prazos mudam de um estado
+        para outro, confirme no órgão do seu estado.
+      </p>
+      {pending.length === 0 ? <Notice tone="ok">Todos os animais têm número oficial válido.</Notice> : (
+        <>
+          <h3>Quem falta ({number(pending.length)})</h3>
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Animal</th><th>Situação</th><th>Chip</th><th>Sexo</th><th>Nascimento</th></tr></thead>
+              <tbody>
+                {pending.map((animal, index) => (
+                  <tr key={animal.animalId} className={!all && index >= 10 ? 'rep-more' : ''}>
+                    <td><Link to={`/rebanho/${animal.animalId}`}>{animalLabel(animal)}</Link></td>
+                    <td>{animal.officialAnimalId ? `Fora do padrão: ${animal.officialAnimalId}` : 'Falta'}</td>
+                    <td className="mono">{animal.rfidCode ?? NONE}</td>
+                    <td>{animal.sex === 'F' ? 'Fêmea' : 'Macho'}</td>
+                    <td>{date(animal.birthDate)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {pending.length > 10 && (
+            <div className="row">
+              <Button small onClick={() => setAll(!all)}>{all ? 'Mostrar menos' : `Mostrar os ${number(pending.length)}`}</Button>
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

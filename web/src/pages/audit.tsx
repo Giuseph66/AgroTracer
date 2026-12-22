@@ -8,12 +8,36 @@ import { Card, Empty, Field, Loaded, PageHead } from '../ui/kit';
 import { DataTable } from '../ui/table';
 
 const ACTIONS: Record<string, string> = {
+  PARTNER_CREATED: 'Cadastro de parceiro',
+  PARTNER_UPDATED: 'Mudança em parceiro',
+  VEHICLE_CREATED: 'Cadastro de veículo',
+  VEHICLE_UPDATED: 'Mudança em veículo',
+  DRIVER_CREATED: 'Cadastro de motorista',
+  DRIVER_UPDATED: 'Mudança em motorista',
+  DOCUMENT_STORED: 'Documento guardado',
+  HEALTH_PROTOCOL_CREATED: 'Regra do calendário',
+  HEALTH_PROTOCOL_UPDATED: 'Mudança no calendário',
+  PROPERTY_UPDATED: 'Mudança em propriedade',
+  ORGANIZATION_UPDATED: 'Mudança na organização',
+  PASSWORD_CHANGED: 'Troca de senha',
+  BACKUP_EXPORTED: 'Cópia dos dados',
   USER_CREATED: 'Cadastro de pessoa',
   USER_ACCESS_UPDATED: 'Mudança de acesso',
   PAIRING_CODE_CREATED: 'Código de entrada',
   DEVICE_UPDATED: 'Mudança em aparelho',
   PROPERTY_CREATED: 'Cadastro de propriedade',
   CONFLICT_RESOLVED: 'Pendência resolvida',
+};
+
+const FIELDS: Record<string, string> = {
+  kind: 'tipo', name: 'nome', cnpj: 'CNPJ', municipality: 'município', uf: 'UF', phone: 'telefone',
+  inspectionCode: 'registro de inspeção', rntrc: 'RNTRC', rntrcValidUntil: 'validade do RNTRC',
+  lat: 'localização', lon: 'localização', notes: 'observação', active: 'situação', plate: 'placa',
+  description: 'descrição', capacityHead: 'capacidade', carrierPartnerId: 'transportadora',
+  licenseValidUntil: 'validade do documento', licenseCategory: 'categoria da CNH', autonomous: 'autônomo',
+  tradeName: 'nome fantasia', legalName: 'nome', email: 'e-mail', stateRegistration: 'inscrição estadual',
+  officialPropertyCode: 'código oficial', productCode: 'produto', sex: 'sexo', minAgeMonths: 'idade mínima',
+  maxAgeMonths: 'idade máxima', repeatDays: 'repetição', propertyId: 'fazenda',
 };
 
 const text = (value: unknown) => typeof value === 'string' ? value : '';
@@ -24,6 +48,11 @@ function sentence(entry: AuditEntry): string {
     USER: entry.targetName ?? 'uma pessoa',
     DEVICE: entry.targetName ?? '',
     PROPERTY: text(detail.name),
+    PARTNER: text(detail.name),
+    DRIVER: text(detail.name),
+    VEHICLE: text(detail.plate),
+    DOCUMENT: text(detail.name),
+    HEALTH_PROTOCOL: text(detail.name),
     CONFLICT: PROBLEMS[text(detail.type)]?.title.toLowerCase() ?? '',
   }[entry.targetType ?? ''] ?? entry.targetName ?? '';
   const separator = entry.targetType === 'CONFLICT' && target ? ': ' : ' ';
@@ -38,7 +67,9 @@ function details(entry: AuditEntry): string[] {
     : { ACTIVE: 'Acesso liberado', SUSPENDED: 'Acesso suspenso' };
   const name = text(detail.name) || text(detail.label);
   return [
-    entry.targetType !== 'PROPERTY' && name && `Nome: ${name}`,
+    ['USER', 'DEVICE'].includes(entry.targetType ?? '') && name && `Nome: ${name}`,
+    Array.isArray(detail.changed) &&
+      `Mudou: ${[...new Set(detail.changed.map((field) => FIELDS[String(field)] ?? String(field)))].join(', ')}`,
     text(detail.email) && `E-mail: ${text(detail.email)}`,
     detail.passwordChanged === true && 'Trocou a senha',
     Array.isArray(detail.roles) && `Papéis: ${detail.roles.map((code) => label(ROLES, String(code))).join(', ')}`,
@@ -55,7 +86,7 @@ export function AuditPage() {
   const query = useList<AuditEntry[]>(['audit'], '/audit');
   return (
     <>
-      <PageHead title="Quem mexeu">Mudanças em pessoas, aparelhos, propriedades e pendências.</PageHead>
+      <PageHead title="Quem mexeu">Mudanças em pessoas, aparelhos, cadastros e pendências.</PageHead>
       <Card flush>
         <Loaded query={query}>{(entries) => entries.length === 0
           ? <Empty title="Nenhuma mudança registrada">Cadastros, códigos gerados e bloqueios aparecem aqui.</Empty>
