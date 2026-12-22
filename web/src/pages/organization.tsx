@@ -1,11 +1,14 @@
+import './organization.css';
+
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download } from 'lucide-react';
+import { Copy, Download, KeyRound } from 'lucide-react';
 import { useState } from 'react';
 
 import { ApiError, download, get, send } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { today } from '../lib/format';
-import { Button, Card, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
+import { date, dateTime, plural, today } from '../lib/format';
+import type { Principal } from '../lib/types';
+import { Badge, Button, Card, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
 
 type Organization = {
   legalName: string;
@@ -17,10 +20,30 @@ type Organization = {
   uf: string | null;
 };
 
+type Session = Principal & { organizationType?: string; support?: { organizationName: string } | null };
+
+type SupportAccess = {
+  allowed: boolean;
+  sessions: { id: string; adminName: string; reason: string; startedAt: string; endsAt: string; open: boolean; changes: number }[];
+};
+
+type ApiKey = {
+  id: string;
+  name: string;
+  prefix: string;
+  createdBy: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+};
+
 const STATES = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
 
 export function OrganizationPage() {
-  const { hasRole } = useAuth();
+  const { user, hasRole } = useAuth();
+  const { organizationType, support } = user as Session;
+  // A plataforma não recebe suporte nem tem dados de fazenda para outro sistema ler.
+  const client = organizationType !== 'FOUNDATION';
   const query = useQuery({
     queryKey: ['organization'],
     queryFn: async () => (await get<{ data: Organization }>('/organization')).data,
@@ -32,7 +55,9 @@ export function OrganizationPage() {
         <Card title="Dados">
           <Loaded query={query}>{(organization) => <OrganizationForm organization={organization} />}</Loaded>
         </Card>
-        {hasRole('PROD', 'ADMO') && <Backup />}
+        {client && hasRole('PROD', 'ADMO', 'AUDI') && <Support canChange={!support && hasRole('PROD', 'ADMO')} />}
+        {client && hasRole('ADMO') && <Integrations canCreate={!support} />}
+        {!support && hasRole('PROD', 'ADMO') && <Backup />}
       </div>
     </>
   );
@@ -129,5 +154,203 @@ function Backup() {
         </div>
       </div>
     </Card>
+  );
+}
+
+function Support({ canChange }: { canChange: boolean }) {
+  const client = useQueryClient();
+  const toast = useToast();
+  const query = useQuery({
+    queryKey: ['organization', 'support'],
+    queryFn: async () => (await get<{ data: SupportAccess }>('/organization/support')).data,
+  });
+  const change = useMutation({
+    mutationFn: (allowed: boolean) => send('PATCH', '/organization/support', { allowed }),
+    onSuccess: async (_, allowed) => {
+      await client.invalidateQueries({ queryKey: ['organization', 'support'] });
+      toast(allowed ? 'Suporte liberado' : 'Suporte fechado');
+    },
+  });
+  return (
+    <Card title="Acesso do suporte">
+      <Loaded query={query}>
+        {({ allowed, sessions }) => (
+          <div className="stack">
+            <div className="row">
+              {allowed ? <Badge tone="info">O suporte pode entrar</Badge> : <Badge tone="warn">O suporte não entra</Badge>}
+            </div>
+            <p>O suporte vê os dados e arruma cadastros, como pessoas e fazendas. Não registra vacina, peso ou embarque e não baixa a cópia dos dados.</p>
+            <p className="soft small">Cada entrada aparece aqui, com nome e motivo. O que ele mudar e os documentos que abrir ficam em Quem mexeu.</p>
+            {change.error && <Notice tone="warn">{messageOf(change.error)}</Notice>}
+            {canChange && (
+              <div className="stack" style={{ gap: 6 }}>
+                <div>
+                  <Button variant={allowed ? 'danger' : 'primary'} busy={change.isPending} onClick={() => change.mutate(!allowed)}>
+                    {allowed ? 'Fechar acesso do suporte' : 'Liberar acesso do suporte'}
+                  </Button>
+                </div>
+                {allowed && <p className="soft small">Ao fechar, quem estiver dentro sai na hora.</p>}
+              </div>
+            )}
+            <div>
+              <h3>Quem já entrou</h3>
+              {sessions.length === 0
+                ? <p className="soft">O suporte nunca entrou nesta conta.</p>
+                : (
+                  <ul className="org-list">
+                    {sessions.map((item) => (
+                      <li key={item.id}>
+                        <div className="row">
+                          <strong>{item.adminName}</strong>
+                          {item.open && <Badge tone="tag">Dentro agora</Badge>}
+                        </div>
+                        <span className="soft small">{dateTime(item.startedAt)}{item.open ? `, pode ficar até ${dateTime(item.endsAt)}` : ''}</span>
+                        <span>Motivo: {item.reason}</span>
+                        <span className="soft small">{item.changes === 0 ? 'Não mudou nada' : plural(item.changes, 'mudança anotada', 'mudanças anotadas')}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+            </div>
+          </div>
+        )}
+      </Loaded>
+    </Card>
+  );
+}
+
+function Integrations({ canCreate }: { canCreate: boolean }) {
+  const [creating, setCreating] = useState(false);
+  const [revoking, setRevoking] = useState<ApiKey | null>(null);
+  const query = useQuery({
+    queryKey: ['organization', 'api-keys'],
+    queryFn: async () => (await get<{ data: ApiKey[] }>('/organization/api-keys')).data,
+  });
+  return (
+    <Card title="Integrações">
+      <div className="stack">
+        <p>Uma chave deixa outro sistema seu ler os dados daqui. Com ela nada se grava.</p>
+        <div>
+          <p className="soft small">Quem cuida do outro sistema usa assim, trocando SUA_CHAVE:</p>
+          <code className="mono small org-code">curl -H "Authorization: Bearer SUA_CHAVE" {window.location.origin}/v1/animals</code>
+        </div>
+        {canCreate && (
+          <div><Button variant="primary" icon={KeyRound} onClick={() => setCreating(true)}>Criar chave</Button></div>
+        )}
+        <Loaded query={query}>
+          {(keys) => keys.length === 0
+            ? <Empty title="Nenhuma chave criada" />
+            : (
+              <ul className="org-list">
+                {keys.map((key) => (
+                  <li key={key.id}>
+                    <div className="row">
+                      <strong style={{ flex: 1, minWidth: 0 }}>{key.name} <span className="mono soft small">{key.prefix}…</span></strong>
+                      {key.revokedAt
+                        ? <Badge tone="warn">Cancelada</Badge>
+                        : <Button small aria-label={`Cancelar chave ${key.name}`} onClick={() => setRevoking(key)}>Cancelar chave</Button>}
+                    </div>
+                    <span className="soft small">Criada em {date(key.createdAt)} por {key.createdBy}</span>
+                    <span className="small">{key.lastUsedAt ? `Último uso em ${dateTime(key.lastUsedAt)}` : 'Nunca usada'}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+        </Loaded>
+      </div>
+      {creating && <NewKey onClose={() => setCreating(false)} />}
+      {revoking && <RevokeKey apiKey={revoking} onClose={() => setRevoking(null)} />}
+    </Card>
+  );
+}
+
+function NewKey({ onClose }: { onClose: () => void }) {
+  const client = useQueryClient();
+  const [name, setName] = useState('');
+  // A chave é uma credencial: vive só neste estado e some ao fechar.
+  const [key, setKey] = useState('');
+  const [copied, setCopied] = useState('');
+  const create = useMutation({
+    mutationFn: async () => {
+      const made = await send<{ data: { key: string } }>('POST', '/organization/api-keys', { name: name.trim() });
+      setKey(made.data.key);
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: ['organization', 'api-keys'] }),
+  });
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(key);
+      setCopied('Chave copiada.');
+    } catch {
+      setCopied('Não deu para copiar. Selecione a chave e copie.');
+    }
+  };
+  return (
+    <Dialog
+      title="Criar chave"
+      onClose={onClose}
+      onSubmit={() => {
+        if (key) onClose();
+        else if (!create.isPending) create.mutate();
+      }}
+      footer={key
+        ? (
+          <>
+            <Button icon={Copy} onClick={() => void copy()}>Copiar chave</Button>
+            <Button type="submit" variant="primary">Fechar chave</Button>
+          </>
+        )
+        : (
+          <>
+            <Button onClick={onClose}>Cancelar</Button>
+            <Button type="submit" variant="primary" busy={create.isPending}>Criar chave</Button>
+          </>
+        )}
+    >
+      <div className="form">
+        {create.error && <Notice tone="warn">{messageOf(create.error)}</Notice>}
+        {key ? (
+          <>
+            <Notice tone="warn">Copie agora. A chave não aparece de novo.</Notice>
+            <code className="mono org-code">{key}</code>
+            {copied && <p className="soft small" role="status">{copied}</p>}
+          </>
+        ) : (
+          <Field label="Nome da chave" hint="Diga para qual sistema é.">
+            <input required minLength={2} maxLength={60} autoFocus autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />
+          </Field>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
+function RevokeKey({ apiKey, onClose }: { apiKey: ApiKey; onClose: () => void }) {
+  const client = useQueryClient();
+  const toast = useToast();
+  const revoke = useMutation({
+    mutationFn: () => send('POST', `/organization/api-keys/${apiKey.id}/revoke`),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ['organization', 'api-keys'] });
+      toast('Chave cancelada');
+      onClose();
+    },
+  });
+  return (
+    <Dialog
+      title={`Cancelar a chave ${apiKey.name}?`}
+      onClose={onClose}
+      footer={(
+        <>
+          <Button onClick={onClose}>Manter chave</Button>
+          <Button variant="danger" busy={revoke.isPending} onClick={() => revoke.mutate()}>Cancelar chave</Button>
+        </>
+      )}
+    >
+      <div className="stack">
+        {revoke.error && <Notice tone="warn">{messageOf(revoke.error)}</Notice>}
+        <p>O sistema que usa esta chave para de ler os dados na hora. Não dá para desfazer.</p>
+      </div>
+    </Dialog>
   );
 }
