@@ -11,6 +11,7 @@ import { inSupport } from '../lib/support';
 import type { Person, Principal, Role } from '../lib/types';
 import { Badge, Button, Card, Choice, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
 import { DataTable } from '../ui/table';
+import './stacked.css';
 
 type Member = Person & {
   /** Só algarismos, com DDD. */
@@ -112,64 +113,66 @@ export function PeoplePage() {
           <Loaded query={people}>{(rows) => rows.length === 0
             ? <Empty title="Ninguém cadastrado">Cadastre a primeira pessoa que vai registrar no campo.</Empty>
             : (
-              <DataTable
-                rows={rows}
-                rowKey={(person) => person.id}
-                noun={['pessoa', 'pessoas']}
-                columns={[
-                  {
-                    id: 'name',
-                    label: 'Nome',
-                    sort: (person) => person.name,
-                    render: (person) => (
-                      <>
-                        <strong>{person.name}</strong>
-                        {person.phone && <div className="soft small">{phoneText(person.phone)}</div>}
-                      </>
-                    ),
-                  },
-                  {
-                    id: 'roles',
-                    label: 'Papéis',
-                    render: (person) => (
-                      <>
-                        {person.roles.map(roleName).join(', ') || '—'}
-                        {farms(person) && <div className="soft small">{farms(person)}</div>}
-                      </>
-                    ),
-                  },
-                  {
-                    id: 'access',
-                    label: 'Como entra',
-                    sort: (person) => person.email ?? '',
-                    render: (person) => (
-                      <>
-                        {person.email ?? 'Código no celular'}
-                        {person.twoStep && <div className="soft small">Com duas etapas</div>}
-                      </>
-                    ),
-                  },
-                  {
-                    id: 'status',
-                    label: 'Situação',
-                    sort: (person) => person.status,
-                    render: (person) => person.status === 'ACTIVE' ? <Badge tone="ok">Ativa</Badge> : <Badge tone="warn">Suspensa</Badge>,
-                  },
-                  {
-                    id: 'actions',
-                    label: 'Ações',
-                    render: (person) => (
-                      <div className="row">
-                        {/* Com duas etapas a API não dá código: o celular entra com a senha. */}
-                        {person.status === 'ACTIVE' && !support && (person.twoStep
-                          ? <span className="soft small">No celular entra com e-mail, senha e o código do aplicativo.</span>
-                          : <Button small variant="primary" icon={KeyRound} onClick={() => void generate(person)}>Gerar código do celular</Button>)}
-                        <Button small onClick={() => setEditing(person)}>Mudar acesso</Button>
-                      </div>
-                    ),
-                  },
-                ]}
-              />
+              <div className="stacked">
+                <DataTable
+                  rows={rows}
+                  rowKey={(person) => person.id}
+                  noun={['pessoa', 'pessoas']}
+                  columns={[
+                    {
+                      id: 'name',
+                      label: 'Nome',
+                      sort: (person) => person.name,
+                      render: (person) => (
+                        <>
+                          <strong>{person.name}</strong>
+                          {person.phone && <div className="soft small">{phoneText(person.phone)}</div>}
+                        </>
+                      ),
+                    },
+                    {
+                      id: 'roles',
+                      label: 'Papéis',
+                      render: (person) => (
+                        <>
+                          {person.roles.map(roleName).join(', ') || '—'}
+                          {farms(person) && <div className="soft small">{farms(person)}</div>}
+                        </>
+                      ),
+                    },
+                    {
+                      id: 'access',
+                      label: 'Como entra',
+                      sort: (person) => person.email ?? '',
+                      render: (person) => (
+                        <>
+                          {person.email ?? 'Código no celular'}
+                          {person.twoStep && <div className="soft small">Com duas etapas</div>}
+                        </>
+                      ),
+                    },
+                    {
+                      id: 'status',
+                      label: 'Situação',
+                      sort: (person) => person.status,
+                      render: (person) => person.status === 'ACTIVE' ? <Badge tone="ok">Ativa</Badge> : <Badge tone="warn">Suspensa</Badge>,
+                    },
+                    {
+                      id: 'actions',
+                      label: 'Ações',
+                      render: (person) => (
+                        <div className="row">
+                          {/* Com duas etapas a API não dá código: o celular entra com a senha. */}
+                          {person.status === 'ACTIVE' && !support && (person.twoStep
+                            ? <span className="soft small">No celular entra com e-mail, senha e o código do aplicativo.</span>
+                            : <Button small variant="primary" icon={KeyRound} onClick={() => void generate(person)}>Gerar código do celular</Button>)}
+                          <Button small onClick={() => setEditing(person)}>Mudar acesso</Button>
+                        </div>
+                      ),
+                    },
+                  ]}
+                />
+              </div>
             )}
           </Loaded>
         </Card>

@@ -7,6 +7,7 @@ import { useList } from '../lib/queries';
 import type { AuditEntry } from '../lib/types';
 import { Badge, Card, Empty, Field, Loaded, PageHead } from '../ui/kit';
 import { DataTable } from '../ui/table';
+import './stacked.css';
 
 const ACTIONS: Record<string, string> = {
   PARTNER_CREATED: 'Cadastro de parceiro',
@@ -178,6 +179,7 @@ function Entries({ entries }: { entries: Entry[] }) {
       {rows.length === 0
         ? <Empty title="Nada com esse filtro">{support && !entries.some((entry) => entry.bySupport) ? 'O suporte não mexeu em nada.' : 'Mude a busca ou escolha Tudo.'}</Empty>
         : (
+          <div className="stacked">
           <DataTable
             rows={rows}
             rowKey={(entry) => entry.id}
@@ -194,11 +196,12 @@ function Entries({ entries }: { entries: Entry[] }) {
                 label: 'Detalhes',
                 render: (entry) => {
                   const list = details(entry);
-                  return list.length === 0 ? '—' : list.map((item) => <div key={item} className="small break">{item}</div>);
+                  return list.length === 0 ? <span className="no-detail">—</span> : list.map((item) => <div key={item} className="small break">{item}</div>);
                 },
               },
             ]}
           />
+          </div>
         )}
       {entries.length >= 300 && <p className="soft small" style={{ padding: '0 20px 12px' }}>Aparecem só as últimas 300 ações.</p>}
     </>
