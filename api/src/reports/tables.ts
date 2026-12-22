@@ -65,7 +65,7 @@ const identifier = (alias: string, type: string, animal = 'a.id') =>
  * nula = saiu (parceiro de fora, morte ou abate). Saldo e movimentação saem
  * daqui, então a conta sempre fecha. $1 = fazenda, $2 = fuso.
  */
-const LEDGER = `
+export const LEDGER = `
   WITH mine AS (
     -- só quem passou por esta fazenda: registro de outro cliente não entra na conta
     SELECT animal_id FROM core.event WHERE property_id = $1 AND animal_id IS NOT NULL

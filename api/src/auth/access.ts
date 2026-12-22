@@ -142,8 +142,8 @@ const ROUTES: Record<string, Rule> = {
   'gta': 'SHIPMENTS',
   'driver': 'SHIPMENTS',
   'tracking': 'SHIPMENTS',
-  'GET insights': 'REPORTS',
-  'GET insights/agenda': 'FREE',
+  // Cada bloco confere a sua área; o painel usa um deles sem abrir os indicadores.
+  'GET insights': 'FREE',
   'GET onboarding': 'FREE',
   'registry/vehicles': 'SHIPMENTS',
   'registry/drivers': 'SHIPMENTS',

@@ -44,6 +44,7 @@ export type Preferences = {
   mutedAlerts?: string[];
   toursDone?: string[];
   checklistHidden?: boolean;
+  panel?: { order: string[]; hidden: string[] };
 };
 
 const PREFERENCES = ['preferences'];

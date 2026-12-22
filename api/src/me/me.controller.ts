@@ -25,6 +25,14 @@ class AppearanceDto {
   theme: string;
 }
 
+class PanelDto {
+  @IsArray() @ArrayMaxSize(40) @Matches(KEY, { each: true, message: 'quadro desconhecido' })
+  order: string[];
+
+  @IsArray() @ArrayMaxSize(40) @Matches(KEY, { each: true, message: 'quadro desconhecido' })
+  hidden: string[];
+}
+
 class PreferencesDto {
   @Given() @IsObject() @ValidateNested() @Type(() => AppearanceDto)
   appearance?: AppearanceDto;
@@ -41,6 +49,10 @@ class PreferencesDto {
 
   @Given() @IsArray() @ArrayMaxSize(100) @Matches(KEY, { each: true, message: 'passeio desconhecido' })
   toursDone?: string[];
+
+  /** Quadros do painel: a ordem e os desligados. */
+  @Given() @IsObject() @ValidateNested() @Type(() => PanelDto)
+  panel?: PanelDto;
 
   @Given() @IsBoolean()
   checklistHidden?: boolean;
