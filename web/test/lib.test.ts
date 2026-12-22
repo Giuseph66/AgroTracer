@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { describe, loadedCount } from '../src/lib/describe.ts';
 import { age, completedMonths, date, dateTime, inBrucellosisAge, NONE, number, occurredAt, setFarmClock } from '../src/lib/format.ts';
 import { uuidv7 } from '../src/lib/uuid.ts';
 
@@ -53,4 +54,11 @@ test('meses completos de quem nasceu no fim do mês', () => {
   assert.equal(completedMonths('2026-05-31', '2027-01-31'), 8);
   assert.equal(completedMonths('2026-06-30T03:00:00.000Z', '2027-02-28'), 7);
   assert.equal(completedMonths('2026-06-30', '2027-03-01'), 8);
+});
+
+test('um animal só não vira "1 animais"', () => {
+  assert.equal(describe('SHIPMENT_DISPATCHED', { animalIds: ['a'], purpose: 'VENDA' }), '1 animal para venda');
+  assert.equal(describe('SHIPMENT_RECEIVED', { readAnimalIds: ['a'] }), '1 animal na conferência');
+  assert.equal(describe('SHIPMENT_RECEIVED', { readAnimalIds: ['a', 'b'] }), '2 animais na conferência');
+  assert.equal(loadedCount({ loadedCount: 1, expectedCount: 1 }), '1 de 1 animal');
 });

@@ -1,15 +1,17 @@
-import { date, kg, NONE, number } from './format';
+import { date, kg, NONE, number } from './format.ts';
 import {
   BREEDS, CHECKPOINTS, DEATH_CAUSES, DOCUMENT_CLASSES, EXAM_RESULTS, EXAM_TYPES, label, NOTICE_KINDS, PREGNANCY_RESULTS, PURPOSES,
   TAG_REASONS,
-} from './labels';
+} from './labels.ts';
 
 const text = (value: unknown) => typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+
+const heads = (ids: unknown) => { const n = Array.isArray(ids) ? ids.length : 0; return n === 1 ? '1 animal' : `${n} animais`; };
 
 /** Conferência do carregamento: quantos subiram no caminhão. Vazio se o aviso não contou. */
 export function loadedCount(point: { loadedCount?: unknown; expectedCount?: unknown }): string {
   return typeof point.loadedCount === 'number' && typeof point.expectedCount === 'number'
-    ? `${number(point.loadedCount)} de ${number(point.expectedCount)} animais`
+    ? `${number(point.loadedCount)} de ${number(point.expectedCount)} ${point.expectedCount === 1 ? 'animal' : 'animais'}`
     : '';
 }
 
@@ -57,9 +59,9 @@ export function describe(type: string, payload: Record<string, unknown> | null |
     case 'RELEASE':
       return text(payload.reason) || NONE;
     case 'SHIPMENT_DISPATCHED':
-      return `${Array.isArray(payload.animalIds) ? payload.animalIds.length : 0} animais para ${label(PURPOSES, text(payload.purpose)).toLowerCase()}`;
+      return `${heads(payload.animalIds)} para ${label(PURPOSES, text(payload.purpose)).toLowerCase()}`;
     case 'SHIPMENT_RECEIVED':
-      return `${Array.isArray(payload.readAnimalIds) ? payload.readAnimalIds.length : 0} animais conferidos`;
+      return `${heads(payload.readAnimalIds)} na conferência`;
     case 'GTA_REGISTERED':
       return `${text(payload.gtaNumber)} ${text(payload.gtaUf)}`;
     case 'SHIPMENT_CANCELLED':
