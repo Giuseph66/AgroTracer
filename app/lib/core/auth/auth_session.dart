@@ -400,17 +400,9 @@ class AuthSession extends ChangeNotifier {
       return true;
     } catch (err) {
       final feedback = _friendlyFeedback(err);
-      error = switch ((route, feedback.kind)) {
-        ('pair', AuthFeedbackKind.credentials) =>
-          'Este código não confere ou já venceu. Peça um novo na fazenda.',
-        // Quem ligou as duas etapas não entra só com o código de 8 números.
-        ('pair', AuthFeedbackKind.twoStep || AuthFeedbackKind.twoStepWrong) =>
-          'Você usa duas etapas. Toque em Entrar com e-mail.',
-        // A API gasta o código antes de ver que o cliente está suspenso.
-        ('pair', AuthFeedbackKind.suspended) =>
-          '${feedback.message} Depois peça um código novo.',
-        _ => feedback.message,
-      };
+      error = route == 'pair' && feedback.kind == AuthFeedbackKind.credentials
+          ? 'Este código não confere ou já venceu. Peça um novo na fazenda.'
+          : feedback.message;
       feedbackKind = feedback.kind;
       return false;
     } finally {

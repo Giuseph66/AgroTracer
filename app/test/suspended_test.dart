@@ -90,10 +90,7 @@ void main() {
     services.sync.stop();
   });
 
-  for (final (by, extra) in [
-    ('código', ' Depois peça um código novo.'),
-    ('e-mail', ''),
-  ]) {
+  for (final by in ['código', 'e-mail']) {
     testWidgets('entrada com o cliente parado, por $by', (tester) async {
       phone(tester, const Size(412, 915));
       final api = FakeApi(['OPER'])..suspended = true;
@@ -119,8 +116,7 @@ void main() {
       }
       expect(
         find.text(
-          'O acesso da fazenda está parado. Fale com quem cuida da fazenda.'
-          '$extra',
+          'O acesso da fazenda está parado. Fale com quem cuida da fazenda.',
         ),
         findsOneWidget,
       );

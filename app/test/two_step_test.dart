@@ -34,9 +34,6 @@ void main() {
           ? (jsonDecode(request.body) as Map).cast<String, Object?>()
           : <String, Object?>{};
       sent.add(body);
-      if (request.url.path.endsWith('/pair')) {
-        return http.Response(jsonEncode({'code': 'ERR-AUTH-2STEP'}), 401);
-      }
       final code = body['twoStepCode'];
       if (code != '123456') {
         return http.Response(
@@ -95,17 +92,6 @@ void main() {
     expect(
       tester.widget<TextField>(_key('login-email')).controller!.text,
       'dono@fazenda.test',
-    );
-  });
-
-  testWidgets('código de 8 números de quem tem duas etapas: manda ao e-mail', (
-    tester,
-  ) async {
-    await open(tester);
-    await type(tester, '12345678');
-    expect(
-      find.text('Você usa duas etapas. Toque em Entrar com e-mail.'),
-      findsOneWidget,
     );
   });
 }
