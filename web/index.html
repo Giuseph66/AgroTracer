@@ -16,6 +16,7 @@
         if (p.theme === 'dark' || (p.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)) r.dataset.theme = 'dark';
         if (p.size >= 13 && p.size <= 22) r.style.setProperty('--fs', p.size / 15);
         if (p.ink) r.dataset.ink = p.ink;
+        if (p.motion) r.dataset.motion = p.motion;
       } catch (e) {}
     </script>
   </head>

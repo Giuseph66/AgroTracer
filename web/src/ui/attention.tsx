@@ -6,31 +6,43 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
-import { number } from '../lib/format';
+import { number, plural } from '../lib/format';
 import { useList } from '../lib/queries';
+import { usePreferences } from '../lib/settings';
 import { Button, Empty, Loaded } from './kit';
 import './attention.css';
 
 type Alert = { key: string; tone: 'urgent' | 'warn' | 'info'; title: string; detail: string; count: number; to: string };
 
 // Começa com 'dashboard' para ser recarregado junto com o painel.
-const useAlerts = () => useList<Alert[]>(['dashboard', 'alerts'], '/alerts');
+export const useAlerts = () => useList<Alert[]>(['dashboard', 'alerts'], '/alerts');
 
 const ICONS: Record<string, LucideIcon> = {
   'positive-exam': FlaskConical, 'late-shipment': Clock, 'no-gta': FileWarning, 'gta-expiring': FileWarning,
   'missing-arrival': PackageX, conflicts: TriangleAlert, 'late-vaccine': Syringe, 'pending-exam': FlaskConical,
   quarantine: ShieldAlert, calving: Baby, 'withdrawal-ending': CalendarClock, 'silent-devices': Smartphone,
-  documents: FileText, 'driver-license': Truck, 'vehicle-license': Truck, rntrc: FileText,
+  documents: FileText, 'driver-license': Truck, 'vehicle-license': Truck, rntrc: FileText, 'sale-weight': Scale,
   'field-notices': Megaphone, 'no-chip': Radio, 'no-official': Tag, 'no-weight': Scale,
 };
 
-export function AttentionList({ onPick }: { onPick?: () => void }) {
+/** Aviso que a pessoa tirou do sino. O que ficou urgente, por já ter vencido, sempre aparece. */
+const isMuted = (item: Alert, muted: string[] | undefined) =>
+  item.tone !== 'urgent' && !!muted?.includes(item.key.split(':')[0]!);
+
+/** `muted`: tipos que a pessoa desligou do sino. No Painel a lista vai inteira. */
+export function AttentionList({ onPick, muted }: { onPick?: () => void; muted?: string[] }) {
   const query = useAlerts();
   return (
     <Loaded query={query}>
-      {(items) => items.length === 0
-        ? <Empty title="Tudo em dia">Nada precisa de você nesta fazenda.</Empty>
-        : (
+      {(all) => {
+        const items = all.filter((item) => !isMuted(item, muted));
+        const hidden = all.length - items.length;
+        if (items.length === 0) {
+          return hidden > 0
+            ? <Empty title="Nada no seu sino">{plural(hidden, 'aviso que você desligou', 'avisos que você desligou')} no sino {hidden === 1 ? 'continua' : 'continuam'} no Painel.</Empty>
+            : <Empty title="Tudo em dia">Nada precisa de você nesta fazenda.</Empty>;
+        }
+        return (
           <div className="todo">
             {items.map((item) => {
               const Icon = ICONS[item.key.split(':')[0]!] ?? ClipboardList;
@@ -48,14 +60,16 @@ export function AttentionList({ onPick }: { onPick?: () => void }) {
               );
             })}
           </div>
-        )}
+        );
+      }}
     </Loaded>
   );
 }
 
 export function NoticeBell() {
   // Só o que pede ação entra no número do sino; o resto é lembrete.
-  const count = useAlerts().data?.filter((item) => item.tone !== 'info').length ?? 0;
+  const { mutedAlerts = [] } = usePreferences().data ?? {};
+  const count = useAlerts().data?.filter((item) => item.tone !== 'info' && !isMuted(item, mutedAlerts)).length ?? 0;
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
@@ -87,7 +101,7 @@ export function NoticeBell() {
       {open && (
         <section className="bell-panel" aria-label="Avisos">
           <h2>Precisa de você</h2>
-          <AttentionList onPick={() => setOpen(false)} />
+          <AttentionList muted={mutedAlerts} onPick={() => setOpen(false)} />
         </section>
       )}
     </div>

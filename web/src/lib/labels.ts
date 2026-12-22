@@ -333,6 +333,7 @@ export const AUDIT: Record<string, string> = {
   HEALTH_PROTOCOL_UPDATED: 'alterou a regra do calendário',
   PROPERTY_UPDATED: 'alterou a propriedade',
   ORGANIZATION_UPDATED: 'alterou os dados da organização',
+  SETTINGS_UPDATED: 'mudou os ajustes da organização',
   PASSWORD_CHANGED: 'trocou a própria senha',
   BACKUP_EXPORTED: 'baixou a cópia dos dados',
   DOCUMENT_READ: 'abriu o documento',
