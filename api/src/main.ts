@@ -81,6 +81,10 @@ async function serveSite(app: NestFastifyApplication) {
     if (request.url.startsWith('/v1/')) {
       return reply.code(404).send({ statusCode: 404, message: 'rota não encontrada' });
     }
+    // Build novo do site com a API no ar: o arquivo existe mas não foi
+    // registrado na subida. Devolver o index no lugar dele dava tela branca.
+    const path = request.url.split('?')[0];
+    if (path.startsWith('/assets/')) return reply.sendFile(path, root);
     return reply.header('cache-control', 'no-cache').sendFile('index.html', root);
   });
 }
