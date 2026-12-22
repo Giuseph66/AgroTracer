@@ -10,7 +10,7 @@ import '../theme/tokens.dart';
 /// Não usa campo de texto de propósito: um `TextField` roubaria o foco do
 /// leitor RFID em modo teclado (`RfidHardwareCapture`) e abriria o teclado
 /// pequeno do sistema por cima da tela.
-class NumberPad extends StatelessWidget {
+class NumberPad extends StatefulWidget {
   const NumberPad({
     super.key,
     required this.value,
@@ -31,7 +31,44 @@ class NumberPad extends StatelessWidget {
   /// Pergunta com mais coisa na tela: deita o teclado também em celular comum.
   final bool compact;
 
+  static const _flatBelow = 700.0;
+
+  /// Aparelho antigo, de tela curta: as peças em volta também encolhem.
+  static bool isLowScreen(BuildContext context) =>
+      usableHeight(context) < _flatBelow;
+
+  /// Altura sem as barras do aparelho, em "telas de letra comum": com letra
+  /// grande os textos em volta crescem e sobra menos para as teclas.
+  static double usableHeight(BuildContext context) {
+    final view = View.of(context);
+    final height =
+        MediaQuery.sizeOf(context).height -
+        view.viewPadding.top / view.devicePixelRatio -
+        view.viewPadding.bottom / view.devicePixelRatio;
+    return height / max(1, MediaQuery.textScalerOf(context).scale(1));
+  }
+
+  @override
+  State<NumberPad> createState() => _NumberPadState();
+}
+
+class _NumberPadState extends State<NumberPad> {
+  @override
+  void initState() {
+    super.initState();
+    // Tela curta com letra bem grande: se mesmo encolhido não couber, a pergunta
+    // sobe (a voz já a leu) e o teclado aparece inteiro.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || Scrollable.maybeOf(context) == null) return;
+      Scrollable.ensureVisible(
+        context,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    });
+  }
+
   void _press(String key) {
+    final NumberPad(:value, :onChanged, :maxLength, :decimal) = widget;
     HapticFeedback.selectionClick();
     if (key == ',') {
       if (value.isNotEmpty && !value.contains(',')) onChanged('$value,');
@@ -44,6 +81,7 @@ class NumberPad extends StatelessWidget {
   }
 
   void _erase() {
+    final NumberPad(:value, :onChanged) = widget;
     if (value.isEmpty) return;
     HapticFeedback.selectionClick();
     onChanged(value.substring(0, value.length - 1));
@@ -51,10 +89,11 @@ class NumberPad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final height = usableHeight(context);
+    final NumberPad(:decimal, :compact) = widget;
+    final height = NumberPad.usableHeight(context);
     // Tecla que só aparece rolando não existe para quem não lê: o teclado
     // inteiro tem de caber. Em tela baixa ele deita (4 colunas, 3 linhas).
-    final flat = height < _flatBelow || (compact && height < 850);
+    final flat = height < NumberPad._flatBelow || (compact && height < 850);
     final key = flat ? 58.0 : (height < 850 ? 60.0 : 76.0);
     Widget digit(String name, {String? semantics}) =>
         _digit(name, key, semantics: semantics);
@@ -89,23 +128,6 @@ class NumberPad extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  static const _flatBelow = 700.0;
-
-  /// Aparelho antigo, de tela curta: as peças em volta também encolhem.
-  static bool isLowScreen(BuildContext context) =>
-      usableHeight(context) < _flatBelow;
-
-  /// Altura sem as barras do aparelho, em "telas de letra comum": com letra
-  /// grande os textos em volta crescem e sobra menos para as teclas.
-  static double usableHeight(BuildContext context) {
-    final view = View.of(context);
-    final height =
-        MediaQuery.sizeOf(context).height -
-        view.viewPadding.top / view.devicePixelRatio -
-        view.viewPadding.bottom / view.devicePixelRatio;
-    return height / max(1, MediaQuery.textScalerOf(context).scale(1));
   }
 
   Widget _row(List<Widget> keys) => Row(

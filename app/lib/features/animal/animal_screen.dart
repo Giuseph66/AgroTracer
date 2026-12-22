@@ -527,7 +527,7 @@ class _HistoryRow extends StatelessWidget {
 
 (IconData, String) _figure(EventKind kind) => switch (kind) {
   EventKind.registerAnimal => (TaIcons.cow, 'Cadastro'),
-  EventKind.linkIdentifier => (TaIcons.tag, 'Brinco colocado'),
+  EventKind.linkIdentifier => (TaIcons.tag, 'Brinco ou chip colocado'),
   EventKind.reidentification => (TaIcons.tag, 'Troca de brinco'),
   EventKind.correctRegistration => (Icons.edit_outlined, 'Cadastro corrigido'),
   EventKind.weighing => (TaIcons.scale, 'Peso'),

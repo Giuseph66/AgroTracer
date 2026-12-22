@@ -188,7 +188,9 @@ class _BirthScreenState extends State<BirthScreen> {
     return GuidedStep(
       question: 'Tem brinco?',
       canAdvance: _noTag || (_tag.isNotEmpty && !taken),
-      blockedReason: taken ? 'Brinco já usado.' : 'Digite ou toque Ainda não.',
+      blockedReason: taken
+          ? 'Já tem animal com o brinco $_tag.'
+          : 'Digite ou toque Ainda não.',
       builder: (_) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -203,10 +205,6 @@ class _BirthScreenState extends State<BirthScreen> {
             }),
           ),
           const SizedBox(height: TaSpace.sm),
-          if (taken) ...[
-            _Warning('Já tem animal com o brinco $_tag.'),
-            const SizedBox(height: TaSpace.sm),
-          ],
           NumberPad(
             value: _tag,
             onChanged: (value) => setState(() {
@@ -472,36 +470,4 @@ class _BirthScreenState extends State<BirthScreen> {
       ),
     );
   }
-}
-
-class _Warning extends StatelessWidget {
-  const _Warning(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    liveRegion: true,
-    child: Container(
-      padding: const EdgeInsets.all(TaSpace.md),
-      decoration: BoxDecoration(
-        color: TaColors.clayBg,
-        borderRadius: const BorderRadius.all(TaRadius.rMd),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.warning_amber_rounded, size: 34, color: TaColors.clay),
-          const SizedBox(width: TaSpace.md),
-          Expanded(
-            child: Text(
-              text,
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium!.copyWith(color: TaColors.clay),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
 }

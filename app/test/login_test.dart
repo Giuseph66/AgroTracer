@@ -109,7 +109,7 @@ void main() {
     const message =
         'Este código não confere ou já venceu. Peça um novo na fazenda.';
     expect(find.text(message), findsOneWidget);
-    expect(voice.spoken, [message]);
+    expect(voice.spoken.last, message);
     expect(boxes(tester), isEmpty);
   });
 

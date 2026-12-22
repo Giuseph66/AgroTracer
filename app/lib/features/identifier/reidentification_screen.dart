@@ -293,25 +293,28 @@ class _ReidentificationScreenState extends State<ReidentificationScreen> {
           ],
         );
 
+  bool get _repeated =>
+      typed.isNotEmpty &&
+      Services.of(
+        context,
+      ).herd.byTag(typed).any((a) => a.animalId != animal?.animalId);
+
   Widget _tagStep() {
-    final herd = Services.of(context).herd;
-    final repeated =
-        typed.isNotEmpty &&
-        herd.byTag(typed).any((a) => a.animalId != animal?.animalId);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         NumberDisplay(value: typed),
         const SizedBox(height: TaSpace.sm),
-        // Número visual pode repetir (Doc 4): avisa, não impede.
-        if (repeated) ...[
-          _Warning('Já tem outro animal com o número $typed.'),
-          const SizedBox(height: TaSpace.sm),
-        ],
         NumberPad(
           value: typed,
           onChanged: (value) => setState(() => typed = value),
         ),
+        // Número visual pode repetir (Doc 4): avisa, não impede. Embaixo, para
+        // não tirar o teclado do lugar; a conferência repete.
+        if (_repeated) ...[
+          const SizedBox(height: TaSpace.sm),
+          _Warning('Já tem outro animal com o número $typed.'),
+        ],
       ],
     );
   }
@@ -321,10 +324,7 @@ class _ReidentificationScreenState extends State<ReidentificationScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _ChipReader(
-          code: chip,
-          onRead: (code) => setState(() => chip = code),
-        ),
+        _ChipReader(code: chip, onRead: (code) => setState(() => chip = code)),
         if (owner != null) ...[
           const SizedBox(height: TaSpace.md),
           _Warning('Este chip já é do brinco ${owner.visualTagNumber}.'),
@@ -370,6 +370,10 @@ class _ReidentificationScreenState extends State<ReidentificationScreen> {
         if (reason != null) ...[
           Icon(reason!.icon, size: 56, color: TaColors.ink),
           Text(reason!.label, style: t.titleLarge),
+        ],
+        if (!isChip && _repeated) ...[
+          const SizedBox(height: TaSpace.md),
+          _Warning('Já tem outro animal com o número $typed.'),
         ],
       ],
     );

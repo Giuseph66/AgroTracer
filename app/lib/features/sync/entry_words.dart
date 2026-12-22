@@ -12,7 +12,7 @@ String heldForOthersText(int n) => n == 1
 
 String kindWord(EventKind kind) => switch (kind) {
   EventKind.registerAnimal => 'Animal novo',
-  EventKind.linkIdentifier => 'Brinco colocado',
+  EventKind.linkIdentifier => 'Brinco ou chip colocado',
   EventKind.paddockChange => 'Troca de pasto',
   EventKind.correctRegistration => 'Correção',
   EventKind.calving => 'Parto',

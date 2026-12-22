@@ -59,8 +59,8 @@ class _AnimalFinderState extends State<AnimalFinder>
     with RfidHardwareCapture<AnimalFinder> {
   static const _maxResults = 6;
 
-  /// Altura de um [AnimalRow] com letra comum.
-  static const _slotHeight = 100.0;
+  /// Altura de um [AnimalRow] apertado, com letra comum.
+  static const _slotHeight = 88.0;
 
   String _typed = '';
   late String? _warning = widget.warning;
@@ -120,8 +120,11 @@ class _AnimalFinderState extends State<AnimalFinder>
   bool _allowed(Animal animal) =>
       animal.isOnFarm && (widget.where?.call(animal) ?? true);
 
-  Widget _row(Animal animal) =>
-      AnimalRow(animal: animal, onTap: () => widget.onFound(animal));
+  Widget _row(Animal animal) => AnimalRow(
+    animal: animal,
+    dense: true,
+    onTap: () => widget.onFound(animal),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -201,9 +204,9 @@ class _AnimalFinderState extends State<AnimalFinder>
                       )
                     else if (!hint)
                       Text(
-                        '${matches.length} animais. Digite mais um número.',
+                        '${matches.length} animais. Digite mais.',
                         textAlign: TextAlign.center,
-                        style: t.titleLarge,
+                        style: t.titleMedium,
                       ),
                   ],
                 ),
@@ -231,11 +234,20 @@ class _AnimalFinderState extends State<AnimalFinder>
 
 /// Animal em linha: brinco desenhado, figura do sexo e peso.
 class AnimalRow extends StatelessWidget {
-  const AnimalRow({super.key, required this.animal, this.onTap, this.trailing});
+  const AnimalRow({
+    super.key,
+    required this.animal,
+    this.onTap,
+    this.trailing,
+    this.dense = false,
+  });
 
   final Animal animal;
   final VoidCallback? onTap;
   final Widget? trailing;
+
+  /// Menos folga em volta, para dividir a tela com o teclado.
+  final bool dense;
 
   @override
   Widget build(BuildContext context) {
@@ -261,7 +273,7 @@ class AnimalRow extends StatelessWidget {
           borderRadius: radius,
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(TaSpace.sm + 4),
+            padding: EdgeInsets.all(dense ? TaSpace.sm : TaSpace.sm + 4),
             child: Row(
               children: [
                 EarTag(number: animal.visualTagNumber, size: EarTagSize.small),

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:traceagro_app/core/services.dart';
 import 'package:traceagro_app/core/ui_profile/letter_size.dart';
 import 'package:traceagro_app/core/ui_profile/ui_style.dart';
+import 'package:traceagro_app/core/voice/voice.dart';
 import 'package:traceagro_app/domain/models.dart';
 import 'package:traceagro_app/features/onboarding/onboarding_screen.dart';
 import 'package:traceagro_app/features/settings/settings_screen.dart';
@@ -196,25 +197,28 @@ void main() {
     });
   }
 
-  testWidgets('pendência de outra pessoa não segura quem sai; Som liga', (
-    tester,
-  ) async {
-    final services = await signedInServices(['OPER'], style: UiStyle.guided);
-    addTearDown(services.dispose);
-    enqueue(services);
-    services.outbox.setIdentity(
-      (await signedInSession(['OPER'], actorId: 'actor-2')).identity,
-    );
-    await tester.pumpWidget(
-      appWith(services, const Scaffold(body: SettingsScreen())),
-    );
-    await tap(tester, 'settings-sound');
-    expect(services.voice.auto, isTrue);
-    await tap(tester, 'settings-logout');
-    expect(find.text('Quer sair?'), findsOneWidget);
-    await tap(tester, 'logout-confirm');
-    expect(services.auth.isAuthenticated, isFalse);
-  });
+  testWidgets(
+    'pendência de outra pessoa não segura quem sai; Som desliga e liga',
+    (tester) async {
+      final services = await signedInServices(['OPER'], style: UiStyle.guided);
+      addTearDown(services.dispose);
+      enqueue(services);
+      services.outbox.setIdentity(
+        (await signedInSession(['OPER'], actorId: 'actor-2')).identity,
+      );
+      await tester.pumpWidget(
+        appWith(services, const Scaffold(body: SettingsScreen())),
+      );
+      await tap(tester, 'settings-sound');
+      expect(services.voice.auto, isFalse);
+      await tap(tester, 'settings-sound');
+      expect(services.voice.auto, isTrue);
+      await tap(tester, 'settings-logout');
+      expect(find.text('Quer sair?'), findsOneWidget);
+      await tap(tester, 'logout-confirm');
+      expect(services.auth.isAuthenticated, isFalse);
+    },
+  );
 
   for (final style in [UiStyle.standard, UiStyle.cards]) {
     testWidgets('${style.name}: Som e Aprender de novo na tela de sempre', (
@@ -231,7 +235,7 @@ void main() {
         ),
       );
       await tap(tester, 'settings-sound');
-      expect(services.voice.auto, isTrue);
+      expect(services.voice.auto, isFalse);
       await tap(tester, 'settings-letter');
       expect(find.byType(LetterSizePicker), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('guided-appbar-back')));
@@ -243,4 +247,22 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  // Quem não lê não leria o convite para ligar a voz.
+  test('a voz nasce ligada e respeita quem desligou', () async {
+    SharedPreferences.setMockInitialValues({});
+    final engine = RecordingVoice();
+    final voice = Voice(engine: engine);
+    voice.announce('Digite o código');
+    expect(engine.spoken, isEmpty, reason: 'ainda não leu a preferência');
+    await voice.init();
+    expect(voice.auto, isTrue);
+    expect(engine.spoken, ['Digite o código']);
+
+    await voice.setAuto(false);
+    final reopened = Voice(engine: engine)..announce('Início');
+    await reopened.init();
+    expect(reopened.auto, isFalse);
+    expect(engine.spoken, ['Digite o código']);
+  });
 }

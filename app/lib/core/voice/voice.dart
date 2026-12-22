@@ -48,7 +48,13 @@ class Voice extends ChangeNotifier {
   static const storageKey = 'traceagro.voice.auto';
 
   final VoiceEngine _engine;
-  bool _auto = false;
+
+  /// Ligada até a pessoa dizer que não quer: quem não lê também não leria o
+  /// convite para ligar.
+  bool _auto = true;
+
+  /// Antes de ler a preferência não se fala: a pessoa pode ter desligado.
+  bool _loaded = false;
 
   /// O que a tela aberta diz. A faixa do alto repete isto em "Ouvir".
   String current = '';
@@ -58,13 +64,18 @@ class Voice extends ChangeNotifier {
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
-    final stored = prefs.getBool(storageKey) ?? false;
-    if (stored == _auto) return;
-    _auto = stored;
-    notifyListeners();
+    if (_loaded) return;
+    _loaded = true;
+    _auto = prefs.getBool(storageKey) ?? true;
+    if (!_auto) {
+      notifyListeners();
+    } else if (current.isNotEmpty) {
+      unawaited(speak(current));
+    }
   }
 
   Future<void> setAuto(bool value) async {
+    _loaded = true;
     if (value == _auto) return;
     _auto = value;
     notifyListeners();
@@ -73,10 +84,10 @@ class Voice extends ChangeNotifier {
     await prefs.setBool(storageKey, value);
   }
 
-  /// A tela aberta se apresenta; só fala sozinha se a pessoa pediu.
+  /// A tela aberta se apresenta; só fica calada se a pessoa desligou.
   void announce(String text) {
     current = text;
-    if (_auto) unawaited(speak(text));
+    if (_loaded && _auto) unawaited(speak(text));
   }
 
   Future<void> speak(String text) async {
