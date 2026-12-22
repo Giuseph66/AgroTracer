@@ -172,14 +172,21 @@ void main() {
     expect(_count(tester), '1 de 3');
     expect(voice.spoken.last, contains('1 de 3'));
 
-    // O próximo é lido sem tocar em nada.
+    // O leitor repete enquanto o boi está na frente: "Certo" não some.
+    final said = voice.spoken.length;
+    await _scan(tester, _chipB);
     await _scan(tester, _chipA);
-    expect(_verdict('again'), findsOneWidget);
-    expect(_count(tester), '1 de 3');
+    expect(_verdict('ok'), findsOneWidget);
+    expect(voice.spoken, hasLength(said));
 
+    // O próximo é lido sem tocar em nada.
     await _scan(tester, '076000000000099');
     expect(_verdict('wrong'), findsOneWidget);
     expect(find.text('Não é deste embarque'), findsOneWidget);
+    expect(_count(tester), '1 de 3');
+
+    await _scan(tester, _chipA);
+    expect(_verdict('again'), findsOneWidget);
     expect(_count(tester), '1 de 3');
 
     // Venda: carência avisa e conta.

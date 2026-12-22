@@ -142,6 +142,9 @@ class _LoadingScreenState extends State<LoadingScreen>
     super.dispose();
   }
 
+  /// Última leitura que gerou a resposta da tela.
+  String _lastCode = '';
+
   Future<void> _load() async {
     final reader = _reader!;
     setState(() => _loading = true);
@@ -225,7 +228,9 @@ class _LoadingScreenState extends State<LoadingScreen>
   void _read(String raw) {
     final trip = _trip!;
     final code = _bare(raw);
-    if (code.isEmpty) return;
+    // O leitor repete o mesmo chip enquanto o boi está na frente dele: a
+    // resposta que já está na tela continua valendo.
+    if (code.isEmpty || (_result != null && code == _lastCode)) return;
     final herd = Services.of(context).herd;
     final known = herd.byRfid(code);
     final matches = trip.animals!
@@ -241,6 +246,14 @@ class _LoadingScreenState extends State<LoadingScreen>
     final waiting = matches
         .where((a) => !progress.loaded.contains(a.animalId))
         .toList();
+
+    // O outro chip do mesmo brinco também é repetição.
+    if (waiting.isEmpty &&
+        matches.isNotEmpty &&
+        _result?.animalId == matches.first.animalId) {
+      return;
+    }
+    _lastCode = code;
 
     final _Result result;
     if (matches.isEmpty) {
