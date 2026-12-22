@@ -268,8 +268,21 @@ decisões e lista do que ficou no Doc 22.
   arquivo, documentos, exames, calendário, reprodução, abate até o lote de
   carne, dois chips por animal, importação, relatórios, alertas no servidor,
   organização e cópia de segurança, app em tablet.
-- **Falta**: Doc 22 §3 (depende de órgão, parceiro ou aparelho) e §4 (decisão do
-  dono).
+- **Falta**: lista viva em [`afazeres/`](afazeres/README.md).
+
+---
+
+## B17 — Vários clientes, suporte e conta de cada um
+
+**Estado: entregue em 2026-12-22.** Regras no Doc 7 §6.
+
+- **Pedido**: um só sistema para vários produtores; o administrador gerencia os
+  clientes e entra na conta deles como suporte, com registro; cada cliente
+  gerencia os próprios funcionários.
+- **Entregue**: clientes, suspensão, acesso de suporte com motivo e prazo,
+  fazendas por funcionário, motorista com acesso próprio, perfil, sessões,
+  verificação em duas etapas, chave de integração de leitura.
+- **Falta**: o que está em [`afazeres/`](afazeres/README.md).
 
 ---
 
@@ -281,4 +294,4 @@ decisões e lista do que ficou no Doc 22.
 | Q2 | Fonte de tiles offline para áreas rurais (cache de zoom baixo vs MBTiles embarcado) | Cache automático da área da propriedade no 1º acesso online | B2 |
 | Q3 | Aprovação de troca de brinco: exigir 2º usuário sempre ou só para OPER | Só para OPER (Doc 7 §4.4) | B6 |
 | Q4 | Formato do dossiê verificável (PDF simples vs PDF + JSON anexo) | PDF + JSON embutido (verificação automática) | B9 |
-| Q5 | Catálogo de permissões da API × Doc 7 divergem (PROD com `field.operate` sem "C" de pesagem; VETE sem `field.operate` com "C" em manejo/reprodução; OPER sem `health.apply` mas servidor aceita VACCINATION) | Até decidir, a UI mostra só o que as duas fontes concedem (Doc 20 §8, D5) | Segurança/produto |
+| Q5 | Catálogo de permissões da API × Doc 7 divergem (PROD com `field.operate` sem "C" de pesagem; VETE sem `field.operate` com "C" em manejo/reprodução; OPER sem `health.apply` mas servidor aceita VACCINATION) | Vacina decidida em 2026-12-22: PROD vacina no app e no site; OPER só no app. No resto, a UI mostra só o que as duas fontes concedem (Doc 20 §8, D5) | Segurança/produto |

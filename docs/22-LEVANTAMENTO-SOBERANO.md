@@ -46,34 +46,16 @@ e, quando é fato de domínio, vira evento com prova.
 - **DECISÃO — nada de posição por satélite inventada.** Viagem mostra só o que
   alguém informou, com hora.
 
-## 3. O que não foi feito e por quê
+## 3. O que falta
 
-| Item | O que impede |
-|---|---|
-| Nota fiscal eletrônica (NF-e) | Adiada a pedido do responsável. Exige certificado digital e credenciamento na SEFAZ |
-| Emissão de GTA pelo sistema | O órgão estadual emite; não há credencial nem convênio. Hoje se registra a guia já emitida |
-| SISBOV / PNIB | Exige certificadora, credencial e liberação de endereço de rede. O número oficial é guardado, mas não conferido no órgão |
-| Acesso próprio da certificadora e do responsável técnico externo | Falta definir as organizações e os poderes de cada uma (Docs 7 e 17) |
-| Transferência de propriedade aceita pelos dois lados | Depende do parceiro ter acesso próprio |
-| Rede Fabric com parceiros reais | Falta parceiro, governança e certificados; hoje a prova roda simulada ou em laboratório |
-| Rastreamento por satélite | Falta contratar aparelho ou serviço. Avisos são informados por pessoa |
-| Leitor de chip, voz e APK num aparelho físico | Nenhum aparelho conectado durante o trabalho |
-| Peso direto da balança | Falta o modelo do indicador; o peso é digitado |
-| Assinatura no Android Keystore (B12) e banco local criptografado (B11) | Backlog; exigem aparelho para validar |
-| Restaurar cópia de segurança pelo site | Só exporta. Restauração é feita no banco, com `pg_dump`/`pg_restore` |
-| Importar `.xlsx` | Só CSV; o Excel salva nesse formato |
+A lista saiu daqui e virou lista viva em [`afazeres/`](afazeres/README.md), para
+ser editada no dia a dia.
 
-Pontos menores conhecidos: trocar a senha não encerra sessões já abertas;
-versão nova de um documento não herda os anexos da antiga (a ficha mostra as
-duas); resultado de exame é informado um por vez; RNTRC é conferido pelo site da
-ANTT, por link; o QR usa o endereço em que o site está aberto e precisa de um
-domínio público para valer na embalagem.
+## 4. Questões respondidas pelo dono (2026-12-22)
 
-## 4. Questões em aberto para o dono
-
-| # | Questão | Situação hoje |
+| # | Questão | Resposta |
 |---|---|---|
-| L1 | Operador pode vacinar pelo site? E o produtor? | A API aceita operador, técnico e veterinário; o site mostra só para técnico e veterinário (Doc 19, Q5). Produtor não pode em lugar nenhum |
-| L2 | Administrador pode anexar documento a animal? | Envia, mas não anexa, porque anexar é evento de campo |
-| L3 | Quem pode ver as pendências? | Qualquer papel da organização |
-| L4 | O transportador deve avisar da viagem? | Hoje avisam operador, produtor e técnico |
+| L1 | Operador e produtor podem vacinar pelo site? | Operador, não: só no aplicativo. Produtor, sim, no aplicativo e no site |
+| L2 | Administrador pode anexar documento a animal? | Sim |
+| L3 | Quem pode ver as pendências? | Sem resposta ainda; hoje todos da organização, menos o motorista |
+| L4 | O transportador deve avisar da viagem? | Sim, no site e no aplicativo, só da viagem dele |

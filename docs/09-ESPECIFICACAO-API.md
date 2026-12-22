@@ -71,6 +71,19 @@ impacto blockchain (âncora padrão P, reforçada R, nenhum —).
 | `POST /v1/users/{id}/roles` · `DELETE .../roles/{roleId}` | Vínculo de papel (com vigência) | ADMO/ADMP | Key | AuditLog | — |
 | `POST /v1/users/{id}/revoke` | Revogação imediata | ADMO/ADMP | Key | AuditLog | — |
 
+Implementado até aqui com outros caminhos (Doc 18 §2.2):
+
+| Endpoint | Descrição | Permissão |
+|----------|-----------|-----------|
+| `POST /v1/auth/dev-login` · `/pair` · `/refresh` | Entrada por senha (com `twoStepCode` quando a pessoa usa duas etapas), por código do celular, renovação | pública / sessão |
+| `GET` · `PATCH /v1/auth/me` · `POST /v1/auth/password` · `POST /v1/auth/sessions/end` | Própria conta | sessão |
+| `POST /v1/auth/two-step/start` · `/confirm` · `/disable` | Verificação em duas etapas | sessão |
+| `GET` · `POST` · `PATCH /v1/admin/users` | Pessoas da organização, papéis e fazendas (`propertyIds`) | `users.manage` |
+| `GET` · `POST` · `PATCH /v1/platform/clients` | Clientes, suspensão e reativação | `platform.manage` |
+| `POST /v1/platform/clients/{id}/support` · `POST /v1/platform/support/{id}/end` · `GET /v1/platform/support` | Acesso de suporte; o id vai no cabeçalho `x-support-session` | `platform.manage` |
+| `GET` · `PATCH /v1/organization/support` | O cliente vê os acessos e abre ou fecha a porta | PROD/ADMO |
+| `GET` · `POST /v1/organization/api-keys` · `POST .../{id}/revoke` | Chave de integração, só leitura | ADMO |
+
 ### 4.2 Organizações e território
 
 | Endpoint | Descrição | Permissão | Idem. | Evento | BC |

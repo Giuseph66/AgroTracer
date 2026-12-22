@@ -29,7 +29,7 @@ avaliação vale para o instante `occurredAt` do evento (R28).
 | TECN | Técnico agropecuário | Propriedades vinculadas (pode ser multi-org com vínculos distintos) |
 | VETE | Veterinário | Idem TECN + atos privativos |
 | CERT | Certificador | Escopos sob avaliação (acesso de leitura ampliado temporário) |
-| TRAN | Transportador | Shipments sob sua custódia |
+| TRAN | Transportador / motorista | Só os shipments em que é o motorista do cadastro |
 | FRIG | Operador de frigorífico | Shipments destinados + pós-abate da sua planta |
 | AUDI | Auditor | Leitura ampla no escopo do mandato; zero escrita de domínio |
 | ADMO | Administrador organizacional | Sua organização |
@@ -52,14 +52,15 @@ Colunas: **V** visualizar · **C** criar · **E** editar antes da sync (rascunho
 | Pesagens | V C E | V X Ex | V C E X | V | V | ✖ | V | V Ex | V | V | ✖ |
 | Manejo (lote/piquete/dieta/escore) | V C E | V C X | V C E X | V C | V | ✖ | ✖ | V | V | V | ✖ |
 | Sanidade — atos privativos (DIAGNOSIS, TREATMENT, QUARANTINE, RELEASE) | ✖ | V | A(delegação R17) | V C E X | V | ✖ | ✖ | V | V | V | ✖ |
-| Sanidade — aplicação (VACCINATION sob protocolo) | A(delegação) | V | ✔ C E | ✔ C E X | V | ✖ | ✖ | V | V | V | ✖ |
+| Sanidade — aplicação (VACCINATION sob protocolo) | C(só no app) | ✔ C | ✔ C E | ✔ C E X | V | ✖ | ✖ | V | V | V | ✖ |
 | Reprodução | V C E | V C X | V C E X | V C E X | V | ✖ | ✖ | V | V | V | ✖ |
-| Movimentações — expedir | C E(A: vínculo) | ✔ C X | ✔ C | V | V | V | ✖ | V | V | V | ✖ |
+| Aviso de viagem (SHIPMENT_CHECKPOINT) | C | C | C | V | V | C(própria viagem) | V | V | V | V | ✖ |
+| Movimentações — expedir | C E(A: vínculo) | ✔ C X | ✔ C | V | V | V(própria viagem) | ✖ | V | V | V | ✖ |
 | Movimentações — receber | C(destino) | ✔(destino) | ✔(destino) | V | V | ✖ | ✔(destino) | V | V | V | ✖ |
 | Custódia | V | ✔ C | V | V | V | ✔ C(própria) | ✔ C | V | V | V | ✖ |
 | Transferência de propriedade | ✖ | ✔ C Ap Rj | ✖ | ✖ | V | ✖ | ✔ Ap(compra) | V | V | V | ✖ |
 | GTA (registrar/associar) | V C | ✔ C Dc | ✔ C Dc | V | V | ✔ C Dc | ✔ C Dc | V | V | V | ✖ |
-| Documentos | V Dc | V Dc Ex | V Dc | V Dc | V Dc(escopo) | Dc(shipment) | V Dc | V Ex | V | V(metadados) | ✖ |
+| Documentos | V Dc | V Dc Ex | V Dc | V Dc | V Dc(escopo) | V(guia da própria viagem) | V Dc | V Ex | V Dc | V(suporte, auditado) | ✖ |
 | Certificação | ✖ | V(solicitar) | ✖ | ✖ | V C Ap Rj X | ✖ | V | V Ex | V | V | V(pública) |
 | Frigorífico (SLAUGHTER, carcaça, cortes) | ✖ | V(seus animais) | ✖ | V | V | ✖ | ✔ C X | V | V | V | ✖ |
 | Sincronização / conflitos | V(própr.) | ✔ Ap Rj | ✔ Ap Rj | V | ✖ | V(própr.) | ✔(própr.) | V | ✔ Ap Rj | V | ✖ |
@@ -76,7 +77,7 @@ Colunas: **V** visualizar · **C** criar · **E** editar antes da sync (rascunho
 ## 4. Regras transversais de acesso
 
 1. **ADMP não escreve eventos de domínio.** Separação operação × plataforma; suporte
-   atua por impersonação auditada com consentimento (AuditLog obrigatório).
+   atua dentro da conta do cliente com sessão própria (§6), sempre no próprio nome.
 2. **AUDI nunca escreve** nada além de anotações de auditoria próprias e exportações.
 3. **Correção (X)**: autor original dentro da janela (QUESTÃO EM ABERTO no Doc 6);
    fora dela, papel de aprovação da org (PROD/ADMO) ou superior.
@@ -102,3 +103,37 @@ Colunas: **V** visualizar · **C** criar · **E** editar antes da sync (rascunho
   o app espelha as regras para UX offline, mas **a decisão vinculante é sempre do
   servidor** na sincronização.
 - Cache local de política no app com a mesma vigência do token offline (Doc 8 §8).
+
+## 6. Plataforma, clientes e suporte
+
+Um só sistema hospedado atende muitos clientes. Cada cliente é uma
+`organization`; nada de um aparece para o outro.
+
+| Nível | Quem é | O que faz |
+|---|---|---|
+| Plataforma | ADMP, só na organização `FOUNDATION` | Cadastra, suspende e reativa clientes; abre acesso de suporte |
+| Cliente | ADMO + PROD (dono da conta) | Cadastra os funcionários, dá papel, marca as fazendas de cada um |
+| Funcionário | OPER, TECN, VETE, TRAN… | Trabalha nas fazendas marcadas |
+
+- **DECISÃO — ADMP só vale na organização da plataforma.** O papel gravado em
+  um cliente é ignorado, e ninguém o concede dentro de um cliente. Mudar senha,
+  e-mail ou acesso de um ADMP exige outro ADMP.
+- **DECISÃO — a plataforma vê contagem, não conteúdo.** Para ver dado de cliente
+  é preciso abrir um acesso de suporte.
+- **DECISÃO — suporte não entra como o cliente.** `core.support_session` guarda
+  quem, em qual cliente, por quê e até quando (no máximo 4 h). O `actorId`
+  continua sendo o do administrador; só a organização muda. Início, fim e cada
+  mudança ficam na auditoria do cliente com a marca de suporte.
+- **DECISÃO — limites do suporte.** Lê tudo do cliente e arruma cadastro. Não
+  registra evento de domínio, não baixa a cópia de segurança, não cria chave de
+  integração e não muda a própria permissão. Documento aberto em suporte é
+  anotado.
+- **DECISÃO — consentimento por chave.** O acesso nasce permitido e o cliente
+  fecha em Organização; fechar derruba quem estiver dentro.
+- **DECISÃO — cliente suspenso.** Login, sessão, código e chave de integração são
+  recusados com `ERR-ORG-SUSPENDED`. O celular continua guardando o que for
+  registrado e envia quando o acesso voltar.
+- **Fazendas por pessoa.** `core.user_property_binding` sem linha vigente quer
+  dizer todas. Quem tem ADMO alcança todas.
+- **Chave de integração.** Só leitura, só nas rotas marcadas com
+  `@ApiKeyReadable()`; o banco guarda o hash.

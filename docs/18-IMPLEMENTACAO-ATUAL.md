@@ -64,6 +64,8 @@ Resultados de teste na data de referência:
   - `012_operations.sql` — parceiros, veículos, motoristas, documentos, GTA,
     avisos de viagem, exames, protocolos, reprodução, abate, carcaça, lote de
     carne e segundo chip.
+  - `013_clients_support.sql` — clientes, acesso de suporte, fazendas por
+    pessoa, motorista ligado a pessoa, duas etapas e chaves de integração.
   - `010_user_passwords.sql` — hash scrypt de senha individual por usuário para
     o login local; a senha nunca é armazenada em texto puro.
 
@@ -97,7 +99,8 @@ Estrutura em `api/src/`:
 | `documents/` | Envio, lista e conteúdo de arquivo, até 8 MB, com SHA-256 |
 | `gta/`, `health/`, `reproduction/`, `slaughter/` | Leituras das projeções; `health/protocols` também grava o calendário; `GET /v1/public/cut-lots/:code` é a única rota de dados sem sessão |
 | `alerts/` | `GET /v1/alerts`: o que precisa de atenção, calculado no servidor |
-| `organization/` | Dados da organização e exportação da cópia de segurança |
+| `organization/` | Dados da organização, cópia de segurança, permissão e histórico do suporte, chaves de integração |
+| `platform/` | `/v1/platform/*`, só ADMP: clientes, suspensão e acesso de suporte (Doc 7 §6) |
 | `management/` | Leituras do site: painel, registros, conflitos, propriedades, auditoria |
 | `auth/require-role.ts` | Papel exigido por rota; o papel por tipo de evento fica em `EVENT_ROLES` (`events.service.ts`) e vale para todos os canais |
 
@@ -222,7 +225,7 @@ produção.
 | 21 | Senha podia ser tentada sem limite | O login não contava erros | 10 erros por e-mail e endereço em 15 min respondem 429 | `auth.e2e.test.js` |
 
 Nenhum bug conhecido em aberto na data de referência. Pontos menores e o que
-depende de terceiros estão no Doc 22 §3.
+depende de terceiros estão em `docs/afazeres/`.
 
 ## 6. Limitações conhecidas (não são bugs — são backlog)
 
@@ -237,7 +240,7 @@ depende de terceiros estão no Doc 22 §3.
 4. **Sessão em dois modos** — o guard JWT e a sessão de desenvolvimento estão ativos; OIDC/JWKS pode ser habilitado por ambiente. O app ainda precisa do fluxo PKCE nativo e o escopo ABAC amplo continua evolução de produção.
 5. **Leitor de chip e voz sem conferência em aparelho** — o app fala com o leitor UHF e com o motor de voz do Android, mas nenhum dos dois foi testado num aparelho físico nesta versão (Doc 21 §6).
 6. **Migração** — `npm run migrate` aplica as que faltam; não há reversão automática. Faça `pg_dump` antes.
-7. **Eventos** — os tipos com tela e projeção estão marcados no Doc 05; o que depende de órgão ou parceiro está no Doc 22 §3.
+7. **Eventos** — os tipos com tela e projeção estão marcados no Doc 05; o que depende de órgão ou parceiro está em `docs/afazeres/`.
 8. **Pull incremental não implementado** — app baixa lista completa de animais a cada refresh; cursores do Doc 8 §11 pendentes.
 9. **Exportação verificável em primeira versão** — o dossiê JSON/PDF já é gerado
    pela API e exibido na ficha; geração assíncrona, URL temporária, registro
