@@ -159,12 +159,12 @@ class _LoginScreenState extends State<LoginScreen> {
         _view == _LoginView.code &&
         screen.maxWidth >= 560 &&
         screen.maxWidth > screen.maxHeight;
-    // Sobrando altura, a marca vai grande para cima do brinco; senão fica no
-    // alto, ao lado do "Ouvir".
-    final tall = screen.maxHeight >= (wide ? 640 : 760);
+    final brand = _brandSpot(screen.maxHeight, wide);
+    // Celular curto: menos ar, para o recado de recusa caber sem rolar.
+    final short = screen.maxHeight < 700;
     return Column(
       children: [
-        _topBar(brand: _view != _LoginView.help && !tall),
+        _topBar(brand: _view != _LoginView.help && brand == null, short: short),
         Expanded(
           child: LayoutBuilder(
             builder: (context, box) => SingleChildScrollView(
@@ -184,10 +184,11 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: switch (_view) {
                       _LoginView.code => _codeView(
                         wide: wide,
-                        tall: tall,
+                        brand: brand,
                         width: box.maxWidth,
+                        short: short,
                       ),
-                      _LoginView.email => _emailView(tall),
+                      _LoginView.email => _emailView(brand),
                       _LoginView.help => const NoCodeHelp(),
                     },
                   ),
@@ -200,12 +201,32 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _topBar({required bool brand}) => Padding(
-    padding: const EdgeInsets.fromLTRB(
+  /// A marca que vai acima do brinco: empilhada quando sobra altura, em linha
+  /// quando sobra pouco, ou nenhuma (fica no alto, ao lado do "Ouvir"). Só
+  /// desce se, mesmo com o recado de recusa, tudo continuar sem rolar.
+  Widget? _brandSpot(double height, bool wide) {
+    final double spare;
+    if (_view == _LoginView.email) {
+      spare = height - 620;
+    } else if (wide) {
+      spare = height - 500;
+    } else {
+      // Faixa do alto, brinco com recado, teclado (que cresce em 700 e em
+      // 850, ver NumberPad), "Entrar" e as duas saídas.
+      spare = height - (height >= 850 ? 790 : (height >= 700 ? 726 : 660));
+    }
+    if (spare >= 140) {
+      return _Brand(stacked: true, emblem: math.min(96, spare - 72));
+    }
+    return spare >= 72 ? const _Brand() : null;
+  }
+
+  Widget _topBar({required bool brand, required bool short}) => Padding(
+    padding: EdgeInsets.fromLTRB(
       TaSpace.md,
-      TaSpace.sm,
+      short ? TaSpace.xs : TaSpace.sm,
       TaSpace.md,
-      TaSpace.xs,
+      short ? 0 : TaSpace.xs,
     ),
     child: Row(
       children: [
@@ -259,8 +280,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Widget _codeView({
     required bool wide,
-    required bool tall,
+    required Widget? brand,
     required double width,
+    required bool short,
   }) {
     final entrance = !_hung;
     _hung = true;
@@ -301,11 +323,8 @@ class _LoginScreenState extends State<LoginScreen> {
     // Lado a lado cabe sem rolar; com a letra muito grande, um embaixo do
     // outro.
     final column = wide ? (width - TaSpace.md) / 2 : width;
-    final brand = [
-      if (tall) ...[
-        const _Brand(stacked: true),
-        const SizedBox(height: TaSpace.lg),
-      ],
+    final above = [
+      if (brand != null) ...[brand, const SizedBox(height: TaSpace.md)],
     ];
     final links = column / MediaQuery.textScalerOf(context).scale(1) < 280
         ? Column(
@@ -327,9 +346,9 @@ class _LoginScreenState extends State<LoginScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ...brand,
+          ...above,
           tag,
-          const SizedBox(height: TaSpace.md),
+          SizedBox(height: short ? TaSpace.sm : TaSpace.md),
           ...entry,
           const SizedBox(height: TaSpace.sm),
           links,
@@ -342,7 +361,7 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ...brand,
+              ...above,
               tag,
               const SizedBox(height: TaSpace.md),
               links,
@@ -360,13 +379,10 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _emailView(bool tall) => Column(
+  Widget _emailView(Widget? brand) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (tall) ...[
-        const _Brand(stacked: true),
-        const SizedBox(height: TaSpace.lg),
-      ],
+      if (brand != null) ...[brand, const SizedBox(height: TaSpace.md)],
       EmailLoginForm(
         onFailure: (failure) {
           setState(() => _emailFailure = failure);
@@ -381,14 +397,17 @@ class _LoginScreenState extends State<LoginScreen> {
 
 /// Emblema e nome: em linha no alto, ou empilhados quando há altura.
 class _Brand extends StatelessWidget {
-  const _Brand({this.stacked = false});
+  const _Brand({this.stacked = false, this.emblem = 96});
 
   final bool stacked;
+
+  /// Altura do emblema quando empilhado.
+  final double emblem;
 
   @override
   Widget build(BuildContext context) {
     final children = [
-      Image.asset('assets/branding/emblem.png', height: stacked ? 96 : 52),
+      Image.asset('assets/branding/emblem.png', height: stacked ? emblem : 52),
       SizedBox(width: TaSpace.sm, height: TaSpace.sm),
       Text(
         'Soberano',

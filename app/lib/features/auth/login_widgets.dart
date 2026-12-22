@@ -29,7 +29,12 @@ class LoginNotice extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       child: Container(
-        padding: EdgeInsets.all(compact ? TaSpace.sm : TaSpace.md),
+        padding: compact
+            ? const EdgeInsets.symmetric(
+                horizontal: TaSpace.sm,
+                vertical: TaSpace.xs,
+              )
+            : const EdgeInsets.all(TaSpace.md),
         decoration: BoxDecoration(
           color: alert ? TaColors.clayBg : TaColors.paper,
           borderRadius: const BorderRadius.all(TaRadius.rMd),
@@ -42,7 +47,7 @@ class LoginNotice extends StatelessWidget {
           children: [
             Icon(
               icon,
-              size: compact ? 32 : 44,
+              size: compact ? 24 : 44,
               color: alert ? TaColors.clay : TaColors.ink,
             ),
             SizedBox(width: compact ? TaSpace.sm : TaSpace.md),
@@ -51,8 +56,8 @@ class LoginNotice extends StatelessWidget {
                 message,
                 style: Theme.of(context).textTheme.titleMedium!.copyWith(
                   color: TaColors.ink,
-                  fontSize: compact ? 16 : null,
-                  height: compact ? 1.25 : null,
+                  fontSize: compact ? 15 : null,
+                  height: compact ? 1.2 : null,
                 ),
               ),
             ),

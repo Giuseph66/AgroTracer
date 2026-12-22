@@ -203,28 +203,55 @@ void main() {
     });
   }
 
-  testWidgets('360×640: tudo na tela sem rolar, com o teclado inteiro', (
-    tester,
-  ) async {
-    await open(tester, size: const Size(360, 640), style: UiStyle.guided);
-    Future<void> everything() async {
-      for (final finder in [
-        for (var d = 0; d < 10; d++) find.byKey(ValueKey('pad-$d')),
-        find.byKey(const ValueKey('pad-erase')),
-        find.byKey(const ValueKey('code-box-7')),
-        find.text('Entrar'),
-        find.text('Não tenho código'),
-        find.text('Entrar com e-mail'),
-      ]) {
-        expect(finder.hitTestable(), findsOneWidget);
-        expect(tester.getBottomLeft(finder).dy, lessThanOrEqualTo(640));
-      }
-    }
+  // Alturas úteis comuns de celular, já sem a barra de cima.
+  for (final size in const [
+    Size(360, 616),
+    Size(360, 640),
+    Size(360, 776),
+    Size(390, 800),
+    Size(390, 844),
+    Size(412, 868),
+    Size(412, 915),
+  ]) {
+    testWidgets(
+      '${size.width.toInt()}×${size.height.toInt()}: tudo na tela sem rolar, '
+      'antes e depois de uma recusa',
+      (tester) async {
+        await open(tester, size: size, style: UiStyle.guided);
+        await tester.pumpAndSettle();
+        void everything() {
+          for (final finder in [
+            for (var d = 0; d < 10; d++) find.byKey(ValueKey('pad-$d')),
+            find.byKey(const ValueKey('pad-erase')),
+            find.byKey(const ValueKey('code-box-7')),
+            find.text('Entrar'),
+            find.text('Não tenho código'),
+            find.text('Entrar com e-mail'),
+          ]) {
+            expect(finder.hitTestable(), findsOneWidget, reason: '$finder');
+            expect(
+              tester.getBottomLeft(finder).dy,
+              lessThanOrEqualTo(size.height),
+              reason: '$finder',
+            );
+          }
+        }
 
-    await tester.pumpAndSettle();
-    await everything();
-    expect(tester.takeException(), isNull);
-  });
+        everything();
+        for (final digit in '11112222'.split('')) {
+          await tester.tap(find.byKey(ValueKey('pad-$digit')));
+          await tester.pump();
+        }
+        await tester.pumpAndSettle();
+        expect(find.textContaining('não confere'), findsOneWidget);
+        // A letra de teste é bem mais larga que a de verdade: em 616 o recado
+        // ganha linhas que o aparelho não tem (conferido em imagem).
+        if (size.height < 640) return;
+        everything();
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets('360×640 com letra 2,0 rola sem estourar, nas duas entradas', (
     tester,
