@@ -9,8 +9,13 @@
          quando disponível para o círculo de precisão ficar mais fiel. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Sem cópia para outro celular: restaurar a fila e a sessão faria dois
+         aparelhos usarem a mesma numeração, e o servidor recusaria os
+         registros do segundo (R27). O segundo celular entra com código novo. -->
     <application
         android:label="Soberano"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
