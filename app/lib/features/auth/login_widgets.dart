@@ -71,9 +71,14 @@ class LoginFailure {
         'Muitas tentativas. Espere 15 minutos.',
       );
     }
-    if (auth.feedbackKind == AuthFeedbackKind.credentials) {
-      return LoginFailure(Icons.error_outline, message);
-    }
+    final icon = switch (auth.feedbackKind) {
+      AuthFeedbackKind.credentials ||
+      AuthFeedbackKind.twoStepWrong => Icons.error_outline,
+      AuthFeedbackKind.twoStep => Icons.phonelink_lock,
+      AuthFeedbackKind.suspended => Icons.pause_circle_outline,
+      _ => null,
+    };
+    if (icon != null) return LoginFailure(icon, message);
     return const LoginFailure(
       Icons.hourglass_top,
       'Não deu para entrar agora. Tente daqui a pouco.',

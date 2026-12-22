@@ -12,6 +12,7 @@ import '../../core/widgets/adaptive.dart';
 import '../../core/widgets/equal_height_grid.dart';
 import '../../core/widgets/guided.dart';
 import '../../core/widgets/task_status_card.dart';
+import '../farm/farm_picker_screen.dart';
 import 'home_actions.dart';
 
 /// Quantas figuras cabem no Início do Passo a passo sem rolar um telefone
@@ -37,7 +38,11 @@ class GuidedHomeScreen extends StatelessWidget {
     return StreamBuilder<void>(
       stream: services.outbox.changes,
       builder: (context, _) => ListenableBuilder(
-        listenable: Listenable.merge([services.herd, services.sync]),
+        listenable: Listenable.merge([
+          services.herd,
+          services.sync,
+          services.auth,
+        ]),
         builder: (context, _) {
           final pending = services.outbox.pendingCount;
           final conflicts = services.outbox.conflictCount;
@@ -71,12 +76,17 @@ class GuidedHomeScreen extends StatelessWidget {
                           online:
                               services.sync.connectivity !=
                               ConnectivityState.offline,
+                          suspended: services.auth.suspended,
                           onSend: services.sync.sync,
                           onResolve: () => ShellTabs.maybeOf(
                             context,
                           )?.select(ShellTab.pending),
                         ),
                         const SizedBox(height: TaSpace.md),
+                        if (canSwitchFarm(services.auth)) ...[
+                          const FarmButton(),
+                          const SizedBox(height: TaSpace.md),
+                        ],
                         Row(
                           children: [
                             Expanded(

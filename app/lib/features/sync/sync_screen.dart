@@ -105,7 +105,14 @@ class _ConnectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final suspended = Services.of(context).auth.suspended;
     final (icon, title, body) = switch (sync.connectivity) {
+      _ when suspended => (
+          Icons.pause_circle_outline,
+          'Acesso parado',
+          'Os registros estão seguros no aparelho e sobem sozinhos quando '
+              'liberarem o acesso.',
+        ),
       ConnectivityState.online => (
           Icons.cloud_done_outlined,
           'Conectado',

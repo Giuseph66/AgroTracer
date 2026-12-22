@@ -11,7 +11,9 @@ import '../../core/widgets/common.dart';
 import '../../core/widgets/equal_height_grid.dart';
 import '../../core/widgets/guided.dart';
 import '../../core/widgets/ui_profile_selector.dart';
+import '../../core/widgets/ta_icons.dart';
 import '../../core/widgets/ui_style_selector.dart';
+import '../farm/farm_picker_screen.dart';
 import '../onboarding/onboarding_screen.dart';
 
 /// Ajustes: quem está operando, se a fila está subindo, e o essencial deste
@@ -98,6 +100,14 @@ class _GuidedSettings extends StatelessWidget {
                           return room >= 640 ? 3 : (room >= 300 ? 2 : 1);
                         },
                         children: [
+                          if (canSwitchFarm(services.auth))
+                            GuidedPicture(
+                              key: const ValueKey('settings-farm'),
+                              icon: TaIcons.barn,
+                              label: 'Trocar fazenda',
+                              selected: false,
+                              onTap: () => openFarmPicker(context),
+                            ),
                           GuidedPicture(
                             key: const ValueKey('settings-sound'),
                             icon: sound ? Icons.volume_up : Icons.volume_off,
@@ -225,13 +235,18 @@ class _LogoutScreenState extends State<_LogoutScreen> {
         final count = outbox.pendingCount - outbox.heldForOthersCount;
         final records = count == 1 ? '1 registro' : '$count registros';
         final second = count > 0 && _insisted;
+        final suspended = services.auth.suspended;
         final question = count == 0
             ? 'Quer sair?'
             : second
             ? 'Sair mesmo assim?'
+            : suspended
+            ? 'Melhor não sair'
             : 'Espere a internet';
         final message = count == 0
-            ? 'Outra pessoa pode entrar depois.'
+            ? suspended
+                  ? 'Com o acesso parado, não dá para entrar de novo agora.'
+                  : 'Outra pessoa pode entrar depois.'
             : second
             ? '$records só ${count == 1 ? 'sobe' : 'sobem'} quando você '
                   'entrar de novo.'
@@ -360,6 +375,11 @@ class _FullSettings extends StatelessWidget {
                 ),
               ),
 
+              if (canSwitchFarm(auth)) ...[
+                const SizedBox(height: TaSpace.md),
+                const FarmButton(),
+              ],
+
               if (!pushed) ...[
                 const SizedBox(height: TaSpace.md),
                 TaCard(
@@ -404,8 +424,11 @@ class _FullSettings extends StatelessWidget {
               // é a segunda coisa que a pessoa ajusta ao pegar o celular.
               const SizedBox(height: TaSpace.lg),
               const UiStyleSelector(),
-              const SizedBox(height: TaSpace.lg),
-              const UiProfileSelector(),
+              // Perfil organiza o Início do curral; o do motorista é um só.
+              if (!auth.onlyDrives) ...[
+                const SizedBox(height: TaSpace.lg),
+                const UiProfileSelector(),
+              ],
               const SizedBox(height: TaSpace.md),
 
               if (auth.can('users.manage')) ...[
@@ -434,7 +457,9 @@ class _FullSettings extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            _connectivityLabel(sync.connectivity),
+                            auth.suspended
+                                ? 'Acesso parado'
+                                : _connectivityLabel(sync.connectivity),
                             style: t.bodyMedium!.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
@@ -454,7 +479,7 @@ class _FullSettings extends StatelessWidget {
                 ),
               ),
 
-              if (sync.lastError != null) ...[
+              if (sync.lastError != null && !auth.suspended) ...[
                 const SizedBox(height: TaSpace.sm),
                 Container(
                   padding: const EdgeInsets.all(TaSpace.sm),

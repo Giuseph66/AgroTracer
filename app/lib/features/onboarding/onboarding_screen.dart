@@ -51,7 +51,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool _closing = false;
   Voice? _voice;
 
-  _Page get _page => _Page.values[_index];
+  _Page get _page => _pages[_index];
 
   @override
   void didChangeDependencies() {
@@ -98,11 +98,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (_page == _Page.voice || _voice!.auto) unawaited(_voice!.speak(_spoken));
   }
 
-  List<UiAction> _allowed() => homeActionsFor(
-    homeActionCatalog,
-    UiProfileScope.profileOf(context),
-    Services.of(context).auth,
-  ).where((a) => a.id != 'pending').toList();
+  List<UiAction> _allowed() {
+    final auth = Services.of(context).auth;
+    if (auth.onlyDrives) {
+      return [if (driverTripAction.access.allows(auth)) driverTripAction];
+    }
+    return homeActionsFor(
+      homeActionCatalog,
+      UiProfileScope.profileOf(context),
+      auth,
+    ).where((a) => a.id != 'pending').toList();
+  }
+
+  /// Treino do brinco não faz parte do trabalho de quem só dirige.
+  List<_Page> get _pages => [
+    for (final page in _Page.values)
+      if (page != _Page.training || !Services.of(context).auth.onlyDrives) page,
+  ];
 
   void _go(int index) {
     unawaited(_voice!.stop());
@@ -150,7 +162,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final last = _index == _Page.values.length - 1;
+    final last = _index == _pages.length - 1;
     final blocked = switch (_page) {
       _Page.voice when _readAloud == null => 'Toque em Sim ou Não',
       _ => null,

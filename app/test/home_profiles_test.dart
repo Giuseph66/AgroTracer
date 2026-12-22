@@ -22,7 +22,9 @@ const _allowedByRole = <String, Set<String>>{
   'TECN': {'read', 'weighing', 'animals', 'alerts', 'vaccination', 'birth', 'paddocks', 'shipments', 'pending'},
   'VETE': {'animals', 'alerts', 'vaccination', 'pending', 'death'},
   'CERT': {'animals', 'alerts', 'pending'},
-  'TRAN': {'animals', 'alerts', 'pending'},
+  // Motorista: a viagem é o Início dele (`driverTripAction`); rebanho e avisos
+  // a API recusa.
+  'TRAN': {'pending'},
   'FRIG': {'animals', 'alerts', 'pending'},
   'AUDI': {'animals', 'alerts', 'pending'},
   'ADMO': {'animals', 'alerts', 'pending'},

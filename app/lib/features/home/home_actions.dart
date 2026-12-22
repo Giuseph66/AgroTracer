@@ -20,13 +20,13 @@ import '../weighing/weighing_screen.dart';
 // Papéis por coluna do Doc 7 §3. Cada ação exige permissão do catálogo da API
 // E um destes papéis (D5, Doc 20 §8): vale o mais restritivo.
 const _fieldCreators = {'OPER', 'PROD', 'TECN'};
+// Fora o motorista: rebanho e avisos são recusados para quem só dirige.
 const _everyoneButPublic = {
   'OPER',
   'PROD',
   'TECN',
   'VETE',
   'CERT',
-  'TRAN',
   'FRIG',
   'AUDI',
   'ADMO',
@@ -38,6 +38,22 @@ const _shipmentsAccess = UiAccess(
   permissions: {'field.operate'},
   roles: _fieldCreators,
   legacyRoles: _fieldCreators,
+);
+
+/// Motorista: a viagem dele é o Início, e avisar é o que ele faz. Só vale
+/// para quem tem apenas o papel de motorista (`AuthSession.onlyDrives`); quem
+/// também trabalha na fazenda avisa por Embarques.
+const driverTripAction = UiAction(
+  id: 'trip',
+  label: 'Avisar da viagem',
+  short: 'Viagem',
+  icon: TaIcons.truck,
+  access: UiAccess(
+    permissions: {'shipment.transport'},
+    roles: {'TRAN'},
+    legacyRoles: {'TRAN'},
+  ),
+  tab: ShellTab.home,
 );
 
 const _management = UiProfile.management;

@@ -13,6 +13,7 @@ class TaskStatusCard extends StatelessWidget {
     required this.online,
     required this.onSend,
     required this.onResolve,
+    this.suspended = false,
   });
 
   final int pending;
@@ -21,14 +22,22 @@ class TaskStatusCard extends StatelessWidget {
   final VoidCallback onSend;
   final VoidCallback onResolve;
 
+  /// Cliente parado: o envio espera a liberação, não a internet.
+  final bool suspended;
+
   static String _records(int n) => n == 1 ? '1 registro' : '$n registros';
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
 
-    final (IconData icon, Color fg, Color bg, String title, String? body) =
-        conflicts > 0
+    final (
+      IconData icon,
+      Color fg,
+      Color bg,
+      String title,
+      String? body,
+    ) = conflicts > 0
         ? (
             Icons.priority_high,
             TaColors.clay,
@@ -39,6 +48,14 @@ class TaskStatusCard extends StatelessWidget {
             pending > 0
                 ? '${_records(pending)} esperando envio'
                 : 'O resto já foi enviado.',
+          )
+        : pending > 0 && suspended
+        ? (
+            Icons.pause_circle_outline,
+            TaColors.inkSoft,
+            TaColors.paper,
+            '${_records(pending)} ${pending == 1 ? 'guardado' : 'guardados'} aqui',
+            'Sobem sozinhos quando liberarem o acesso.',
           )
         : pending > 0
         ? (
@@ -71,7 +88,7 @@ class TaskStatusCard extends StatelessWidget {
             onPressed: onResolve,
             child: const Text('Resolver'),
           )
-        : pending > 0
+        : pending > 0 && !suspended
         ? OutlinedButton(onPressed: onSend, child: const Text('Tentar enviar'))
         : null;
 

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../core/auth/auth_session.dart';
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/number_pad.dart';
 import 'login_widgets.dart';
 
 /// Entrada por e-mail e senha, para quem tem conta no site.
@@ -22,6 +24,20 @@ class _EmailLoginFormState extends State<EmailLoginForm> {
   bool _sending = false;
   LoginFailure? _failure;
 
+  /// Quem ligou a verificação em duas etapas digita mais 6 números. O e-mail e
+  /// a senha ficam guardados nos campos enquanto isso.
+  bool _askingCode = false;
+  bool _codeAlert = false;
+  String _code = '';
+
+  static const _codeLength = 6;
+
+  void _type(String value) {
+    if (_sending) return;
+    setState(() => _code = value);
+    if (value.length == _codeLength) _submit();
+  }
+
   Future<void> _submit() async {
     if (_sending) return;
     final services = Services.of(context);
@@ -30,15 +46,74 @@ class _EmailLoginFormState extends State<EmailLoginForm> {
       _failure = null;
     });
     widget.onFailure(null);
-    final ok = await services.login(_email.text.trim(), _password.text);
+    final ok = await services.login(
+      _email.text.trim(),
+      _password.text,
+      twoStepCode: _askingCode && _code.length == _codeLength ? _code : null,
+    );
     // Entrando, o AuthGate já tirou esta tela da árvore.
     if (!mounted) return;
     setState(() {
       _sending = false;
-      if (!ok) _failure = LoginFailure.from(services.auth);
+      if (ok) return;
+      _failure = LoginFailure.from(services.auth);
+      final kind = services.auth.feedbackKind;
+      final wrong = kind == AuthFeedbackKind.twoStepWrong;
+      if (kind == AuthFeedbackKind.twoStep || wrong) {
+        _askingCode = true;
+        _code = '';
+      } else if (kind == AuthFeedbackKind.credentials ||
+          kind == AuthFeedbackKind.suspended) {
+        _askingCode = false;
+        _code = '';
+      }
+      _codeAlert = kind != AuthFeedbackKind.twoStep;
     });
     widget.onFailure(_failure);
   }
+
+  Widget _codeStep(LoginFailure? failure) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (failure != null) ...[
+        LoginNotice(
+          icon: failure.icon,
+          message: failure.message,
+          alert: _codeAlert,
+        ),
+        const SizedBox(height: TaSpace.md),
+      ],
+      NumberDisplay(value: _code),
+      const SizedBox(height: TaSpace.md),
+      NumberPad(
+        value: _code,
+        onChanged: _type,
+        maxLength: _codeLength,
+        compact: true,
+      ),
+      const SizedBox(height: TaSpace.md),
+      LoginButton(
+        busy: _sending,
+        onPressed: _code.length == _codeLength ? _submit : null,
+      ),
+      const SizedBox(height: TaSpace.md),
+      LoginLink(
+        key: const ValueKey('login-other-email'),
+        icon: Icons.mail_outline,
+        label: 'Trocar e-mail ou senha',
+        onPressed: _sending
+            ? null
+            : () {
+                setState(() {
+                  _askingCode = false;
+                  _code = '';
+                  _failure = null;
+                });
+                widget.onFailure(null);
+              },
+      ),
+    ],
+  );
 
   @override
   void dispose() {
@@ -50,6 +125,7 @@ class _EmailLoginFormState extends State<EmailLoginForm> {
   @override
   Widget build(BuildContext context) {
     final failure = _failure;
+    if (_askingCode) return _codeStep(failure);
     return AutofillGroup(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

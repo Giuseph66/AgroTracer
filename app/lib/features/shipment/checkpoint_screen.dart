@@ -128,7 +128,9 @@ class _CheckpointScreenState extends State<CheckpointScreen> {
     if (_saved || kind == null || place == null) return;
     _saved = true;
     final to = widget.trip.destinationName;
-    Services.of(context).outbox.enqueue(
+    final services = Services.of(context);
+    final driving = services.auth.onlyDrives;
+    services.outbox.enqueue(
       kind: EventKind.shipmentCheckpoint,
       subjectId: widget.trip.id,
       subjectType: 'SHIPMENT',
@@ -143,7 +145,7 @@ class _CheckpointScreenState extends State<CheckpointScreen> {
               '${checkpointKinds[kind]!.label}. $place. '
               'Sobe sozinho quando tiver internet.',
           picture: Icon(TaIcons.truck, size: 96, color: TaColors.ink),
-          againLabel: 'Ver embarques',
+          againLabel: driving ? 'Ver viagem' : 'Ver embarques',
           againIcon: TaIcons.truck,
           onAgain: () => Navigator.of(done).pop(),
         ),

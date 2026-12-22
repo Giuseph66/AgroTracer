@@ -11,8 +11,10 @@ import 'core/ui_profile/ui_profile_config.dart';
 import 'core/ui_profile/ui_profile_scope.dart';
 import 'core/ui_profile/ui_style_host.dart';
 import 'core/widgets/guided.dart';
+import 'core/widgets/suspended_banner.dart';
 import 'features/auth/login_screen.dart';
 import 'features/animals/animals_screen.dart';
+import 'features/home/driver_home_screen.dart';
 import 'features/home/home_actions.dart';
 import 'features/home/guided_home_screen.dart';
 import 'features/home/home_screen.dart';
@@ -178,26 +180,50 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int index = 0;
 
-  static const _screens = [
-    HomeScreen(),
-    AnimalsScreen(),
-    SyncScreen(),
-    SettingsScreen(),
+  /// Motorista tem o Início dele e não tem a aba de animais: o rebanho é
+  /// recusado para ele.
+  static List<Widget> _screens(bool driving, {required bool guided}) => [
+    driving
+        ? const DriverHomeScreen()
+        : guided
+        ? const GuidedHomeScreen()
+        : const HomeScreen(),
+    driving ? const SizedBox.shrink() : const AnimalsScreen(),
+    const SyncScreen(),
+    const SettingsScreen(),
   ];
 
-  static const _guidedScreens = [
-    GuidedHomeScreen(),
-    AnimalsScreen(),
-    SyncScreen(),
-    SettingsScreen(),
-  ];
+  /// O aviso de cliente parado fica no alto de todas as abas, sem remontá-las.
+  Widget _withNotice(BuildContext context, Widget child) {
+    final suspended = Services.of(context).auth.suspended;
+    return Column(
+      children: [
+        if (suspended) const SuspendedBanner(),
+        Expanded(
+          key: const ValueKey('shell-content'),
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: suspended,
+            child: child,
+          ),
+        ),
+      ],
+    );
+  }
 
   void _select(ShellTab tab) => setState(() => index = tab.index);
 
   @override
-  Widget build(BuildContext context) {
-    if (UiProfileScope.styleOf(context).isGuided) return _buildGuided(context);
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Services.of(context).auth,
+    builder: (context, _) => UiProfileScope.styleOf(context).isGuided
+        ? _buildGuided(context)
+        : _buildStandard(context),
+  );
+
+  Widget _buildStandard(BuildContext context) {
     final services = Services.of(context);
+    final driving = services.auth.onlyDrives;
     final outbox = services.outbox;
     final config = UiProfileScope.profileOf(context).config;
     final canRead = readAction.access.allows(services.auth);
@@ -206,7 +232,13 @@ class _AppShellState extends State<AppShell> {
     return ShellTabs(
       select: _select,
       child: Scaffold(
-        body: IndexedStack(index: index, children: _screens),
+        body: _withNotice(
+          context,
+          IndexedStack(
+            index: index,
+            children: _screens(driving, guided: false),
+          ),
+        ),
         floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
         floatingActionButton: !canRead
             ? null
@@ -264,12 +296,13 @@ class _AppShellState extends State<AppShell> {
                   Icons.home,
                   'Início',
                 ),
-                _navItem(
-                  ShellTab.animals,
-                  Icons.badge_outlined,
-                  Icons.badge,
-                  'Animais',
-                ),
+                if (!driving)
+                  _navItem(
+                    ShellTab.animals,
+                    Icons.badge_outlined,
+                    Icons.badge,
+                    'Animais',
+                  ),
                 if (canRead) SizedBox(width: fab), // vão do FAB
                 _navItem(
                   ShellTab.pending,
@@ -303,17 +336,28 @@ class _AppShellState extends State<AppShell> {
           if (!didPop) _select(ShellTab.home);
         },
         child: Scaffold(
-          body: Column(
-            children: [
-              if (!home) GuidedTopBar(onHome: () => _select(ShellTab.home)),
-              Expanded(
-                child: MediaQuery.removePadding(
-                  context: context,
-                  removeTop: !home,
-                  child: IndexedStack(index: index, children: _guidedScreens),
-                ),
+          body: _withNotice(
+            context,
+            Builder(
+              builder: (context) => Column(
+                children: [
+                  if (!home) GuidedTopBar(onHome: () => _select(ShellTab.home)),
+                  Expanded(
+                    child: MediaQuery.removePadding(
+                      context: context,
+                      removeTop: !home,
+                      child: IndexedStack(
+                        index: index,
+                        children: _screens(
+                          Services.of(context).auth.onlyDrives,
+                          guided: true,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

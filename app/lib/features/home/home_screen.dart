@@ -18,6 +18,7 @@ import '../../domain/models.dart';
 import '../animal/animal_screen.dart';
 import '../alerts/alerts_screen.dart' show arrivingShipments;
 import '../animals/animals_screen.dart';
+import '../farm/farm_picker_screen.dart';
 import '../settings/settings_screen.dart';
 import '../shipment/shipment_screen.dart';
 import '../sync/sync_screen.dart';
@@ -43,7 +44,11 @@ class HomeScreen extends StatelessWidget {
     return StreamBuilder<void>(
       stream: services.outbox.changes,
       builder: (context, _) => ListenableBuilder(
-        listenable: Listenable.merge([services.herd, services.sync]),
+        listenable: Listenable.merge([
+          services.herd,
+          services.sync,
+          services.auth,
+        ]),
         builder: (context, _) {
           final pending = services.outbox.pendingCount;
           final conflicts = services.outbox.conflictCount;
@@ -71,6 +76,7 @@ class HomeScreen extends StatelessWidget {
                             online:
                                 services.sync.connectivity !=
                                 ConnectivityState.offline,
+                            suspended: services.auth.suspended,
                             onSend: services.sync.sync,
                             onResolve: () =>
                                 _openTab(context, ShellTab.pending),
@@ -178,6 +184,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final onFarm = services.herd.animals.where((a) => a.isOnFarm).length;
     return Container(
       color: TaColors.pasture,
       padding: EdgeInsets.only(
@@ -206,6 +213,7 @@ class _Header extends StatelessWidget {
                     online:
                         services.sync.connectivity == ConnectivityState.online,
                     pending: services.outbox.pendingCount,
+                    suspended: services.auth.suspended,
                   ),
                 ),
               ],
@@ -217,10 +225,19 @@ class _Header extends StatelessWidget {
             style: t.displayMedium!.copyWith(color: TaColors.paperInk),
           ),
           const SizedBox(height: 4),
-          Text(
-            '${services.auth.identity.propertyName} · ${services.herd.animals.where((a) => a.isOnFarm).length} animais no aparelho',
-            style: t.bodyMedium!.copyWith(color: TaColors.paperInkSoft),
-          ),
+          if (canSwitchFarm(services.auth)) ...[
+            const SizedBox(height: TaSpace.xs),
+            const FarmButton(onDark: true),
+            const SizedBox(height: TaSpace.xs),
+            Text(
+              '$onFarm animais no aparelho',
+              style: t.bodyMedium!.copyWith(color: TaColors.paperInkSoft),
+            ),
+          ] else
+            Text(
+              '${services.auth.identity.propertyName} · $onFarm animais no aparelho',
+              style: t.bodyMedium!.copyWith(color: TaColors.paperInkSoft),
+            ),
         ],
       ),
     );
@@ -241,6 +258,7 @@ class _TodayCard extends StatelessWidget {
         .where(
           (e) =>
               e.kind == EventKind.weighing &&
+              e.envelope.propertyId == services.auth.identity.propertyId &&
               DateUtils.isSameDay(e.recordedAt, now),
         )
         .length;

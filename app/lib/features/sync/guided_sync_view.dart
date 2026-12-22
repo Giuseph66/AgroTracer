@@ -89,6 +89,7 @@ class _GuidedSyncViewState extends State<GuidedSyncView> {
   }
 
   Widget _content(BuildContext context, Outbox outbox) {
+    final suspended = Services.of(context).auth.suspended;
     final t = Theme.of(context).textTheme;
     final attention = outbox.entries.where((e) => e.needsAttention).toList();
     final waiting = outbox.entries
@@ -117,14 +118,18 @@ class _GuidedSyncViewState extends State<GuidedSyncView> {
           )
         : mine > 0
         ? (
-            Icons.cloud_off_outlined,
+            suspended ? Icons.pause_circle_outline : Icons.cloud_off_outlined,
             TaColors.sky,
             TaColors.skyBg,
             mine,
-            mine == 1
+            suspended
+                ? (mine == 1 ? 'registro guardado' : 'registros guardados')
+                : mine == 1
                 ? 'registro esperando internet'
                 : 'registros esperando internet',
-            'Está guardado no celular. Pode continuar trabalhando.',
+            suspended
+                ? 'Sobem quando liberarem o acesso. Pode continuar trabalhando.'
+                : 'Está guardado no celular. Pode continuar trabalhando.',
           )
         : others > 0
         ? (
@@ -323,9 +328,7 @@ class _EntryCard extends StatelessWidget {
                 color: refused ? TaColors.clay : TaColors.ink,
               ),
               const SizedBox(width: TaSpace.md),
-              Expanded(
-                child: Text(kindWord(entry.kind), style: t.titleLarge),
-              ),
+              Expanded(child: Text(kindWord(entry.kind), style: t.titleLarge)),
               if (tag != null) ...[
                 const SizedBox(width: TaSpace.sm),
                 // O número do brinco tem tamanho próprio: ampliado, sai da placa.
@@ -409,9 +412,7 @@ class _EntryCard extends StatelessWidget {
                 ),
                 const SizedBox(height: TaSpace.lg),
                 FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 88),
-                  ),
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 88)),
                   onPressed: () => Navigator.of(sheet).pop(false),
                   child: const Text('Deixar na lista'),
                 ),

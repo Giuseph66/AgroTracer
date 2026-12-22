@@ -1,0 +1,167 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:traceagro_app/core/auth/auth_session.dart';
+import 'package:traceagro_app/core/services.dart';
+import 'package:traceagro_app/core/ui_profile/ui_style.dart';
+import 'package:traceagro_app/core/voice/voice.dart';
+
+import 'test_session.dart';
+
+/// A API de mentira, com as recusas da de verdade: fazenda fora do acesso,
+/// cliente suspenso e sem internet. Uma só para a sessão e para as telas.
+class FakeApi {
+  FakeApi(this.roles, {this.farms = const ['A']});
+
+  final List<String> roles;
+
+  /// Fazendas da pessoa; a primeira é a padrão.
+  List<String> farms;
+  bool offline = false;
+  bool suspended = false;
+
+  /// Senha trocada: o token deste aparelho deixa de valer (401).
+  bool expired = false;
+
+  /// Segura as respostas de `/animals` de uma fazenda até completar.
+  Completer<void>? holdAnimals;
+  String holdFarm = '';
+
+  /// Viagens que `/shipments` devolve.
+  List<Map<String, Object?>> shipments = [];
+
+  final requests = <http.Request>[];
+
+  /// Eventos que o servidor aceitou.
+  final received = <Map<String, Object?>>[];
+
+  late final client = MockClient(_handle);
+
+  Iterable<String> get paths => requests.map((r) => r.url.path);
+
+  static String farmId(String name) => 'farm-$name';
+
+  Map<String, Object?> _principal(String farm) => {
+    'organizationId': 'org-1',
+    'actorId': 'actor-1',
+    'deviceId': 'device-1',
+    'propertyId': farmId(farm),
+    'propertyName': 'Fazenda $farm',
+    'propertyIds': null,
+    'name': 'João',
+    'roles': roles,
+    'permissions': {for (final r in roles) ...?rolePermissions[r]}.toList(),
+  };
+
+  http.Response _json(Object body, [int status = 200]) =>
+      http.Response(jsonEncode(body), status);
+
+  Future<http.Response> _handle(http.Request request) async {
+    requests.add(request);
+    if (offline) throw http.ClientException('Failed to fetch');
+    final path = request.url.path;
+    if (path.endsWith('/auth/config')) return _json({'mode': 'dev'});
+    if (suspended) {
+      return _json({'code': 'ERR-ORG-SUSPENDED', 'message': 'suspenso'}, 403);
+    }
+    final entering = path.endsWith('/pair') || path.endsWith('/dev-login');
+    if (entering) {
+      expired = false;
+      return _json({
+        'accessToken': 'token',
+        'principal': _principal(farms.first),
+      }, 201);
+    }
+    if (expired) return _json({'message': 'sessão encerrada'}, 401);
+    final header = request.headers['x-property-id'];
+    final farm = header == null
+        ? farms.first
+        : farms.where((f) => farmId(f) == header).firstOrNull;
+    if (farm == null) {
+      return _json({'code': 'ERR-AUTH-403', 'message': 'fora do acesso'}, 403);
+    }
+    if (path.endsWith('/auth/me')) return _json({'data': _principal(farm)});
+    if (path.endsWith('/auth/refresh')) {
+      return _json({'accessToken': 'token'});
+    }
+    if (path.endsWith('/properties')) {
+      return _json({
+        'data': [
+          // Para quem só dirige a API devolve a lista vazia.
+          for (final f in roles.every((r) => r == 'TRAN') ? <String>[] : farms)
+            {
+              'id': farmId(f),
+              'name': 'Fazenda $f',
+              'municipality': 'Jataí',
+              'active': true,
+            },
+        ],
+      });
+    }
+    if (path.endsWith('/animals')) {
+      if (farm == holdFarm) await holdAnimals?.future;
+      return _json({
+        'data': [
+          {
+            'animalId': 'animal-$farm',
+            'visualTagNumber': '10$farm',
+            'sex': 'F',
+          },
+        ],
+      });
+    }
+    if (path.endsWith('/shipments')) return _json({'data': shipments});
+    if (path.endsWith('/sync-state')) return _json({'lastSequence': 0});
+    if (path.endsWith('/sync/batches')) {
+      final events = (jsonDecode(request.body)['events'] as List)
+          .cast<Map<String, Object?>>();
+      received.addAll(events);
+      return _json({
+        'results': [
+          for (final e in events)
+            {'eventId': e['eventId'], 'status': 'ACCEPTED'},
+        ],
+      }, 201);
+    }
+    return _json({'data': <Object>[]});
+  }
+}
+
+/// Serviços ligados a [api], já dentro e com a fila rodando, como no aparelho.
+/// Feche com `services.sync.stop()` no fim de teste de tela.
+Future<AppServices> appServices(
+  FakeApi api, {
+  UiStyle style = UiStyle.guided,
+  RecordingVoice? voice,
+}) async {
+  final services = AppServices(
+    session: AuthSession(
+      baseUrl: 'https://base.traceagro.test',
+      client: api.client,
+    ),
+    voice: Voice(engine: voice ?? RecordingVoice()),
+    client: api.client,
+  );
+  await services.ui.init();
+  await services.login('pessoa@fazenda.test', 'senha');
+  await services.ui.setStyle(style);
+  return services;
+}
+
+/// Tela alta de celular, para a lista montar tudo o que os testes procuram.
+void phone(WidgetTester tester, [Size size = const Size(412, 1400)]) {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
+Future<void> tap(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}

@@ -152,13 +152,19 @@ class ConnectivityPill extends StatelessWidget {
     super.key,
     required this.online,
     required this.pending,
+    this.suspended = false,
   });
   final bool online;
   final int pending;
+  final bool suspended;
 
   @override
   Widget build(BuildContext context) {
-    final label = online ? 'Online' : 'Offline · $pending na fila';
+    final label = suspended
+        ? 'Parado · $pending na fila'
+        : online
+        ? 'Online'
+        : 'Offline · $pending na fila';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
@@ -174,7 +180,9 @@ class ConnectivityPill extends StatelessWidget {
             height: 8,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: online ? TaColors.online : TaColors.tagYellow,
+              color: online && !suspended
+                  ? TaColors.online
+                  : TaColors.tagYellow,
             ),
           ),
           const SizedBox(width: 6),

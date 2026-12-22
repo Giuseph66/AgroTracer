@@ -51,15 +51,22 @@ class TripList {
 /// que chega aqui: o curral onde o gado desce não tem internet.
 class TripReader {
   TripReader(this.services, {http.Client? client})
-    : _client = client ?? http.Client(),
-      _ownsClient = client == null;
+    : _client = client ?? services.client ?? http.Client(),
+      _ownsClient = client == null && services.client == null;
 
   final AppServices services;
   final http.Client _client;
   final bool _ownsClient;
 
   String get _propertyId => services.herd.propertyId;
-  String get _key => 'traceagro.shipments.v1.$_propertyId';
+
+  /// Motorista vê as viagens dele, de qualquer fazenda: a lista é da pessoa e
+  /// não pode se misturar com a da fazenda num aparelho compartilhado.
+  bool get _driving => services.auth.onlyDrives;
+
+  String get _key => _driving
+      ? 'traceagro.shipments.v1.driver.${services.auth.identity.actorId}'
+      : 'traceagro.shipments.v1.$_propertyId';
 
   void close() {
     if (_ownsClient) _client.close();
@@ -70,6 +77,7 @@ class TripReader {
     if (saved != null) {
       return TripList(_parse(saved.list, saved.animals));
     }
+    if (_driving) return const TripList([], known: false);
     // O cache do rebanho não sabe origem nem destino: só mostra.
     final old = [
       for (final s in services.herd.shipments)
@@ -79,15 +87,20 @@ class TripReader {
   }
 
   Future<TripList> fetch() async {
+    // Fixos até o fim: a fazenda pode trocar com o pedido no caminho.
+    final farm = _propertyId;
+    final key = _key;
+    final driving = _driving;
     try {
       final list =
-          ((await _get('/v1/shipments?propertyId=$_propertyId'))['data']
-                  as List)
+          ((await _get('/v1/shipments?propertyId=$farm'))['data'] as List)
               .cast<Map<String, Object?>>();
       final animals = <String, Object?>{...?(await _read())?.animals};
       for (final s in list) {
-        if (s['status'] != 'DISPATCHED' ||
-            s['destinationPropertyId'] != _propertyId) {
+        // Motorista não recebe gado: não baixa quem vem no caminhão.
+        if (driving ||
+            s['status'] != 'DISPATCHED' ||
+            s['destinationPropertyId'] != farm) {
           continue;
         }
         final id = s['shipmentId'] as String;
@@ -99,7 +112,7 @@ class TripReader {
       }
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
-        _key,
+        key,
         jsonEncode({'list': list, 'animals': animals}),
       );
       return TripList(_parse(list, animals));
@@ -116,13 +129,13 @@ class TripReader {
   }
 
   Future<Map<String, Object?>> _get(String path) async {
-    final token = services.auth.token;
     final res = await _client
         .get(
           Uri.parse('${services.api.baseUrl}$path'),
-          headers: token == null ? null : {'authorization': 'Bearer $token'},
+          headers: services.auth.headers,
         )
         .timeout(const Duration(seconds: 10));
+    services.auth.noticeRefusal(res);
     if (res.statusCode == 401) services.api.onUnauthorized?.call();
     if (res.statusCode != 200) throw StateError('HTTP ${res.statusCode}');
     return (jsonDecode(res.body) as Map).cast<String, Object?>();
