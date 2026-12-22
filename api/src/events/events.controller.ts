@@ -43,7 +43,8 @@ export class EventsController {
   /** Conflitos abertos aguardando resolução humana (Doc 8 §7). */
   @Get('sync/conflicts')
   async conflicts(@Req() request: { user: AuthPrincipal }) {
-    requireRole(request.user, FARM_STAFF);
+    // Doc 7 §3: a certificadora não vê os conflitos da fila.
+    requireRole(request.user, FARM_STAFF.filter((role) => role !== 'CERT'));
     return { data: await this.events.conflicts(request.user.organizationId) };
   }
 }

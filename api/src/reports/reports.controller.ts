@@ -144,6 +144,7 @@ export class ReportsController {
   }
 
   private async dossier(animalId: string, user: AuthPrincipal) {
+    refuseSupport(user, 'baixar dossiê');
     const animal = await this.pool.query(
       `SELECT visual.visual_tag_number AS visual,
               rfid.rfid_code AS rfid,

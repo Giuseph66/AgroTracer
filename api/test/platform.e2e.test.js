@@ -164,7 +164,7 @@ test('suporte: vê, arruma cadastro, assina com o próprio nome e não registra 
   for (const body of [{ password: 'senha-porta' }, { email: `porta-${stamp}@x.example` }, { roles: ['ADMO'] }]) {
     assert.equal((await call(`/admin/users/${made.id}`, { token: platform.token, support, method: 'PATCH', body })).status, 403);
   }
-  for (const path of ['/organization/backup', '/reports/animals.csv', '/reports/sheets/stock']) {
+  for (const path of ['/organization/backup', '/reports/animals.csv', '/reports/sheets/stock', `/reports/animals/${uuidv7()}.pdf`, `/reports/animals/${uuidv7()}.json`]) {
     assert.equal((await call(path, { token: platform.token, support })).status, 403, path);
   }
   assert.equal((await call('/organization/support', { token: platform.token, support, method: 'PATCH', body: { allowed: true } })).status, 403);

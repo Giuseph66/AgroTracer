@@ -38,4 +38,4 @@ Conferidos em dezembro de 2026. Confirme com o órgão do estado antes de agir.
 - [ ] **Número de GTA vale para a plataforma toda.** Duas contas não usam a mesma guia. Se um cliente digitar errado o número de outro, o segundo é recusado.
 - [ ] **CNPJ repetido é recusado**, e o aviso revela que já existe cadastro com ele.
 - [ ] **Fazenda de outro cliente só aparece pelo código oficial inteiro** na hora de embarcar. Procurar por nome mostraria a lista de clientes.
-- [ ] **Quem vê as pendências:** hoje, todos da fazenda, menos o motorista.
+- [ ] **Quem vê as pendências:** hoje, todos da fazenda, menos o motorista e a certificadora.

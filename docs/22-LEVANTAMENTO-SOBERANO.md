@@ -57,5 +57,5 @@ ser editada no dia a dia.
 |---|---|---|
 | L1 | Operador e produtor podem vacinar pelo site? | Operador, não: só no aplicativo. Produtor, sim, no aplicativo e no site |
 | L2 | Administrador pode anexar documento a animal? | Sim |
-| L3 | Quem pode ver as pendências? | Sem resposta ainda; hoje todos da organização, menos o motorista |
+| L3 | Quem pode ver as pendências? | Sem resposta ainda; hoje todos da organização, menos o motorista e a certificadora |
 | L4 | O transportador deve avisar da viagem? | Sim, no site e no aplicativo, só da viagem dele |
