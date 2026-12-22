@@ -12,6 +12,7 @@ import '../../core/widgets/equal_height_grid.dart';
 import '../../core/widgets/guided.dart';
 import '../../core/widgets/number_pad.dart';
 import '../../core/widgets/ta_icons.dart';
+import '../../data/field_events.dart';
 import '../../domain/models.dart';
 
 const _uuid = Uuid();
@@ -31,6 +32,17 @@ String dateInWords(DateTime date) {
 String spokenTag(String tag) =>
     tag.isEmpty ? 'sem número' : tag.split('').join(' ');
 
+// Via em palavras; o código é o que vai no evento.
+const vaccineRoutes = {
+  'SC': 'Embaixo da pele',
+  'IM': 'No músculo',
+  'IV': 'Na veia',
+  'ORAL': 'Pela boca',
+  'POUR_ON': 'No lombo',
+};
+
+const maleBrucellosis = 'Macho não toma vacina de brucelose.';
+
 enum _Mode { one, several, paddock }
 
 /// Vacina ou remédio: um evento por animal, ligados por um `batchId` comum —
@@ -47,15 +59,6 @@ class VaccinationScreen extends StatefulWidget {
 }
 
 class _VaccinationScreenState extends State<VaccinationScreen> {
-  // Via em palavras; o código é o que vai no evento.
-  static const _routes = {
-    'SC': 'Embaixo da pele',
-    'IM': 'No músculo',
-    'IV': 'Na veia',
-    'ORAL': 'Pela boca',
-    'POUR_ON': 'No lombo',
-  };
-
   VetProduct? _product;
   _Mode? _mode;
   String? _paddockId;
@@ -65,6 +68,9 @@ class _VaccinationScreenState extends State<VaccinationScreen> {
   final _lot = TextEditingController();
   int _finderRound = 0;
   bool _saved = false;
+
+  /// Por que o último brinco tocado não entrou.
+  String? _refusal;
 
   // R14: quem saiu da fazenda não recebe aplicação.
   late final Animal? _preset = (widget.animal?.isOnFarm ?? false)
@@ -85,6 +91,16 @@ class _VaccinationScreenState extends State<VaccinationScreen> {
   }
 
   double get _doseValue => parsePadNumber(_dose) ?? 0;
+
+  /// Os escolhidos que podem receber o produto. Trocar o produto depois de
+  /// escolher não pode levar macho para a vacina de brucelose.
+  List<Animal> get _targets => [
+    for (final animal in _selected.values)
+      if (!brucellosisBlocksMale(_product, animal)) animal,
+  ];
+
+  bool get _presetRefused =>
+      _preset != null && brucellosisBlocksMale(_product, _preset);
 
   String get _doseText =>
       _dose.endsWith(',') ? _dose.substring(0, _dose.length - 1) : _dose;
@@ -115,21 +131,21 @@ class _VaccinationScreenState extends State<VaccinationScreen> {
     final products = services.herd.vetProducts;
     return GuidedStep(
       question: 'O que vai dar?',
-      canAdvance: _product != null,
-      blockedReason: 'Toque no produto.',
+      canAdvance: _product != null && !_presetRefused,
+      blockedReason: _presetRefused ? maleBrucellosis : 'Toque no produto.',
       builder: (_) => products.isEmpty
-          ? const _Notice(
-              'A lista de vacinas e remédios não chegou neste aparelho. '
-              'Ligue a internet uma vez para baixar.',
-            )
+          ? const _Notice(noProductsText)
           : GuidedList(
               children: [
                 for (final item in products)
-                  _ProductCard(
+                  VetProductCard(
                     key: ValueKey('vac-product-${item.code}'),
                     product: item,
                     selected: _product?.code == item.code,
-                    onTap: () => setState(() => _product = item),
+                    onTap: () => setState(() {
+                      _product = item;
+                      _refusal = null;
+                    }),
                   ),
               ],
             ),
@@ -156,7 +172,8 @@ class _VaccinationScreenState extends State<VaccinationScreen> {
 
   /// Primeiro a figura do jeito de escolher, depois os brincos, no mesmo passo.
   GuidedStep _animalsStep(AppServices services) {
-    final count = _selected.length;
+    final count = _targets.length;
+    final males = _selected.length - count;
     final question = switch (_mode) {
       null => 'Quais animais?',
       _Mode.paddock => 'Qual pasto?',
@@ -177,17 +194,35 @@ class _VaccinationScreenState extends State<VaccinationScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (_mode == _Mode.paddock) ..._paddockChoices(services),
+                // Um a um, a recusa aparece junto do número.
+                if (_mode == _Mode.paddock && males > 0) ...[
+                  _Notice(
+                    males == 1
+                        ? '1 macho ficou de fora. $maleBrucellosis'
+                        : '$males machos ficaram de fora. $maleBrucellosis',
+                    icon: Icons.warning_amber_rounded,
+                  ),
+                  const SizedBox(height: TaSpace.sm),
+                ],
                 if (_mode == _Mode.several ||
                     (_mode == _Mode.one && count == 0))
                   AnimalFinder(
                     // Chave nova limpa o número para o próximo da fila.
                     key: ValueKey('vac-finder-$_finderRound'),
+                    warning: _refusal,
                     note: count == 0
                         ? null
                         : (count == 1 ? '1 animal' : '$count animais'),
                     onFound: (animal) => setState(() {
-                      _selected[animal.animalId] = animal;
                       _finderRound++;
+                      if (brucellosisBlocksMale(_product, animal)) {
+                        _refusal =
+                            'Brinco ${animal.visualTagNumber} é macho. '
+                            '$maleBrucellosis';
+                        return;
+                      }
+                      _refusal = null;
+                      _selected[animal.animalId] = animal;
                     }),
                   ),
                 if (count > 0) ...[
@@ -196,7 +231,7 @@ class _VaccinationScreenState extends State<VaccinationScreen> {
                     spacing: TaSpace.sm,
                     runSpacing: TaSpace.sm,
                     children: [
-                      for (final animal in _selected.values)
+                      for (final animal in _targets)
                         _RemovableTag(
                           animal: animal,
                           onRemove: () =>
@@ -214,6 +249,7 @@ class _VaccinationScreenState extends State<VaccinationScreen> {
                   onPressed: () => setState(() {
                     _mode = null;
                     _paddockId = null;
+                    _refusal = null;
                     _selected.clear();
                   }),
                   icon: const Icon(Icons.swap_horiz),
@@ -266,19 +302,9 @@ class _VaccinationScreenState extends State<VaccinationScreen> {
     hint: 'Em cada animal.',
     canAdvance: _doseValue > 0,
     blockedReason: 'Digite a dose.',
-    builder: (_) => GuidedSplit(
-      lead: [
-        NumberDisplay(value: _dose, unit: 'ml'),
-        const SizedBox(height: TaSpace.sm),
-      ],
-      body: [
-        NumberPad(
-          value: _dose,
-          decimal: true,
-          maxLength: 5,
-          onChanged: (value) => setState(() => _dose = value),
-        ),
-      ],
+    builder: (_) => DoseEntry(
+      value: _dose,
+      onChanged: (value) => setState(() => _dose = value),
     ),
   );
 
@@ -289,7 +315,7 @@ class _VaccinationScreenState extends State<VaccinationScreen> {
     builder: (_) => GuidedList(
       spacing: TaSpace.sm,
       children: [
-        for (final entry in _routes.entries)
+        for (final entry in vaccineRoutes.entries)
           GuidedChoice(
             key: ValueKey('vac-route-${entry.key}'),
             label: entry.value,
@@ -302,7 +328,7 @@ class _VaccinationScreenState extends State<VaccinationScreen> {
 
   GuidedStep _confirmStep(bool guided) {
     final product = _product;
-    final animals = _selected.values.toList();
+    final animals = _targets;
     final count = animals.length;
     final days = product?.withdrawalSlaughterDays ?? 0;
     final until = dateInWords(DateTime.now().add(Duration(days: days)));
@@ -312,7 +338,7 @@ class _VaccinationScreenState extends State<VaccinationScreen> {
               '${count <= 6 ? ': brincos ${animals.map((a) => spokenTag(a.visualTagNumber)).join(', ')}' : ''}';
     final speech =
         'Vacinar $who com ${product?.name ?? ''}. $_doseText mililitros em cada, '
-        '${(_routes[_route] ?? '').toLowerCase()}. '
+        '${(vaccineRoutes[_route] ?? '').toLowerCase()}. '
         '${days > 0 ? 'Carência até $until.' : 'Sem carência.'}';
 
     return GuidedStep(
@@ -346,12 +372,12 @@ class _VaccinationScreenState extends State<VaccinationScreen> {
                     style: t.headlineMedium,
                   ),
                   Text('$_doseText ml em cada', style: t.titleLarge),
-                  Text(_routes[_route] ?? '', style: t.titleLarge),
+                  Text(vaccineRoutes[_route] ?? '', style: t.titleLarge),
                 ],
               ),
             ),
             const SizedBox(height: TaSpace.md),
-            _WithdrawalBox(days: days, until: until),
+            WithdrawalBox(days: days, until: until),
             // Lote do frasco é opcional: no Passo a passo não se pergunta.
             if (!guided) ...[
               const SizedBox(height: TaSpace.md),
@@ -370,9 +396,10 @@ class _VaccinationScreenState extends State<VaccinationScreen> {
 
   void _save(AppServices services) {
     final product = _product;
+    final animals = _targets;
     if (_saved ||
         product == null ||
-        _selected.isEmpty ||
+        animals.isEmpty ||
         _doseValue <= 0 ||
         _route == null) {
       return;
@@ -380,30 +407,17 @@ class _VaccinationScreenState extends State<VaccinationScreen> {
     _saved = true;
     final batchId = _uuid.v7();
     final lot = _lot.text.trim();
-    final animals = _selected.values.toList();
-    for (final animal in animals) {
-      final entry = services.outbox.enqueue(
-        kind: EventKind.vaccination,
-        subjectId: animal.animalId,
-        animalId: animal.animalId,
-        subjectLabel: 'Brinco ${animal.visualTagNumber}',
-        payload: {
-          'productRef': product.code,
-          'dosage': '$_doseText ml',
-          'route': _route,
-          'batchNumber': lot.isEmpty ? null : lot,
-          'batchId': batchId,
-        },
-      );
-      if (product.withdrawalSlaughterDays > 0) {
-        services.herd.applyLocalWithdrawal(
-          animal.animalId,
-          entry.envelope.occurredAt.add(
-            Duration(days: product.withdrawalSlaughterDays),
-          ),
-        );
-      }
-    }
+    recordFieldEvents(services, [
+      for (final animal in animals)
+        vaccinationEvent(
+          animal,
+          product,
+          dose: _doseText,
+          route: _route,
+          batchId: batchId,
+          lot: lot,
+        ),
+    ]);
     final count = animals.length;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
@@ -438,8 +452,37 @@ class _Tag extends StatelessWidget {
   );
 }
 
-class _ProductCard extends StatelessWidget {
-  const _ProductCard({
+const noProductsText =
+    'A lista de vacinas e remédios não chegou neste aparelho. '
+    'Ligue a internet uma vez para baixar.';
+
+/// "Quanto deu?": a dose em mililitros e o teclado.
+class DoseEntry extends StatelessWidget {
+  const DoseEntry({super.key, required this.value, required this.onChanged});
+
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) => GuidedSplit(
+    lead: [
+      NumberDisplay(value: value, unit: 'ml'),
+      const SizedBox(height: TaSpace.sm),
+    ],
+    body: [
+      NumberPad(
+        value: value,
+        decimal: true,
+        maxLength: 5,
+        onChanged: onChanged,
+      ),
+    ],
+  );
+}
+
+/// Vacina ou remédio como escolha grande, com a carência à vista.
+class VetProductCard extends StatelessWidget {
+  const VetProductCard({
     super.key,
     required this.product,
     required this.selected,
@@ -557,8 +600,9 @@ class _RemovableTag extends StatelessWidget {
   }
 }
 
-class _WithdrawalBox extends StatelessWidget {
-  const _WithdrawalBox({required this.days, required this.until});
+/// Até quando o animal não pode ir para o abate.
+class WithdrawalBox extends StatelessWidget {
+  const WithdrawalBox({super.key, required this.days, required this.until});
 
   final int days;
   final String until;
@@ -595,15 +639,16 @@ class _WithdrawalBox extends StatelessWidget {
 }
 
 class _Notice extends StatelessWidget {
-  const _Notice(this.text);
+  const _Notice(this.text, {this.icon = Icons.cloud_off_outlined});
 
   final String text;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) => TaCard(
     child: Row(
       children: [
-        Icon(Icons.cloud_off_outlined, color: TaColors.inkSoft, size: 40),
+        Icon(icon, color: TaColors.inkSoft, size: 40),
         const SizedBox(width: TaSpace.md),
         Expanded(
           child: Text(text, style: Theme.of(context).textTheme.bodyLarge),
