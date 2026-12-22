@@ -27,6 +27,7 @@
 - [ ] **Versão nova de documento herdar os vínculos da antiga.**
 - [ ] **Continuar um nascimento interrompido no meio.**
 - [ ] **Idade máxima no calendário sanitário.** Regra "até 8 meses" vai até a véspera de completar 9; a lista de brucelose do celular para ao completar 8. Decidir uma conta só; até lá, para brucelose vale a lista do celular.
+- [ ] **Lista da brucelose: juntar os sem brinco.** Hoje cada animal sem brinco vira uma linha "Brinco —". Trocar por uma linha só, com a quantidade.
 - [ ] **Baixar só o que mudou** ao sincronizar o celular. Hoje baixa a lista inteira da fazenda.
 - [ ] **Mesma pessoa em dois clientes.** Um e-mail pertence a um cliente só. Veterinário que atende várias fazendas precisa hoje de um e-mail por cliente.
 - [ ] **Permissão sob medida.** Os papéis são fixos. Falta deixar o produtor ligar e desligar uma ação para uma pessoa.
