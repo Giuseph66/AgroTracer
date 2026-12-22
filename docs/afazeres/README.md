@@ -9,6 +9,7 @@ apareceu, o que mudou e o que ficou pronto.
 | [2-atencao.md](2-atencao.md) | O que precisa de cuidado antes de vender e hospedar |
 | [3-ideias-app.md](3-ideias-app.md) | Ideias para o aplicativo do curral |
 | [4-ideias-site.md](4-ideias-site.md) | Ideias para o site e para quem vende o sistema |
+| [5-pedidos-ouvidos.md](5-pedidos-ouvidos.md) | O que foi pedido em conversa, em ordem de urgência |
 
 ## Como usar
 
