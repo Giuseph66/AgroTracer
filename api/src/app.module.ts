@@ -24,6 +24,7 @@ import { PlatformModule } from './platform/platform.module';
 import { AlertsModule } from './alerts/alerts.module';
 import { SettingsModule } from './settings/settings.module';
 import { NoticesModule } from './notices/notices.module';
+import { OnboardingModule } from './onboarding/onboarding.module';
 
 @Module({
   imports: [
@@ -49,6 +50,7 @@ import { NoticesModule } from './notices/notices.module';
     SlaughterModule,
     AlertsModule,
     NoticesModule,
+    OnboardingModule,
     PlatformModule,
     SettingsModule,
   ],
