@@ -1,3 +1,5 @@
+import type { Area, Grant, Level } from './access';
+
 /** Administrador da plataforma dentro da conta de um cliente. */
 export type SupportContext = {
   id: string;
@@ -23,8 +25,14 @@ export type AuthPrincipal = {
   name: string;
   email: string | null;
   phone: string | null;
+  /** Papéis de partida. Dentro de uma rota, só os que alcançam a área dela. */
   roles: string[];
   permissions: string[];
+  /** De onde sai cada papel e o que ele perde (Doc 7 §7). */
+  grants: Grant[];
+  areas: Record<Area, Level>;
+  /** Nomes que a pessoa conhece: papel pronto ou o que a organização criou. */
+  roleNames: string[];
   /** Senha criada por outra pessoa: o site pede a troca antes de abrir. */
   mustChangePassword: boolean;
   twoStep: boolean;

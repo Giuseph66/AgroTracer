@@ -4,6 +4,7 @@ import { Pool, PoolClient } from 'pg';
 import { v5 as uuidv5 } from 'uuid';
 
 import { MovementRace } from './events.repository';
+import { Area, writesAt } from '../auth/access';
 import { PG_POOL } from '../database/database.module';
 import { EventEnvelopeDto, EventType } from './event.dto';
 import { conditionOf, num, shipmentOf, str, strings } from './operation-rules';
@@ -43,12 +44,14 @@ export class OperationsRepository {
          FROM read_model.animal_state WHERE animal_id = $1`, [id]);
   }
 
-  worksInField(actorId: string, organizationId: string) {
+  /** Lida na fazenda e registra embarque, no dia do fato ou agora. */
+  worksInField(actorId: string, organizationId: string, at: string) {
     return this.exists(
-      `SELECT 1 FROM core.user_role_binding
-        WHERE user_id = $1 AND organization_id = $2 AND role_code IN ('OPER', 'PROD', 'TECN')
-          AND valid_from <= now() AND (valid_to IS NULL OR valid_to > now())`,
-      [actorId, organizationId]);
+      `SELECT 1 FROM core.user_role_binding b CROSS JOIN (VALUES ($3::timestamptz), (now())) t(at)
+        WHERE b.user_id = $1 AND b.organization_id = $2 AND b.role_code IN ('OPER', 'PROD', 'TECN')
+          AND b.valid_from <= t.at AND (b.valid_to IS NULL OR b.valid_to > t.at)
+          AND ${writesAt("'SHIPMENTS'", 't.at')}`,
+      [actorId, organizationId, at]);
   }
 
   /** É a pessoa que dirige esta viagem, pelo cadastro de motoristas. */
@@ -142,11 +145,13 @@ export class OperationsRepository {
           AND p.organization_id = $2 AND st.lifecycle_status = 'CLOSED'`, [animalId, organizationId]);
   }
 
-  actorHasRole(actorId: string, organizationId: string, role: string, at: string) {
+  actorHasRole(actorId: string, organizationId: string, role: string, at: string, area: Area) {
     return this.exists(
-      `SELECT 1 FROM core.user_role_binding
-        WHERE user_id = $1 AND organization_id = $2 AND role_code = $3
-          AND (valid_to IS NULL OR valid_to > $4::timestamptz)`, [actorId, organizationId, role, at]);
+      `SELECT 1 FROM core.user_role_binding b
+        WHERE b.user_id = $1 AND b.organization_id = $2 AND b.role_code = $3
+          AND (b.valid_to IS NULL OR b.valid_to > $4::timestamptz)
+          AND ${writesAt('$5::text', 'GREATEST($4::timestamptz, b.valid_from)')}`,
+      [actorId, organizationId, role, at, area]);
   }
 
   async carcassOf(animalId: string) {

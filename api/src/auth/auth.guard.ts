@@ -5,13 +5,15 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { PATH_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
 
+import { AREAS, rolesIn, routeRule } from './access';
 import { API_KEY_PREFIX, API_KEY_READABLE } from './api-key';
 import { AuthService } from './auth.service';
 import { AuthPrincipal } from './auth.types';
 import { REQUIRED_PERMISSION_KEY } from './permission.decorator';
-import { PolicyService } from './policy.service';
+import { permissionsFor, PolicyService } from './policy.service';
 import { IS_PUBLIC_KEY } from './public.decorator';
 
 type RequestWithUser = {
@@ -60,6 +62,7 @@ export class AuthGuard implements CanActivate {
     if (propertyId && propertyId !== request.user.propertyId) {
       request.user = await this.auth.withProperty(request.user, propertyId);
     }
+    request.user = this.inArea(request.user, request.method, context);
     const permission = this.reflector.getAllAndOverride<string>(
       REQUIRED_PERMISSION_KEY,
       [context.getHandler(), context.getClass()],
@@ -71,5 +74,29 @@ export class AuthGuard implements CanActivate {
       });
     }
     return true;
+  }
+
+  /**
+   * Deixa na requisição só os papéis que alcançam a área da rota: as regras por
+   * papel de cada rota continuam valendo, e quem tem dois papéis fica com a
+   * união. Código próprio: o aplicativo entende ERR-AUTH-403 como fazenda perdida.
+   */
+  private inArea(user: AuthPrincipal, method: string, context: ExecutionContext): AuthPrincipal {
+    const path = [context.getClass(), context.getHandler()]
+      .map((target) => Reflect.getMetadata(PATH_METADATA, target) as string).join('/');
+    // Rota esquecida no mapa: passa só o papel sem nenhum corte.
+    const rule = routeRule(method, path) ?? { all: AREAS };
+    if (rule === 'FREE') return user;
+    const reads = method === 'GET' || method === 'HEAD';
+    const roles = rolesIn(user.grants, rule, reads ? 'READ' : 'WRITE');
+    if (user.roles.length > 0 && roles.length === 0) {
+      throw new ForbiddenException({
+        code: 'ERR-AUTH-AREA',
+        message: !reads && rolesIn(user.grants, rule, 'READ').length > 0
+          ? 'seu papel deixa ver esta parte, mas não mudar'
+          : 'seu papel não inclui esta parte',
+      });
+    }
+    return { ...user, roles, permissions: permissionsFor(roles) };
   }
 }

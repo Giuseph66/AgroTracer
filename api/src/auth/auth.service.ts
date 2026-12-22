@@ -12,7 +12,8 @@ import { Pool } from 'pg';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
 import { DeviceIdentityService, DeviceInfo, organizationSuspended } from '../devices/device-identity.service';
-import { PolicyService } from './policy.service';
+import { PolicyService, roleName } from './policy.service';
+import { Grant, grantsSql, isFullAdmin } from './access';
 import { farmZone } from './farm-zone';
 import { refuseSupport } from './require-role';
 import { AuthConfig, AuthPrincipal } from './auth.types';
@@ -322,7 +323,6 @@ export class AuthService {
         code: 'ERR-SUPPORT-ENDED', message: 'o acesso de suporte terminou',
       });
     }
-    const roles = ['ADMO'];
     return {
       ...admin,
       organizationId: row.organizationId,
@@ -333,8 +333,7 @@ export class AuthService {
       timeZone: farmZone(row.uf),
       propertyIds: null,
       deviceId: null,
-      roles,
-      permissions: this.policy.permissionsFor(roles),
+      ...this.policy.access([{ role: 'ADMO', limits: {} }], ['Suporte']),
       support: {
         id: row.id,
         organizationName: row.organizationName,
@@ -374,8 +373,7 @@ export class AuthService {
       name: `Integração ${row.name}`,
       email: null,
       phone: null,
-      roles: ['AUDI'],
-      permissions: this.policy.permissionsFor(['AUDI']),
+      ...this.policy.access([{ role: 'AUDI', limits: {} }], ['Integração']),
       mustChangePassword: false,
       twoStep: false,
       support: null,
@@ -449,16 +447,14 @@ export class AuthService {
               u.password_hash AS "passwordHash", u.must_change_password AS "mustChangePassword",
               u.totp_enabled_at IS NOT NULL AS "twoStep",
               u.sessions_valid_from AS "sessionsValidFrom",
-              u.status, access.roles, access.farms
+              u.status, access.grants, access.farms
          FROM core.app_user u
          JOIN core.organization o ON o.id = u.organization_id
         CROSS JOIN LATERAL (
-          SELECT ARRAY(
-                   SELECT DISTINCT b.role_code FROM core.user_role_binding b
-                    WHERE b.user_id = u.id AND b.organization_id = u.organization_id
-                      AND b.valid_from <= now() AND (b.valid_to IS NULL OR b.valid_to > now())
-                      -- papel da plataforma só existe dentro da própria plataforma
-                      AND (b.role_code <> 'ADMP' OR o.org_type = 'FOUNDATION')) AS roles,
+          SELECT (SELECT COALESCE(json_agg(g ORDER BY g."customName" NULLS FIRST), '[]')
+                    FROM (${grantsSql('u.id', 'u.organization_id')}) g
+                   -- papel da plataforma só existe dentro da própria plataforma
+                   WHERE g.role <> 'ADMP' OR o.org_type = 'FOUNDATION') AS grants,
                  ARRAY(
                    SELECT f.property_id FROM core.user_property_binding f
                     WHERE f.user_id = u.id AND f.organization_id = u.organization_id
@@ -469,8 +465,9 @@ export class AuthService {
          LEFT JOIN LATERAL (
            SELECT id, name, uf FROM core.property
             WHERE organization_id = u.organization_id
-              AND (cardinality(access.farms) = 0 OR 'ADMO' = ANY(access.roles)
-                   OR id = ANY(access.farms))
+              AND (cardinality(access.farms) = 0 OR id = ANY(access.farms) OR EXISTS (
+                    SELECT 1 FROM json_array_elements(access.grants) g
+                     WHERE g->>'role' = 'ADMO' AND (g->'limits')::jsonb = '{}'))
             ORDER BY active DESC, (id = $2::uuid) DESC, created_at
             LIMIT 1
          ) p ON true
@@ -487,7 +484,8 @@ export class AuthService {
     if (row.organizationStatus !== 'ACTIVE') {
       throw organizationSuspended();
     }
-    const roles: string[] = row.roles;
+    const held: (Grant & { customName: string | null })[] = row.grants;
+    const grants = held.map(({ role, limits }) => ({ role, limits }));
     return {
       actorId: row.actorId,
       organizationId: row.organizationId,
@@ -496,16 +494,15 @@ export class AuthService {
       propertyId: row.ownPropertyId ?? NO_PROPERTY,
       propertyName: row.propertyName ?? 'Sem propriedade cadastrada',
       timeZone: farmZone(row.uf),
-      // Quem administra a conta sempre alcança todas as fazendas.
-      propertyIds: row.farms.length && !roles.includes('ADMO') ? row.farms : null,
+      // Quem administra a conta inteira sempre alcança todas as fazendas.
+      propertyIds: row.farms.length && !isFullAdmin(grants) ? row.farms : null,
       // Sem aparelho identificado não há fila para receber registro (R25).
       deviceId: process.env.AUTH_DEVICE_ID ?? null,
       subject: row.subject ?? row.actorId,
       name: row.name,
       email: row.email,
       phone: row.phone,
-      roles,
-      permissions: this.policy.permissionsFor(roles),
+      ...this.policy.access(grants, [...new Set(held.map((item) => item.customName ?? roleName(item.role)))]),
       mustChangePassword: row.mustChangePassword && !!row.passwordHash,
       twoStep: row.twoStep,
       support: null,

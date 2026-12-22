@@ -36,7 +36,7 @@ export function requireAllFarms(user: AuthPrincipal) {
 }
 
 /** Quem só dirige vê e avisa apenas das próprias viagens. */
-export function onlyDrives(user: AuthPrincipal): boolean {
+export function onlyDrives(user: Pick<AuthPrincipal, 'roles'>): boolean {
   return user.roles.includes('TRAN') &&
     user.roles.every((role) => role === 'TRAN' || role === 'PUBL');
 }

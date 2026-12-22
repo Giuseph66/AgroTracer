@@ -149,3 +149,29 @@ Um só sistema hospedado atende muitos clientes. Cada cliente é uma
   a senha derruba quem entrou com ela; celular que entrou por código segue.
 - **Chave de integração.** Só leitura, só nas rotas marcadas com
   `@ApiKeyReadable()`; o banco guarda o hash.
+
+## 7. Papéis próprios
+
+- **DECISÃO: papel pronto não muda.** Os papéis da seção 2 ficam no código. A
+  organização cria papéis dela em Papéis e acessos, partindo de um ou mais
+  prontos e só tirando. Nunca passa do que a base faz e nunca parte de ADMP.
+- **Níveis por área.** Vê e registra (`WRITE`), Só vê (`READ`), Não vê (`NONE`).
+  Áreas: animais e pastos, sanidade, reprodução, cocho, embarques, abate,
+  avisos, documentos, cadastros, relatórios, pessoas e organização. O que não
+  for dito fica como na base.
+- **Uma lista só.** `api/src/auth/access.ts` diz a área de cada rota e de cada
+  tipo de evento. Rota sem área é recusada e derruba `api/test/areas.test.js`.
+  A recusa por corte sai como `ERR-AUTH-AREA`.
+- **Quem tem mais de um papel fica com a soma.** O corte de um papel não tira o
+  que outro papel dá.
+- **Mudança com data.** Cada ajuste grava uma versão em `core.custom_role_version`.
+  Registro que chega atrasado do celular é julgado pela versão que valia quando
+  foi feito.
+- **Barreiras.** Só ADMO com a área Pessoas cria papel. Papel com ADMO, e conta
+  que tem ADMO, só passam pela mão de um ADMO sem corte. Ninguém tira de si
+  o cuidado das pessoas, sempre sobra um ADMO sem corte ativo, e o suporte não
+  mexe em papel de administração. Papel em uso não se exclui.
+- **Auditoria.** `ROLE_CREATED`, `ROLE_UPDATED` e `ROLE_ARCHIVED`.
+- **O corte é por tela, não por número.** O painel, os relatórios, o dossiê e as
+  provas somam todas as áreas. A lista de fazendas da troca de fazenda é sempre
+  visível.

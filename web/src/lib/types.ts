@@ -1,3 +1,5 @@
+import type { Area, Grant, Level, Limits } from './areas';
+
 /** Formatos devolvidos pela API. Números do Postgres (numeric) chegam como texto. */
 export type Numeric = string | number | null;
 
@@ -16,8 +18,13 @@ export type Principal = {
   phone: string | null;
   /** Verificação em duas etapas ligada. */
   twoStep: boolean;
+  /** Papéis de partida; dentro de uma página, só os que valem na área dela. */
   roles: string[];
   permissions: string[];
+  grants: Grant[];
+  areas: Record<Area, Level>;
+  /** Nomes que a pessoa conhece, inclusive os papéis que a organização criou. */
+  roleNames: string[];
   /** Fazendas marcadas para a pessoa; nulo = todas. */
   propertyIds: string[] | null;
   /** Senha criada por outra pessoa: o site pede a troca antes de abrir. */
@@ -292,11 +299,26 @@ export type Person = {
   name: string;
   email: string | null;
   status: 'ACTIVE' | 'SUSPENDED';
+  /** Tudo o que alcança, inclusive o que vem de papel próprio. */
   roles: string[];
+  readyRoles: string[];
+  customRoleIds: string[];
+  roleNames: string[];
   createdAt: string;
 };
 
-export type Role = { code: string; name: string; description: string };
+/** Pronto tem `code`; criado pela organização tem `id`. */
+export type Role = {
+  code?: string;
+  id?: string;
+  name: string;
+  description: string | null;
+  custom: boolean;
+  baseRoles: string[];
+  limits: Limits;
+  areas: Record<Area, Level>;
+  people: number;
+};
 
 export type Device = {
   id: string;

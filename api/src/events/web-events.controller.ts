@@ -18,7 +18,9 @@ import {
 } from 'class-validator';
 import { v7 as uuidv7 } from 'uuid';
 
+import { EVENT_AREA, rolesIn } from '../auth/access';
 import { AuthPrincipal } from '../auth/auth.types';
+import { permissionsFor } from '../auth/policy.service';
 import { DeviceIdentityService } from '../devices/device-identity.service';
 import { payloadHash } from './canonical';
 import { EventType, EventVerdict, SourceSystem } from './event.dto';
@@ -195,6 +197,9 @@ function subjectType(body: WebEventDto): string {
 function allowed(user: AuthPrincipal, type: EventType): boolean {
   const rule = WEB_EVENTS[type];
   // Suporte da plataforma não registra fato de campo (Doc 7 §4.1).
-  return !!rule && !user.support && rule.roles.some((role) => user.roles.includes(role)) &&
-    (!rule.permission || user.permissions.includes(rule.permission));
+  if (!rule || user.support) return false;
+  // Só contam os papéis que gravam na área deste registro.
+  const roles = rolesIn(user.grants, EVENT_AREA[type], 'WRITE');
+  return rule.roles.some((role) => roles.includes(role)) &&
+    (!rule.permission || permissionsFor(roles).includes(rule.permission));
 }

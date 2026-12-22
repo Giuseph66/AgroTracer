@@ -1,8 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Pool, PoolClient } from 'pg';
 
+import { hiddenEvents } from '../auth/access';
 import { AuthPrincipal } from '../auth/auth.types';
 import { conflictInFarms } from '../auth/farm-scope';
+import { Area, writesAt } from '../auth/access';
 import { PG_POOL } from '../database/database.module';
 import { EventEnvelopeDto, EventVerdict } from './event.dto';
 
@@ -259,17 +261,20 @@ export class EventsRepository {
     organizationId: string,
     roles: string[],
     occurredAt: string,
+    /** Onde o fato se registra: papel próprio pode só deixar ver. */
+    area: Area,
   ): Promise<boolean> {
     const { rows } = await this.pool.query(
       `SELECT 1
-         FROM core.user_role_binding
-        WHERE user_id = $1
-          AND organization_id = $2
-          AND role_code = ANY($3::text[])
-          AND valid_from <= $4::timestamptz
-          AND (valid_to IS NULL OR valid_to > $4::timestamptz)
+         FROM core.user_role_binding b
+        WHERE b.user_id = $1
+          AND b.organization_id = $2
+          AND b.role_code = ANY($3::text[])
+          AND b.valid_from <= $4::timestamptz
+          AND (b.valid_to IS NULL OR b.valid_to > $4::timestamptz)
+          AND ${writesAt('$5::text', '$4::timestamptz')}
         LIMIT 1`,
-      [actorId, organizationId, roles, occurredAt],
+      [actorId, organizationId, roles, occurredAt, area],
     );
     return rows.length > 0;
   }
@@ -425,8 +430,10 @@ export class EventsRepository {
          JOIN core.device d ON d.id = v.device_id
         WHERE c.resolution_status = 'OPEN' AND d.organization_id = $1
           AND ${conflictInFarms('$2', '$3')}
+          -- o conteúdo recusado também é da área que a pessoa não vê
+          AND NOT COALESCE(c.detail->>'eventType' = ANY($4::text[]), false)
         ORDER BY c.created_at DESC`,
-      [user.organizationId, user.propertyIds, user.actorId],
+      [user.organizationId, user.propertyIds, user.actorId, hiddenEvents(user.grants)],
     );
     return rows;
   }

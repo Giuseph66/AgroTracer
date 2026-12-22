@@ -4,9 +4,12 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { send } from '../lib/api';
+import { isAdmin, isFullAdmin } from '../lib/areas';
 import { useAuth } from '../lib/auth';
 import { dateTime, plural, phoneText } from '../lib/format';
 import { useList, useProperties } from '../lib/queries';
+import { ROLE_GROUPS } from '../lib/roles';
+import { label, ROLES } from '../lib/labels';
 import { inSupport } from '../lib/support';
 import type { Person, Principal, Role } from '../lib/types';
 import { Badge, Button, Card, Choice, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, PasswordInput, useToast } from '../ui/kit';
@@ -22,45 +25,18 @@ type Member = Person & {
 type Code = { code: string; expiresAt: string };
 type Issued = { person: Member; code?: Code; error?: string };
 
-/** Os papéis como o produtor pensa neles; a frase de cada um segue o que a API libera. */
-const ROLE_GROUPS: { title: string; roles: Record<string, string> }[] = [
-  {
-    title: 'Trabalham no campo',
-    roles: { OPER: 'Lida com o gado: brinco, peso, pasto e embarque. Vacina só pelo celular.' },
-  },
-  {
-    title: 'Técnicos',
-    roles: {
-      TECN: 'Faz o manejo, pesa, vacina e registra exame.',
-      VETE: 'Vacina, trata, diz a doença, registra exame e quarentena.',
-    },
-  },
-  {
-    title: 'Escritório',
-    roles: {
-      PROD: 'Manda na fazenda: cadastra gado, vacina, monta embarque e baixa relatórios.',
-      ADMO: 'Cuida das pessoas e dos celulares e anexa documentos. Só com este papel, não registra nada do gado.',
-      ADMP: 'Cuida dos clientes e dá suporte.',
-    },
-  },
-  {
-    title: 'De fora',
-    roles: {
-      TRAN: 'Motorista: vê e avisa só as próprias viagens.',
-      FRIG: 'Frigorífico: recebe o gado e registra o abate.',
-      CERT: 'Certificadora: olha os registros e baixa relatórios.',
-      AUDI: 'Auditor: só olha e baixa relatórios.',
-      PUBL: 'Vê só o que é público.',
-    },
-  },
-];
-
 const digits = (value: string) => value.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((item) => b.includes(item));
 const isPlatform = (user: Principal) => user.organizationType === 'FOUNDATION';
 
+const keyOf = (role: Role) => role.id ?? role.code!;
+
+/** Papel de administrador da organização sem corte: não se marca fazenda. */
+const seesAllFarms = (ready: string[], customIds: string[], roles: Role[] = []) => ready.includes('ADMO') ||
+  roles.some((role) => customIds.includes(role.id ?? '') && role.baseRoles.includes('ADMO') && Object.keys(role.limits).length === 0);
+
 export function PeoplePage() {
-  const { user } = useAuth();
+  const { user, writes } = useAuth();
   const people = useList<Member[]>(['people'], '/admin/users');
   const roles = useList<Role[]>(['roles'], '/admin/roles');
   const [creating, setCreating] = useState(false);
@@ -88,10 +64,11 @@ export function PeoplePage() {
   const properties = useProperties();
   const platform = isPlatform(user);
   const support = inSupport(user);
-  const roleName = (code: string) => roles.data?.find((role) => role.code === code)?.name ?? code;
+  const manages = writes('PEOPLE');
+  const full = isFullAdmin(user.grants);
   /** Só se escreve algo quando a pessoa não alcança todas as fazendas. */
   const farms = (person: Member) => {
-    if (person.propertyIds.length === 0 || person.roles.includes('ADMO')) return '';
+    if (person.propertyIds.length === 0 || seesAllFarms(person.readyRoles, person.customRoleIds, roles.data)) return '';
     const names = person.propertyIds.map((id) => properties.data?.find((item) => item.id === id)?.name);
     return names.length <= 2 && names.every(Boolean) ? `Só em ${names.join(' e ')}` : `Só em ${plural(names.length, 'fazenda', 'fazendas')}`;
   };
@@ -101,7 +78,7 @@ export function PeoplePage() {
       <div className="people-content">
         <PageHead
           title={platform ? 'Equipe' : 'Pessoas'}
-          actions={<Button variant="primary" icon={UserPlus} onClick={() => setCreating(true)}>Cadastrar pessoa</Button>}
+          actions={manages && <Button variant="primary" icon={UserPlus} onClick={() => setCreating(true)}>Cadastrar pessoa</Button>}
         >
           {platform ? 'Quem da plataforma entra no sistema.'
             : support ? 'Em suporte, o código do celular e a senha de cada pessoa ficam com a fazenda.'
@@ -133,7 +110,7 @@ export function PeoplePage() {
                       label: 'Papéis',
                       render: (person) => (
                         <>
-                          {person.roles.map(roleName).join(', ') || '—'}
+                          {person.roleNames.join(', ') || '—'}
                           {farms(person) && <div className="soft small">{farms(person)}</div>}
                         </>
                       ),
@@ -158,7 +135,9 @@ export function PeoplePage() {
                     {
                       id: 'actions',
                       label: 'Ações',
-                      render: (person) => (
+                      render: (person) => !manages ? null : isAdmin(person.roles) && !full ? (
+                        <span className="soft small">Só um administrador com acesso completo muda esta conta.</span>
+                      ) : (
                         <div className="row">
                           {/* Com duas etapas a API não dá código: o celular entra com a senha. */}
                           {person.status === 'ACTIVE' && !support && (person.twoStep
@@ -209,6 +188,8 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
 }) {
   const { user } = useAuth();
   const platform = isPlatform(user);
+  // A API também recusa: papel de administração só passa pela mão de quem administra tudo.
+  const full = isFullAdmin(user.grants);
   // Em suporte não se mexe em entrada de ninguém nem no papel de administrador.
   const support = inSupport(user);
   const client = useQueryClient();
@@ -219,18 +200,20 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
   const [email, setEmail] = useState(person?.email ?? '');
   const [password, setPassword] = useState('');
   const [status, setStatus] = useState<Person['status']>(person?.status ?? 'ACTIVE');
-  const [chosen, setChosen] = useState<string[]>(person?.roles ?? (platform ? [] : ['OPER']));
+  const [chosen, setChosen] = useState<string[]>(person ? [...person.readyRoles, ...person.customRoleIds] : platform ? [] : ['OPER']);
   const [some, setSome] = useState(!!person?.propertyIds.length);
   const [farmIds, setFarmIds] = useState<string[]>(person?.propertyIds ?? []);
   const [invalid, setInvalid] = useState('');
 
   const site = person ? email.trim() !== '' || password !== '' : use === 'site';
   // Papel fora da lista (só outro administrador da plataforma vê) seria perdido ao salvar.
-  const locked = !!roles.data && chosen.some((code) => !roles.data.some((role) => role.code === code));
+  const locked = !!roles.data && chosen.some((key) => !roles.data.some((role) => keyOf(role) === key));
+  const ready = chosen.filter((key) => !roles.data?.some((role) => role.id === key));
+  const customRoleIds = chosen.filter((key) => !ready.includes(key));
   const properties = useProperties();
   // A desativada em que a pessoa já está continua na lista, para não sumir ao salvar.
   const farms = properties.data?.filter((item) => item.active || person?.propertyIds.includes(item.id)) ?? [];
-  const admin = chosen.includes('ADMO');
+  const admin = seesAllFarms(ready, customRoleIds, roles.data);
   const pickFarms = !platform && (farms.length > 1 || !!person?.propertyIds.length);
   const propertyIds = some ? farmIds : [];
 
@@ -241,20 +224,21 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
       if (!person) {
         const body = {
           name: name.trim(),
-          roles: chosen,
+          roles: ready,
+          ...(customRoleIds.length ? { customRoleIds } : {}),
           ...(phone.trim() ? { phone: phone.trim() } : {}),
           ...(site ? { email: email.trim(), password } : {}),
           ...(farmsChanged ? { propertyIds } : {}),
         };
         return (await send<{ data: Member }>('POST', '/admin/users', body)).data;
       }
-      const sameRoles = sameSet(chosen, person.roles);
       const body = {
         ...(name.trim() !== person.name ? { name: name.trim() } : {}),
         ...(email.trim() && email.trim() !== person.email ? { email: email.trim() } : {}),
         ...(password ? { password } : {}),
         ...(status !== person.status ? { status } : {}),
-        ...(sameRoles ? {} : { roles: chosen }),
+        ...(sameSet(ready, person.readyRoles) ? {} : { roles: ready }),
+        ...(sameSet(customRoleIds, person.customRoleIds) ? {} : { customRoleIds }),
         ...(digits(phone) !== (person.phone ?? '') ? { phone: phone.trim() || null } : {}),
         ...(farmsChanged ? { propertyIds } : {}),
       };
@@ -263,6 +247,8 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
     },
     onSuccess: (saved) => {
       void client.invalidateQueries({ queryKey: ['people'] });
+      void client.invalidateQueries({ queryKey: ['roles'] });
+      if (self) void client.invalidateQueries({ queryKey: ['me'] });
       toast(person ? 'Acesso salvo.' : 'Pessoa cadastrada.');
       onSaved(saved);
     },
@@ -343,31 +329,45 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
         <Loaded query={roles}>{(list) => {
           const grouped = ROLE_GROUPS.flatMap((group) => Object.keys(group.roles));
           const groups = [
-            ...ROLE_GROUPS.map((group) => ({ title: group.title, roles: list.filter((role) => role.code in group.roles).map((role) => ({ ...role, description: group.roles[role.code]! })) })),
-            { title: 'Outros', roles: list.filter((role) => !grouped.includes(role.code)) },
+            ...ROLE_GROUPS.map((group) => ({ title: group.title, roles: list.filter((role) => role.code && role.code in group.roles).map((role) => ({ ...role, description: group.roles[role.code!]! })) })),
+            { title: 'Outros', roles: list.filter((role) => role.code && !grouped.includes(role.code)) },
           ].filter((group) => group.roles.length > 0);
+          // O papel feito para esta fazenda é o que mais se usa: vem primeiro.
+          const custom = list.filter((role) => role.custom);
+          if (custom.length) groups.unshift({ title: 'Papéis da fazenda', roles: custom });
           return (
             <fieldset style={{ border: 0, padding: 0, margin: 0 }} disabled={locked}>
               <legend style={{ fontWeight: 600, fontSize: 'calc(14px * var(--fs))', padding: 0 }}>Papéis</legend>
               {groups.map((group) => (
                 <div key={group.title} role="group" aria-label={group.title}>
                   <h3 className="soft" style={{ marginTop: 10 }}>{group.title}</h3>
-                  {group.roles.map((role) => (
-                    <label key={role.code} className="check">
-                      <input
-                        type="checkbox"
-                        disabled={support && role.code === 'ADMO'}
-                        checked={chosen.includes(role.code)}
-                        onChange={(event) => setChosen(event.target.checked ? [...chosen, role.code] : chosen.filter((code) => code !== role.code))}
-                      />
-                      <div>{role.name}<small>{role.description}{support && role.code === 'ADMO' && ' O suporte não dá nem tira este papel.'}</small></div>
-                    </label>
-                  ))}
+                  {group.roles.map((role) => {
+                    const key = keyOf(role);
+                    const barred = isAdmin(role.baseRoles) && (support || !full);
+                    return (
+                      <label key={key} className="check">
+                        <input
+                          type="checkbox"
+                          disabled={barred}
+                          checked={chosen.includes(key)}
+                          onChange={(event) => setChosen(event.target.checked ? [...chosen, key] : chosen.filter((item) => item !== key))}
+                        />
+                        <div>
+                          {role.name}
+                          <small>
+                            {role.description || (role.custom && `Parte de ${role.baseRoles.map((code) => label(ROLES, code)).join(' e ')}.`)}
+                            {barred && (support ? ' O suporte não dá nem tira este papel.' : ' Só um administrador com acesso completo dá ou tira este papel.')}
+                          </small>
+                        </div>
+                      </label>
+                    );
+                  })}
                 </div>
               ))}
             </fieldset>
           );
         }}</Loaded>
+        {!platform && !support && <p className="soft small">Nenhum serve? Crie o seu em <Link to="/papeis">Papéis e acessos</Link>.</p>}
         {locked && <p className="soft small">Só um administrador da plataforma muda os papéis desta pessoa.</p>}
         {!platform && admin && pickFarms && (
           <p className="soft small">Quem é administrador da organização sempre alcança todas as fazendas.</p>

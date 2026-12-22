@@ -5,7 +5,8 @@ import {
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 
-import { AuthGate, useAuth } from './lib/auth';
+import { seesPage, type Area } from './lib/areas';
+import { AuthGate, PageArea, useAuth } from './lib/auth';
 import { kg, time } from './lib/format';
 import { useAnimals, useProperties } from './lib/queries';
 import { LoginPage } from './pages/login';
@@ -73,44 +74,47 @@ const STAFF = ['OPER', 'PROD', 'TECN', 'VETE', 'CERT', 'FRIG', 'AUDI', 'ADMO', '
 const FARM = STAFF.filter((role) => role !== 'FRIG');
 const ROAD = [...STAFF, 'TRAN'];
 
-const PAGES: Page[] = [
-  { path: '/', label: 'Painel', icon: LayoutDashboard, group: '', roles: STAFF, screen: DashboardPage, words: 'início começo resumo hoje precisa de você' },
-  { path: '/indicadores', label: 'Indicadores', icon: ChartColumn, group: '', roles: FARM, screen: InsightsPage, words: 'gráficos dashboard desempenho números ganho de peso gmd evolução' },
-  { path: '/rebanho', label: 'Animais', icon: Cow, group: HERD, roles: STAFF, screen: HerdPage, words: 'boi vaca gado rebanho brinco chip peso cadastrar animal' },
-  { path: '/pastos', label: 'Pastos', icon: Fence, group: HERD, roles: FARM, screen: PaddocksPage, words: 'piquete área mapa cerca lotação' },
-  { path: '/lotes', label: 'Lotes', icon: Boxes, group: HERD, roles: FARM, screen: LotsPage, words: 'grupo turma separar' },
-  { path: '/cocho', label: 'Leitura de cocho', short: 'Cocho', icon: Trough, group: HERD, roles: FARM, screen: TroughPage, words: 'trato ração comida confinamento sobra nota' },
-  { path: '/reproducao', label: 'Reprodução', icon: Calf, group: HERD, roles: FARM, screen: ReproductionPage, words: 'cria bezerro parto prenhez inseminação cobertura touro nascimento' },
-  { path: '/sanidade', label: 'Vacinas e remédios', icon: Needle, group: CARE, roles: FARM, screen: HealthPage, words: 'vacinar tratamento vermífugo carência quarentena doença' },
-  { path: '/calendario', label: 'Calendário', icon: CalendarDays, group: CARE, roles: FARM, screen: CalendarPage, words: 'agenda protocolo próxima vacina aftosa brucelose' },
-  { path: '/exames', label: 'Exames', icon: FlaskConical, group: CARE, roles: FARM, screen: ExamsPage, words: 'laboratório resultado tuberculose brucelose sangue' },
-  { path: '/embarques', label: 'Embarques', icon: Truck, group: ROADS, roles: STAFF, screen: ShipmentsPage, words: 'pasta do embarque carregar venda saída nota fiscal imprimir motorista caminhão' },
-  { path: '/viagens', label: 'Viagens', icon: MapPinned, group: ROADS, roles: ROAD, screen: RoutesPage, words: 'rastrear mapa onde está caminhão ao vivo tempo real chegada' },
-  { path: '/gta', label: 'GTA', icon: ScrollText, group: ROADS, roles: ROAD, screen: GtaPage, words: 'guia de trânsito animal documento validade' },
-  { path: '/frota', label: 'Frota', icon: Truck, group: ROADS, roles: STAFF, screen: FleetPage, words: 'caminhão motorista placa cnh veículo transportadora código do motorista' },
-  { path: '/avisos', label: 'Avisos do campo', short: 'Avisos', icon: Megaphone, group: DAILY, roles: STAFF, screen: NoticesPage, words: 'cerca quebrada sem água doente sumiu' },
-  { path: '/pendencias', label: 'Pendências', icon: TriangleAlert, group: DAILY, roles: STAFF.filter((role) => role !== 'CERT'), screen: ConflictsPage, words: 'conflito recusado problema resolver erro' },
-  { path: '/registros', label: 'Registros do campo', icon: ClipboardList, group: DAILY, roles: FARM, screen: JournalPage, words: 'histórico o que foi feito diário' },
-  { path: '/abate', label: 'Abate', icon: Drumstick, group: DAILY, roles: ['PROD', 'TECN', 'VETE', 'FRIG', 'CERT', 'AUDI', 'ADMO', 'ADMP'], screen: SlaughterPage, words: 'frigorífico carcaça corte carne qr' },
-  { path: '/pessoas', label: 'Pessoas', icon: Users, group: BASE, roles: ['ADMO', 'ADMP'], screen: PeoplePage, words: 'usuário funcionário acesso senha convidar código do celular' },
-  { path: '/papeis', label: 'Papéis e acessos', short: 'Papéis', icon: KeyRound, group: BASE, roles: ['ADMO'], screen: RolesPage, words: 'permissão perfil cargo função o que cada um pode' },
-  { path: '/aparelhos', label: 'Aparelhos', icon: Smartphone, group: BASE, roles: ['PROD', 'TECN', 'ADMO', 'ADMP', 'AUDI'], screen: DevicesPage, words: 'celular bloquear perdido' },
-  { path: '/propriedades', label: 'Propriedades', icon: Barn, group: BASE, roles: STAFF, screen: PropertiesPage, words: 'fazenda sítio endereço localização' },
-  { path: '/parceiros', label: 'Parceiros', icon: Handshake, group: BASE, roles: STAFF, screen: PartnersPage, words: 'comprador fornecedor cliente frigorífico transportadora' },
-  { path: '/documentos', label: 'Documentos', icon: FileText, group: BASE, roles: STAFF, screen: DocumentsPage, words: 'arquivo pdf foto anexo papel nota laudo' },
-  { path: '/organizacao', label: 'Organização', icon: Building2, group: BASE, roles: ['PROD', 'ADMO', 'ADMP'], screen: OrganizationPage, words: 'empresa cnpj suporte integração cópia dos dados backup' },
-  { path: '/importar', label: 'Trazer planilha', icon: FileSpreadsheet, group: BASE, roles: ['OPER', 'PROD', 'TECN'], screen: ImportPage, words: 'importar excel csv' },
-  { path: '/provas', label: 'Blockchain', icon: ShieldCheck, group: PROOF, roles: STAFF, screen: ProofsPage, words: 'provas comprovação hash autenticidade conferir' },
-  { path: '/relatorios', label: 'Relatórios', icon: FileBarChart, group: PROOF, roles: ['PROD', 'TECN', 'VETE', 'CERT', 'FRIG', 'AUDI', 'ADMO', 'ADMP'], screen: ReportsPage, words: 'imprimir exportar planilha certificadora' },
-  { path: '/auditoria', label: 'Quem mexeu', icon: UserRoundCog, group: PROOF, roles: ['PROD', 'AUDI', 'ADMO', 'ADMP'], screen: AuditPage, words: 'auditoria mudança quem alterou' },
+/** O diário mostra só os registros das áreas que a pessoa vê. */
+const FACTS: Area[] = ['HERD', 'HEALTH', 'REPRODUCTION', 'TROUGH', 'SHIPMENTS', 'SLAUGHTER'];
+
+export const PAGES: Page[] = [
+  { path: '/', label: 'Painel', icon: LayoutDashboard, group: '', roles: STAFF, area: 'HERD', screen: DashboardPage, words: 'início começo resumo hoje precisa de você' },
+  { path: '/indicadores', label: 'Indicadores', icon: ChartColumn, group: '', roles: FARM, area: 'REPORTS', screen: InsightsPage, words: 'gráficos dashboard desempenho números ganho de peso gmd evolução' },
+  { path: '/rebanho', label: 'Animais', icon: Cow, group: HERD, roles: STAFF, area: 'HERD', screen: HerdPage, words: 'boi vaca gado rebanho brinco chip peso cadastrar animal' },
+  { path: '/pastos', label: 'Pastos', icon: Fence, group: HERD, roles: FARM, area: 'HERD', screen: PaddocksPage, words: 'piquete área mapa cerca lotação' },
+  { path: '/lotes', label: 'Lotes', icon: Boxes, group: HERD, roles: FARM, area: 'HERD', screen: LotsPage, words: 'grupo turma separar' },
+  { path: '/cocho', label: 'Leitura de cocho', short: 'Cocho', icon: Trough, group: HERD, roles: FARM, area: 'TROUGH', screen: TroughPage, words: 'trato ração comida confinamento sobra nota' },
+  { path: '/reproducao', label: 'Reprodução', icon: Calf, group: HERD, roles: FARM, area: 'REPRODUCTION', screen: ReproductionPage, words: 'cria bezerro parto prenhez inseminação cobertura touro nascimento' },
+  { path: '/sanidade', label: 'Vacinas e remédios', icon: Needle, group: CARE, roles: FARM, area: 'HEALTH', screen: HealthPage, words: 'vacinar tratamento vermífugo carência quarentena doença' },
+  { path: '/calendario', label: 'Calendário', icon: CalendarDays, group: CARE, roles: FARM, area: 'HEALTH', screen: CalendarPage, words: 'agenda protocolo próxima vacina aftosa brucelose' },
+  { path: '/exames', label: 'Exames', icon: FlaskConical, group: CARE, roles: FARM, area: 'HEALTH', screen: ExamsPage, words: 'laboratório resultado tuberculose brucelose sangue' },
+  { path: '/embarques', label: 'Embarques', icon: Truck, group: ROADS, roles: STAFF, area: 'SHIPMENTS', screen: ShipmentsPage, words: 'pasta do embarque carregar venda saída nota fiscal imprimir motorista caminhão' },
+  { path: '/viagens', label: 'Viagens', icon: MapPinned, group: ROADS, roles: ROAD, area: 'SHIPMENTS', screen: RoutesPage, words: 'rastrear mapa onde está caminhão ao vivo tempo real chegada' },
+  { path: '/gta', label: 'GTA', icon: ScrollText, group: ROADS, roles: ROAD, area: 'SHIPMENTS', screen: GtaPage, words: 'guia de trânsito animal documento validade' },
+  { path: '/frota', label: 'Frota', icon: Truck, group: ROADS, roles: STAFF, area: 'SHIPMENTS', screen: FleetPage, words: 'caminhão motorista placa cnh veículo transportadora código do motorista' },
+  { path: '/avisos', label: 'Avisos do campo', short: 'Avisos', icon: Megaphone, group: DAILY, roles: STAFF, area: 'NOTICES', screen: NoticesPage, words: 'cerca quebrada sem água doente sumiu' },
+  { path: '/pendencias', label: 'Pendências', icon: TriangleAlert, group: DAILY, roles: STAFF.filter((role) => role !== 'CERT'), area: 'NOTICES', screen: ConflictsPage, words: 'conflito recusado problema resolver erro' },
+  { path: '/registros', label: 'Registros do campo', icon: ClipboardList, group: DAILY, roles: FARM, area: FACTS, screen: JournalPage, words: 'histórico o que foi feito diário' },
+  { path: '/abate', label: 'Abate', icon: Drumstick, group: DAILY, roles: ['PROD', 'TECN', 'VETE', 'FRIG', 'CERT', 'AUDI', 'ADMO', 'ADMP'], area: 'SLAUGHTER', screen: SlaughterPage, words: 'frigorífico carcaça corte carne qr' },
+  { path: '/pessoas', label: 'Pessoas', icon: Users, group: BASE, roles: ['ADMO', 'ADMP'], area: 'PEOPLE', screen: PeoplePage, words: 'usuário funcionário acesso senha convidar código do celular' },
+  { path: '/papeis', label: 'Papéis e acessos', short: 'Papéis', icon: KeyRound, group: BASE, roles: ['ADMO'], area: 'PEOPLE', screen: RolesPage, words: 'permissão perfil cargo função o que cada um pode' },
+  { path: '/aparelhos', label: 'Aparelhos', icon: Smartphone, group: BASE, roles: ['PROD', 'TECN', 'ADMO', 'ADMP', 'AUDI'], area: 'PEOPLE', screen: DevicesPage, words: 'celular bloquear perdido' },
+  { path: '/propriedades', label: 'Propriedades', icon: Barn, group: BASE, roles: STAFF, area: 'REGISTRY', screen: PropertiesPage, words: 'fazenda sítio endereço localização' },
+  { path: '/parceiros', label: 'Parceiros', icon: Handshake, group: BASE, roles: STAFF, area: 'REGISTRY', screen: PartnersPage, words: 'comprador fornecedor cliente frigorífico transportadora' },
+  { path: '/documentos', label: 'Documentos', icon: FileText, group: BASE, roles: STAFF, area: 'DOCUMENTS', screen: DocumentsPage, words: 'arquivo pdf foto anexo papel nota laudo' },
+  { path: '/organizacao', label: 'Organização', icon: Building2, group: BASE, roles: ['PROD', 'ADMO', 'ADMP'], area: 'ORGANIZATION', screen: OrganizationPage, words: 'empresa cnpj suporte integração cópia dos dados backup' },
+  { path: '/importar', label: 'Trazer planilha', icon: FileSpreadsheet, group: BASE, roles: ['OPER', 'PROD', 'TECN'], area: 'HERD', level: 'WRITE', screen: ImportPage, words: 'importar excel csv' },
+  { path: '/provas', label: 'Blockchain', icon: ShieldCheck, group: PROOF, roles: STAFF, area: 'REPORTS', screen: ProofsPage, words: 'provas comprovação hash autenticidade conferir' },
+  { path: '/relatorios', label: 'Relatórios', icon: FileBarChart, group: PROOF, roles: ['PROD', 'TECN', 'VETE', 'CERT', 'FRIG', 'AUDI', 'ADMO', 'ADMP'], area: 'REPORTS', screen: ReportsPage, words: 'imprimir exportar planilha certificadora' },
+  { path: '/auditoria', label: 'Quem mexeu', icon: UserRoundCog, group: PROOF, roles: ['PROD', 'AUDI', 'ADMO', 'ADMP'], area: 'ORGANIZATION', screen: AuditPage, words: 'auditoria mudança quem alterou' },
 ];
 
 /** Quem é da plataforma, fora do suporte, não tem fazenda: cuida dos clientes. */
 const PLATFORM_PAGES: Page[] = [
-  { path: '/clientes', label: 'Clientes', icon: Building2, group: '', roles: ['ADMP'], screen: ClientsPage },
-  { path: '/suporte', label: 'Acessos do suporte', short: 'Suporte', icon: History, group: '', roles: ['ADMP'], screen: SupportPage },
-  { path: '/pessoas', label: 'Equipe', icon: Users, group: '', roles: ['ADMO', 'ADMP'], screen: PeoplePage },
-  { path: '/auditoria', label: 'Quem mexeu', short: 'Mudanças', icon: UserRoundCog, group: '', roles: ['PROD', 'AUDI', 'ADMO', 'ADMP'], screen: AuditPage },
+  { path: '/clientes', label: 'Clientes', icon: Building2, group: '', roles: ['ADMP'], area: 'ORGANIZATION', screen: ClientsPage },
+  { path: '/suporte', label: 'Acessos do suporte', short: 'Suporte', icon: History, group: '', roles: ['ADMP'], area: 'ORGANIZATION', screen: SupportPage },
+  { path: '/pessoas', label: 'Equipe', icon: Users, group: '', roles: ['ADMO', 'ADMP'], area: 'PEOPLE', screen: PeoplePage },
+  { path: '/auditoria', label: 'Quem mexeu', short: 'Mudanças', icon: UserRoundCog, group: '', roles: ['PROD', 'AUDI', 'ADMO', 'ADMP'], area: 'ORGANIZATION', screen: AuditPage },
 ];
 
 /** As quatro primeiras que a pessoa enxerga ficam na barra de baixo do celular. */
@@ -199,7 +203,7 @@ function Shell() {
   const driver = !hasRole(...STAFF);
   // Quem tem fazendas marcadas não vê o histórico da conta inteira (a API recusa).
   const pages = (platform ? PLATFORM_PAGES : PAGES)
-    .filter((item) => hasRole(...item.roles) && !(item.path === '/auditoria' && user.propertyIds));
+    .filter((item) => seesPage(user.grants, item) && !(item.path === '/auditoria' && user.propertyIds));
   const has = (path: string) => pages.some((item) => item.path === path);
   const home = pages[0]?.path ?? '/ajustes';
 
@@ -221,12 +225,16 @@ function Shell() {
         <main className="page">
           <Suspense fallback={<div className="skeleton"><i /><i /></div>}>
             <Routes>
-              {pages.map((item) => <Route key={item.path} path={item.path} element={<item.screen />} />)}
+              {pages.map((item) => {
+                // O painel e o diário juntam áreas: ali o papel vale como um todo.
+                const area = item.path === '/' || Array.isArray(item.area) ? undefined : item.area;
+                return <Route key={item.path} path={item.path} element={<PageArea value={area}><item.screen /></PageArea>} />;
+              })}
               {!has('/') && <Route path="/" element={<Navigate to={home} replace />} />}
               <Route path="/perfil" element={<ProfilePage />} />
               <Route path="/ajustes" element={<SettingsPage />} />
               <Route path="/ajuda" element={<HelpPage />} />
-              {has('/rebanho') && <Route path="/rebanho/:animalId" element={<AnimalPage />} />}
+              {has('/rebanho') && <Route path="/rebanho/:animalId" element={<PageArea value="HERD"><AnimalPage /></PageArea>} />}
               {has('/clientes') && <Route path="/clientes/:id" element={<ClientPage />} />}
               <Route path="*" element={(
                 <Empty title="Página não encontrada" action={<Link className="btn primary" to="/">Voltar ao começo</Link>}>

@@ -1,6 +1,7 @@
 import { Controller, Get, Inject, Req } from '@nestjs/common';
 import { Pool } from 'pg';
 
+import { Area, rolesIn } from '../auth/access';
 import { AuthPrincipal } from '../auth/auth.types';
 import { conflictInFarms, deviceInFarms, documentInFarms } from '../auth/farm-scope';
 import { onlyDrives } from '../auth/require-role';
@@ -231,6 +232,14 @@ const RULES: Rule[] = [
   },
 ];
 
+/** Área da página que cada aviso abre: quem não vê a página não recebe o aviso. */
+const AREA: Record<string, Area> = {
+  '/avisos': 'NOTICES', '/pendencias': 'NOTICES', '/exames': 'HEALTH', '/calendario': 'HEALTH',
+  '/viagens': 'SHIPMENTS', '/gta': 'SHIPMENTS', '/embarques': 'SHIPMENTS', '/frota': 'SHIPMENTS',
+  '/rebanho': 'HERD', '/reproducao': 'REPRODUCTION', '/aparelhos': 'PEOPLE',
+  '/documentos': 'DOCUMENTS', '/parceiros': 'REGISTRY',
+};
+
 const ORDER: Record<Tone, number> = { urgent: 0, warn: 1, info: 2 };
 
 @Controller('alerts')
@@ -240,11 +249,17 @@ export class AlertsController {
   /** O que precisa de atenção hoje na fazenda em foco. Tudo contado na hora. */
   @Get()
   async list(@Req() request: { user: AuthPrincipal }) {
-    const { organizationId, propertyId, timeZone, roles } = request.user;
-    const rules = onlyDrives(request.user)
-      ? RULES.filter((rule) => DRIVER_RULES.includes(rule.key))
-        .map((rule) => ({ ...rule, sql: rule.sql.replace(SHIPMENTS, DRIVES) }))
-      : RULES.filter((rule) => rule.roles.some((role) => roles.includes(role)));
+    const { organizationId, propertyId, timeZone, grants } = request.user;
+    // Peão sem embarque que também dirige é avisado das viagens dele, e do resto como peão.
+    const drives = onlyDrives({ roles: rolesIn(grants, 'SHIPMENTS', 'READ') });
+    const rules = RULES.flatMap((rule) => {
+      if (drives && DRIVER_RULES.includes(rule.key)) {
+        return [{ ...rule, sql: rule.sql.replace(SHIPMENTS, DRIVES) }];
+      }
+      const area = AREA[rule.to.split('?')[0]!];
+      const roles = rolesIn(grants, area ?? 'FREE', 'READ');
+      return rule.roles.some((role) => roles.includes(role)) && !(drives && area === 'SHIPMENTS') ? [rule] : [];
+    });
     if (rules.length === 0) return { data: [] };
 
     const { rows } = await this.pool.query<Row>(

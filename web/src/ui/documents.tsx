@@ -258,11 +258,12 @@ export function AttachedDocuments({ subjectType, subjectId, title = 'Documentos'
   subjectId: string;
   title?: string;
 }) {
-  const { canRecord } = useAuth();
+  const { canRecord, sees } = useAuth();
   const query = useDocuments();
   const [adding, setAdding] = useState(false);
   const isHere = (document: StoredDocument) =>
     document.links.some((link) => link.subjectType === subjectType && link.subjectId === subjectId);
+  if (!sees('DOCUMENTS')) return null;
 
   return (
     <Card
@@ -411,7 +412,7 @@ export function DocumentField({ label, documentClass, value, onChange }: {
   value: string | null;
   onChange: (documentId: string | null) => void;
 }) {
-  const { hasRole } = useAuth();
+  const { hasRole, sees, writes } = useAuth();
   const query = useDocuments();
   const store = useStoreDocument();
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -445,6 +446,8 @@ export function DocumentField({ label, documentClass, value, onChange }: {
     if (event.key === 'Enter' && (event.target as HTMLElement).matches('input, select')) event.preventDefault();
   };
 
+  // Arquivo é sempre opcional nestes formulários: quem não alcança Documentos salva sem ele.
+  if (!sees('DOCUMENTS')) return null;
   return (
     <div className="field doc-field" role="group" aria-label={label} onKeyDown={holdEnter}>
       <span>{label}</span>
@@ -477,7 +480,7 @@ export function DocumentField({ label, documentClass, value, onChange }: {
             </select>
           )}
           {query.error && !query.data && <small>{messageOf(query.error)}</small>}
-          {hasRole(...UPLOAD_ROLES) && (
+          {hasRole(...UPLOAD_ROLES) && writes('DOCUMENTS') && (
             <div className="row">
               <Button icon={Upload} onClick={() => { setError(''); setDraft(emptyDraft(documentClass)); }}>Enviar arquivo</Button>
             </div>

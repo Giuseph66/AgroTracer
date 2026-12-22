@@ -173,6 +173,9 @@ export function Loaded<T>({ query, children }: { query: QueryLike<T>; children: 
     );
   }
   const offline = query.error instanceof ApiError && query.error.status === 0;
+  if (query.error instanceof ApiError && query.error.code === 'ERR-AUTH-AREA') {
+    return <Empty title="Fora do seu acesso">Seu papel não inclui esta parte. Quem muda isso é o administrador.</Empty>;
+  }
   return (
     <div className="state" role="alert">
       {offline ? <WifiOff aria-hidden /> : <CircleAlert aria-hidden />}
