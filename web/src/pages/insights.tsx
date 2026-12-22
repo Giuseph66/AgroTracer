@@ -45,7 +45,7 @@ export function InsightsPage() {
     <>
       <PageHead title="Indicadores" actions={(
         <>
-          <div className="ins-period" role="group" aria-label="Período">
+          <div className="ins-period" data-guia="indicadores-periodo" role="group" aria-label="Período">
             {PERIODS.map((item) => (
               <button key={item.days} type="button" aria-pressed={days === item.days} onClick={() => set('dias', String(item.days))}>{item.label}</button>
             ))}
@@ -78,7 +78,7 @@ function Topics({ data, wanted, loading, onPick }: { data: Insights; wanted: str
   };
   return (
     <>
-      <div className="ins-topics" role="tablist" aria-label="Assunto" ref={bar} onKeyDown={move}>
+      <div className="ins-topics" data-guia="indicadores-abas" role="tablist" aria-label="Assunto" ref={bar} onKeyDown={move}>
         {topics.map(({ id, label: name, icon: Icon }) => (
           <button key={id} id={`aba-${id}`} type="button" role="tab" aria-selected={id === current.id} aria-controls={`assunto-${id}`} tabIndex={id === current.id ? 0 : -1} onClick={() => onPick(id)}>
             <Icon size={24} aria-hidden />{name}

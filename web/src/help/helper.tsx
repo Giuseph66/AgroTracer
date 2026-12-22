@@ -8,7 +8,7 @@ import { Button, useToast } from '../ui/kit';
 import { Answer } from './answer';
 import { Character, type Pose } from './character';
 import type { Question } from './content';
-import { EXAMPLE, useGuide } from './guide';
+import { EXAMPLE, screenOf, useGuide } from './guide';
 import { SURE } from './search';
 import './helper.css';
 
@@ -20,7 +20,7 @@ function useSuggestions(): Question[] {
   return useMemo(() => {
     const first = (list: Question[]) => [...list].sort((a, b) => Number(!!b.common) - Number(!!a.common));
     const mine = questions.filter(allowed);
-    const here = first(mine.filter((item) => item.go === screen));
+    const here = first(mine.filter((item) => item.go && screenOf(item.go) === screen));
     return [...here, ...first(mine.filter((item) => item.common && !here.includes(item)))].slice(0, 4);
   }, [questions, screen, allowed]);
 }
@@ -78,7 +78,7 @@ function Panel({ turns, setTurns }: { turns: Turn[]; setTurns: React.Dispatch<Re
     setText('');
     setMood('happy');
   };
-  const near = (question: Question) => question.go === screen;
+  const near = (question: Question) => !!question.go && screenOf(question.go) === screen;
   const submit = () => {
     const asked = text.trim();
     if (!asked) return;

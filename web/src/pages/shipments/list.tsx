@@ -67,7 +67,7 @@ function Folders({ drafts }: { drafts: Shipment[] }) {
         const missing = draft.steps.at(-1)?.detail;
         const warning = draft.steps.find((step) => step.warning)?.warning;
         return (
-          <li key={draft.shipmentId}>
+          <li key={draft.shipmentId} data-guia="embarque-lista">
             <Link className="card folder-card" to={`/embarques?pasta=${draft.shipmentId}`}>
               <div className="folder-card-head">
                 <FolderOpen size={22} aria-hidden />

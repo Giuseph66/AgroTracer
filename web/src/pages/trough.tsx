@@ -170,7 +170,7 @@ function PaddockCard({ paddock, max, onRead }: { paddock: TroughPaddock; max: nu
   // A API manda a frase inteira; aqui a ação vai grande e o resto explica.
   const why = suggestion && suggestion.adjustPct !== null ? suggestion.text.slice(headline!.length).replace(/^\.\s*/, '') : suggestion?.text;
   return (
-    <section className={`card trough-card${pending ? ' pending' : ''}${onRead ? ' tappable' : ''}`}>
+    <section className={`card trough-card${pending ? ' pending' : ''}${onRead ? ' tappable' : ''}`} data-guia="cocho-pastos">
       <div className="trough-card-head">
         <h2>{paddock.name}</h2>
         <span className="soft">{plural(paddock.animals, 'animal', 'animais')}</span>
@@ -180,7 +180,7 @@ function PaddockCard({ paddock, max, onRead }: { paddock: TroughPaddock; max: nu
         {reading && <strong className="trough-score">{score(reading.score)}<small>nota</small></strong>}
       </div>
       {suggestion ? (
-        <div className={`trough-advice ${kind(suggestion.adjustPct)}`} key={reading?.id}>
+        <div className={`trough-advice ${kind(suggestion.adjustPct)}`} key={reading?.id} data-guia="cocho-sugestao">
           <span>Trato</span>
           <strong>{headline}</strong>
           {why && <p>{why}</p>}
@@ -201,7 +201,7 @@ function PaddockCard({ paddock, max, onRead }: { paddock: TroughPaddock; max: nu
         ))}
       </dl>
       {onRead && (
-        <Button className="trough-open" onClick={onRead} aria-label={`Ler o cocho de ${paddock.name}`}>
+        <Button className="trough-open" data-guia="cocho-nota" onClick={onRead} aria-label={`Ler o cocho de ${paddock.name}`}>
           Ler o cocho
         </Button>
       )}
@@ -405,7 +405,7 @@ function History({ paddocks, readings, max }: { paddocks: TroughPaddock[]; readi
       <ul className="trough-legend">
         {LEGEND.map((item) => <li key={item.kind}><i className={item.kind} aria-hidden />{item.label}</li>)}
       </ul>
-      <table className="trough-board">
+      <table className="trough-board" data-guia="cocho-historico">
         <caption>Nota de cada pasto, de {short(days[0]!)} a {short(days.at(-1)!)}</caption>
         <thead>
           <tr>
@@ -424,7 +424,7 @@ function History({ paddocks, readings, max }: { paddocks: TroughPaddock[]; readi
           ))}
         </tbody>
       </table>
-      <div className="trough-one">
+      <div className="trough-one" data-guia="cocho-historico">
         <Field label="Pasto">
           <select value={selected} onChange={(event) => setChosen(event.target.value)}>
             {[...rows].map(([id, name]) => <option key={id} value={id}>{name}</option>)}

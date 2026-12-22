@@ -3,14 +3,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
+import { rolesIn } from '../lib/areas';
 import { useAuth } from '../lib/auth';
 import { useToast } from '../ui/kit';
 import type { Page } from '../ui/sidebar';
 import { QUESTIONS, type Audience, type Question, type Stop } from './content';
 import { useHelpMemory } from './memory';
 import { buildIndex, type Index } from './search';
+import { findTarget } from './target';
 import { Tour } from './tour';
-import { TOURS, type Tour as TourPlan } from './tours';
+import { moved, TOURS, type Tour as TourPlan } from './tours';
 import { Welcome } from './welcome';
 
 /** Não é um passeio, mas também acontece uma vez só. */
@@ -19,6 +21,12 @@ export const WELCOME = 'boas-vindas';
 export const EXAMPLE: Record<Audience, string> = { farm: 'trocar brinco', driver: 'avisar a fazenda', platform: 'cliente sem senha' };
 /** Páginas que todo mundo tem, fora do menu por papel. */
 const ALWAYS = ['/perfil', '/ajustes', '/ajuda'];
+const FARM = ['OPER', 'PROD', 'TECN', 'VETE', 'CERT', 'AUDI', 'ADMO', 'ADMP'];
+
+const only = (path: string) => path.split('?')[0]!;
+/** A tela de um endereço: cada aba dos Ajustes é uma tela; no resto, o primeiro pedaço. */
+export const screenOf = (path: string) =>
+  only(path).startsWith('/ajustes/') ? only(path) : `/${only(path).split('/')[1] ?? ''}`;
 
 type Running = { id: string; name?: string; path: string; stops: Stop[]; seen?: string };
 
@@ -71,7 +79,17 @@ export function HelpProvider({ pages, children }: { pages: Page[]; children: Rea
   const driver = !platform && !paths.split(' ').includes('/rebanho') && hasRole('TRAN');
   const audience: Audience = platform ? 'platform' : driver ? 'driver' : 'farm';
 
-  const canOpen = useCallback((path: string) => ALWAYS.includes(path) || paths.split(' ').includes(path), [paths]);
+  // As mesmas regras das abas em pages/settings.tsx: aba escondida manda de volta para /ajustes.
+  const staff = !platform && hasRole(...FARM);
+  const account = (...roles: string[]) => !platform && rolesIn(user.grants, 'ORGANIZATION', 'READ').some((role) => roles.includes(role));
+  const tabs = Object.entries({
+    aparencia: true, comeco: !user.support, avisos: staff, cocho: staff, embarque: staff || (!platform && hasRole('FRIG')),
+    organizacao: account('PROD', 'ADMO', 'ADMP'), suporte: account('PROD', 'ADMO', 'AUDI'),
+  }).filter(([, seen]) => seen).map(([id]) => `/ajustes/${id}`).join(' ');
+  const canOpen = useCallback((path: string) => {
+    const screen = screenOf(path);
+    return ALWAYS.includes(screen) || `${paths} ${tabs}`.split(' ').includes(screen);
+  }, [paths, tabs]);
   const questions = useMemo(() => QUESTIONS.filter((item) => (item.audience ?? ['farm']).includes(audience)), [audience]);
   const search = useMemo(() => buildIndex(questions), [questions]);
   const tours = useMemo(() => TOURS.filter((tour) => canOpen(tour.path)), [canOpen]);
@@ -83,22 +101,27 @@ export function HelpProvider({ pages, children }: { pages: Page[]; children: Rea
   }, [canRecord, can, hasRole]);
 
   const run = useCallback((next: Omit<Running, 'id'>) => {
+    // O endereço antigo redireciona, e o passeio acaba quando o caminho muda.
+    const path = moved(next.path);
     setTalk({ open: false });
-    setRunning({ ...next, id: String(++turn.current) });
-    navigate(next.path);
-  }, [navigate]);
+    setRunning({ ...next, path, id: String(++turn.current) });
+    // O lugar já está à vista (a pasta aberta de um embarque): navegar tiraria a pessoa dele.
+    const here = path === pathname
+      && next.stops.some((stop) => findTarget({ ...stop, on: stop.on.filter((target) => target.startsWith('guia:')) }));
+    if (!here) navigate(path);
+  }, [navigate, pathname]);
 
   // Voltar do navegador no meio do passeio: o que ele apontava ficou para trás.
   const arrived = useRef(false);
   useEffect(() => {
     if (!running) arrived.current = false;
-    else if (pathname === running.path) arrived.current = true;
+    else if (pathname === only(running.path)) arrived.current = true;
     else if (arrived.current) setRunning(null);
   }, [pathname, running]);
 
   const guide: Guide = {
     audience, pages, questions, search, tours, memory, canOpen, allowed,
-    screen: `/${pathname.split('/')[1] ?? ''}`,
+    screen: screenOf(pathname),
     show: (path, stops) => run({ path, stops }),
     startTour: (tour) => run({ path: tour.path, stops: tour.stops, name: tour.name, seen: tour.id }),
     touring: !!running,
@@ -113,7 +136,7 @@ export function HelpProvider({ pages, children }: { pages: Page[]; children: Rea
     <GuideContext.Provider value={guide}>
       {children}
       {guide.welcome && !running && <Welcome />}
-      {running && pathname === running.path && (
+      {running && pathname === only(running.path) && (
         <Tour
           key={running.id} name={running.name} stops={running.stops}
           onEnd={(how) => {

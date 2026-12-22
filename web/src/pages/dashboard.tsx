@@ -225,7 +225,7 @@ function useGone(farm: boolean): Set<BlockId> {
 
 function Herd() {
   return <Loaded query={useDashboard()}>{({ herd, shipments }) => (
-    <section className="card stats pn-stats" aria-label="Resumo do rebanho">
+    <section className="card stats pn-stats" aria-label="Resumo do rebanho" data-guia="painel-numeros">
       <Link to="/rebanho" className="stat pn-lead">
         <Cow size={46} aria-hidden />
         <div>
@@ -262,7 +262,7 @@ function Attention() {
   const total = useList<unknown[]>(['dashboard', 'alerts'], '/alerts').data?.length ?? 0;
   return (
     <Card title="Precisa de você" flush>
-      <div className={all ? undefined : 'pn-short'}><AttentionList /></div>
+      <div className={all ? undefined : 'pn-short'} data-guia="painel-atencao"><AttentionList /></div>
       {total > MANY && (
         <button type="button" className="pn-more" aria-expanded={all} onClick={() => setAll(!all)}>
           {all ? 'Mostrar menos' : `Ver mais ${number(total - MANY)}`}

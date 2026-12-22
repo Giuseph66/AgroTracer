@@ -418,7 +418,7 @@ export function ChartCard({ question, answer, unit, detail, legend, numbers, not
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
-    <section className={`card chart-card ${size}`} aria-labelledby={id}>
+    <section className={`card chart-card ${size}`} aria-labelledby={id} data-guia="indicadores-grafico">
       <header>
         <h3 id={id}>{question}</h3>
         {numbers && (

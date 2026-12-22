@@ -81,6 +81,17 @@ const SAID: [string, string][] = [
   ['posso matar o boi', 'carencia'],
   ['dividir pasto', 'pasto-desenhar'],
   ['vaca pariu', 'parto'],
+  ['como arrumo o painel', 'painel-arrumar'],
+  ['desligar aviso do sino', 'sino-desligar'],
+  ['guardar o xml da nota', 'nota-xml'],
+  ['nao deixar sair sem gta', 'embarque-exigir'],
+  ['desligar rastreio', 'embarque-exigir'],
+  ['imprimir a pasta', 'embarque-imprimir'],
+  ['mudar os dados da empresa', 'organizacao-dados'],
+  ['o que é precisa de voce', 'painel-atencao'],
+  ['precisa de gta', 'gta-anotar'],
+  ['o que precisa para embarcar', 'embarque-montar'],
+  ['precisa de internet', 'sem-internet'],
 ];
 
 test('acha a dúvida com a frase de quem perguntou', () => {
@@ -92,7 +103,7 @@ test('acha a dúvida com a frase de quem perguntou', () => {
 });
 
 test('assunto que não é daqui não ganha resposta', () => {
-  for (const said of ['qual a capital da frança', 'receita de bolo de fuba', 'quem ganhou o jogo do flamengo', 'asdfgh qwerty', 'preço da arroba', 'silo']) {
+  for (const said of ['qual a capital da frança', 'receita de bolo de fuba', 'quem ganhou o jogo do flamengo', 'asdfgh qwerty', 'preço da arroba', 'silo', 'mudar foto', 'mudar minha foto', 'trocar foto do perfil', 'como mudar o logo']) {
     const [first] = farm(said);
     assert.ok(!first || first.score < SURE, `${said}: ${first?.question.id} ${first?.score}`);
   }
@@ -150,6 +161,9 @@ test('passeios: um por tela, com alvo em toda parada', () => {
     assert.ok(stop.on.length > 0 && stop.title && stop.text.length <= 170, stop.title);
   }
   for (const tour of TOURS) assert.ok(tour.stops.length <= 4, tour.id);
+  // Endereço que redireciona encerra o passeio na chegada.
+  assert.ok(!TOURS.some((tour) => tour.path === '/organizacao'));
+  assert.ok(!QUESTIONS.some((item) => item.go === '/organizacao'));
 });
 
 test('diz quem pode', () => {

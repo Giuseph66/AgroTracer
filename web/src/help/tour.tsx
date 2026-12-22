@@ -101,7 +101,8 @@ export function Tour({ name, stops, onEnd }: {
     if (!stop) return;
     if (dialog.current && !dialog.current.open) dialog.current.showModal();
     target.current = findTarget(stop);
-    const tall = (target.current?.getBoundingClientRect().height ?? 0) > innerHeight * 0.5;
+    // No celular o balão ocupa o pé da tela: alvo médio também sobe.
+    const tall = (target.current?.getBoundingClientRect().height ?? 0) > innerHeight * (innerWidth <= 640 ? 0.3 : 0.5);
     if (target.current) {
       // Alvo alto encosta no topo, abaixo da barra que gruda; o resto vai para o meio.
       if (tall) window.scrollTo(0, window.scrollY + target.current.getBoundingClientRect().top - 84);
@@ -143,6 +144,9 @@ export function Tour({ name, stops, onEnd }: {
     setTimeout(() => pressed?.click());
   };
 
+  // Alvo maior que o espaço: o destaque para antes do balão, para não ficar escondido atrás dele.
+  const height = hole && place?.side === 'sheet' && place.y > hole.y ? Math.min(hole.h, place.y - 8 - hole.y) : hole?.h;
+
   const figure = place && hole ? { x: place.x + 40, y: place.y + 50 } : { x: 0, y: 0 };
   const aim = hole ? (Math.atan2(hole.y + hole.h / 2 - figure.y, hole.x + hole.w / 2 - figure.x) * 180) / Math.PI : 0;
 
@@ -156,7 +160,7 @@ export function Tour({ name, stops, onEnd }: {
       }}
       onClick={press}
     >
-      {hole && <div className="tour-hole" style={{ transform: `translate(${hole.x}px, ${hole.y}px)`, width: hole.w, height: hole.h }} />}
+      {hole && <div className="tour-hole" style={{ transform: `translate(${hole.x}px, ${hole.y}px)`, width: hole.w, height }} />}
       <div
         ref={balloon} className={`tour-balloon ${place?.side ?? ''}`}
         style={place ? { transform: `translate(${place.x}px, ${place.y}px)`, '--arrow': `${place.arrow}px` } as React.CSSProperties : { visibility: 'hidden' }}

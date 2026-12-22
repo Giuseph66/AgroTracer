@@ -33,7 +33,7 @@ export function AppearancePart() {
       <div className="stack">
         {!stored && !!save.error && <Notice tone="warn">Não deu para guardar. A escolha vale até fechar esta aba.</Notice>}
         <Card title="Tema">
-          <div className="themes" role="radiogroup" aria-label="Tema">
+          <div className="themes" data-guia="ajustes-tema" role="radiogroup" aria-label="Tema">
             {THEMES.map(({ value, label }) => (
               <label key={value} className="theme">
                 <input type="radio" name="theme" checked={prefs.theme === value} onChange={() => setAppearance({ theme: value })} />
@@ -47,7 +47,7 @@ export function AppearancePart() {
           </div>
         </Card>
         <Card title="Letra">
-          <div className="options">
+          <div className="options" data-guia="ajustes-aparencia">
             <div className="field">
               <span id="size-label">Tamanho: {prefs.size}</span>
               <div className="size-control">
@@ -180,7 +180,7 @@ function BellKinds({ muted, onChange }: { muted: string[]; onChange: (muted: str
           return (
             <div className="stack">
               <p className="soft">O que você desligar sai do sino e continua no Painel. Se um prazo já venceu, o aviso volta a aparecer.</p>
-              <div className="kinds">
+              <div className="kinds" data-guia="ajustes-sino">
                 {free.map((kind) => (
                   <label key={kind.key} className="switch-row">
                     <span><strong>{kind.title}</strong><small>{kind.detail}</small></span>

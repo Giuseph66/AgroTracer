@@ -74,7 +74,7 @@ export function AlertsPart({ values, canEdit, onChange }: Props) {
     const { icon: Icon, before, min, max, step, alerts: keys } = DAYS[key];
     const value = values[key];
     return (
-      <li key={key}>
+      <li key={key} data-guia="ajustes-avisos">
         <i><Icon size={22} aria-hidden /></i>
         <p>
           {before}{' '}
@@ -158,7 +158,7 @@ export function ShipmentPart({ values, canEdit, onChange }: Props) {
           {REQUIREMENTS.map(({ key, name, options, says }) => {
             const value = values[key] as Need;
             return (
-              <li key={key}>
+              <li key={key} data-guia="ajustes-embarque">
                 <Gate need={value} />
                 <div>
                   <h3>{name}</h3>
@@ -177,7 +177,7 @@ export function ShipmentPart({ values, canEdit, onChange }: Props) {
           <i /><i /><i /><i /><i /><Truck size={38} />
         </div>
         <div className="track-body">
-          <label className="switch-row">
+          <label className="switch-row" data-guia="ajustes-rastreio">
             <span>
               <strong>Rastrear pelo celular do motorista</strong>
               <small>{on ? 'Só durante a viagem, e só quem é daqui vê no mapa.' : 'Desligado: o mapa mostra só os avisos que o motorista mandar.'}</small>

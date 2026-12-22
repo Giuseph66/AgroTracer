@@ -11,6 +11,9 @@ export type Tour = {
 
 const HEAD = '.page-head h1';
 
+/** O menu ainda chama a organização pelo endereço antigo, que só redireciona para a aba dos ajustes. */
+export const moved = (path: string) => (path === '/organizacao' ? '/ajustes/organizacao' : path);
+
 export const TOURS: Tour[] = [
   {
     id: 'painel', path: '/', name: 'Painel', stops: [
@@ -49,9 +52,9 @@ export const TOURS: Tour[] = [
   },
   {
     id: 'cocho', path: '/cocho', name: 'Leitura de cocho', stops: [
-      { on: ['guia:cocho-pastos', '.page .card'], title: 'Os pastos com cocho', text: 'Cada um mostra a última nota e o que já foi lido hoje.' },
-      { on: ['guia:cocho-nota'], title: 'Dê a nota', text: 'Olhe a sobra antes do trato e escolha a figura que combina.' },
-      { on: ['guia:cocho-sugestao'], title: 'O trato de amanhã', text: 'O sistema sugere pela nota. Quem decide é você.' },
+      { on: ['guia:cocho-pastos', '.page .card'], title: 'Os pastos com cocho', text: 'Cada um mostra o que já foi lido hoje e o que fazer com o trato.' },
+      { on: ['guia:cocho-nota'], title: 'Dê a nota', text: 'Olhe a sobra antes do trato, toque em Ler o cocho e escolha a figura.' },
+      { on: ['guia:cocho-sugestao'], title: 'O que fazer com o trato', text: 'O sistema sugere pela nota. Quem decide é você.' },
       { on: ['guia:cocho-historico'], title: 'Os últimos dias', text: 'Cocho lambido muitos dias seguidos quer dizer que está faltando comida.' },
     ],
   },
@@ -83,17 +86,17 @@ export const TOURS: Tour[] = [
   },
   {
     id: 'embarques', path: '/embarques', name: 'Embarques', stops: [
-      { on: ['guia:embarque-novo', 'botao:Montar embarque', '.page-head .btn.primary'], title: 'Abra uma pasta', text: 'Cada embarque é uma pasta. Dá para preparar hoje e sair amanhã.' },
-      { on: ['guia:embarque-etapas'], title: 'As etapas ficam verdes', text: 'Animais, caminhão, guia, nota e carga conferida. O que falta fica à vista.' },
-      { on: ['guia:embarque-lista', '.page .table-wrap', '.page .tabs'], title: 'Toque para abrir', text: 'Dentro ficam a lista de animais, a conferência, os papéis e a chegada.' },
-      { on: ['guia:embarque-imprimir'], title: 'Imprima tudo de uma vez', text: 'Confira a carga antes, para não refazer papel.' },
+      { on: ['guia:embarque-novo', 'botao:Montar embarque'], title: 'Abra uma pasta', text: 'Cada embarque é uma pasta. Dá para preparar hoje e sair amanhã.' },
+      { on: ['guia:embarque-etapas'], title: 'As etapas do embarque', text: 'Animais, caminhão, GTA, nota, carga conferida e saída. O que ficou pronto fica verde.' },
+      { on: ['guia:embarque-lista', '.page .table-wrap', '.page .tabs'], title: 'Toque para abrir', text: 'Dentro ficam as etapas, os papéis do motorista e a chegada.' },
+      { on: ['guia:embarque-imprimir'], title: 'Papéis do motorista', text: 'Confira quem subiu no caminhão. Só depois o botão de imprimir abre.' },
     ],
   },
   {
     id: 'viagens', path: '/viagens', name: 'Viagens', stops: [
-      { on: ['guia:viagens-mapa', '.routes-map'], title: 'Onde está o caminhão', text: 'O celular do motorista mostra o caminho. Olhe a hora do último ponto.' },
-      { on: ['guia:viagens-lista', '.page .card'], title: 'As viagens abertas', text: 'Toque em uma para ver só ela no mapa.' },
-      { on: ['guia:viagens-avisar', 'botao:Avisar da viagem', 'botao:Registrar aviso'], title: 'Avisar no caminho', text: 'Passou, parou, deu problema ou está chegando.' },
+      { on: ['guia:viagens-mapa'], title: 'Onde está o caminhão', text: 'O celular do motorista mostra o caminho. Olhe a hora do último sinal.' },
+      { on: ['guia:viagens-lista', '.page .card'], title: 'As viagens abertas', text: 'Toque em Ver no mapa para ver só aquela viagem.' },
+      { on: ['guia:viagens-avisar'], title: 'Avisar no caminho', text: 'Passou, parou, seguiu, teve problema ou está chegando.' },
     ],
   },
   {
@@ -104,9 +107,9 @@ export const TOURS: Tour[] = [
   },
   {
     id: 'frota', path: '/frota', name: 'Frota', stops: [
-      { on: ['guia:frota-abas', '.page .tabs'], title: 'Caminhões e motoristas', text: 'Cada um na sua aba.' },
-      { on: ['guia:frota-cadastrar', '.page-head .btn.primary'], title: 'Cadastre aqui', text: 'O sistema avisa quando a CNH ou o documento está para vencer.' },
-      { on: ['guia:frota-motorista-codigo'], title: 'O acesso do motorista', text: 'Gere o código e mande para ele. No aplicativo, ele só vê as viagens dele.' },
+      { on: ['guia:frota-abas', '.page .tabs'], title: 'Veículos e motoristas', text: 'Cada um na sua aba.' },
+      { on: ['guia:frota-cadastrar'], title: 'Cadastre aqui', text: 'O sistema avisa quando a CNH ou o documento está para vencer.' },
+      { on: ['guia:frota-motorista-codigo', 'guia:frota-abas'], title: 'O acesso do motorista', text: 'Na aba Motoristas, o administrador toca em Dar acesso ao aplicativo e passa o código.' },
     ],
   },
   {
@@ -143,8 +146,8 @@ export const TOURS: Tour[] = [
   {
     id: 'papeis', path: '/papeis', name: 'Papéis e acessos', stops: [
       { on: ['guia:papeis-lista', '.page .card'], title: 'Os papéis prontos', text: 'Cada um diz o que a pessoa pode fazer.' },
-      { on: ['guia:papeis-novo', '.page-head .btn.primary'], title: 'Um papel seu', text: 'Parta de um pronto e tire o que não deve aparecer.' },
-      { on: ['guia:papeis-areas'], title: 'Faz, só vê ou não vê', text: 'Escolha para cada área. A mudança vale para todos que têm este papel.' },
+      { on: ['guia:papeis-novo'], title: 'Um papel seu', text: 'Parta de um pronto e tire o que não deve aparecer.' },
+      { on: ['guia:papeis-areas'], title: 'O que ele faz', text: 'Toque aqui para ver o que o papel registra, o que só vê e o que não vê.' },
     ],
   },
   {
@@ -173,10 +176,8 @@ export const TOURS: Tour[] = [
     ],
   },
   {
-    id: 'organizacao', path: '/organizacao', name: 'Organização', stops: [
-      { on: ['guia:organizacao-dados', 'card:Dados'], title: 'Os dados da conta', text: 'Nome, cidade e telefone.' },
-      { on: ['guia:organizacao-suporte', 'card:Acesso do suporte'], title: 'Quem do suporte entrou', text: 'Você abre e fecha essa porta quando quiser.' },
-      { on: ['guia:organizacao-copia', 'card:Cópia dos dados'], title: 'A sua cópia', text: 'Um arquivo com tudo, para guardar com você.' },
+    id: 'organizacao', path: '/ajustes/organizacao', name: 'Organização', stops: [
+      { on: ['guia:organizacao-dados', '.page .card'], title: 'Os dados da conta', text: 'Nome, CNPJ, telefone e cidade. Mudou algo, toque em Salvar ajustes.' },
     ],
   },
   {
@@ -187,9 +188,9 @@ export const TOURS: Tour[] = [
   },
   {
     id: 'provas', path: '/provas', name: 'Blockchain', stops: [
-      { on: ['guia:provas-situacao', 'card:Envios da organização', '.page .card'], title: 'O que já está gravado', text: 'Cada registro deixa uma impressão digital que ninguém muda escondido.' },
-      { on: ['guia:provas-conferir', 'card:Conferir um registro'], title: 'Confira um registro', text: 'Cole o código e veja se ele continua igual.' },
-      { on: ['guia:provas-viagem'], title: 'As provas de uma viagem', text: 'Todos os registros do embarque, juntos.' },
+      { on: ['guia:provas-situacao', '.page .card'], title: 'Está tudo comprovado?', text: 'A resposta de cima diz se os registros já têm prova.' },
+      { on: ['guia:provas-conferir'], title: 'Confira um registro', text: 'Toque em Código, cole o código do registro e confira.' },
+      { on: ['guia:provas-viagem'], title: 'As provas de uma viagem', text: 'Toque numa viagem para ver todos os registros dela.' },
     ],
   },
   {
@@ -207,17 +208,39 @@ export const TOURS: Tour[] = [
   },
   {
     id: 'ajustes', path: '/ajustes', name: 'Ajustes', stops: [
-      { on: ['guia:ajustes-abas', '.page .tabs'], title: 'Cada assunto numa aba', text: 'Umas valem só para você, outras para a organização inteira.' },
-      { on: ['guia:ajustes-aparencia', '.size-control'], title: 'Do seu tamanho', text: 'Letra, cor e fundo escuro. A tela muda na hora.' },
-      { on: ['guia:ajustes-avisos'], title: 'Quando avisar', text: 'Com quantos dias o sistema lembra de guia, vacina e documento.' },
-      { on: ['guia:ajustes-embarque'], title: 'O que o embarque exige', text: 'Escolha se a falta de guia ou nota só avisa ou segura a saída.' },
+      { on: ['guia:ajustes-abas'], title: 'Só para você', text: 'O que muda aqui vale só para a sua conta. Toque numa parte para abrir.' },
+      { on: ['guia:ajustes-todos'], title: 'Para toda a organização', text: 'O que muda nestas partes vale para todas as pessoas.' },
+    ],
+  },
+  {
+    id: 'ajustes-aparencia', path: '/ajustes/aparencia', name: 'Ajustes: aparência', stops: [
+      { on: ['guia:ajustes-tema'], title: 'Claro ou escuro', text: 'Escolha o fundo da tela. Muda na hora.' },
+      { on: ['guia:ajustes-aparencia', '.size-control'], title: 'Do seu tamanho', text: 'Tamanho e cor da letra. A tela muda na hora.' },
+    ],
+  },
+  {
+    id: 'ajustes-regras', path: '/ajustes/avisos', name: 'Ajustes: avisos e prazos', stops: [
+      { on: ['guia:ajustes-avisos'], title: 'Quando avisar', text: 'Com quantos dias o sistema lembra de documento, GTA, exame e parto.' },
+    ],
+  },
+  {
+    id: 'ajustes-embarque', path: '/ajustes/embarque', name: 'Ajustes: embarque e rastreio', stops: [
+      { on: ['guia:ajustes-embarque'], title: 'O que o embarque exige', text: 'Escolha se a falta de GTA só avisa ou não deixa o caminhão sair.' },
+      { on: ['guia:ajustes-rastreio'], title: 'Rastreio', text: 'Liga ou desliga o caminho mostrado pelo celular do motorista.' },
+    ],
+  },
+  {
+    id: 'ajustes-suporte', path: '/ajustes/suporte', name: 'Ajustes: suporte e cópia', stops: [
+      { on: ['guia:organizacao-suporte'], title: 'Quem do suporte entrou', text: 'Você abre e fecha essa porta quando quiser.' },
+      { on: ['guia:organizacao-copia'], title: 'A sua cópia', text: 'Um arquivo com os cadastros e o histórico, para guardar com você.' },
     ],
   },
   {
     id: 'perfil', path: '/perfil', name: 'Meu perfil', stops: [
       { on: ['guia:perfil-dados', 'card:Meus dados'], title: 'Os seus dados', text: 'O telefone serve para receber o código do celular.' },
-      { on: ['guia:perfil-senha', 'card:Trocar senha', 'card:Senha'], title: 'A sua senha', text: 'Troque aqui quando quiser.' },
-      { on: ['guia:perfil-duas-etapas', 'card:Verificação em duas etapas'], title: 'Uma segunda tranca', text: 'Além da senha, um código que só o seu celular mostra.' },
+      { on: ['guia:perfil-senha'], title: 'A sua senha', text: 'Toque em Trocar senha quando quiser.' },
+      { on: ['guia:perfil-duas-etapas'], title: 'Uma segunda tranca', text: 'Além da senha, um código que só o seu celular mostra.' },
+      { on: ['guia:perfil-aparelhos'], title: 'Aberta em outro lugar?', text: 'Tirar os outros fecha a sua conta nos outros aparelhos.' },
     ],
   },
   {
@@ -235,7 +258,7 @@ export const TOURS: Tour[] = [
 
 /** "Mostra para mim" dos primeiros passos: o lugar certo na tela de cada passo. */
 export const STEP_STOPS: Record<string, Stop[]> = {
-  organization: [{ on: ['guia:organizacao-dados', 'card:Dados'], title: 'Preencha aqui', text: 'Cidade, estado e telefone já bastam. Depois toque em Salvar dados.' }],
+  organization: [{ on: ['guia:organizacao-dados', '.page-head h1'], title: 'Preencha aqui', text: 'Município, UF e telefone já bastam. Depois toque em Salvar ajustes.' }],
   farm: [{ on: ['guia:fazenda-editar', 'botao:Editar', 'botao:Cadastrar propriedade'], title: 'Marque a sede', text: 'Toque aqui e, quando estiver na fazenda, use o botão Usar minha localização.' }],
   paddocks: [{ on: ['guia:pasto-desenhar', 'botao:Desenhar pasto'], title: 'Desenhe o primeiro', text: 'Toque aqui e marque no mapa cada canto do pasto.' }],
   people: [{ on: ['guia:pessoa-cadastrar', 'botao:Cadastrar pessoa'], title: 'Cadastre a primeira pessoa', text: 'Quem só usa o celular não precisa de e-mail nem senha.' }],
@@ -245,17 +268,17 @@ export const STEP_STOPS: Record<string, Stop[]> = {
   weighing: [{ on: ['guia:rebanho-lista', '.page .table-wrap', '.page-head h1'], title: 'O peso fica na ficha', text: 'Toque num animal. O operador e o técnico têm o botão Registrar peso; no curral, o celular é mais rápido.' }],
   'my-weighing': [{ on: ['guia:rebanho-lista', '.page .table-wrap', '.page-head h1'], title: 'O peso fica na ficha', text: 'Toque num animal e em Registrar peso. No curral, o celular é mais rápido.' }],
   calendar: [{ on: ['guia:calendario-regra', 'botao:Criar regra'], title: 'Crie a primeira regra', text: 'Diga a vacina, em quais animais e se repete.' }],
-  fleet: [{ on: ['guia:frota-cadastrar', 'botao:Cadastrar veículo', '.page-head .btn.primary'], title: 'Caminhão e motorista', text: 'Cadastre o caminhão aqui. Depois passe para a aba dos motoristas.' }],
-  shipment: [{ on: ['guia:embarque-novo', 'botao:Montar embarque', '.page-head .btn.primary'], title: 'Comece por aqui', text: 'Escolha o destino e os animais. O resto você completa até a hora de sair.' }],
+  fleet: [{ on: ['guia:frota-cadastrar', 'botao:Cadastrar veículo', '.page-head .btn.primary'], title: 'Caminhão e motorista', text: 'Cadastre o caminhão aqui. Depois passe para a aba Motoristas.' }],
+  shipment: [{ on: ['guia:embarque-novo', 'botao:Montar embarque'], title: 'Comece por aqui', text: 'Abre uma pasta. Escolha destino e animais; o resto você completa até a hora de sair.' }],
   trough: [{ on: ['guia:cocho-nota', 'guia:cocho-pastos', '.page-head h1'], title: 'A nota do dia', text: 'Escolha o pasto e a nota pela sobra que está no cocho.' }],
   'my-trough': [{ on: ['guia:cocho-nota', 'guia:cocho-pastos', '.page-head h1'], title: 'A nota do dia', text: 'Escolha o pasto e a nota pela sobra que está no cocho.' }],
-  settings: [{ on: ['guia:ajustes-abas', '.page .tabs', '.page-head h1'], title: 'As regras da fazenda', text: 'Veja os dias de aviso e o que o embarque exige. Se estiver bom assim, pode deixar.' }],
+  settings: [{ on: ['guia:ajustes-todos', 'guia:ajustes-abas', '.page h1'], title: 'As regras da fazenda', text: 'Veja Avisos e prazos e Embarque e rastreio. Se estiver bom assim, pode deixar.' }],
   products: [{ on: ['guia:produto-cadastrar', 'botao:Cadastrar produto'], title: 'Produto novo', text: 'Tenha a bula na mão: a carência não muda depois.' }],
   'my-health': [{ on: ['guia:vacina-aplicar', 'botao:Registrar aplicação'], title: 'Registre a dose', text: 'Escolha o produto, o dia e os animais.' }],
   'my-exam': [{ on: ['guia:exame-coleta', 'botao:Registrar coleta'], title: 'Comece pela coleta', text: 'Depois ela fica esperando o resultado.' }],
   'my-notice': [{ on: ['.page .tabs', '.page-head h1'], title: 'Os avisos chegam aqui', text: 'Eles saem do celular, em Atalhos, Avisar o patrão.' }],
   'my-device': [{ on: ['.page-head h1'], title: 'O código vem da fazenda', text: 'Peça os 8 números a quem administra e digite no aplicativo do celular.' }],
-  receive: [{ on: ['guia:embarque-lista', '.page .table-wrap', '.page .tabs', '.page-head h1'], title: 'Abra o embarque que chegou', text: 'Dentro dele, marque os animais que desceram e confirme.' }],
+  receive: [{ on: ['guia:embarque-lista', '.page .table-wrap', '.page .tabs', '.page-head h1'], title: 'Abra o embarque que chegou', text: 'Em Em viagem, abra o embarque, toque em Receber e marque quem chegou.' }],
   slaughter: [{ on: ['botao:Registrar abate', 'card:Esperando informação de abate'], title: 'Quem está esperando', text: 'Os animais recebidos aparecem aqui para registrar o abate.' }],
   'cut-lot': [{ on: ['botao:Montar lote de cortes', 'card:Animais abatidos'], title: 'Do abate à embalagem', text: 'Informe a carcaça e depois monte o lote para gerar a etiqueta.' }],
   'my-phone': [{ on: ['guia:perfil-dados', 'card:Meus dados'], title: 'Complete aqui', text: 'Escreva o telefone com DDD e salve.' }],

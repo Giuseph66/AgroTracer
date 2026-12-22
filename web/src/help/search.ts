@@ -58,6 +58,8 @@ const ENDINGS = ['amento', 'imento', 'acoes', 'acao', 'ando', 'endo', 'indo', 'a
 
 /** Raiz curta: "cadastrei", "cadastrar" e "cadastro" viram a mesma palavra. */
 export function stem(word: string): string {
+  // "logo" é o desenho da fazenda, não vem de "logar".
+  if (word === 'logo') return word;
   let base = word.length > 4 ? word.replace(/oes$/, 'ao').replace(/s$/, '') : word;
   for (const ending of ENDINGS) {
     if (base.endsWith(ending) && base.length - ending.length >= (ending.length > 3 ? 4 : 3)) {
@@ -74,7 +76,8 @@ SYNONYMS.forEach((line, group) => line.split(' ').forEach((word) => { if (!GROUP
 
 type Word = { text: string; root: string; group: number | undefined };
 
-const words = (text: string): Word[] => plain(text).split(/[^a-z0-9]+/)
+// "precisa" não diz o assunto, mas "Precisa de você" é o nome de um quadro da tela.
+const words = (text: string): Word[] => plain(text).replace(/precisa de voce/g, 'atencao').split(/[^a-z0-9]+/)
   .filter((word) => (word.length > 1 || /\d/.test(word)) && !STOP.has(word))
   .map((text) => ({ text, root: stem(text), group: GROUP.get(stem(text)) }));
 
@@ -96,7 +99,8 @@ function match(asked: Word, known: Word): number {
   if (asked.group !== undefined && asked.group === known.group) return 0.72;
   // Palavra curta errada por uma letra vira outra palavra ("boi" e "foi", "silo" e "sino").
   if (asked.text.length >= 5 && known.text.length >= 4 && oneOff(asked.text, known.text)) return 0.66;
-  if (asked.text.length >= 4 && known.text.startsWith(asked.text)) return 0.6;
+  // "logo" também não é o começo de "logout".
+  if (asked.text.length >= 4 && asked.text !== 'logo' && known.text.startsWith(asked.text)) return 0.6;
   return 0;
 }
 
@@ -137,13 +141,18 @@ export function buildIndex(questions: Question[]): Index {
       return Math.log(1 + entries.length / (1 + seen));
     });
     const total = rarity.reduce((sum, value) => sum + value, 0);
+    // "oq" e o nome do bicho não mudam o assunto: ficam fora da conta do que faltou.
+    const telling = asked.flatMap((word, column) => word.text.length > 2 && word.group !== GROUP.get('animal') ? [column] : []);
     return entries
       .map(({ question, fields }, row) => {
         const covered = table[row]!.reduce((sum, value, column) => sum + value * rarity[column]!, 0) / total;
         // Entre duas parecidas, vence a pergunta mais enxuta que cobre o que foi dito.
         const title = fields[0]!.words;
         const focus = title.length ? title.filter((known) => asked.some((word) => match(word, known) >= 0.6)).length / title.length : 0;
-        return { question, score: covered + focus * 0.12 + (near?.(question) ? 0.04 : 0) };
+        // Metade do que foi dito sem nada parecido aqui é outro assunto: "mudar foto" não é "guardar foto".
+        const missing = telling.filter((column) => table[row]![column] === 0).length;
+        const half = telling.length > 1 && missing * 2 >= telling.length;
+        return { question, score: (covered + focus * 0.12) * (half ? 0.75 : 1) + (near?.(question) ? 0.04 : 0) };
       })
       .filter((item) => item.score > 0.12)
       .sort((a, b) => b.score - a.score);

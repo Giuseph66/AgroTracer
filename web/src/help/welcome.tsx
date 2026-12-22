@@ -11,6 +11,7 @@ import type { Page } from '../ui/sidebar';
 import { Character } from './character';
 import { useGuide, WELCOME } from './guide';
 import { STEP_ICONS, useSteps } from './steps';
+import { moved } from './tours';
 import './welcome.css';
 
 const HELLO = {
@@ -43,7 +44,7 @@ export function Welcome() {
   const waiting = (steps ?? []).filter((step) => !step.done && !step.optional).slice(0, 3)
     .map((step): Choice => ({ id: step.key, title: step.title, icon: STEP_ICONS[step.key] ?? Compass, open: () => open(step) }));
   const known = guide.pages.flatMap((page) => {
-    const tour = guide.tours.find((item) => item.path === page.path);
+    const tour = guide.tours.find((item) => item.path === moved(page.path));
     return tour ? [{ id: tour.id, title: `Conhecer a tela ${page.label}`, icon: page.icon, open: () => guide.startTour(tour) }] : [];
   });
   const choices = [...waiting, ...known.slice(0, 3 - waiting.length)];

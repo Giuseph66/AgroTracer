@@ -92,7 +92,7 @@ export function MiniTrail({ steps }: { steps: ShipmentStep[] }) {
   const at = steps.findIndex((step) => step.key === currentStep(steps));
   const ready = steps.filter((step) => step.done).length;
   return (
-    <div className="mini-trail" role="img" aria-label={`${ready} de ${steps.length} etapas prontas`}>
+    <div className="mini-trail" data-guia="embarque-etapas" role="img" aria-label={`${ready} de ${steps.length} etapas prontas`}>
       {steps.map((step, index) => (
         <span key={step.key} className={`${step.done ? 'done' : ''} ${step.warning ? 'warn' : ''}`}>
           {index === at ? <Truck size={18} aria-hidden /> : step.done ? <Check size={13} aria-hidden /> : null}
