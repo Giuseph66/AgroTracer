@@ -115,15 +115,33 @@ class BrucellosisScreen extends StatelessWidget {
       PassService.vaccinate,
     ).allows(services.auth);
 
-    final noAnimals = herd.animals.isNotEmpty
+    // Cada estado com a sua figura: quem não lê não pode ver "sem internet"
+    // onde o rebanho está vazio.
+    final (IconData, String)? noAnimals = herd.animals.isNotEmpty
         ? null
         : herd.loading
-        ? 'Carregando os animais...'
+        ? (Icons.hourglass_empty, 'Carregando os animais...')
         : herd.loadedFromServer
-        ? 'Nenhum animal nesta fazenda.'
+        ? (TaIcons.cow, 'Nenhum animal nesta fazenda.')
         : herd.lastError != null
-        ? 'Sem internet. A lista de animais ainda não chegou neste aparelho.'
-        : 'A lista de animais ainda não chegou neste aparelho. '
+        ? (
+            Icons.cloud_off_outlined,
+            'Sem internet. A lista de animais ainda não chegou neste aparelho.',
+          )
+        : (
+            Icons.cloud_download_outlined,
+            'A lista de animais ainda não chegou neste aparelho. '
+                'Ligue a internet uma vez para baixar.',
+          );
+    final outdated = heifers.outdated == 0
+        ? null
+        : 'Ligue a internet uma vez para atualizar as datas de nascimento.';
+    // Sem produto não há botão: a tela diz (e fala) por quê.
+    final noProduct = products.isNotEmpty
+        ? null
+        : herd.loadedFromServer && herd.vetProducts.isNotEmpty
+        ? 'Falta marcar a vacina de brucelose no site, em Vacinas e remédios.'
+        : 'A lista de vacinas não está atualizada neste aparelho. '
               'Ligue a internet uma vez para baixar.';
     final nothingDue =
         noAnimals == null && due.isEmpty && heifers.outdated == 0;
@@ -134,7 +152,8 @@ class BrucellosisScreen extends StatelessWidget {
       question: 'Quem vacinar?',
       speech: [
         'Brucelose',
-        ?noAnimals,
+        ?noAnimals?.$2,
+        if (noAnimals == null) ...[?outdated, ?noProduct],
         if (nothingDue) 'Nenhuma bezerra para vacinar agora',
         if (due.isNotEmpty)
           '$count para vacinar. A mais urgente: brinco '
@@ -154,28 +173,16 @@ class BrucellosisScreen extends StatelessWidget {
       children: [
         const _Note(Icons.medical_services_outlined, _whoApplies),
         if (noAnimals != null)
-          _Note(Icons.cloud_off_outlined, noAnimals)
+          _Note(noAnimals.$1, noAnimals.$2)
         else ...[
           if (!herd.loadedFromServer)
             const _Note(
               Icons.cloud_off_outlined,
               'Lista guardada no aparelho. Pode estar desatualizada.',
             ),
-          if (heifers.outdated > 0)
-            const _Note(
-              Icons.cloud_download_outlined,
-              'Ligue a internet uma vez para atualizar as datas de nascimento.',
-            ),
-          if (products.isEmpty)
-            _Note(
-              Icons.warning_amber_rounded,
-              herd.loadedFromServer && herd.vetProducts.isNotEmpty
-                  ? 'Falta marcar a vacina de brucelose no site, em '
-                        'Vacinas e remédios.'
-                  : 'A lista de vacinas não está atualizada neste aparelho. '
-                        'Ligue a internet uma vez para baixar.',
-              alert: true,
-            ),
+          if (outdated != null) _Note(Icons.cloud_download_outlined, outdated),
+          if (noProduct != null)
+            _Note(Icons.warning_amber_rounded, noProduct, alert: true),
           if (nothingDue)
             const _Note(
               Icons.check_circle_outline,

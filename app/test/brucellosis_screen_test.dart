@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -153,6 +154,34 @@ void main() {
       findsOneWidget,
     );
     expect(_button, findsNothing);
+  });
+
+  testWidgets('carregando e fazenda sem animais não parecem sem internet', (
+    tester,
+  ) async {
+    phone(tester);
+    final answer = Completer<void>();
+    final services = AppServices(
+      session: await signedInSession(['TECN']),
+      voice: Voice(engine: RecordingVoice()),
+      client: MockClient((request) async {
+        await answer.future;
+        return http.Response(jsonEncode({'data': <Object>[]}), 200);
+      }),
+    );
+    addTearDown(services.dispose);
+    await services.ui.init();
+    final refresh = services.herd.refresh();
+    await tester.pumpWidget(appWith(services, const BrucellosisScreen()));
+    await tester.pump();
+    expect(find.text('Carregando os animais...'), findsOneWidget);
+    expect(find.byIcon(Icons.cloud_off_outlined), findsNothing);
+
+    answer.complete();
+    await refresh;
+    await tester.pumpAndSettle();
+    expect(find.text('Nenhum animal nesta fazenda.'), findsOneWidget);
+    expect(find.byIcon(Icons.cloud_off_outlined), findsNothing);
   });
 
   testWidgets('sem bezerra na idade diz que está vazio', (tester) async {
