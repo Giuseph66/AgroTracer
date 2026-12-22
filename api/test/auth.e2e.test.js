@@ -129,3 +129,13 @@ test('RBAC protege e aplica a gestão de usuários da organização', async () =
   assert.equal(suspended.body.data.status, 'SUSPENDED');
   assert.deepEqual(suspended.body.data.roles, ['PROD']);
 });
+
+test('senha errada muitas vezes trava as tentativas daquele e-mail', async () => {
+  const attempt = async () => (await fetch(`${BASE}/v1/auth/dev-login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: `ninguem-${process.pid}@teste.example`, password: 'errada' }),
+  })).status;
+  for (let i = 0; i < 10; i++) assert.equal(await attempt(), 401);
+  assert.equal(await attempt(), 429);
+});

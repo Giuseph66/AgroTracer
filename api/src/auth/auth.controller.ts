@@ -31,6 +31,19 @@ class PairDto extends DeviceInfoDto {
   code: string;
 }
 
+class ChangePasswordDto {
+  @IsString({ message: 'informe a senha atual' })
+  @MinLength(1, { message: 'informe a senha atual' })
+  @MaxLength(200, { message: 'senha longa demais' })
+  currentPassword: string;
+
+  /** Mesma regra de quando o administrador cria a senha. */
+  @IsString({ message: 'informe a senha nova' })
+  @MinLength(8, { message: 'a senha nova precisa de pelo menos 8 caracteres' })
+  @MaxLength(200, { message: 'senha longa demais' })
+  newPassword: string;
+}
+
 class DevLoginDto extends DeviceInfoDto {
   @IsOptional()
   @IsBoolean()
@@ -56,8 +69,8 @@ export class AuthController {
 
   @Public()
   @Post('dev-login')
-  devLogin(@Body() body: DevLoginDto) {
-    return this.auth.devLogin(body.email, body.password, body);
+  devLogin(@Body() body: DevLoginDto, @Ip() ip: string) {
+    return this.auth.devLogin(body.email, body.password, body, ip);
   }
 
   @Public()
@@ -71,6 +84,17 @@ export class AuthController {
   @HttpCode(200)
   refresh(@Req() request: { headers: { authorization: string } }) {
     return this.auth.refresh(request.headers.authorization.slice(7));
+  }
+
+  @Get('password')
+  async password(@Req() request: { user?: AuthPrincipal }) {
+    return { data: { canChange: await this.auth.canChangePassword(request.user!) } };
+  }
+
+  @Post('password')
+  @HttpCode(200)
+  changePassword(@Body() body: ChangePasswordDto, @Req() request: { user?: AuthPrincipal }) {
+    return this.auth.changePassword(request.user!, body.currentPassword, body.newPassword);
   }
 
   @Get('me')

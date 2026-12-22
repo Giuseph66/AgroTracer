@@ -1,5 +1,7 @@
 import {
+  BadRequestException,
   ForbiddenException,
+  HttpException,
   Inject,
   Injectable,
   UnauthorizedException,
@@ -7,12 +9,13 @@ import {
 import { createHmac, createPublicKey, timingSafeEqual, verify } from 'node:crypto';
 import { Pool } from 'pg';
 
+import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
 import { DeviceIdentityService, DeviceInfo } from '../devices/device-identity.service';
 import { PolicyService } from './policy.service';
 import { farmZone } from './farm-zone';
 import { AuthConfig, AuthPrincipal } from './auth.types';
-import { verifyPassword } from './password';
+import { hashPassword, verifyPassword } from './password';
 
 type JwtClaims = Record<string, unknown> & {
   sub?: string;
@@ -28,12 +31,19 @@ const SESSION_MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000;
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
+/** Mesmo limite do código de entrada: erra-se pouco antes de travar. */
+const PASSWORD_WINDOW_MS = 15 * 60 * 1000;
+const MAX_PASSWORD_FAILURES = 10;
+
 /** Organização sem propriedade: id que não casa com nenhuma linha. */
 const NO_PROPERTY = '00000000-0000-4000-8000-000000000000';
 
 @Injectable()
 export class AuthService {
   private jwks: { expiresAt: number; keys: Record<string, unknown>[] } | null = null;
+
+  /** Erros de senha nos últimos 15 minutos, por pessoa ou por e-mail e IP. */
+  private passwordFailures = new Map<string, number[]>();
 
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
@@ -50,10 +60,16 @@ export class AuthService {
     };
   }
 
-  async devLogin(email: string, password: string, device: DeviceInfo & { web?: boolean } = {}) {
+  async devLogin(
+    email: string, password: string, device: DeviceInfo & { web?: boolean } = {}, ip = '',
+  ) {
     this.assertLocalLogin();
+    // Com o IP na chave, quem erra de propósito não tranca a conta do dono.
+    const key = `${email.toLowerCase()}|${ip}`;
+    this.countPasswordTry(key);
     const principal = await this.findPrincipal(email, password);
     if (!principal) throw new UnauthorizedException('credenciais inválidas');
+    this.passwordFailures.delete(key);
     const deviceId = await this.devices.deviceFor(
       principal.organizationId, principal.actorId, device,
     );
@@ -80,6 +96,69 @@ export class AuthService {
       throw new UnauthorizedException('sessão antiga demais; entre de novo');
     }
     return this.session(principal, stringValue(claims.device_id) ?? null, enteredAt);
+  }
+
+  /** Quem entra só pelo código do celular não tem senha. */
+  async canChangePassword(user: AuthPrincipal): Promise<boolean> {
+    if (this.config().mode !== 'dev') return false;
+    const { rows } = await this.pool.query(
+      `SELECT password_hash IS NOT NULL AS has FROM core.app_user WHERE id = $1`,
+      [user.actorId],
+    );
+    return !!rows[0]?.has;
+  }
+
+  /**
+   * Troca a própria senha. Nada aqui responde 401: o site entende 401 como
+   * sessão vencida e tiraria a pessoa da tela por errar a senha atual.
+   */
+  async changePassword(user: AuthPrincipal, current: string, next: string) {
+    if (this.config().mode !== 'dev') {
+      throw new BadRequestException('a senha é trocada no serviço de entrada da organização');
+    }
+    this.countPasswordTry(user.actorId);
+    const { rows } = await this.pool.query(
+      `SELECT password_hash AS hash FROM core.app_user WHERE id = $1`,
+      [user.actorId],
+    );
+    const hash = rows[0]?.hash;
+    if (!hash) throw new BadRequestException('sua entrada é por código, não há senha para trocar');
+    if (!verifyPassword(current, hash)) {
+      throw new BadRequestException('a senha atual não confere');
+    }
+    this.passwordFailures.delete(user.actorId);
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        `UPDATE core.app_user SET password_hash = $2 WHERE id = $1`,
+        [user.actorId, hashPassword(next)],
+      );
+      await audit(client, user, 'PASSWORD_CHANGED', 'USER', user.actorId);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+    return { data: { changed: true } };
+  }
+
+  /** Conta antes de conferir: uma rajada em paralelo não fura o limite. */
+  private countPasswordTry(key: string) {
+    const since = Date.now() - PASSWORD_WINDOW_MS;
+    if (this.passwordFailures.size > 1000) {
+      for (const [other, tries] of this.passwordFailures) {
+        if (!tries.some((at) => at > since)) this.passwordFailures.delete(other);
+      }
+    }
+    const failures = (this.passwordFailures.get(key) ?? []).filter((at) => at > since);
+    if (failures.length >= MAX_PASSWORD_FAILURES) {
+      throw new HttpException(
+        { code: 'ERR-AUTH-LOCKED', message: 'muitas tentativas; espere 15 minutos' }, 429);
+    }
+    this.passwordFailures.set(key, [...failures, Date.now()]);
   }
 
   /** Troca a propriedade em foco no site, só entre as da própria organização. */
@@ -164,7 +243,7 @@ export class AuthService {
          LEFT JOIN LATERAL (
            SELECT id, name, uf FROM core.property
             WHERE organization_id = u.organization_id
-            ORDER BY (id = $2::uuid) DESC, created_at
+            ORDER BY active DESC, (id = $2::uuid) DESC, created_at
             LIMIT 1
          ) p ON true
          LEFT JOIN core.user_role_binding b
