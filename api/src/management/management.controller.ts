@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Get,
   HttpCode,
@@ -8,23 +9,31 @@ import {
   NotFoundException,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   Req,
 } from '@nestjs/common';
+import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
+  IsNumber,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
+  Min,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { Pool } from 'pg';
 import { v7 as uuidv7 } from 'uuid';
 
 import { AuthPrincipal } from '../auth/auth.types';
 import { requireRole } from '../auth/require-role';
+import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
 import { EventType } from '../events/event.dto';
 
@@ -54,6 +63,62 @@ class CreatePropertyDto {
   @MaxLength(30)
   officialPropertyCode?: string;
 }
+
+/** Tira espaços; campo apagado vira nulo. */
+const Trim = () => Transform(({ value }) =>
+  typeof value === 'string' ? value.trim() || null : value);
+/** Campo que não pode ficar vazio: nulo é erro, ausente não muda nada. */
+const sent = (_: unknown, value: unknown) => value !== undefined;
+
+class UpdatePropertyDto {
+  @Trim() @ValidateIf(sent)
+  @IsString({ message: 'informe o nome da fazenda' })
+  @MinLength(2, { message: 'o nome precisa de pelo menos 2 letras' })
+  @MaxLength(120, { message: 'nome longo demais' })
+  name?: string;
+
+  @Trim() @ValidateIf(sent)
+  @IsString({ message: 'informe o município' })
+  @MinLength(2, { message: 'o município precisa de pelo menos 2 letras' })
+  @MaxLength(80, { message: 'município longo demais' })
+  municipality?: string;
+
+  @ValidateIf(sent)
+  @Matches(/^[A-Z]{2}$/, { message: 'escolha a UF' })
+  uf?: string;
+
+  @Trim() @IsOptional()
+  @IsString({ message: 'inscrição estadual inválida' })
+  @MaxLength(30, { message: 'inscrição estadual longa demais' })
+  stateRegistration?: string | null;
+
+  @Trim() @IsOptional()
+  @IsString({ message: 'código oficial inválido' })
+  @MaxLength(30, { message: 'código oficial longo demais' })
+  officialPropertyCode?: string | null;
+
+  @IsOptional()
+  @IsNumber({}, { message: 'latitude inválida' })
+  @Min(-90, { message: 'latitude fora do mapa' })
+  @Max(90, { message: 'latitude fora do mapa' })
+  lat?: number | null;
+
+  @IsOptional()
+  @IsNumber({}, { message: 'longitude inválida' })
+  @Min(-180, { message: 'longitude fora do mapa' })
+  @Max(180, { message: 'longitude fora do mapa' })
+  lon?: number | null;
+
+  @ValidateIf(sent)
+  @IsBoolean({ message: 'informe se a fazenda está em uso' })
+  active?: boolean;
+}
+
+const PROPERTY_COLUMNS: Record<keyof UpdatePropertyDto, string> = {
+  name: 'name', municipality: 'municipality', uf: 'uf',
+  stateRegistration: 'state_registration', officialPropertyCode: 'official_property_code',
+  lat: 'lat', lon: 'lon', active: 'active',
+};
 
 class ResolveConflictDto {
   @IsIn(['RESOLVED', 'DISCARDED'])
@@ -271,6 +336,7 @@ export class ManagementController {
       `SELECT p.id, p.name, p.municipality, p.uf,
               p.state_registration AS "stateRegistration",
               p.official_property_code AS "officialPropertyCode",
+              p.lat::float8 AS lat, p.lon::float8 AS lon, p.active,
               count(s.animal_id) FILTER (
                 WHERE s.lifecycle_status IN ('ACTIVE', 'QUARANTINED'))::int AS "animalCount"
          FROM core.property p
@@ -295,7 +361,7 @@ export class ManagementController {
               (p.organization_id = $2) AS own
          FROM core.property p
          JOIN core.organization o ON o.id = p.organization_id AND o.status = 'ACTIVE'
-        WHERE p.id <> $3 AND (p.name ILIKE '%' || $1 || '%'
+        WHERE p.id <> $3 AND p.active AND (p.name ILIKE '%' || $1 || '%'
               OR p.municipality ILIKE '%' || $1 || '%'
               OR p.official_property_code = $1)
         ORDER BY own DESC, p.name LIMIT 20`,
@@ -329,6 +395,81 @@ export class ManagementController {
     }
     await this.log(request.user, 'PROPERTY_CREATED', 'PROPERTY', id, { name: body.name });
     return { data: rows[0] };
+  }
+
+  @Patch('properties/:id')
+  async updateProperty(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: UpdatePropertyDto,
+    @Req() request: Scoped,
+  ) {
+    requireRole(request.user, ['PROD', 'ADMO']);
+    const fields = (Object.keys(PROPERTY_COLUMNS) as (keyof UpdatePropertyDto)[])
+      .filter((key) => body[key] !== undefined);
+    if (fields.length === 0) throw new BadRequestException('nada para mudar');
+    // Ponto do mapa é o par: os dois números ou nenhum.
+    if ((body.lat === undefined) !== (body.lon === undefined) ||
+        (body.lat === null) !== (body.lon === null)) {
+      throw new BadRequestException('informe latitude e longitude juntas');
+    }
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      // Trava as fazendas da organização: duas desativações ao mesmo tempo
+      // não podem deixá-la sem nenhuma.
+      const { rows: mine } = await client.query(
+        `SELECT id, name, active FROM core.property
+          WHERE organization_id = $1 ORDER BY id FOR UPDATE`,
+        [request.user.organizationId],
+      );
+      const target = mine.find((row) => row.id === id.toLowerCase());
+      if (!target) throw new NotFoundException('fazenda não encontrada');
+      if (body.active === false && target.active) {
+        if (!mine.some((row) => row.active && row.id !== target.id)) {
+          throw new ConflictException('esta é a única fazenda em uso. Cadastre ou reative outra antes.');
+        }
+        const { rows: [busy] } = await client.query(
+          `SELECT
+             (SELECT count(*)::int FROM read_model.animal_state
+               WHERE current_property_id = $1
+                 AND lifecycle_status IN ('ACTIVE', 'QUARANTINED', 'IN_TRANSIT')) AS animals,
+             (SELECT count(*)::int FROM core.shipment
+               WHERE destination_property_id = $1 AND status = 'DISPATCHED') AS arriving`,
+          [id],
+        );
+        if (busy.animals > 0) {
+          throw new ConflictException(
+            `esta fazenda ainda tem ${busy.animals} ${busy.animals === 1 ? 'animal' : 'animais'}. Embarque ou dê baixa antes de desativar.`);
+        }
+        if (busy.arriving > 0) {
+          throw new ConflictException('há gado em viagem para esta fazenda. Receba ou cancele antes.');
+        }
+      }
+      await client.query(
+        `UPDATE core.property
+            SET ${fields.map((key, index) => `${PROPERTY_COLUMNS[key]} = $${index + 2}`).join(', ')}
+          WHERE id = $1`,
+        [id, ...fields.map((key) => body[key])],
+      );
+      // Só o nome dos campos: coordenada não vai para a auditoria (P3).
+      await audit(client, request.user, 'PROPERTY_UPDATED', 'PROPERTY', id, {
+        name: body.name ?? target.name, fields,
+        ...(body.active !== undefined && { active: body.active }),
+      });
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      if ((error as { code?: string }).code === '23505') {
+        throw new ConflictException({
+          code: 'ERR-PRO-001',
+          message: 'já existe propriedade com esta inscrição estadual',
+        });
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
+    return { data: { id } };
   }
 
   /**

@@ -17,6 +17,7 @@ import { DocumentsModule } from './documents/documents.module';
 import { RegistryModule } from './registry/registry.module';
 import { GtaModule } from './gta/gta.module';
 import { HealthModule } from './health/health.module';
+import { OrganizationModule } from './organization/organization.module';
 import { ReproductionModule } from './reproduction/reproduction.module';
 import { SlaughterModule } from './slaughter/slaughter.module';
 
@@ -39,6 +40,7 @@ import { SlaughterModule } from './slaughter/slaughter.module';
     RegistryModule,
     GtaModule,
     HealthModule,
+    OrganizationModule,
     ReproductionModule,
     SlaughterModule,
   ],
