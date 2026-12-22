@@ -28,6 +28,7 @@ export const EVENTS: Record<string, string> = {
   SHIPMENT_RECEIVED: 'Recebimento de embarque',
   SHIPMENT_CANCELLED: 'Embarque cancelado',
   SHIPMENT_CHECKPOINT: 'Aviso da viagem',
+  FIELD_NOTICE: 'Aviso do campo',
   CUSTODY_TRANSFERRED: 'Troca de custódia',
   GTA_REGISTERED: 'GTA informada',
   SLAUGHTER: 'Abate',
@@ -130,6 +131,7 @@ export const CHECKPOINTS: Record<string, string> = {
   RESUMED: 'Seguiu viagem',
   PROBLEM: 'Problema',
   NEAR: 'Está chegando',
+  LOADED: 'Caminhão carregado',
 };
 
 export const NOTICE_KINDS: Record<string, string> = {
@@ -318,6 +320,7 @@ export const AUDIT: Record<string, string> = {
   DEVICE_UPDATED: 'alterou o aparelho',
   PROPERTY_CREATED: 'cadastrou a propriedade',
   CONFLICT_RESOLVED: 'resolveu a pendência',
+  FIELD_NOTICE_RESOLVED: 'resolveu o aviso',
   PARTNER_CREATED: 'cadastrou o parceiro',
   PARTNER_UPDATED: 'alterou o parceiro',
   VEHICLE_CREATED: 'cadastrou o veículo',

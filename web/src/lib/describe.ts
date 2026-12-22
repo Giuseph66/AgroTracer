@@ -1,9 +1,17 @@
 import { date, kg, NONE, number } from './format';
 import {
-  BREEDS, CHECKPOINTS, DEATH_CAUSES, DOCUMENT_CLASSES, EXAM_RESULTS, EXAM_TYPES, label, PREGNANCY_RESULTS, PURPOSES, TAG_REASONS,
+  BREEDS, CHECKPOINTS, DEATH_CAUSES, DOCUMENT_CLASSES, EXAM_RESULTS, EXAM_TYPES, label, NOTICE_KINDS, PREGNANCY_RESULTS, PURPOSES,
+  TAG_REASONS,
 } from './labels';
 
 const text = (value: unknown) => typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+
+/** Conferência do carregamento: quantos subiram no caminhão. Vazio se o aviso não contou. */
+export function loadedCount(point: { loadedCount?: unknown; expectedCount?: unknown }): string {
+  return typeof point.loadedCount === 'number' && typeof point.expectedCount === 'number'
+    ? `${number(point.loadedCount)} de ${number(point.expectedCount)} animais`
+    : '';
+}
 
 type Names = { paddock?: (id: string) => string | undefined; product?: (code: string) => string | undefined };
 
@@ -39,7 +47,10 @@ export function describe(type: string, payload: Record<string, unknown> | null |
       return `Novo ${text(next?.visualTagNumber) || text(next?.rfidCode) || NONE}: ${label(TAG_REASONS, text(payload.reason)).toLowerCase()}`;
     }
     case 'LINK_IDENTIFIER':
-      return text(payload.visualTagNumber) || text(payload.rfidCode) || text(payload.secondaryRfidCode) || NONE;
+      return [
+        text(payload.visualTagNumber) || text(payload.rfidCode) || text(payload.secondaryRfidCode),
+        text(payload.officialNumber) && `Número oficial ${text(payload.officialNumber)}`,
+      ].filter(Boolean).join(', ') || NONE;
     case 'DEATH':
       return [label(DEATH_CAUSES, text(payload.causeCategory)), text(payload.causeDetail)].filter(Boolean).join(': ');
     case 'QUARANTINE':
@@ -54,7 +65,17 @@ export function describe(type: string, payload: Record<string, unknown> | null |
     case 'SHIPMENT_CANCELLED':
       return text(payload.reason) || NONE;
     case 'SHIPMENT_CHECKPOINT':
-      return [label(CHECKPOINTS, text(payload.kind)), text(payload.place)].filter(Boolean).join(': ');
+      return [
+        [label(CHECKPOINTS, text(payload.kind)), text(payload.place)].filter(Boolean).join(': '),
+        loadedCount(payload),
+        text(payload.note),
+      ].filter(Boolean).join(', ');
+    case 'FIELD_NOTICE': {
+      const paddock = text(payload.paddockId);
+      const what = [label(NOTICE_KINDS, text(payload.kind)), paddock && (names.paddock?.(paddock) ?? 'outro pasto')]
+        .filter(Boolean).join(', ');
+      return [what, text(payload.note)].filter(Boolean).join(': ');
+    }
     case 'DOCUMENT_ATTACHED':
       return label(DOCUMENT_CLASSES, text(payload.documentClass));
     case 'EXAM':

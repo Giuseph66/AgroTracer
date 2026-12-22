@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { useAuth } from '../lib/auth';
 import { dateTime, plural } from '../lib/format';
-import { AUDIT, label, PROBLEMS, ROLES } from '../lib/labels';
+import { AUDIT, label, NOTICE_KINDS, PROBLEMS, ROLES } from '../lib/labels';
 import { useList } from '../lib/queries';
 import type { AuditEntry } from '../lib/types';
 import { Badge, Card, Empty, Field, Loaded, PageHead } from '../ui/kit';
@@ -29,6 +29,7 @@ const ACTIONS: Record<string, string> = {
   DEVICE_UPDATED: 'Mudança em aparelho',
   PROPERTY_CREATED: 'Cadastro de propriedade',
   CONFLICT_RESOLVED: 'Pendência resolvida',
+  FIELD_NOTICE_RESOLVED: 'Aviso resolvido',
   DOCUMENT_READ: 'Documento aberto',
   CLIENT_CREATED: 'Cadastro de cliente',
   CLIENT_UPDATED: 'Mudança em cliente',
@@ -72,7 +73,8 @@ const text = (value: unknown) => typeof value === 'string' ? value : '';
 
 function sentence(entry: AuditEntry): string {
   const detail = entry.detail ?? {};
-  const target = {
+  const notice = entry.action === 'FIELD_NOTICE_RESOLVED';
+  const target = notice ? NOTICE_KINDS[text(detail.kind)]?.toLowerCase() ?? '' : {
     USER: entry.targetName ?? 'uma pessoa',
     DEVICE: entry.targetName ?? '',
     PROPERTY: text(detail.name),
@@ -85,7 +87,7 @@ function sentence(entry: AuditEntry): string {
     API_KEY: text(detail.name),
     CONFLICT: PROBLEMS[text(detail.type)]?.title.toLowerCase() ?? '',
   }[entry.targetType ?? ''] ?? entry.targetName ?? text(detail.name);
-  const separator = entry.targetType === 'CONFLICT' && target ? ': ' : ' ';
+  const separator = (notice || entry.targetType === 'CONFLICT') && target ? ': ' : ' ';
   // Ação que a tela ainda não conhece vira frase genérica, nunca o código.
   const what = AUDIT[entry.action] ?? 'fez uma mudança';
   return `${entry.actorName ?? 'Alguém'} ${what}${target && !OWN.includes(entry.action) ? separator + target : ''}`;

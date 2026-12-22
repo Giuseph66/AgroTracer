@@ -178,7 +178,10 @@ export type Shipment = {
     animalCount: number | null;
     documentId: string | null;
   } | null;
-  lastCheckpoint: { kind: string; place: string; note: string | null; occurredAt: string } | null;
+  lastCheckpoint: {
+    kind: string; place: string; note: string | null; occurredAt: string;
+    loadedCount?: number | null; expectedCount?: number | null;
+  } | null;
 };
 
 export type ShipmentDetail = Omit<Shipment, 'animalCount' | 'receivedCount' | 'discrepancyCount' | 'missingCount' | 'totalWeightKg'> & {
@@ -194,6 +197,9 @@ export type ShipmentDetail = Omit<Shipment, 'animalCount' | 'receivedCount' | 'd
     occurredAt: string;
     lat: number | null;
     lon: number | null;
+    /** Só no carregamento. */
+    loadedCount?: number | null;
+    expectedCount?: number | null;
   }[];
   animals: {
     animalId: string;

@@ -10,6 +10,7 @@ import { inWithdrawal, onFarm } from '../lib/animals';
 import { get } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { onlyDrives } from '../lib/driver';
+import { loadedCount } from '../lib/describe';
 import { date, dateTime, kg, NONE, number, plural, today } from '../lib/format';
 import { CHECKPOINTS, label, PARTNER_KINDS, PURPOSES, SHIPMENT_STATUS, VEHICLE_KINDS } from '../lib/labels';
 import { useAnimals, useDrivers, usePaddocks, usePartners, useShipments, useVehicles } from '../lib/queries';
@@ -370,6 +371,7 @@ function Timeline({ shipment }: { shipment: ShipmentDetail }) {
         {shipment.checkpoints.map((point) => (
           <li key={point.id} className={point.kind === 'PROBLEM' ? 'ship-problem' : ''}>
             <strong className="break">{label(CHECKPOINTS, point.kind)}: {point.place}</strong>
+            {loadedCount(point) && <span>{loadedCount(point)}</span>}
             {point.note && <span className="break">{point.note}</span>}
             <span>{dateTime(point.occurredAt)}</span>
           </li>
@@ -450,7 +452,9 @@ export function CheckpointForm({ shipment, onClose }: {
       <div className="form">
         {(problem || record.error) && <Notice tone="warn">{problem || messageOf(record.error)}</Notice>}
         <p className="soft break">{route(shipment)}</p>
-        <Choice label="O que aconteceu" value={kind} options={Object.entries(CHECKPOINTS).map(([value, text]) => ({ value, label: text }))} onChange={setKind} />
+        <Choice label="O que aconteceu" value={kind} options={Object.entries(CHECKPOINTS)
+          // O carregamento é conferido no celular, animal por animal.
+          .filter(([value]) => value !== 'LOADED').map(([value, text]) => ({ value, label: text }))} onChange={setKind} />
         <Field label="Onde"><input value={place} maxLength={120} placeholder="Posto, trevo ou cidade" onChange={(event) => setPlace(event.target.value)} /></Field>
         <Field label="Observação (opcional)"><textarea value={note} maxLength={300} rows={2} onChange={(event) => setNote(event.target.value)} /></Field>
         <div className="row ship-title">

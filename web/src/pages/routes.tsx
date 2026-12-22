@@ -11,6 +11,7 @@ import { get } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { onlyDrives } from '../lib/driver';
 import { date, dateTime, number, plural } from '../lib/format';
+import { loadedCount } from '../lib/describe';
 import { CHECKPOINTS, label } from '../lib/labels';
 import { useList, useShipments } from '../lib/queries';
 import type { Shipment, ShipmentDetail } from '../lib/types';
@@ -123,7 +124,13 @@ function Open({ shipments }: { shipments: Shipment[] }) {
               </p>
               <p className="break">
                 {last
-                  ? <><strong>{label(CHECKPOINTS, last.kind)}: {last.place}</strong><span className="soft small"> {dateTime(last.occurredAt)}</span></>
+                  ? (
+                    <>
+                      <strong>{label(CHECKPOINTS, last.kind)}: {last.place}</strong>
+                      {loadedCount(last) && <span>, {loadedCount(last)}</span>}
+                      <span className="soft small"> {dateTime(last.occurredAt)}</span>
+                    </>
+                  )
                   : <span className="soft">Nenhum aviso da estrada ainda.</span>}
                 {last?.note && <span className="routes-block">{last.note}</span>}
               </p>
@@ -172,7 +179,8 @@ function points(trip: ShipmentDetail): Point[] {
   };
   add(trip.originLat, trip.originLon, `Saída: ${trip.originName}`, 'origin');
   for (const item of trip.checkpoints) {
-    add(item.lat, item.lon, `${label(CHECKPOINTS, item.kind)}: ${item.place}, ${dateTime(item.occurredAt)}`, 'notice');
+    const what = [`${label(CHECKPOINTS, item.kind)}: ${item.place}`, loadedCount(item), dateTime(item.occurredAt)];
+    add(item.lat, item.lon, what.filter(Boolean).join(', '), 'notice');
   }
   add(trip.destinationLat, trip.destinationLon, `Destino: ${trip.destinationName}`, 'destination');
   return list;
