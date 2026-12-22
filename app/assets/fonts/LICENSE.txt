@@ -1,0 +1,5 @@
+SoberanoIcons.ttf is a subset of Material Design Icons 7.4.47
+(https://pictogrammers.com, https://github.com/Templarian/MaterialDesign-Webfont),
+licensed under the Apache License 2.0
+(https://www.apache.org/licenses/LICENSE-2.0). Glyph shapes are unchanged; the
+font was reduced to the icons used by the app and renamed.

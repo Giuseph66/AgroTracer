@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
 
 import '../sync/event_envelope.dart';
 
@@ -28,6 +29,7 @@ class AuthSession extends ChangeNotifier {
   final http.Client _client;
   static const _tokenKey = 'traceagro.auth.token';
   static const _identityKey = 'traceagro.auth.identity';
+  static const _installationKey = 'traceagro.device.installation';
 
   String? accessToken;
   EventIdentity identity = DevIdentity.defaultIdentity;
@@ -91,6 +93,7 @@ class AuthSession extends ChangeNotifier {
         if (me.statusCode == 200) {
           _applyPrincipal((jsonDecode(me.body) as Map)['data'] as Map);
           await _persist();
+          await _renew();
         } else if (me.statusCode == 401 || me.statusCode == 403) {
           await logout(notify: false);
         } else {
@@ -131,7 +134,39 @@ class AuthSession extends ChangeNotifier {
     });
   }
 
-  Future<bool> login(String email, String password) async {
+  /// Renova o prazo da sessão com o app em uso: quem entrou por código não
+  /// tem senha para digitar de novo quando ela vencer.
+  Future<void> _renew() async {
+    try {
+      final res = await _client.post(
+        Uri.parse('$baseUrl/v1/auth/refresh'),
+        headers: {'authorization': 'Bearer $accessToken'},
+      );
+      if (res.statusCode != 200) return;
+      accessToken = (jsonDecode(res.body) as Map)['accessToken'] as String;
+      await _persist();
+    } catch (_) {
+      // A sessão atual continua valendo até o prazo dela.
+    }
+  }
+
+  /// Número desta instalação: dá ao aparelho sequência própria na API, para
+  /// dois celulares da mesma fazenda não disputarem a mesma fila (R27).
+  Future<String> _installationId() async {
+    final prefs = await SharedPreferences.getInstance();
+    final stored = prefs.getString(_installationKey);
+    if (stored != null) return stored;
+    final created = const Uuid().v4();
+    await prefs.setString(_installationKey, created);
+    return created;
+  }
+
+  Future<bool> login(String email, String password) =>
+      _enter('dev-login', {'email': email, 'password': password});
+
+  Future<bool> pair(String code) => _enter('pair', {'code': code});
+
+  Future<bool> _enter(String route, Map<String, Object?> credentials) async {
     _retryTimer?.cancel();
     busy = true;
     error = null;
@@ -140,9 +175,13 @@ class AuthSession extends ChangeNotifier {
     try {
       final res = await _client
           .post(
-            Uri.parse('$baseUrl/v1/auth/dev-login'),
+            Uri.parse('$baseUrl/v1/auth/$route'),
             headers: const {'content-type': 'application/json'},
-            body: jsonEncode({'email': email, 'password': password}),
+            body: jsonEncode({
+              ...credentials,
+              'installationId': await _installationId(),
+              'model': defaultTargetPlatform.name,
+            }),
           )
           .timeout(const Duration(seconds: 10));
       if (res.statusCode != 201 && res.statusCode != 200) {
@@ -155,7 +194,9 @@ class AuthSession extends ChangeNotifier {
       return true;
     } catch (err) {
       final feedback = _friendlyFeedback(err);
-      error = feedback.message;
+      error = route == 'pair' && feedback.kind == AuthFeedbackKind.credentials
+          ? 'Este código não confere ou já venceu. Peça um novo na fazenda.'
+          : feedback.message;
       feedbackKind = feedback.kind;
       return false;
     } finally {

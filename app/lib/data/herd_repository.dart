@@ -165,6 +165,28 @@ class HerdRepository extends ChangeNotifier {
     return null;
   }
 
+  /// Todos os animais com exatamente este número de brinco. É lista porque o
+  /// número visual não é único (Doc 4): brinco reaproveitado existe.
+  List<Animal> byTag(String number) =>
+      _animals.where((a) => a.visualTagNumber == number.trim()).toList();
+
+  /// Animais cujo brinco contém o que foi digitado; o número exato vem antes.
+  List<Animal> matchingTag(String typed) {
+    final term = typed.trim();
+    int rank(Animal a) => a.visualTagNumber == term
+        ? 0
+        : a.visualTagNumber.startsWith(term)
+        ? 1
+        : 2;
+    return _animals.where((a) => a.visualTagNumber.contains(term)).toList()
+      ..sort((a, b) {
+        final byRank = rank(a).compareTo(rank(b));
+        return byRank != 0
+            ? byRank
+            : a.visualTagNumber.compareTo(b.visualTagNumber);
+      });
+  }
+
   Animal? byId(String animalId) {
     for (final a in _animals) {
       if (a.animalId == animalId) return a;
@@ -174,27 +196,39 @@ class HerdRepository extends ChangeNotifier {
 
   /// Aplica localmente o efeito de uma pesagem recém-registrada, para que a
   /// tela reflita o fato imediatamente — o servidor recalcula o oficial (R9).
-  void applyLocalWeighing(String animalId, double weightKg) {
+  void applyLocalWeighing(String animalId, double weightKg) =>
+      _updateLocal(animalId, (a) => a.copyWith(lastWeightKg: weightKg));
+
+  /// Efeito local dos demais fatos do campo, até o servidor recalcular. Sem
+  /// isso, quem está sem internet moveria o mesmo gado duas vezes ou pesaria
+  /// um animal que acabou de registrar como morto.
+  void applyLocalPaddock(String animalId, String paddockId) =>
+      _updateLocal(animalId, (a) => a.copyWith(paddockId: paddockId));
+
+  void applyLocalDeath(String animalId) =>
+      _updateLocal(animalId, (a) => a.copyWith(status: LifecycleStatus.dead));
+
+  void applyLocalIdentifier(
+    String animalId, {
+    String? visualTagNumber,
+    String? rfidCode,
+  }) => _updateLocal(
+    animalId,
+    (a) => a.copyWith(visualTagNumber: visualTagNumber, rfidCode: rfidCode),
+  );
+
+  void applyLocalWithdrawal(String animalId, DateTime until) => _updateLocal(
+    animalId,
+    (a) => a.withdrawalUntil != null && a.withdrawalUntil!.isAfter(until)
+        ? a
+        : a.copyWith(withdrawalUntil: until),
+  );
+
+  void _updateLocal(String animalId, Animal Function(Animal animal) change) {
     final index = _animals.indexWhere((a) => a.animalId == animalId);
     if (index < 0) return;
-    final a = _animals[index];
     _animals = [..._animals];
-    _animals[index] = Animal(
-      animalId: a.animalId,
-      visualTagNumber: a.visualTagNumber,
-      rfidCode: a.rfidCode,
-      officialAnimalId: a.officialAnimalId,
-      sex: a.sex,
-      breed: a.breed,
-      ageMonths: a.ageMonths,
-      lot: a.lot,
-      status: a.status,
-      lastWeightKg: weightKg,
-      gmdKgDay: a.gmdKgDay,
-      withdrawalUntil: a.withdrawalUntil,
-      paddockId: a.paddockId,
-      damId: a.damId,
-    );
+    _animals[index] = change(_animals[index]);
     _persistCache();
     notifyListeners();
   }

@@ -43,6 +43,9 @@ dependencies:
   crypto: ^3.0.7
   uuid: ^4.6.0
   shared_preferences: ^2.5.3
+  # Lê as perguntas em voz alta para quem não lê (Doc 20 §17). Usa o motor de
+  # voz do próprio aparelho; sem ele o app segue mudo, sem travar.
+  flutter_tts: ^4.2.5
 
 dev_dependencies:
   flutter_test:
@@ -92,6 +95,11 @@ flutter:
   assets:
     - assets/branding/mark.png
     - assets/branding/emblem.png
+
+  fonts:
+    - family: SoberanoIcons
+      fonts:
+        - asset: assets/fonts/SoberanoIcons.ttf
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

@@ -54,11 +54,15 @@ class UiPreferences extends ChangeNotifier {
   /// Estilo escolhido por quem está na sessão; nulo = nunca escolheu.
   UiStyle? get stylePreference => _stylePreference;
 
+  /// Quem nunca escolheu começa no Passo a passo: o app é para quem lê pouco,
+  /// e o trabalho de escritório ficou no site (Doc 20 §17).
+  static const defaultStyle = UiStyle.guided;
+
   /// Estilo em uso. Sem sessão, o da última pessoa (tela de entrada); com
-  /// sessão e sem escolha, o Padrão — a escolha de um não passa para outro.
+  /// sessão e sem escolha, o inicial — a escolha de um não passa para outro.
   UiStyle get style => _actorId == null
-      ? (_lastStyle ?? UiStyle.standard)
-      : (_stylePreference ?? UiStyle.standard);
+      ? (_lastStyle ?? defaultStyle)
+      : (_stylePreference ?? defaultStyle);
 
   /// Abre o armazenamento antes da primeira tela, para a preferência já estar
   /// aplicada quando o shell aparece (sem piscar o perfil automático).

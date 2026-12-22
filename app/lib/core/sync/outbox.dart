@@ -84,14 +84,26 @@ class Outbox {
 
   List<OutboxEntry> get entries => List.unmodifiable(_entries);
 
+  /// O que pode subir agora. A API assina o lote com quem está na sessão, então
+  /// registro feito por outra pessoa espera ela entrar de novo: enviado agora,
+  /// sairia com o nome errado.
   List<OutboxEntry> get pending =>
-      _entries.where((e) => e.state == SyncState.pendingSync).toList()
+      _entries
+          .where((e) => e.state == SyncState.pendingSync && _isMine(e))
+          .toList()
         ..sort((a, b) =>
             a.envelope.deviceSequence.compareTo(b.envelope.deviceSequence));
 
   int get pendingCount => _entries.where((e) => e.isPending).length;
-  int get conflictCount =>
-      _entries.where((e) => e.state == SyncState.conflict).length;
+
+  /// Registros guardados por outra pessoa neste aparelho, ainda não enviados.
+  int get heldForOthersCount =>
+      _entries.where((e) => e.isPending && !_isMine(e)).length;
+
+  bool _isMine(OutboxEntry e) => e.envelope.actorId == _identity.actorId;
+
+  /// Precisam de alguém: conflito e recusa pedem a mesma atitude no campo.
+  int get conflictCount => _entries.where((e) => e.needsAttention).length;
 
   /// Próximo número de sequência do dispositivo. Persistido junto com o evento
   /// na mesma transação para não haver lacuna nem repetição após reinício.

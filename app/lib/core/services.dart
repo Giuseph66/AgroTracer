@@ -8,6 +8,7 @@ import 'auth/auth_session.dart';
 import 'sync/outbox.dart';
 import 'sync/sync_service.dart';
 import 'ui_profile/ui_preferences.dart';
+import 'voice/voice.dart';
 
 /// Endereço da API.
 ///
@@ -31,8 +32,9 @@ const apiBaseUrl = String.fromEnvironment(
 /// Serviços de longa duração do app, criados uma vez e injetados na árvore.
 class AppServices {
   /// [session] só é injetada em teste; o app usa a sessão contra [apiBaseUrl].
-  AppServices({AuthSession? session})
+  AppServices({AuthSession? session, Voice? voice})
     : outbox = Outbox(),
+      voice = voice ?? Voice(),
       auth = session ?? AuthSession(baseUrl: apiBaseUrl) {
     ui = UiPreferences(auth);
     api = ApiClient(
@@ -54,6 +56,7 @@ class AppServices {
 
   final Outbox outbox;
   final AuthSession auth;
+  final Voice voice;
   late final UiPreferences ui;
   late ApiClient api;
   late final HerdRepository herd;
@@ -67,6 +70,7 @@ class AppServices {
 
   Future<void> _start() async {
     await ui.init();
+    await voice.init();
     await outbox.restore();
     await auth.restore();
     await auth.bootstrap();
@@ -86,6 +90,13 @@ class AppServices {
 
   Future<bool> login(String email, String password) async {
     final ok = await auth.login(email, password);
+    if (ok) await activate();
+    return ok;
+  }
+
+  /// Entrada por código numérico gerado no site (sem e-mail nem senha).
+  Future<bool> pair(String code) async {
+    final ok = await auth.pair(code);
     if (ok) await activate();
     return ok;
   }
@@ -113,6 +124,7 @@ class AppServices {
     api.close();
     outbox.dispose();
     ui.dispose();
+    voice.dispose();
     auth.dispose();
   }
 }

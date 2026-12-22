@@ -54,6 +54,7 @@ enum EventKind {
   shipmentDispatched('Embarque expedido'),
   shipmentReceived('Embarque recebido'),
   gtaRegistered('GTA registrada'),
+  death('Morte'),
   corrected('Correção');
 
   const EventKind(this.label);
@@ -82,6 +83,7 @@ enum EventKind {
         EventKind.shipmentDispatched => 'SHIPMENT_DISPATCHED',
         EventKind.shipmentReceived => 'SHIPMENT_RECEIVED',
         EventKind.gtaRegistered => 'GTA_REGISTERED',
+        EventKind.death => 'DEATH',
         EventKind.corrected => 'CORRECTED',
       };
 
@@ -128,6 +130,37 @@ class Animal {
 
   String get shortDescription =>
       '$sex · $breed · $ageMonths m · $lot';
+
+  /// Está na fazenda e pode ser manejado agora (R14).
+  bool get isOnFarm =>
+      status == LifecycleStatus.active || status == LifecycleStatus.quarantined;
+
+  bool get inWithdrawal =>
+      withdrawalUntil != null && withdrawalUntil!.isAfter(DateTime.now());
+
+  Animal copyWith({
+    String? visualTagNumber,
+    String? rfidCode,
+    LifecycleStatus? status,
+    double? lastWeightKg,
+    DateTime? withdrawalUntil,
+    String? paddockId,
+  }) => Animal(
+    animalId: animalId,
+    visualTagNumber: visualTagNumber ?? this.visualTagNumber,
+    rfidCode: rfidCode ?? this.rfidCode,
+    officialAnimalId: officialAnimalId,
+    sex: sex,
+    breed: breed,
+    ageMonths: ageMonths,
+    lot: lot,
+    status: status ?? this.status,
+    lastWeightKg: lastWeightKg ?? this.lastWeightKg,
+    gmdKgDay: gmdKgDay,
+    withdrawalUntil: withdrawalUntil ?? this.withdrawalUntil,
+    paddockId: paddockId ?? this.paddockId,
+    damId: damId,
+  );
 }
 
 class AnimalRelation {

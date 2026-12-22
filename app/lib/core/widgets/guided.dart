@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/tokens.dart';
+import '../voice/voice.dart';
 
 /// Peças do estilo Passo a passo (Direção B do Novo Design): uma pergunta por
 /// tela, no máximo três botões gigantes, "Voltar" e "Próximo" sempre nos
@@ -10,10 +11,18 @@ import '../theme/tokens.dart';
 /// Faixa do alto fora do Início: um botão "Início" grande, sempre no mesmo
 /// lugar, para quem se perdeu voltar ao começo com um toque.
 class GuidedTopBar extends StatelessWidget {
-  const GuidedTopBar({super.key, required this.onHome, this.title});
+  const GuidedTopBar({
+    super.key,
+    required this.onHome,
+    this.title,
+    this.speech,
+  });
 
   final VoidCallback onHome;
   final String? title;
+
+  /// Texto do botão "Ouvir" desta tela; nulo esconde o botão.
+  final String? speech;
 
   @override
   Widget build(BuildContext context) {
@@ -49,8 +58,230 @@ class GuidedTopBar extends StatelessWidget {
                 style: t.titleLarge!.copyWith(color: TaColors.paperInk),
               ),
             ),
-          ],
+          ] else
+            const Spacer(),
+          if (speech != null) ListenButton(speech!),
         ],
+      ),
+    );
+  }
+}
+
+/// Moldura de uma tela guiada avulsa (fora dos passos): "Voltar" e "Ouvir"
+/// sempre nos mesmos cantos, pergunta grande e conteúdo com largura contida em
+/// tablet. [footer] fica fixo embaixo.
+class GuidedPage extends StatelessWidget {
+  const GuidedPage({
+    super.key,
+    required this.title,
+    required this.question,
+    required this.children,
+    this.hint,
+    this.footer,
+    this.onBack,
+    this.speech,
+  });
+
+  final String title;
+  final String question;
+  final String? hint;
+  final List<Widget> children;
+  final Widget? footer;
+  final VoidCallback? onBack;
+
+  /// O que a voz diz; sem isso, a pergunta e a dica.
+  final String? speech;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final spoken = speech ?? [question, ?hint].join('. ');
+    return AutoSpeak(
+      text: spoken,
+      child: Scaffold(
+        appBar: guidedAppBar(
+          context,
+          title: title,
+          speech: spoken,
+          onBack: onBack,
+        ),
+        body: SafeArea(
+          top: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(TaSpace.md),
+                  children: [
+                    GuidedWidth(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            question,
+                            style: t.displayMedium!.copyWith(fontSize: 32),
+                          ),
+                          if (hint != null) ...[
+                            const SizedBox(height: TaSpace.xs),
+                            Text(
+                              hint!,
+                              style: t.bodyLarge!.copyWith(
+                                color: TaColors.inkSoft,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: TaSpace.md),
+                          ...children,
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (footer != null) GuidedFooter(child: footer!),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Faixa do alto das telas guiadas, com espaço para o botão "Ouvir".
+PreferredSizeWidget guidedAppBar(
+  BuildContext context, {
+  required String title,
+  required String speech,
+  VoidCallback? onBack,
+}) => AppBar(
+  toolbarHeight: 84,
+  title: Text(title),
+  backgroundColor: TaColors.pasture,
+  foregroundColor: TaColors.paperInk,
+  leadingWidth: 72,
+  leading: Navigator.of(context).canPop() || onBack != null
+      ? IconButton(
+          key: const ValueKey('guided-appbar-back'),
+          tooltip: 'Voltar',
+          iconSize: 40,
+          onPressed: onBack ?? () => Navigator.of(context).maybePop(),
+          icon: const Icon(Icons.arrow_back),
+        )
+      : null,
+  actions: [
+    Padding(
+      padding: const EdgeInsets.only(right: TaSpace.md),
+      child: Center(child: ListenButton(speech)),
+    ),
+  ],
+);
+
+/// Em tablet deitado o conteúdo não estica de ponta a ponta: linha comprida e
+/// botão de meio metro são ruins de ler e de acertar.
+class GuidedWidth extends StatelessWidget {
+  const GuidedWidth({super.key, required this.child});
+
+  static const max = 760.0;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: max),
+      child: child,
+    ),
+  );
+}
+
+class GuidedFooter extends StatelessWidget {
+  const GuidedFooter({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(TaSpace.md),
+    decoration: BoxDecoration(
+      color: TaColors.paperDim,
+      border: Border(top: BorderSide(color: TaColors.line, width: 2)),
+    ),
+    child: GuidedWidth(child: child),
+  );
+}
+
+/// Figura grande e palavra: escolha que se entende sem ler (macho/fêmea,
+/// causa da morte, motivo da troca). Use em `EqualHeightGrid` ou `Row`.
+class GuidedPicture extends StatelessWidget {
+  const GuidedPicture({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    const radius = BorderRadius.all(TaRadius.rLg);
+    final fg = selected ? TaColors.stamp : TaColors.ink;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Material(
+        color: selected ? TaColors.tagYellow : TaColors.paper,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(
+            color: selected ? TaColors.stamp : TaColors.edge,
+            width: selected ? 4 : 2,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: radius,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 150),
+            child: Padding(
+              padding: const EdgeInsets.all(TaSpace.md),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Icon(icon, size: 72, color: fg),
+                      if (selected)
+                        Positioned(
+                          right: -22,
+                          top: -8,
+                          child: Icon(Icons.check_circle, size: 32, color: fg),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: TaSpace.sm),
+                  Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: t.titleLarge!.copyWith(color: fg),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -355,7 +586,10 @@ class GuidedFootButton extends StatelessWidget {
     return OutlinedButton(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(0, 88),
-        padding: const EdgeInsets.symmetric(horizontal: TaSpace.sm, vertical: TaSpace.sm),
+        padding: const EdgeInsets.symmetric(
+          horizontal: TaSpace.sm,
+          vertical: TaSpace.sm,
+        ),
       ),
       onPressed: onPressed,
       child: Column(
@@ -378,10 +612,17 @@ class GuidedStep {
     this.hint,
     this.canAdvance = true,
     this.blockedReason,
+    this.speech,
   });
 
   final String question;
   final String? hint;
+
+  /// O que a voz diz neste passo; sem isso, a pergunta e a dica. No passo de
+  /// conferir, diga o que vai ser gravado ("Animal 4 1 2 7, 432 quilos").
+  final String? speech;
+
+  String get spoken => speech ?? [question, ?hint].join('. ');
   final WidgetBuilder builder;
 
   /// Falta resposta obrigatória: "Próximo" fica desligado e [blockedReason]
@@ -448,139 +689,143 @@ class _GuidedStepsState extends State<GuidedSteps> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(widget.title),
-          backgroundColor: TaColors.pasture,
-          foregroundColor: TaColors.paperInk,
-        ),
-        body: SafeArea(
-          top: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  TaSpace.md,
-                  TaSpace.md,
-                  TaSpace.md,
-                  0,
-                ),
-                child: Semantics(
-                  label: 'Passo ${index + 1} de $total',
-                  excludeSemantics: true,
-                  child: Row(
-                    children: [
-                      for (var i = 0; i < total; i++) ...[
-                        if (i > 0) const SizedBox(width: TaSpace.sm),
-                        Container(
-                          width: 18,
-                          height: 18,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: i == index
-                                ? TaColors.tagYellow
-                                : (i < index ? TaColors.inkSoft : null),
-                            border: Border.all(
+      child: AutoSpeak(
+        text: step.spoken,
+        child: Scaffold(
+          appBar: guidedAppBar(
+            context,
+            title: widget.title,
+            speech: step.spoken,
+            onBack: _back,
+          ),
+          body: SafeArea(
+            top: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    TaSpace.md,
+                    TaSpace.md,
+                    TaSpace.md,
+                    0,
+                  ),
+                  child: Semantics(
+                    label: 'Passo ${index + 1} de $total',
+                    excludeSemantics: true,
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < total; i++) ...[
+                          if (i > 0) const SizedBox(width: TaSpace.sm),
+                          Container(
+                            width: 18,
+                            height: 18,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
                               color: i == index
                                   ? TaColors.tagYellow
-                                  : TaColors.edge,
-                              width: 3,
+                                  : (i < index ? TaColors.inkSoft : null),
+                              border: Border.all(
+                                color: i == index
+                                    ? TaColors.tagYellow
+                                    : TaColors.edge,
+                                width: 3,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                      const SizedBox(width: TaSpace.md),
-                      Text(
-                        'Passo ${index + 1} de $total',
-                        style: t.bodyMedium!.copyWith(
-                          color: TaColors.inkSoft,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  TaSpace.md,
-                  TaSpace.md,
-                  TaSpace.md,
-                  TaSpace.sm,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      step.question,
-                      style: t.displayMedium!.copyWith(fontSize: 32),
-                    ),
-                    if (step.hint != null) ...[
-                      const SizedBox(height: TaSpace.xs),
-                      Text(step.hint!, style: t.bodyLarge!.copyWith(color: TaColors.inkSoft)),
-                    ],
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ListView(
-                  key: ValueKey('guided-step-$index'),
-                  padding: const EdgeInsets.all(TaSpace.md),
-                  children: [step.builder(context)],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.all(TaSpace.md),
-                decoration: BoxDecoration(
-                  color: TaColors.paperDim,
-                  border: Border(
-                    top: BorderSide(color: TaColors.line, width: 2),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (!step.canAdvance && step.blockedReason != null) ...[
-                      Text(
-                        step.blockedReason!,
-                        textAlign: TextAlign.center,
-                        style: t.bodyMedium!.copyWith(
-                          color: TaColors.inkSoft,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: TaSpace.sm),
-                    ],
-                    Row(
-                      children: [
-                        Expanded(
-                          child: GuidedFootButton(
-                            key: const ValueKey('guided-back'),
-                            onPressed: _back,
-                            icon: Icons.arrow_back,
-                            label: 'Voltar',
-                          ),
-                        ),
+                        ],
                         const SizedBox(width: TaSpace.md),
-                        Expanded(
-                          flex: 2,
-                          child: FilledButton.icon(
-                            key: const ValueKey('guided-next'),
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, 88),
-                            ),
-                            onPressed: step.canAdvance ? _next : null,
-                            icon: Icon(last ? widget.finishIcon : Icons.arrow_forward),
-                            label: Text(last ? widget.finishLabel : 'Próximo'),
+                        Text(
+                          'Passo ${index + 1} de $total',
+                          style: t.bodyMedium!.copyWith(
+                            color: TaColors.inkSoft,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            ],
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    TaSpace.md,
+                    TaSpace.md,
+                    TaSpace.md,
+                    TaSpace.sm,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        step.question,
+                        style: t.displayMedium!.copyWith(fontSize: 32),
+                      ),
+                      if (step.hint != null) ...[
+                        const SizedBox(height: TaSpace.xs),
+                        Text(
+                          step.hint!,
+                          style: t.bodyLarge!.copyWith(color: TaColors.inkSoft),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
+                    key: ValueKey('guided-step-$index'),
+                    padding: const EdgeInsets.all(TaSpace.md),
+                    children: [GuidedWidth(child: step.builder(context))],
+                  ),
+                ),
+                GuidedFooter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!step.canAdvance && step.blockedReason != null) ...[
+                        Text(
+                          step.blockedReason!,
+                          textAlign: TextAlign.center,
+                          style: t.bodyMedium!.copyWith(
+                            color: TaColors.inkSoft,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: TaSpace.sm),
+                      ],
+                      Row(
+                        children: [
+                          Expanded(
+                            child: GuidedFootButton(
+                              key: const ValueKey('guided-back'),
+                              onPressed: _back,
+                              icon: Icons.arrow_back,
+                              label: 'Voltar',
+                            ),
+                          ),
+                          const SizedBox(width: TaSpace.md),
+                          Expanded(
+                            flex: 2,
+                            child: FilledButton.icon(
+                              key: const ValueKey('guided-next'),
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 88),
+                              ),
+                              onPressed: step.canAdvance ? _next : null,
+                              icon: Icon(
+                                last ? widget.finishIcon : Icons.arrow_forward,
+                              ),
+                              label: Text(
+                                last ? widget.finishLabel : 'Próximo',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -598,10 +843,14 @@ class GuidedDoneScreen extends StatelessWidget {
     required this.againLabel,
     required this.againIcon,
     required this.onAgain,
+    this.picture,
   });
 
   final String title;
   final String message;
+
+  /// O que foi gravado, em figura (o brinco do animal, o produto).
+  final Widget? picture;
   final String againLabel;
   final IconData againIcon;
   final VoidCallback onAgain;
@@ -609,91 +858,121 @@ class GuidedDoneScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(TaSpace.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: Center(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 168,
-                          height: 168,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: TaColors.sageBg,
-                            border: Border.all(color: TaColors.sage, width: 6),
-                          ),
-                          child: Icon(Icons.check, size: 112, color: TaColors.sage),
-                        ),
-                        const SizedBox(height: TaSpace.lg),
-                        Text(title, textAlign: TextAlign.center, style: t.displayLarge),
-                        const SizedBox(height: TaSpace.md),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: TaSpace.md,
-                            vertical: TaSpace.sm,
-                          ),
-                          decoration: BoxDecoration(
-                            color: TaColors.amberBg,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: TaColors.amber, width: 2),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.schedule, color: TaColors.amber),
-                              const SizedBox(width: TaSpace.sm),
-                              Flexible(
-                                child: Text(
-                                  'Guardado no aparelho',
-                                  style: t.titleMedium!.copyWith(color: TaColors.amber),
-                                ),
+    return AutoSpeak(
+      text: '$title. $message',
+      child: Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(TaSpace.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        children: [
+                          if (picture != null) ...[
+                            picture!,
+                            const SizedBox(height: TaSpace.md),
+                          ],
+                          Container(
+                            width: 168,
+                            height: 168,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: TaColors.sageBg,
+                              border: Border.all(
+                                color: TaColors.sage,
+                                width: 6,
                               ),
-                            ],
+                            ),
+                            child: Icon(
+                              Icons.check,
+                              size: 112,
+                              color: TaColors.sage,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: TaSpace.md),
-                        Text(
-                          message,
-                          textAlign: TextAlign.center,
-                          style: t.bodyLarge!.copyWith(color: TaColors.inkSoft),
-                        ),
-                      ],
+                          const SizedBox(height: TaSpace.lg),
+                          Text(
+                            title,
+                            textAlign: TextAlign.center,
+                            style: t.displayLarge,
+                          ),
+                          const SizedBox(height: TaSpace.md),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: TaSpace.md,
+                              vertical: TaSpace.sm,
+                            ),
+                            decoration: BoxDecoration(
+                              color: TaColors.amberBg,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: TaColors.amber,
+                                width: 2,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.schedule, color: TaColors.amber),
+                                const SizedBox(width: TaSpace.sm),
+                                Flexible(
+                                  child: Text(
+                                    'Guardado no aparelho',
+                                    style: t.titleMedium!.copyWith(
+                                      color: TaColors.amber,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: TaSpace.md),
+                          Text(
+                            message,
+                            textAlign: TextAlign.center,
+                            style: t.bodyLarge!.copyWith(
+                              color: TaColors.inkSoft,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: GuidedFootButton(
-                      key: const ValueKey('guided-done-home'),
-                      onPressed: () =>
-                          Navigator.of(context).popUntil((route) => route.isFirst),
-                      icon: Icons.home_outlined,
-                      label: 'Início',
-                    ),
+                GuidedWidth(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: GuidedFootButton(
+                          key: const ValueKey('guided-done-home'),
+                          onPressed: () => Navigator.of(
+                            context,
+                          ).popUntil((route) => route.isFirst),
+                          icon: Icons.home_outlined,
+                          label: 'Início',
+                        ),
+                      ),
+                      const SizedBox(width: TaSpace.md),
+                      Expanded(
+                        flex: 2,
+                        child: FilledButton.icon(
+                          key: const ValueKey('guided-done-again'),
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 88),
+                          ),
+                          onPressed: onAgain,
+                          icon: Icon(againIcon),
+                          label: Text(againLabel),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: TaSpace.md),
-                  Expanded(
-                    flex: 2,
-                    child: FilledButton.icon(
-                      key: const ValueKey('guided-done-again'),
-                      style: FilledButton.styleFrom(minimumSize: const Size(0, 88)),
-                      onPressed: onAgain,
-                      icon: Icon(againIcon),
-                      label: Text(againLabel),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

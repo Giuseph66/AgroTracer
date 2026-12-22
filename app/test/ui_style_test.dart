@@ -26,10 +26,10 @@ void main() {
   tearDown(UiStyle.standard.apply);
 
   group('estilo por usuário', () {
-    test('sem escolha, o Padrão', () async {
-      final services = await signedInServices(['OPER']);
+    test('sem escolha, o Passo a passo', () async {
+      final services = await signedInServices(['OPER'], style: null);
       expect(services.ui.stylePreference, isNull);
-      expect(services.ui.style, UiStyle.standard);
+      expect(services.ui.style, UiStyle.guided);
       services.dispose();
     });
 
@@ -42,7 +42,7 @@ void main() {
       final stored = await SharedPreferences.getInstance();
       expect(stored.getString(UiPreferences.styleStorageKey('actor-1')), 'guided');
 
-      final reopened = await signedInServices(['OPER']);
+      final reopened = await signedInServices(['OPER'], style: null);
       expect(reopened.ui.style, UiStyle.guided);
       reopened.dispose();
     });
@@ -59,7 +59,7 @@ void main() {
       final other = await signedInSession(['VETE'], actorId: 'actor-2');
       final otherPrefs = UiPreferences(other);
       await otherPrefs.init();
-      expect(otherPrefs.style, UiStyle.standard);
+      expect(otherPrefs.style, UiStyle.guided);
       prefs.dispose();
       otherPrefs.dispose();
     });
