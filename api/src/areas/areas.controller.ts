@@ -63,6 +63,7 @@ export class AreasController {
               COUNT(*) FILTER (WHERE s.quarantined OR s.withdrawal_until > now())::int AS "alertCount"
          FROM core.paddock p
          LEFT JOIN read_model.animal_state s ON s.current_paddock_id = p.id
+          AND s.lifecycle_status IN ('ACTIVE', 'QUARANTINED')
         WHERE p.property_id = $1 AND p.active
         GROUP BY p.id
         ORDER BY p.name`,
@@ -90,6 +91,7 @@ export class AreasController {
            ON visual.animal_id = a.id AND visual.active
           AND visual.identifier_type = 'VISUAL'
         WHERE s.current_paddock_id = $1 AND s.current_property_id = $2
+          AND s.lifecycle_status IN ('ACTIVE', 'QUARANTINED')
         ORDER BY visual.visual_tag_number`,
       [paddockId, propertyId],
     );
@@ -106,6 +108,14 @@ export class AreasController {
     await this.assertOwn(propertyId, request.user);
     if (dto.points.length < 3) {
       throw areaError('ERR-AREA-002', 'um piquete exige ao menos 3 pontos');
+    }
+    const sameName = await this.pool.query(
+      `SELECT 1 FROM core.paddock
+        WHERE property_id = $1 AND lower(name) = lower($2) LIMIT 1`,
+      [propertyId, dto.name.trim()],
+    );
+    if (sameName.rows.length > 0) {
+      throw areaError('ERR-AREA-005', 'já existe um pasto com este nome');
     }
     const closed = [...dto.points, dto.points[0]];
     const geojson = JSON.stringify({

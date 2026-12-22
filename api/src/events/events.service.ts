@@ -239,6 +239,14 @@ export class EventsService {
             detail: 'data de nascimento futura',
           };
         }
+        const official = str(e.payload['officialAnimalId']);
+        if (official && (await this.repo.animalHoldingOfficial(official))) {
+          return {
+            status: 'CONFLICT',
+            code: 'IDENTIFIER_TAKEN',
+            detail: `número oficial ${official} já pertence a outro animal`,
+          };
+        }
         // R3: um RFID ativo nunca pertence a dois animais — faltava aqui
         // (só existia em LINK_IDENTIFIER/REIDENTIFICATION). Sem essa
         // checagem, um RFID já em uso batia direto na constraint única do
@@ -276,8 +284,7 @@ export class EventsService {
           ? next as Record<string, unknown>
           : e.payload;
         const rfid = str(nextRecord['rfidCode']);
-        if (!rfid) return undefined;
-        const owner = await this.repo.animalHoldingRfid(rfid);
+        const owner = rfid ? await this.repo.animalHoldingRfid(rfid) : undefined;
         // R3: um RFID ativo nunca pertence a dois animais.
         if (owner && owner !== e.animalId) {
           return {
@@ -292,6 +299,14 @@ export class EventsService {
             status: 'REJECTED',
             code: 'ERR-IDF-003',
             detail: 'oldIdentifierId e reason são obrigatórios na troca',
+          };
+        }
+        if (e.eventType === EventType.REIDENTIFICATION && !rfid &&
+            !str(nextRecord['visualTagNumber']) && !str(nextRecord['officialNumber'])) {
+          return {
+            status: 'REJECTED',
+            code: 'ERR-IDF-003',
+            detail: 'a troca precisa do identificador novo',
           };
         }
         if (e.eventType === EventType.REIDENTIFICATION && e.animalId) {
@@ -382,6 +397,14 @@ export class EventsService {
             status: 'CONFLICT',
             code: 'SUBJECT_UNKNOWN',
             detail: `embarque ${shipmentId} inexistente`,
+          };
+        }
+        // Doc 5 §4.6: quem confere é o destino; a origem não encerra a própria carga.
+        if (shipment.destination_property_id !== e.propertyId) {
+          return {
+            status: 'REJECTED',
+            code: 'ERR-MOV-004',
+            detail: 'só a propriedade de destino recebe este embarque',
           };
         }
         if (shipment.status !== 'DISPATCHED') {

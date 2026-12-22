@@ -2,9 +2,11 @@ import { Controller, Get, Header, Inject, NotFoundException, Param, Query, Req }
 import { Pool } from 'pg';
 
 import { AuthPrincipal } from '../auth/auth.types';
+import { RequirePermission } from '../auth/permission.decorator';
 import { PG_POOL } from '../database/database.module';
 
 @Controller('reports')
+@RequirePermission('reports.export')
 export class ReportsController {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
@@ -75,7 +77,7 @@ export class ReportsController {
     const dossier = await this.dossier(animalId, request.user?.propertyId);
     const animal = dossier.animal as Record<string, unknown>;
     const lines = [
-      'TRACEAGRO — DOSSIÊ DO ANIMAL',
+      'SOBERANO - DOSSIE DO ANIMAL',
       `Gerado em ${dossier.generatedAt}`,
       `Brinco visual: ${animal.visual ?? '—'}`,
       `RFID: ${animal.rfid ?? '—'}`,
@@ -148,15 +150,30 @@ function csv(value: unknown): string {
   return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
+const PDF_LINES_PER_PAGE = 53;
+const PDF_CHARS_PER_LINE = 112;
+
 function buildPdf(lines: string[]): Buffer {
-  const text = lines.map((line) => `(${pdfText(line)}) Tj 0 -14 Td`).join('\n');
-  const stream = `BT\n/F1 9 Tf\n40 800 Td\n${text}\nET`;
+  const wrapped = lines.flatMap((line) =>
+    line.match(new RegExp(`.{1,${PDF_CHARS_PER_LINE}}`, 'g')) ?? ['']);
+  const pages: string[][] = [];
+  for (let at = 0; at < wrapped.length; at += PDF_LINES_PER_PAGE) {
+    pages.push(wrapped.slice(at, at + PDF_LINES_PER_PAGE));
+  }
+  // Objetos 1–3 são fixos; cada página ocupa dois a partir do 4.
+  const pageRef = (index: number) => 4 + index * 2;
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
-    `<< /Length ${Buffer.byteLength(stream, 'utf8')} >>\nstream\n${stream}\nendstream`,
+    `<< /Type /Pages /Kids [${pages.map((_, index) => `${pageRef(index)} 0 R`).join(' ')}] /Count ${pages.length} >>`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    ...pages.flatMap((page, index) => {
+      const text = page.map((line) => `(${pdfText(line)}) Tj 0 -14 Td`).join('\n');
+      const stream = `BT\n/F1 9 Tf\n40 800 Td\n${text}\nET`;
+      return [
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${pageRef(index) + 1} 0 R >>`,
+        `<< /Length ${Buffer.byteLength(stream, 'utf8')} >>\nstream\n${stream}\nendstream`,
+      ];
+    }),
   ];
   const chunks = ['%PDF-1.4\n'];
   const offsets = [0];

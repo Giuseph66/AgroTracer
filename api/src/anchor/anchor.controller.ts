@@ -44,13 +44,17 @@ export class AnchorController {
 
   /** Painel de saúde da ancoragem — alimenta o alerta de SLA do Doc 14 §5. */
   @Get()
-  async summary() {
+  async summary(@Req() request: { user: AuthPrincipal }) {
     const [summary, confirmed] = await Promise.all([
       this.pool.query(
-        `SELECT status, count(*)::int AS count
-           FROM core.blockchain_anchor GROUP BY status`,
+        `SELECT a.status, count(*)::int AS count
+           FROM core.blockchain_anchor a
+           JOIN core.event e ON e.id = a.subject_id
+          WHERE e.organization_id = $1
+          GROUP BY a.status`,
+        [request.user.organizationId],
       ),
-      this.currentNetworkConfirmed(),
+      this.currentNetworkConfirmed(request.user.organizationId),
     ]);
     return {
       data: summary.rows,
@@ -172,14 +176,16 @@ export class AnchorController {
       : 'OTHER_OR_SIMULATED';
   }
 
-  private async currentNetworkConfirmed(): Promise<number> {
+  private async currentNetworkConfirmed(organizationId: string): Promise<number> {
     const expected = this.expectedOrgs();
     if (expected.length === 0) return 0;
     const { rows } = await this.pool.query(
       `SELECT count(*)::int AS count
-         FROM core.blockchain_anchor
-        WHERE status = 'CONFIRMED' AND endorsing_orgs @> $1::jsonb`,
-      [JSON.stringify(expected)],
+         FROM core.blockchain_anchor a
+         JOIN core.event e ON e.id = a.subject_id
+        WHERE a.status = 'CONFIRMED' AND a.endorsing_orgs @> $1::jsonb
+          AND e.organization_id = $2`,
+      [JSON.stringify(expected), organizationId],
     );
     return rows[0].count;
   }

@@ -178,6 +178,18 @@ test('corrigir pesagem preserva o original e recalcula o peso (Doc 5 §4.10)', a
   assert.equal(chain.body.status, 'ACCEPTED', JSON.stringify(chain.body));
 });
 
+test('número oficial repetido é recusado com explicação, não com erro 500', async () => {
+  const officialAnimalId = `076${String(Date.now()).slice(-12)}`;
+  const register = () => call('/events/web', {
+    body: {
+      eventType: 'REGISTER_ANIMAL', animalId: uuidv7(),
+      payload: { speciesCode: 'BOVINE', sex: 'M', birthType: 'PURCHASED', officialAnimalId },
+    },
+  });
+  assert.equal((await register()).body.status, 'ACCEPTED');
+  assert.equal((await register()).body.code, 'IDENTIFIER_TAKEN');
+});
+
 test('óbito exige causa e encerra o ciclo (R14/R32)', async () => {
   const animalId = await newAnimal();
   const death = (payload) => call('/events/web', { body: { eventType: 'DEATH', animalId, payload } });

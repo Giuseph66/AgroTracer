@@ -36,7 +36,7 @@ class CreateUserDto {
 
   @ValidateIf((body: CreateUserDto) => body.email !== undefined || body.password !== undefined)
   @IsString()
-  @MinLength(4)
+  @MinLength(8)
   password?: string;
 
   @IsArray()
@@ -57,7 +57,7 @@ class UpdateUserDto {
 
   @IsOptional()
   @IsString()
-  @MinLength(4)
+  @MinLength(8)
   password?: string;
 
   @IsOptional()

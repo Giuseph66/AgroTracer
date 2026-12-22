@@ -136,6 +136,14 @@ export class EventsRepository {
     return rows[0];
   }
 
+  async animalHoldingOfficial(officialId: string): Promise<string | undefined> {
+    const { rows } = await this.pool.query(
+      `SELECT id FROM core.animal WHERE official_animal_id = $1`,
+      [officialId],
+    );
+    return rows[0]?.id;
+  }
+
   /** R3: animal que detém este RFID ativo, se houver. */
   async animalHoldingRfid(rfid: string): Promise<string | undefined> {
     const { rows } = await this.pool.query(
@@ -713,7 +721,8 @@ export class EventsRepository {
     await client.query(
       `UPDATE read_model.animal_state
           SET lifecycle_status = 'ACTIVE', current_property_id = $2,
-              updated_at = now()
+              -- quem chega ainda não foi solto em pasto nenhum
+              current_paddock_id = NULL, updated_at = now()
         WHERE animal_id = $1`,
       [e.animalId, propertyId],
     );
