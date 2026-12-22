@@ -28,6 +28,9 @@ async function bootstrap() {
     }),
   );
 
+  // Arquivo sobe como bytes crus, sem multipart: o limite é o da tabela (8 MB).
+  app.useBodyParser('application/octet-stream', { bodyLimit: 8 * 1024 * 1024 });
+
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
   // Métodos declarados explicitamente: o preflight do navegador recusava PUT
   // com a configuração padrão, e a edição de contorno de piquete falhava sem

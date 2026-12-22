@@ -13,6 +13,7 @@ import { EventsModule } from './events/events.module';
 import { ShipmentsModule } from './shipments/shipments.module';
 import { ManagementModule } from './management/management.module';
 import { ReportsModule } from './reports/reports.module';
+import { DocumentsModule } from './documents/documents.module';
 import { RegistryModule } from './registry/registry.module';
 
 @Module({
@@ -30,6 +31,7 @@ import { RegistryModule } from './registry/registry.module';
     AnchorModule,
     DevicesModule,
     ManagementModule,
+    DocumentsModule,
     RegistryModule,
   ],
 })
