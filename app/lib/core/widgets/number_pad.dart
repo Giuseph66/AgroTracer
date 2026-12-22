@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -95,12 +97,15 @@ class NumberPad extends StatelessWidget {
   static bool isLowScreen(BuildContext context) =>
       usableHeight(context) < _flatBelow;
 
-  /// Altura sem as barras do aparelho.
+  /// Altura sem as barras do aparelho, em "telas de letra comum": com letra
+  /// grande os textos em volta crescem e sobra menos para as teclas.
   static double usableHeight(BuildContext context) {
     final view = View.of(context);
-    return MediaQuery.sizeOf(context).height -
+    final height =
+        MediaQuery.sizeOf(context).height -
         view.viewPadding.top / view.devicePixelRatio -
         view.viewPadding.bottom / view.devicePixelRatio;
+    return height / max(1, MediaQuery.textScalerOf(context).scale(1));
   }
 
   Widget _row(List<Widget> keys) => Row(

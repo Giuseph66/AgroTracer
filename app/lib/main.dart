@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/services.dart';
@@ -36,10 +37,21 @@ class SoberanoApp extends StatefulWidget {
 class _SoberanoAppState extends State<SoberanoApp> {
   late final AppServices services;
 
+  /// Celular deitado esconde metade do teclado, e no bolso ou na luva ele vira
+  /// sozinho. Tablet pode ficar como a pessoa quiser.
+  void _keepPhoneUpright() {
+    if (!mounted) return;
+    final view = View.of(context);
+    final side = view.physicalSize.shortestSide / view.devicePixelRatio;
+    if (side <= 0 || side >= 600) return;
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  }
+
   @override
   void initState() {
     super.initState();
     services = AppServices()..start();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _keepPhoneUpright());
   }
 
   @override
@@ -143,9 +155,7 @@ class _FirstUseGateState extends State<_FirstUseGate> {
   @override
   Widget build(BuildContext context) => switch (_done) {
     null => ColoredBox(color: TaColors.pasture),
-    false => OnboardingScreen(
-      onDone: () => setState(() => _done = true),
-    ),
+    false => OnboardingScreen(onDone: () => setState(() => _done = true)),
     true => const AppShell(),
   };
 }
@@ -243,7 +253,12 @@ class _AppShellState extends State<AppShell> {
             padding: EdgeInsets.zero,
             child: Row(
               children: [
-                _navItem(ShellTab.home, Icons.home_outlined, Icons.home, 'Início'),
+                _navItem(
+                  ShellTab.home,
+                  Icons.home_outlined,
+                  Icons.home,
+                  'Início',
+                ),
                 _navItem(
                   ShellTab.animals,
                   Icons.badge_outlined,

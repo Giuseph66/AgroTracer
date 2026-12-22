@@ -173,11 +173,6 @@ class _GuidedSyncViewState extends State<GuidedSyncView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: ListenButton(speech, onDark: false),
-                  ),
-                  const SizedBox(height: TaSpace.sm),
                   Center(
                     child: Container(
                       key: const ValueKey('sync-figure'),

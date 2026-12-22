@@ -166,7 +166,10 @@ class _VaccinationScreenState extends State<VaccinationScreen> {
     };
     return GuidedStep(
       question: question,
-      hint: count == 0 ? null : (count == 1 ? '1 animal' : '$count animais'),
+      // Escolhendo um a um, a contagem já aparece junto do teclado.
+      hint: count == 0 || _mode != _Mode.paddock
+          ? null
+          : (count == 1 ? '1 animal' : '$count animais'),
       canAdvance: count > 0,
       blockedReason: _mode == null ? 'Toque numa figura.' : 'Escolha o animal.',
       builder: (_) => _mode == null

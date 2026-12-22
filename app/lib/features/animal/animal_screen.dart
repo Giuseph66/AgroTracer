@@ -222,7 +222,7 @@ class _AnimalScreenState extends State<AnimalScreen> {
         action(
           'move',
           TaIcons.fence,
-          'Mudar de pasto',
+          'Mudar pasto',
           () => MoveScreen(animal: animal),
         ),
       if (reidentificationAccess.allows(auth))

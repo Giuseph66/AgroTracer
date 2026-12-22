@@ -93,7 +93,7 @@ class _NewAnimalScreenState extends State<NewAnimalScreen> {
       onFinish: _save,
       steps: [
         GuidedStep(
-          question: 'Qual o número do brinco?',
+          question: 'Qual o número?',
           speech: 'Qual o número do brinco? Digite o número.',
           canAdvance: _tag.isNotEmpty && !taken,
           blockedReason: taken

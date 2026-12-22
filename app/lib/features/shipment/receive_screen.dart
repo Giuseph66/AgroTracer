@@ -60,13 +60,18 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
       builder: (_) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Saíram $total',
-            textAlign: TextAlign.center,
-            style: t.displayMedium,
+          Row(
+            children: [
+              Column(
+                children: [
+                  Text('Saíram', style: t.titleMedium),
+                  Text('$total', style: t.displayMedium),
+                ],
+              ),
+              const SizedBox(width: TaSpace.md),
+              Expanded(child: NumberDisplay(value: _typed)),
+            ],
           ),
-          const SizedBox(height: TaSpace.sm),
-          NumberDisplay(value: _typed),
           const SizedBox(height: TaSpace.sm),
           NumberPad(
             value: _typed,
@@ -136,7 +141,7 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
     final check = GuidedStep(
       question: 'Confere?',
       speech: [
-        'Chegaram $count de $total',
+        '${count == 1 ? 'Chegou 1' : 'Chegaram $count'} de $total',
         if (short > 0 && short < total)
           'Faltou o brinco ${missing.map(_spoken).join(', o brinco ')}',
         if (short > 0) 'Vai ficar marcado para conferir no site',
@@ -145,7 +150,10 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
         children: [
           Icon(TaIcons.truck, size: 96, color: TaColors.ink),
           Text('$count', style: t.displayLarge!.copyWith(fontSize: 96)),
-          Text('chegaram, de $total', style: t.titleLarge),
+          Text(
+            count == 1 ? 'chegou, de $total' : 'chegaram, de $total',
+            style: t.titleLarge,
+          ),
           if (short > 0) ...[
             const SizedBox(height: TaSpace.md),
             const _Warning('Vai ficar marcado para conferir no site.'),
@@ -206,7 +214,8 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
         builder: (done) => GuidedDoneScreen(
           title: 'Chegada anotada',
           message:
-              'Chegaram $count. Guardado no aparelho, '
+              '${count == 1 ? 'Chegou 1' : 'Chegaram $count'}. '
+              'Guardado no aparelho, '
               'sobe sozinho quando tiver internet.',
           picture: Icon(TaIcons.truck, size: 96, color: TaColors.ink),
           againLabel: 'Ver embarques',

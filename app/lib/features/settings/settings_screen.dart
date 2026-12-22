@@ -52,14 +52,7 @@ class _GuidedSettings extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text('Ajustes', style: t.displayMedium),
-                          ),
-                          const ListenButton(_speech, onDark: false),
-                        ],
-                      ),
+                      Text('Ajustes', style: t.displayMedium),
                       const SizedBox(height: TaSpace.md),
                       Semantics(
                         label:

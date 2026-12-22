@@ -149,7 +149,9 @@ PreferredSizeWidget guidedAppBar(
   VoidCallback? onBack,
 }) => AppBar(
   toolbarHeight: 84,
-  title: Text(title),
+  titleSpacing: 0,
+  // Encolhe antes de cortar: "Receber ga…" não diz nada.
+  title: FittedBox(fit: BoxFit.scaleDown, child: Text(title)),
   backgroundColor: TaColors.pasture,
   foregroundColor: TaColors.paperInk,
   leadingWidth: 72,

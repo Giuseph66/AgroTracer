@@ -12,8 +12,16 @@ import 'support/test_session.dart';
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  for (final size in const [Size(360, 640), Size(360, 740), Size(412, 870)]) {
-    testWidgets('o teclado inteiro cabe em $size', (tester) async {
+  for (final (size, scale) in const [
+    (Size(360, 640), 1.0),
+    (Size(360, 740), 1.0),
+    (Size(360, 740), 1.4),
+    (Size(412, 870), 1.0),
+    (Size(412, 870), 1.4),
+  ]) {
+    testWidgets('o teclado inteiro cabe em $size, letra $scale', (
+      tester,
+    ) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -22,6 +30,7 @@ void main() {
       await tester.pumpWidget(
         appWith(
           services,
+          textScaler: TextScaler.linear(scale),
           GuidedSteps(
             title: 'Pesar',
             finishLabel: 'Gravar',

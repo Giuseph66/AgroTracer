@@ -128,7 +128,7 @@ class AlertsScreen extends StatelessWidget {
         : (Icons.check_circle, 'Tudo certo', 'Nenhum aviso agora.');
 
     return GuidedPage(
-      title: 'Alertas',
+      title: 'Avisos',
       question: state.$2,
       speech: [
         state.$2,
