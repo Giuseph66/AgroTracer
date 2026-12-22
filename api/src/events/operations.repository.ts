@@ -76,8 +76,8 @@ export class OperationsRepository {
         WHERE s.id = $1 AND p.organization_id = $2`, [id, organizationId]);
   }
 
-  propertyExists(id: string) {
-    return this.exists('SELECT 1 FROM core.property WHERE id = $1', [id]);
+  propertyActive(id: string) {
+    return this.exists('SELECT 1 FROM core.property WHERE id = $1 AND active', [id]);
   }
 
   propertyOwned(id: string, organizationId: string) {

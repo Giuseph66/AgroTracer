@@ -235,3 +235,15 @@ test('documento só se anexa com o arquivo guardado e o conteúdo certo', async 
     payload: { documentId: uuidv7(), subjectType: 'ANIMAL', subjectId: animalId, sha256: 'a'.repeat(64) },
   })).code, 'ERR-DOC-001');
 });
+
+test('laudo que chega depois da morte ainda entra; exame novo, não', async () => {
+  const animalId = await newAnimal();
+  const exam = await ok(vet, 'EXAM', { animalId, payload: { examType: 'BLOOD', result: 'PENDING' } });
+  await ok(farm, 'DEATH', { animalId, payload: { causeCategory: 'DISEASE' } });
+  await ok(vet, 'EXAM', {
+    animalId, payload: { examType: 'BLOOD', result: 'NEGATIVE', resultOf: exam.eventId },
+  });
+  assert.equal((await record(vet, 'EXAM', {
+    animalId, payload: { examType: 'BLOOD', result: 'PENDING' },
+  })).code, 'SUBJECT_CLOSED');
+});

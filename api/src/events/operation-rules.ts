@@ -59,6 +59,9 @@ export async function checkOperationRules(
       return document(e, repo);
     }
 
+    case EventType.TREATMENT:
+      return document(e, repo);
+
     case EventType.DIAGNOSIS:
       return conditionOf(e)
         ? document(e, repo)
@@ -185,7 +188,7 @@ export async function checkDispatch(
   if (!property === !partner) {
     return rejected('ERR-MOV-007', 'escolha um destino: uma fazenda do sistema ou um parceiro');
   }
-  if (property && !(uuid(property) && await repo.propertyExists(uuid(property)!))) {
+  if (property && !(uuid(property) && await repo.propertyActive(uuid(property)!))) {
     return rejected('ERR-MOV-007', 'fazenda de destino inválida');
   }
   for (const [field, table] of [
@@ -203,7 +206,7 @@ export async function checkDispatch(
   if (!/^[A-Z]{2}$/.test(str(e.payload['gtaUf']) ?? '')) {
     return rejected('ERR-MOV-004', 'GTA exige número e UF com duas letras');
   }
-  return (await gtaInUse(e, repo)) ?? gtaDates(e);
+  return (await gtaInUse(e, repo)) ?? gtaDates(e) ?? document(e, repo);
 }
 
 async function correctRegistration(e: EventEnvelopeDto, repo: OperationsRepository) {

@@ -256,9 +256,10 @@ test('evento aceito é ancorado e a prova fica disponível', async () => {
   const event = makeEvent();
   await postEvent(event);
 
-  // A ancoragem é assíncrona por definição (Doc 8 §5); o worker roda a cada 3s.
+  // A ancoragem é assíncrona por definição (Doc 8 §5); o worker roda a cada 3s,
+  // em ordem: os eventos dos outros testes passam na frente.
   let anchor;
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < 60; i++) {
     const res = await fetch(`${BASE}/v1/anchors/${event.eventId}/proof`, {
       headers: headers(),
     });

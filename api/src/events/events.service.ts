@@ -260,7 +260,9 @@ export class EventsService {
       const backFromPartner = state?.lifecycle_status === 'CLOSED' &&
         (e.eventType === EventType.SLAUGHTER || e.eventType === EventType.PROPERTY_ENTRY) &&
         await this.operations.leftToPartner(e.animalId, e.organizationId);
-      if (closed && !backFromPartner && !ALLOWED_AFTER_CLOSE.has(e.eventType)) {
+      // O laudo chega dias depois da coleta: o animal já pode ter morrido.
+      const lateResult = e.eventType === EventType.EXAM && !!str(e.payload['resultOf']);
+      if (closed && !backFromPartner && !lateResult && !ALLOWED_AFTER_CLOSE.has(e.eventType)) {
         return this.reject(e, ctx, {
           status: 'CONFLICT',
           code: 'SUBJECT_CLOSED',
