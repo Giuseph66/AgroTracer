@@ -459,12 +459,17 @@ final Map<String, _Screen> _screens = {
     await _reachAll(tester, [..._pad, 'profile-save']);
   }),
   'atalhos': _screen((_) => const ShortcutsScreen(), (tester, services) async {
+    for (final id in ['notice', 'loading', 'brucellosis']) {
+      await services.ui.setShortcut(id, true);
+    }
+    await _settle(tester);
     final actions = find.byWidgetPredicate(
       (w) => switch (w.key) {
         ValueKey<String>(:final value) => value.startsWith('shortcut-'),
         _ => false,
       },
     );
+    expect(actions, findsWidgets);
     for (final element in actions.evaluate().toList()) {
       await _reach(tester, find.byKey(element.widget.key!));
     }
