@@ -276,12 +276,6 @@ function savedGroups(): string[] {
   }
 }
 
-/** E-mail longo quebra no @, não no meio do endereço. */
-function Email({ value }: { value: string }) {
-  const [name, host] = value.split('@');
-  return <>{name}@<wbr />{host}</>;
-}
-
 /** O que espera decisão nas páginas dadas: o item do menu conta o seu, o grupo fechado soma. */
 function WaitingCount({ paths }: { paths: string[] }) {
   const wantsConflicts = paths.includes('/pendencias');
@@ -369,7 +363,7 @@ function Sidebar({ pages, open, onClose }: { pages: Page[]; open: boolean; onClo
         <div className="side-foot">
           <NavLink to="/perfil" onClick={onClose} title="Meu perfil">
             <Avatar name={user.name} size={36} />
-            <div><strong>{user.name}</strong><small>{user.email ? <Email value={user.email} /> : 'Entrada por código'}</small></div>
+            <strong>{user.name}</strong>
           </NavLink>
           <button type="button" onClick={signOut} aria-label="Sair" title="Sair"><LogOut size={20} aria-hidden /></button>
         </div>
