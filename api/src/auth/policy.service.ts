@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { areasOf, Grant, keepsPermission, REACH } from './access';
 import { AuthPrincipal } from './auth.types';
 
 export const ROLE_CATALOG = [
@@ -73,14 +74,27 @@ export const ROLE_CATALOG = [
 
 export const ROLE_CODES = ROLE_CATALOG.map((role) => role.code);
 
+export const roleName = (code: string): string =>
+  ROLE_CATALOG.find((role) => role.code === code)?.name ?? code;
+
+export const permissionsFor = (roles: string[]): string[] => [...new Set(
+  ROLE_CATALOG
+    .filter((role) => roles.includes(role.code))
+    .flatMap((role) => [...role.permissions]),
+)].sort();
+
 @Injectable()
 export class PolicyService {
-  permissionsFor(roles: string[]): string[] {
-    return [...new Set(
-      ROLE_CATALOG
-        .filter((role) => roles.includes(role.code))
-        .flatMap((role) => [...role.permissions]),
-    )].sort();
+  /** Tudo o que se sabe do acesso a partir dos papéis da pessoa. */
+  access(grants: Grant[], roleNames: string[]) {
+    const roles = [...new Set(grants.map((grant) => grant.role))];
+    return {
+      roles,
+      permissions: permissionsFor(roles).filter((permission) => keepsPermission(grants, permission)),
+      grants,
+      areas: areasOf(grants),
+      roleNames,
+    };
   }
 
   allows(principal: AuthPrincipal, permission: string): boolean {
@@ -92,6 +106,7 @@ export class PolicyService {
       code,
       name,
       description,
+      areas: REACH[code] ?? areasOf([]),
     }));
   }
 }

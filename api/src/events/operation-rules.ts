@@ -166,7 +166,7 @@ export async function checkOperationRules(
       const shipment = await repo.shipment(shipmentOf(e));
       const here = !!shipment && (
         [shipment.origin_property_id, shipment.destination_property_id].includes(e.propertyId ?? '') &&
-          await repo.worksInField(e.actorId, e.organizationId) ||
+          await repo.worksInField(e.actorId, e.organizationId, e.occurredAt) ||
         await repo.drives(shipmentOf(e), e.actorId, e.organizationId));
       if (!shipment || !here) {
         return conflict('SUBJECT_UNKNOWN', 'embarque não é desta propriedade');
@@ -181,7 +181,7 @@ export async function checkOperationRules(
       if (e.payload['kind'] === 'LOADED') {
         const [loaded, expected] = [num(e.payload['loadedCount']), num(e.payload['expectedCount'])];
         if (shipment.origin_property_id !== e.propertyId ||
-            !(await repo.worksInField(e.actorId, e.organizationId))) {
+            !(await repo.worksInField(e.actorId, e.organizationId, e.occurredAt))) {
           return conflict('SUBJECT_UNKNOWN', 'só quem carrega na origem confere o caminhão');
         }
         if (![loaded, expected].every((n) => Number.isInteger(n) && n! >= 0) || loaded! > expected!) {
@@ -355,7 +355,7 @@ async function reproduction(e: EventEnvelopeDto, repo: OperationsRepository) {
 async function slaughterPlace(e: EventEnvelopeDto, repo: OperationsRepository) {
   const state = await repo.state(e.animalId!);
   if (await repo.leftToPartner(e.animalId!, e.organizationId)) return undefined;
-  const plant = await repo.actorHasRole(e.actorId, e.organizationId, 'FRIG', e.occurredAt);
+  const plant = await repo.actorHasRole(e.actorId, e.organizationId, 'FRIG', e.occurredAt, 'SLAUGHTER');
   if (!plant) return rejected('ERR-AUTH-403', 'na fazenda, o abate só se informa de gado já entregue a um parceiro');
   return state?.lifecycle_status !== 'IN_TRANSIT' && state?.current_property_id === e.propertyId
     ? undefined : conflict('ERR-FRI-001', 'animal não foi recebido nesta planta');

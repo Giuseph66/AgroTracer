@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -12,17 +11,19 @@ import { Pool, PoolClient } from 'pg';
 import { AuthPrincipal } from '../auth/auth.types';
 import { hashPassword } from '../auth/password';
 import { refuseSupport } from '../auth/require-role';
-import { PolicyService } from '../auth/policy.service';
+import { roleName } from '../auth/policy.service';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
 import { DeviceIdentityService } from '../devices/device-identity.service';
+import { RolesService } from './roles.service';
 
 export type CreateUserInput = {
   name: string;
   email?: string;
   phone?: string | null;
   password?: string;
-  roles: string[];
+  roles?: string[];
+  customRoleIds?: string[];
   propertyIds?: string[];
 };
 
@@ -35,6 +36,7 @@ export type UpdateUserInput = {
   resetTwoStep?: boolean;
   status?: 'ACTIVE' | 'SUSPENDED';
   roles?: string[];
+  customRoleIds?: string[];
 };
 
 /** Uma pessoa por linha; $1 é a organização. */
@@ -43,43 +45,54 @@ const PEOPLE = `
          u.professional_credential AS "professionalCredential",
          u.created_at AS "createdAt",
          u.totp_enabled_at IS NOT NULL AS "twoStep",
-         ARRAY(SELECT DISTINCT b.role_code FROM core.user_role_binding b
-                WHERE b.user_id = u.id AND b.organization_id = u.organization_id
-                  AND b.valid_from <= now() AND (b.valid_to IS NULL OR b.valid_to > now())
-                ORDER BY b.role_code) AS roles,
+         held.roles, held."readyRoles", held."customRoles",
          ARRAY(SELECT f.property_id FROM core.user_property_binding f
                 WHERE f.user_id = u.id AND f.organization_id = u.organization_id
                   AND f.valid_to IS NULL) AS "propertyIds"
     FROM core.app_user u
+   CROSS JOIN LATERAL (
+     SELECT -- tudo o que a pessoa alcança, com o que vem dos papéis próprios
+            COALESCE(array_agg(DISTINCT b.role_code), '{}') AS roles,
+            COALESCE(array_agg(DISTINCT b.role_code) FILTER (WHERE b.custom_role_id IS NULL), '{}') AS "readyRoles",
+            COALESCE(json_agg(DISTINCT jsonb_build_object('id', c.id, 'name', c.name))
+                     FILTER (WHERE c.id IS NOT NULL), '[]') AS "customRoles"
+       FROM core.user_role_binding b
+       LEFT JOIN core.custom_role c ON c.id = b.custom_role_id
+      WHERE b.user_id = u.id AND b.organization_id = u.organization_id
+        AND b.valid_from <= now() AND (b.valid_to IS NULL OR b.valid_to > now())
+   ) held
    WHERE u.organization_id = $1::uuid`;
+
+type PersonRow = {
+  roles: string[]; readyRoles: string[]; customRoles: { id: string; name: string }[];
+  status: string; twoStep: boolean;
+};
+
+const present = ({ customRoles, ...person }: PersonRow) => ({
+  ...person,
+  customRoleIds: customRoles.map((role) => role.id),
+  roleNames: [...person.readyRoles.map(roleName), ...customRoles.map((role) => role.name)],
+});
 
 @Injectable()
 export class AdminService {
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
-    private readonly policy: PolicyService,
+    private readonly access: RolesService,
     private readonly devices: DeviceIdentityService,
   ) {}
-
-  roles(principal: AuthPrincipal) {
-    return this.policy.roles().filter(
-      (role) => role.code !== 'ADMP' || principal.roles.includes('ADMP'),
-    );
-  }
 
   async users(principal: AuthPrincipal) {
     const { rows } = await this.pool.query(
       `${PEOPLE} ORDER BY (u.status = 'ACTIVE') DESC, lower(u.name)`,
       [principal.organizationId],
     );
-    return rows;
+    return rows.map(present);
   }
 
   async create(principal: AuthPrincipal, input: CreateUserInput) {
-    this.assertAssignableRoles(principal, input.roles);
     if (input.password !== undefined) refuseSupport(principal, 'criar a senha de alguém');
-    if (input.roles.includes('ADMO')) refuseSupport(principal, 'dar o papel de administrador');
-    return this.transaction(async (client) => {
+    return this.access.transaction(async (client) => {
       const id = uuidv7();
       try {
         await client.query(
@@ -106,12 +119,13 @@ export class AdminService {
         }
         throw error;
       }
-      await this.addRoles(client, id, principal.organizationId, input.roles);
+      const given = await this.access.assign(
+        client, principal, id, { ready: [], customIds: [], grants: [] }, input.roles, input.customRoleIds);
       if (input.propertyIds?.length) {
         await this.setProperties(client, principal, id, input.propertyIds);
       }
       await audit(client, principal, 'USER_CREATED', 'USER', id, {
-        name: input.name.trim(), roles: input.roles,
+        name: input.name.trim(), roles: [...given.roles, ...given.names],
       });
       return this.user(client, principal.organizationId, id);
     });
@@ -122,7 +136,6 @@ export class AdminService {
     userId: string,
     input: UpdateUserInput,
   ) {
-    if (input.roles) this.assertAssignableRoles(principal, input.roles);
     // Com a senha ou o código de alguém, o suporte agiria sem a marca dele.
     if (input.password !== undefined || input.email !== undefined) {
       refuseSupport(principal, 'trocar a senha ou o e-mail de alguém');
@@ -139,18 +152,10 @@ export class AdminService {
         message: 'troque a própria senha e a verificação em Ajustes',
       });
     }
-    if (
-      userId === principal.actorId &&
-      input.roles &&
-      !input.roles.some((role) => role === 'ADMO' || role === 'ADMP')
-    ) {
-      throw new BadRequestException({
-        code: 'ERR-AUTH-SELF',
-        message: 'sua conta precisa manter um perfil administrativo',
-      });
-    }
 
-    return this.transaction(async (client) => {
+    const changesAccess = !!input.roles || !!input.customRoleIds || input.status !== undefined;
+    return this.access.transaction(async (client) => {
+      const wasManaged = changesAccess && await this.access.lockOrganization(client, principal);
       const target = await this.user(client, principal.organizationId, userId);
       if (!target) {
         throw new NotFoundException({
@@ -158,12 +163,10 @@ export class AdminService {
           message: 'pessoa não encontrada nesta organização',
         });
       }
+      const held = await this.access.accessOf(client, principal.organizationId, userId);
       // Trocar a senha ou o e-mail de alguém é entrar no lugar dele: vale a
       // mesma barreira de conceder o papel.
-      this.assertAssignableRoles(principal, target.roles);
-      if (input.roles?.includes('ADMO') && !target.roles.includes('ADMO')) {
-        refuseSupport(principal, 'dar o papel de administrador');
-      }
+      this.access.assertReaches(principal, held);
 
       if (input.name !== undefined || input.email !== undefined ||
           input.password !== undefined || input.status !== undefined ||
@@ -223,23 +226,10 @@ export class AdminService {
         }
       }
 
-      if (input.roles !== undefined) {
-        await client.query(
-          `UPDATE core.user_role_binding
-              SET valid_to = now()
-            WHERE user_id = $1::uuid AND organization_id = $2::uuid
-              AND valid_from <= now()
-              AND (valid_to IS NULL OR valid_to > now())
-              AND NOT (role_code = ANY($3::text[]))`,
-          [userId, principal.organizationId, input.roles],
-        );
-        await this.addRoles(
-          client,
-          userId,
-          principal.organizationId,
-          input.roles,
-        );
-      }
+      const given = input.roles || input.customRoleIds
+        ? await this.access.assign(client, principal, userId, held, input.roles, input.customRoleIds)
+        : undefined;
+      if (changesAccess) await this.access.assertStillManaged(client, principal, wasManaged);
 
       if (input.propertyIds !== undefined) {
         await this.setProperties(client, principal, userId, input.propertyIds);
@@ -251,7 +241,7 @@ export class AdminService {
         emailChanged: input.email !== undefined || undefined,
         phoneChanged: input.phone !== undefined || undefined,
         status: input.status,
-        roles: input.roles,
+        roles: given && [...given.roles, ...given.names],
         properties: input.propertyIds?.length,
         twoStepReset: input.resetTwoStep || undefined,
         passwordChanged: input.password !== undefined,
@@ -262,8 +252,10 @@ export class AdminService {
 
   async pairingCode(principal: AuthPrincipal, userId: string) {
     refuseSupport(principal, 'gerar o código do celular');
-    const target = await this.transaction((client) =>
-      this.user(client, principal.organizationId, userId));
+    const [target, held] = await this.access.transaction(async (client) => [
+      await this.user(client, principal.organizationId, userId),
+      await this.access.accessOf(client, principal.organizationId, userId),
+    ] as const);
     if (!target || target.status !== 'ACTIVE') {
       throw new NotFoundException({
         code: 'ERR-AUTH-USER-NOT-FOUND',
@@ -271,7 +263,7 @@ export class AdminService {
       });
     }
     // O código abre a sessão da pessoa: não pode servir para subir de papel.
-    this.assertAssignableRoles(principal, target.roles);
+    this.access.assertReaches(principal, held);
     // O código entraria sem o segundo passo que a pessoa escolheu ter.
     if (target.twoStep) {
       throw new BadRequestException(
@@ -280,31 +272,9 @@ export class AdminService {
     const code = await this.devices.createCode(
       principal.organizationId, userId, principal.actorId,
     );
-    await this.transaction((client) =>
+    await this.access.transaction((client) =>
       audit(client, principal, 'PAIRING_CODE_CREATED', 'USER', userId));
     return code;
-  }
-
-  private async addRoles(
-    client: PoolClient,
-    userId: string,
-    organizationId: string,
-    roles: string[],
-  ) {
-    for (const role of roles) {
-      await client.query(
-        `INSERT INTO core.user_role_binding
-           (user_id, organization_id, role_code, valid_from)
-         SELECT $1::uuid, $2::uuid, $3, now()
-          WHERE NOT EXISTS (
-            SELECT 1 FROM core.user_role_binding
-             WHERE user_id = $1::uuid AND organization_id = $2::uuid
-               AND role_code = $3 AND valid_from <= now()
-               AND (valid_to IS NULL OR valid_to > now())
-          )`,
-        [userId, organizationId, role],
-      );
-    }
   }
 
   /** Vazio = todas. Encerra a vigência do que saiu; nunca apaga (Doc 7 §5). */
@@ -329,34 +299,10 @@ export class AdminService {
       [userId, principal.organizationId, wanted]);
   }
 
-  private assertAssignableRoles(principal: AuthPrincipal, roles: string[]) {
-    if (roles.includes('ADMP') && !principal.roles.includes('ADMP')) {
-      throw new ForbiddenException({
-        code: 'ERR-AUTH-ROLE-SCOPE',
-        message: 'somente outro administrador da plataforma concede ADMP',
-      });
-    }
-  }
-
   private async user(client: PoolClient, organizationId: string, userId: string) {
     const { rows } = await client.query(
       `${PEOPLE} AND u.id = $2::uuid`, [organizationId, userId]);
-    return rows[0];
-  }
-
-  private async transaction<T>(work: (client: PoolClient) => Promise<T>) {
-    const client = await this.pool.connect();
-    try {
-      await client.query('BEGIN');
-      const result = await work(client);
-      await client.query('COMMIT');
-      return result;
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
+    return rows[0] ? present(rows[0]) : undefined;
   }
 }
 

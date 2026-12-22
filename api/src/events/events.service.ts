@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { createPublicKey, verify as verifySignature } from 'node:crypto';
 
+import { EVENT_AREA, hiddenEvents } from '../auth/access';
 import { AuthPrincipal } from '../auth/auth.types';
 import { FARM_STAFF } from '../auth/require-role';
 import { payloadHash as computeHash } from './canonical';
@@ -768,7 +769,7 @@ export class EventsService {
     }
     // Doc 7 §3: quem corrige é o autor ou um papel acima.
     if (target.actorId !== e.actorId && !(await this.repo.actorHasRole(
-      e.actorId, e.organizationId, ['PROD', 'TECN'], e.occurredAt,
+      e.actorId, e.organizationId, ['PROD', 'TECN'], e.occurredAt, EVENT_AREA[e.eventType],
     ))) {
       return {
         status: 'REJECTED',
@@ -791,7 +792,7 @@ export class EventsService {
     // Óbito encerra o ciclo do animal: só produtor ou veterinário (Doc 5 §3).
     if (e.eventType === EventType.DEATH) {
       const allowed = await this.repo.actorHasRole(
-        e.actorId, e.organizationId, ['PROD', 'VETE'], e.occurredAt,
+        e.actorId, e.organizationId, ['PROD', 'VETE'], e.occurredAt, EVENT_AREA[e.eventType],
       );
       return allowed ? undefined : {
         status: 'REJECTED',
@@ -801,12 +802,13 @@ export class EventsService {
     }
     if (!privateHealth.has(e.eventType)) {
       const roles = EVENT_ROLES[e.eventType] ?? [];
+      const area = EVENT_AREA[e.eventType];
       // Vale o papel no dia do fato ou agora: relógio atrasado do celular não
       // pode recusar o registro de quem acabou de ser cadastrado.
       const allowed = roles.length > 0 && (
-        await this.repo.actorHasRole(e.actorId, e.organizationId, roles, e.occurredAt) ||
+        await this.repo.actorHasRole(e.actorId, e.organizationId, roles, e.occurredAt, area) ||
         await this.repo.actorHasRole(
-          e.actorId, e.organizationId, roles, new Date().toISOString(),
+          e.actorId, e.organizationId, roles, new Date().toISOString(), area,
         ));
       return allowed ? undefined : {
         status: 'REJECTED',
@@ -819,6 +821,7 @@ export class EventsService {
       e.organizationId,
       ['VETE'],
       e.occurredAt,
+      EVENT_AREA[e.eventType],
     );
     if (allowed) return undefined;
     return {
@@ -997,7 +1000,10 @@ export class EventsService {
 
   async timeline(animalId: string, user: AuthPrincipal) {
     const past = await this.assertVisible(animalId, user);
-    return this.repo.timeline(animalId, user.organizationId, past);
+    const rows = await this.repo.timeline(animalId, user.organizationId, past);
+    // A ficha é do rebanho; a vacina nela só aparece para quem vê a sanidade.
+    const hidden = hiddenEvents(user.grants);
+    return hidden.length ? rows.filter((row) => !hidden.includes((row as { eventType: string }).eventType)) : rows;
   }
 
   async identifiers(animalId: string, user: AuthPrincipal) {

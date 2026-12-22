@@ -32,6 +32,7 @@ import { Pool } from 'pg';
 import { v7 as uuidv7 } from 'uuid';
 
 import { ApiKeyReadable } from '../auth/api-key';
+import { hiddenEvents } from '../auth/access';
 import { AuthPrincipal } from '../auth/auth.types';
 import { conflictInFarms, deviceInFarms } from '../auth/farm-scope';
 import { FARM_STAFF, requireAllFarms, requireRole } from '../auth/require-role';
@@ -301,12 +302,14 @@ export class ManagementController {
           AND ($6::text IS NULL OR visual.visual_tag_number ILIKE '%' || $6 || '%'
                OR u.name ILIKE '%' || $6 || '%')
           AND ($9::uuid IS NULL OR e.actor_id = $9)
+          AND NOT (e.event_type = ANY($10::text[]))
         ORDER BY e.occurred_at DESC, e.id DESC
         LIMIT ${pageSize} OFFSET $7`,
       [
         request.user.organizationId, request.user.propertyId, type || null,
         from || null, to || null, text(q) || null, (page - 1) * pageSize,
         request.user.timeZone, mine === '1' ? request.user.actorId : null,
+        hiddenEvents(request.user.grants),
       ],
     );
     return {

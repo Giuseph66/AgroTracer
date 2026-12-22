@@ -2,6 +2,7 @@ import { ChevronDown, CircleHelp, LogOut, Search, Settings, UserRound, X, type L
 import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 
+import type { Area, Level } from '../lib/areas';
 import { useAuth } from '../lib/auth';
 import { useConflicts, useNotices } from '../lib/queries';
 import { plain } from '../lib/text';
@@ -16,6 +17,10 @@ export type Page = {
   group: string;
   /** Papéis que enxergam (Doc 7 §3 e o que a API deixa ler). */
   roles: string[];
+  /** Área que um papel próprio pode tirar; com várias, basta ver uma. */
+  area: Area | Area[];
+  /** Página que só serve para registrar pede WRITE. */
+  level?: Level;
   screen: ComponentType;
   /** Outras palavras com que a pessoa procuraria esta página. */
   words?: string;

@@ -1,0 +1,44 @@
+/** Partes do sistema que um papel próprio limita; espelha api/src/auth/access.ts. */
+export type Area = 'HERD' | 'HEALTH' | 'REPRODUCTION' | 'TROUGH' | 'SHIPMENTS' | 'SLAUGHTER'
+  | 'NOTICES' | 'DOCUMENTS' | 'REGISTRY' | 'REPORTS' | 'PEOPLE' | 'ORGANIZATION';
+export type Level = 'NONE' | 'READ' | 'WRITE';
+export type Limits = Partial<Record<Area, Level>>;
+/** Um papel pronto que a pessoa tem e o que ele perde. */
+export type Grant = { role: string; limits: Limits };
+
+export const AREAS: { key: Area; label: string; covers: string }[] = [
+  { key: 'HERD', label: 'Animais e pastos', covers: 'Cadastro, brinco, peso, lote, pasto e morte' },
+  { key: 'HEALTH', label: 'Sanidade', covers: 'Vacina, remédio, exame, quarentena e calendário' },
+  { key: 'REPRODUCTION', label: 'Reprodução', covers: 'Cobertura, toque e parto' },
+  { key: 'TROUGH', label: 'Cocho', covers: 'Leitura de cocho e dieta' },
+  { key: 'SHIPMENTS', label: 'Embarques', covers: 'Embarque, viagem, GTA, caminhão e motorista' },
+  { key: 'SLAUGHTER', label: 'Abate', covers: 'Abate, carcaça e cortes' },
+  { key: 'NOTICES', label: 'Avisos', covers: 'Avisos do campo e pendências' },
+  { key: 'DOCUMENTS', label: 'Documentos', covers: 'Arquivos, fotos, notas e laudos' },
+  { key: 'REGISTRY', label: 'Cadastros', covers: 'Propriedades e parceiros' },
+  { key: 'REPORTS', label: 'Relatórios', covers: 'Relatórios, indicadores e provas' },
+  { key: 'PEOPLE', label: 'Pessoas', covers: 'Pessoas, papéis e aparelhos' },
+  { key: 'ORGANIZATION', label: 'Organização', covers: 'Dados da empresa, regras e quem mexeu' },
+];
+
+const RANK: Record<Level, number> = { NONE: 0, READ: 1, WRITE: 2 };
+export const atLeast = (level: Level, wanted: Level) => RANK[level] >= RANK[wanted];
+export const lower = (a: Level, b: Level): Level => (RANK[a] <= RANK[b] ? a : b);
+
+/** Papéis que valem na área: quem tem dois fica com a união. */
+export const rolesIn = (grants: Grant[], area: Area, level: Level): string[] => [...new Set(
+  grants.filter(({ limits }) => atLeast(limits[area] ?? 'WRITE', level)).map(({ role }) => role),
+)];
+
+export const isAdmin = (codes: string[]) => codes.includes('ADMO') || codes.includes('ADMP');
+/** Administração sem nenhum corte alcança todas as fazendas e mexe em outro administrador. */
+export const isFullAdmin = (grants: Grant[]) =>
+  grants.some(({ role, limits }) => isAdmin([role]) && Object.keys(limits).length === 0);
+
+/** A página aparece para quem tem um dos papéis dela sem corte na área. */
+export function seesPage(
+  grants: Grant[], page: { roles: string[]; area: Area | Area[]; level?: Level },
+): boolean {
+  return [page.area].flat().some((area) =>
+    rolesIn(grants, area, page.level ?? 'READ').some((role) => page.roles.includes(role)));
+}

@@ -28,7 +28,10 @@ const registry = <T>(name: string) => (all = false) =>
 export const usePartners = registry<Partner>('partners');
 export const useVehicles = registry<Vehicle>('vehicles');
 export const useDrivers = registry<Driver>('drivers');
-export const useDocuments = () => useQuery({ queryKey: ['documents'], queryFn: data<StoredDocument[]>('/documents') });
+export function useDocuments() {
+  const { sees } = useAuth();
+  return useQuery({ queryKey: ['documents'], queryFn: data<StoredDocument[]>('/documents'), enabled: sees('DOCUMENTS') });
+}
 
 export function usePaddocks() {
   const { user } = useAuth();

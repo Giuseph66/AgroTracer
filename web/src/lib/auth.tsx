@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useNavigate } from 'react-router-dom';
 
 import { messageOf, useToast } from '../ui/kit';
+import { atLeast, rolesIn, type Area } from './areas';
 import { ApiError, get, send, session, whenSessionExpires, whenSupportEnds, whenSuspended } from './api';
 import { setFarmClock } from './format';
 import type { Principal } from './types';
@@ -12,7 +13,10 @@ type Auth = {
   /** Eventos que esta pessoa pode registrar, segundo a API. */
   canRecord: (eventType: string) => boolean;
   can: (permission: string) => boolean;
+  /** Tem um destes papéis? Dentro de uma página, vale papel que pode mexer na área dela. */
   hasRole: (...roles: string[]) => boolean;
+  sees: (area: Area) => boolean;
+  writes: (area: Area) => boolean;
   chooseProperty: (id: string) => void;
   signOut: () => void;
   enterSupport: (sessionId: string) => void;
@@ -21,10 +25,31 @@ type Auth = {
 
 const AuthContext = createContext<Auth | null>(null);
 
+const AreaContext = createContext<Area | undefined>(undefined);
+
+/** Área da página: papel que ali só vê não mostra botão, sem cada página cuidar disso. */
+export const PageArea = AreaContext.Provider;
+
 export function useAuth(): Auth {
   const auth = useContext(AuthContext);
+  const area = useContext(AreaContext);
   if (!auth) throw new Error('useAuth fora do AuthGate');
-  return auth;
+  return useMemo(() => (area ? inArea(auth, area) : auth), [auth, area]);
+}
+
+/** Mesmo recorte que a API faz em cada rota. */
+function inArea(auth: Auth, area: Area): Auth {
+  const { user } = auth;
+  const writing = rolesIn(user.grants, area, 'WRITE');
+  const hasRole = (...roles: string[]) => roles.some((role) => writing.includes(role));
+  return {
+    ...auth,
+    user: { ...user, roles: rolesIn(user.grants, area, 'READ') },
+    hasRole,
+    // A única permissão que serve a várias áreas.
+    can: (permission) => auth.can(permission) &&
+      (permission !== 'field.operate' || hasRole('OPER', 'PROD', 'TECN')),
+  };
 }
 
 async function whoAmI() {
@@ -120,6 +145,8 @@ export function AuthGate({ login, loading, failed, suspended, newPassword, child
     canRecord: (type) => me.data.types.has(type),
     can: (permission) => me.data.user.permissions.includes(permission),
     hasRole: (...roles) => roles.some((role) => me.data.user.roles.includes(role)),
+    sees: (area) => atLeast(me.data.user.areas[area], 'READ'),
+    writes: (area) => atLeast(me.data.user.areas[area], 'WRITE'),
     chooseProperty: (id) => {
       session.setProperty(id);
       void client.resetQueries();

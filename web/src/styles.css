@@ -199,8 +199,8 @@ button { cursor: pointer; }
 .topbar select { font-weight: 700; max-width: 260px; }
 .search .search-open { display: none; }
 .topbar-name { min-width: 0; overflow-wrap: anywhere; }
-/* Sem busca nem sino (plataforma e motorista), o perfil continua na ponta. */
-.topbar > :first-child + .me-link { margin-left: auto; }
+/* Sem busca (plataforma, motorista, papel que não vê os animais), o resto continua na ponta. */
+.topbar > :first-child + :is(.me-link, .bell) { margin-left: auto; }
 .search { position: relative; margin-left: auto; width: min(380px, 100%); }
 .search > svg { position: absolute; left: 12px; top: 50%; translate: 0 -50%; color: var(--ink-soft); pointer-events: none; }
 .search input:not([type='checkbox'], [type='radio']) { padding-left: 38px; }
