@@ -70,6 +70,19 @@ export function monthsSince(day: string): number {
   return Math.floor((Date.now() - new Date(day).getTime()) / (30.44 * 86_400_000));
 }
 
+/** Meses completos pelo calendário, do nascimento até o dia dado (padrão: hoje na fazenda). */
+export function completedMonths(birthDate: string, day: string = today()): number {
+  const [fromYear, fromMonth, fromDay] = birthDate.slice(0, 10).split('-').map(Number);
+  const [year, month, dayOfMonth] = day.split('-').map(Number);
+  return (year! - fromYear!) * 12 + month! - fromMonth! - (dayOfMonth! < fromDay! ? 1 : 0);
+}
+
+/** Idade da vacina contra brucelose: dos 3 meses até completar 8. */
+export function inBrucellosisAge(birthDate: string, day?: string): boolean {
+  const months = completedMonths(birthDate, day);
+  return months >= 3 && months < 8;
+}
+
 export function age(birthDate: string | null | undefined): string {
   if (!birthDate) return NONE;
   const months = monthsSince(birthDate);

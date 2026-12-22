@@ -48,6 +48,8 @@ export type Animal = {
   lastWeightAt: string | null;
   gmdKgDay: Numeric;
   withdrawalUntil: string | null;
+  /** Última dose de vacina marcada como contra brucelose. */
+  brucellosisVaccinatedAt: string | null;
 };
 
 export type TimelineEvent = {

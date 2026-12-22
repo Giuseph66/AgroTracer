@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { age, date, dateTime, NONE, number, occurredAt, setFarmClock } from '../src/lib/format.ts';
+import { age, completedMonths, date, dateTime, inBrucellosisAge, NONE, number, occurredAt, setFarmClock } from '../src/lib/format.ts';
 import { uuidv7 } from '../src/lib/uuid.ts';
 
 test('eventId é UUIDv7: a API recusa v4', () => {
@@ -38,4 +38,19 @@ test('idade em meses até dois anos', () => {
   assert.equal(age(monthsAgo(1)), '1 mês');
   assert.equal(age(monthsAgo(23)), '23 meses');
   assert.equal(age(monthsAgo(36)), '3 anos');
+});
+
+test('brucelose: dos 3 meses até a véspera de completar 8', () => {
+  const born = '2026-04-15';
+  assert.equal(inBrucellosisAge(born, '2026-07-14'), false);
+  assert.equal(inBrucellosisAge(born, '2026-07-15'), true);
+  assert.equal(inBrucellosisAge(born, '2026-12-14'), true);
+  assert.equal(inBrucellosisAge(born, '2026-12-15'), false);
+});
+
+test('meses completos de quem nasceu no fim do mês', () => {
+  assert.equal(completedMonths('2026-05-31', '2027-01-30'), 7);
+  assert.equal(completedMonths('2026-05-31', '2027-01-31'), 8);
+  assert.equal(completedMonths('2026-06-30T03:00:00.000Z', '2027-02-28'), 7);
+  assert.equal(completedMonths('2026-06-30', '2027-03-01'), 8);
 });

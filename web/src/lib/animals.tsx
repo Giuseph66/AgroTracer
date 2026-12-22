@@ -1,5 +1,5 @@
 import { Badge } from '../ui/kit';
-import { date, monthsSince } from './format';
+import { date, inBrucellosisAge, monthsSince } from './format';
 import { label, STATUS } from './labels';
 import type { Animal } from './types';
 
@@ -10,6 +10,10 @@ export const inHerd = (animal: Animal) => ['ACTIVE', 'QUARANTINED', 'IN_TRANSIT'
 export const onFarm = (animal: Animal) => ['ACTIVE', 'QUARANTINED'].includes(animal.lifecycleStatus ?? '');
 
 export const inWithdrawal = (animal: Animal) => !!animal.withdrawalUntil && new Date(animal.withdrawalUntil) > new Date();
+
+/** Fêmea na fazenda, na idade da vacina contra brucelose e sem dose registrada. Sem nascimento não dá para saber. */
+export const calfWithoutBrucellosis = (animal: Animal) => animal.sex === 'F' && onFarm(animal) &&
+  !animal.brucellosisVaccinatedAt && !!animal.birthDate && inBrucellosisAge(animal.birthDate);
 
 /**
  * Fases por idade e sexo. É uma convenção do sistema para organizar o rebanho,

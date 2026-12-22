@@ -149,6 +149,11 @@ function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
                 .filter(Boolean).join(', ')}
             </p>
             <StatusBadges animal={animal} />
+            {animal.sex === 'F' && (
+              <p className="break">
+                Vacina contra brucelose: <strong>{animal.brucellosisVaccinatedAt ? date(animal.brucellosisVaccinatedAt) : 'Sem registro'}</strong>
+              </p>
+            )}
             {(animal.diet || animal.bodyScore !== null) && (
               <p className="break">
                 {[

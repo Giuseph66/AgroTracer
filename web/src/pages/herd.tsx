@@ -1,8 +1,8 @@
 import { Download, Plus, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
-import { average, inHerd, inWithdrawal, phase, phaseOf, PHASES, StatusBadges } from '../lib/animals';
+import { average, calfWithoutBrucellosis, inHerd, inWithdrawal, phase, phaseOf, PHASES, StatusBadges } from '../lib/animals';
 import { download } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { age, ago, kg, NONE, number, today } from '../lib/format';
@@ -29,6 +29,7 @@ const SITUATIONS: { id: string; label: string; match: (animal: Animal) => boolea
     label: 'Sem pesagem há mais de 60 dias',
     match: (a) => inHerd(a) && (!a.lastWeightAt || Date.now() - new Date(a.lastWeightAt).getTime() > STALE_WEIGHT_MS),
   },
+  { id: 'bezerra-sem-brucelose', label: 'Bezerra sem brucelose', match: calfWithoutBrucellosis },
   { id: 'fora', label: 'Mortos, abatidos e que saíram', match: (a) => !inHerd(a) },
 ];
 
@@ -158,6 +159,12 @@ function Herd({ animals }: { animals: Animal[] }) {
           </select>
         </Field>
       </div>
+      {situation.id === 'bezerra-sem-brucelose' && (
+        <p className="soft small" style={{ padding: '12px 20px' }}>
+          Fêmeas na fazenda com 3 meses ou mais que ainda não completaram 8, sem dose registrada. Só entra quem tem data de nascimento.
+          Conta a vacina marcada como contra brucelose em <Link to="/sanidade">Vacinas e remédios</Link>.
+        </p>
+      )}
       {rows.length > 0
         ? (
           <DataTable
