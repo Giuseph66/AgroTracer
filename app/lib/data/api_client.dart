@@ -217,10 +217,7 @@ class ApiClient {
       throw http.ClientException('HTTP ${res.statusCode}');
     }
     final data = (jsonDecode(res.body) as Map)['data'] as List;
-    return data
-        .cast<Map<String, Object?>>()
-        .map(FieldNotice.fromJson)
-        .toList();
+    return data.cast<Map<String, Object?>>().map(FieldNotice.fromJson).toList();
   }
 
   Future<List<Shipment>> shipments(String propertyId) async {
@@ -311,10 +308,20 @@ class ApiClient {
     return res.bodyBytes;
   }
 
+  /// Um 401 de pedido feito com um token que já foi trocado (senha nova) não
+  /// encerra a sessão atual.
+  void noticeUnauthorized(http.Response response) {
+    final sent = response.request?.headers['authorization'];
+    final token = tokenProvider?.call();
+    if (sent == null || token == null || sent == 'Bearer $token') {
+      onUnauthorized?.call();
+    }
+  }
+
   void _checkUnauthorized(http.Response response) {
     if (response.statusCode == 403) onRefusal?.call(response);
     if (response.statusCode != 401) return;
-    onUnauthorized?.call();
+    noticeUnauthorized(response);
     throw const SessionExpiredException();
   }
 

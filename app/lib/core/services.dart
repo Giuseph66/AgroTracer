@@ -148,6 +148,12 @@ class AppServices {
     return problem;
   }
 
+  Future<ProfileProblem?> updateProfile({String? name, String? phone}) async {
+    final problem = await auth.updateProfile(name: name, phone: phone);
+    if (problem == null) outbox.setIdentity(auth.identity);
+    return problem;
+  }
+
   /// Entrada por código numérico gerado no site (sem e-mail nem senha).
   Future<bool> pair(String code) async {
     final ok = await auth.pair(code);
@@ -169,6 +175,7 @@ class AppServices {
   }
 
   void _handleUnauthorized() {
+    if (auth.changingPassword) return;
     if (auth.isAuthenticated && !_endingSession) unawaited(logout());
   }
 

@@ -369,7 +369,13 @@ class SyncService extends ChangeNotifier {
 
   bool _expireSessionFor(http.Response response) {
     if (response.statusCode != 401) return false;
-    onUnauthorized?.call();
+    // Pedido feito com um token que já foi trocado (senha nova) falha e volta
+    // para a fila, sem encerrar a sessão atual.
+    final sent = response.request?.headers['authorization'];
+    final current = _headers['authorization'];
+    if (sent == null || current == null || sent == current) {
+      onUnauthorized?.call();
+    }
     return true;
   }
 

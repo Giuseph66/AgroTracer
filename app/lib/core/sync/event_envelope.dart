@@ -51,6 +51,16 @@ class EventIdentity {
     actorName: actorName,
     propertyName: name,
   );
+
+  EventIdentity named(String name) => EventIdentity(
+    organizationId: organizationId,
+    actorId: actorId,
+    deviceId: deviceId,
+    propertyId: propertyId,
+    appVersion: appVersion,
+    actorName: name,
+    propertyName: propertyName,
+  );
 }
 
 /// Envelope canônico do evento (Doc 5 §1), montado no dispositivo.

@@ -24,6 +24,17 @@ class FakeApi {
   bool offline = false;
   bool suspended = false;
 
+  /// Perfil da pessoa, como o banco guarda.
+  String name = 'João';
+  String? phone;
+  String? email;
+  bool hasPassword = false;
+  String password = 'senha-de-agora';
+  String token = 'token';
+
+  /// Segura a resposta de um `GET /auth/me` até completar.
+  Completer<void>? holdMe;
+
   /// Senha trocada: o token deste aparelho deixa de valer (401).
   bool expired = false;
 
@@ -42,7 +53,16 @@ class FakeApi {
   /// Eventos que o servidor aceitou.
   final received = <Map<String, Object?>>[];
 
-  late final client = MockClient(_handle);
+  /// A resposta leva o pedido junto, como no cliente de verdade.
+  late final client = MockClient((request) async {
+    final response = await _handle(request);
+    return http.Response.bytes(
+      response.bodyBytes,
+      response.statusCode,
+      headers: response.headers,
+      request: request,
+    );
+  });
 
   Iterable<String> get paths => requests.map((r) => r.url.path);
 
@@ -55,7 +75,9 @@ class FakeApi {
     'propertyId': farmId(farm),
     'propertyName': 'Fazenda $farm',
     'propertyIds': null,
-    'name': 'João',
+    'name': name,
+    'phone': phone,
+    'email': email,
     'roles': roles,
     'permissions': {for (final r in roles) ...?rolePermissions[r]}.toList(),
   };
@@ -75,7 +97,7 @@ class FakeApi {
     if (entering) {
       expired = false;
       return _json({
-        'accessToken': 'token',
+        'accessToken': token,
         'principal': _principal(farms.first),
       }, 201);
     }
@@ -87,9 +109,45 @@ class FakeApi {
     if (farm == null) {
       return _json({'code': 'ERR-AUTH-403', 'message': 'fora do acesso'}, 403);
     }
-    if (path.endsWith('/auth/me')) return _json({'data': _principal(farm)});
+    if (path.endsWith('/auth/me')) {
+      if (request.method == 'PATCH') {
+        final body = jsonDecode(request.body) as Map;
+        if (body['name'] case final String value) name = value;
+        if (body['phone'] case final String value) phone = value;
+        return _json({
+          'data': {'changed': true},
+        });
+      }
+      final old = request.headers['authorization'] != 'Bearer $token';
+      if (holdMe case final hold?) {
+        holdMe = null;
+        final sent = request.headers['authorization'];
+        await hold.future;
+        if (sent != 'Bearer $token') {
+          return _json({'message': 'sessão encerrada'}, 401);
+        }
+      }
+      if (old) return _json({'message': 'sessão encerrada'}, 401);
+      return _json({'data': _principal(farm)});
+    }
+    if (path.endsWith('/auth/password')) {
+      if (request.method == 'GET') {
+        return _json({
+          'data': {'canChange': hasPassword},
+        });
+      }
+      final body = jsonDecode(request.body) as Map;
+      if (body['currentPassword'] != password) {
+        return _json({'message': 'a senha atual não confere'}, 400);
+      }
+      password = body['newPassword'] as String;
+      token = 'token-novo';
+      return _json({
+        'data': {'changed': true, 'accessToken': token},
+      });
+    }
     if (path.endsWith('/auth/refresh')) {
-      return _json({'accessToken': 'token'});
+      return _json({'accessToken': token});
     }
     if (path.endsWith('/properties')) {
       return _json({

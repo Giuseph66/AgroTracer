@@ -29,6 +29,9 @@ enum PasswordProblem {
   service,
 }
 
+/// Por que a mudança de nome ou telefone não foi aceita.
+enum ProfileProblem { offline, suspended, ended, service }
+
 /// Fazenda que a pessoa alcança (`GET /v1/properties`).
 class Farm {
   const Farm({
@@ -86,6 +89,9 @@ class AuthSession extends ChangeNotifier {
   String? accessToken;
   EventIdentity identity = DevIdentity.defaultIdentity;
   String? email;
+
+  /// Só algarismos, com DDD. Nulo = não informado ou ainda não conhecido.
+  String? phone;
   List<String> roles = const [];
   List<String> permissions = const [];
   bool initialized = false;
@@ -110,6 +116,11 @@ class AuthSession extends ChangeNotifier {
   /// digitar. Nunca é gravada.
   String? _provisionalPassword;
   String? get provisionalPassword => _provisionalPassword;
+
+  /// Entre o pedido e a resposta da troca o servidor já recusa o token antigo:
+  /// um 401 nesse intervalo não é sessão vencida.
+  bool _changingPassword = false;
+  bool get changingPassword => _changingPassword;
 
   bool get requiresLogin => true;
 
@@ -445,6 +456,7 @@ class AuthSession extends ChangeNotifier {
   /// Troca a senha provisória pela da pessoa. A sessão antiga cai na hora, por
   /// isso o token novo é guardado antes de qualquer outra coisa.
   Future<PasswordProblem?> changePassword(String current, String next) async {
+    _changingPassword = true;
     try {
       final res = await _client
           .post(
@@ -466,6 +478,54 @@ class AuthSession extends ChangeNotifier {
       return _friendlyFeedback(err).kind == AuthFeedbackKind.connection
           ? PasswordProblem.offline
           : PasswordProblem.service;
+    } finally {
+      _changingPassword = false;
+    }
+  }
+
+  /// A conta tem senha para trocar? Nulo = não deu para saber (sem internet).
+  Future<bool?> canChangePassword() async {
+    try {
+      final res = await _client
+          .get(Uri.parse('$baseUrl/v1/auth/password'), headers: headers)
+          .timeout(const Duration(seconds: 8));
+      noticeRefusal(res);
+      if (res.statusCode != 200) return null;
+      final data = (jsonDecode(res.body) as Map)['data'] as Map;
+      return data['canChange'] == true;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Muda o nome ou o telefone da própria pessoa. Vale na API primeiro; a
+  /// identidade guardada só muda depois do aceite.
+  Future<ProfileProblem?> updateProfile({String? name, String? phone}) async {
+    final actor = identity.actorId;
+    try {
+      final res = await _client
+          .patch(
+            Uri.parse('$baseUrl/v1/auth/me'),
+            headers: {'content-type': 'application/json', ...headers},
+            body: jsonEncode({'name': ?name, 'phone': ?phone}),
+          )
+          .timeout(const Duration(seconds: 10));
+      noticeRefusal(res);
+      if (res.statusCode == 401) return ProfileProblem.ended;
+      if (_codeOf(res.body) == 'ERR-ORG-SUSPENDED') {
+        return ProfileProblem.suspended;
+      }
+      if (res.statusCode != 200) return ProfileProblem.service;
+      if (actor != identity.actorId) return ProfileProblem.ended;
+      if (name != null) identity = identity.named(name);
+      if (phone != null) this.phone = phone;
+      await _persist();
+      notifyListeners();
+      return null;
+    } catch (err) {
+      return _friendlyFeedback(err).kind == AuthFeedbackKind.connection
+          ? ProfileProblem.offline
+          : ProfileProblem.service;
     }
   }
 
@@ -488,6 +548,7 @@ class AuthSession extends ChangeNotifier {
     accessToken = null;
     identity = DevIdentity.defaultIdentity;
     email = null;
+    phone = null;
     roles = const [];
     permissions = const [];
     farms = const [];
@@ -514,6 +575,7 @@ class AuthSession extends ChangeNotifier {
         'actorName': identity.actorName,
         'propertyName': identity.propertyName,
         'email': email,
+        'phone': phone,
         'roles': roles,
         'permissions': permissions,
         'suspended': suspended,
@@ -525,6 +587,7 @@ class AuthSession extends ChangeNotifier {
   void _applyPrincipal(Map raw) {
     identity = _identityFrom(raw);
     email = raw['email'] as String?;
+    phone = raw['phone'] as String?;
     roles = _stringList(raw['roles']);
     permissions = _stringList(raw['permissions']);
   }

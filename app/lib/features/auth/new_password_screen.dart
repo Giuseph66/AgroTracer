@@ -11,8 +11,13 @@ enum _Step { current, next, again }
 
 /// Quem entrou com a senha que outra pessoa criou faz a sua antes de seguir,
 /// como no site. Uma pergunta por tela; o que está na fila fica guardado.
+///
+/// Com [voluntary], é a troca pedida no perfil: sempre pergunta a senha atual,
+/// volta para o perfil em vez de sair e confirma quando dá certo.
 class NewPasswordScreen extends StatefulWidget {
-  const NewPasswordScreen({super.key});
+  const NewPasswordScreen({super.key, this.voluntary = false});
+
+  final bool voluntary;
 
   @override
   State<NewPasswordScreen> createState() => _NewPasswordScreenState();
@@ -26,7 +31,9 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
   final _current = TextEditingController();
   final _next = TextEditingController();
   final _again = TextEditingController();
-  late final String? _known = Services.of(context).auth.provisionalPassword;
+  late final String? _known = widget.voluntary
+      ? null
+      : Services.of(context).auth.provisionalPassword;
   late final List<_Step> _steps = [
     if (_known == null) _Step.current,
     _Step.next,
@@ -44,6 +51,10 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
     _again.dispose();
     super.dispose();
   }
+
+  String get _sameAsBefore => widget.voluntary
+      ? 'Faça uma senha diferente da de agora.'
+      : 'Faça uma senha diferente da que você recebeu.';
 
   /// A senha recebida: a digitada, se a tela precisou perguntar; senão a da
   /// memória.
@@ -64,7 +75,12 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
     switch (_steps[_index]) {
       case _Step.current:
         if (_current.text.isEmpty) {
-          return _say(Icons.key_outlined, 'Digite a senha que você recebeu.');
+          return _say(
+            Icons.key_outlined,
+            widget.voluntary
+                ? 'Digite a senha de agora.'
+                : 'Digite a senha que você recebeu.',
+          );
         }
       case _Step.next:
         if (_next.text.length < _min) {
@@ -74,10 +90,7 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
           );
         }
         if (_next.text == _received) {
-          return _say(
-            Icons.error_outline,
-            'Faça uma senha diferente da que você recebeu.',
-          );
+          return _say(Icons.error_outline, _sameAsBefore);
         }
       case _Step.again:
         if (_again.text != _next.text) {
@@ -96,19 +109,25 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
       _sending = true;
       _problem = null;
     });
-    final problem = await Services.of(
-      context,
-    ).changePassword(_received, _next.text);
-    // Dando certo, o AuthGate já trocou a tela.
+    final services = Services.of(context);
+    // A troca pedida no perfil não reabre a fazenda nem a fila: já estão
+    // abertas. A obrigatória só abre depois de trocar.
+    final problem = widget.voluntary
+        ? await services.auth.changePassword(_received, _next.text)
+        : await services.changePassword(_received, _next.text);
+    // Dando certo na troca obrigatória, o AuthGate já trocou a tela.
     if (!mounted) return;
     setState(() => _sending = false);
     switch (problem) {
       case null:
+        if (widget.voluntary) _done();
         return;
       case PasswordProblem.offline:
         _say(
           Icons.wifi_off,
-          'Precisa de internet para criar a senha. Ligue e toque de novo.',
+          widget.voluntary
+              ? 'Precisa de internet para trocar a senha. Ligue e toque de novo.'
+              : 'Precisa de internet para criar a senha. Ligue e toque de novo.',
         );
       case PasswordProblem.wrongCurrent:
         // A guardada na memória não serve mais: passa a perguntar.
@@ -116,18 +135,17 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
         _current.clear();
         _go(
           0,
-          const LoginFailure(
+          LoginFailure(
             Icons.error_outline,
-            'A senha que você recebeu não confere.',
+            widget.voluntary
+                ? 'A senha de agora não confere.'
+                : 'A senha que você recebeu não confere.',
           ),
         );
       case PasswordProblem.samePassword:
         _go(
           _steps.indexOf(_Step.next),
-          const LoginFailure(
-            Icons.error_outline,
-            'Faça uma senha diferente da que você recebeu.',
-          ),
+          LoginFailure(Icons.error_outline, _sameAsBefore),
         );
       case PasswordProblem.tooManyTries:
         _say(Icons.hourglass_top, 'Muitas tentativas. Espere um pouco.');
@@ -139,13 +157,27 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
       case PasswordProblem.ended:
         _say(
           Icons.logout,
-          'Toque em Sair e entre com a senha nova. Se não der, use a que você '
-          'recebeu.',
+          widget.voluntary
+              ? 'A entrada deste celular venceu. Saia e entre de novo.'
+              : 'Toque em Sair e entre com a senha nova. Se não der, use a '
+                    'que você recebeu.',
         );
       case PasswordProblem.service:
         _say(Icons.hourglass_top, 'Não deu agora. Tente daqui a pouco.');
     }
   }
+
+  void _done() => Navigator.of(context).pushReplacement(
+    MaterialPageRoute<void>(
+      builder: (context) => GuidedDoneScreen(
+        title: 'Senha trocada',
+        message: 'Da próxima vez, entre com a senha nova.',
+        againLabel: 'Voltar ao perfil',
+        againIcon: Icons.arrow_back,
+        onAgain: () => Navigator.of(context).pop(),
+      ),
+    ),
+  );
 
   /// A senha que está na memória só vale enquanto o app está aberto; sair
   /// apaga a entrada, nunca os registros guardados.
@@ -156,12 +188,14 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
     final step = _steps[_index.clamp(0, _steps.length - 1)];
     final (question, hint, controller) = switch (step) {
       _Step.current => (
-        'Senha que você recebeu',
-        'Para criar a sua, precisa de internet.',
+        widget.voluntary ? 'Sua senha de agora' : 'Senha que você recebeu',
+        widget.voluntary
+            ? 'Para trocar, precisa de internet.'
+            : 'Para criar a sua, precisa de internet.',
         _current,
       ),
       _Step.next => (
-        'Crie a sua senha',
+        widget.voluntary ? 'Crie a senha nova' : 'Crie a sua senha',
         'Pelo menos 8 letras ou números. Precisa de internet.',
         _next,
       ),
@@ -175,13 +209,14 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
     final first = _index == 0;
     final problem = _problem;
 
+    final leaves = first && !widget.voluntary;
     return PopScope(
-      canPop: first,
+      canPop: first && !_sending,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _go(_index - 1);
+        if (!didPop && !first) _go(_index - 1);
       },
       child: GuidedPage(
-        title: 'Sua senha',
+        title: widget.voluntary ? 'Trocar senha' : 'Sua senha',
         question: question,
         hint: hint,
         speech: [question, hint, ?problem?.message].join('. '),
@@ -190,10 +225,14 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
           children: [
             Expanded(
               child: GuidedFootButton(
-                key: ValueKey(first ? 'password-leave' : 'password-back'),
-                icon: first ? Icons.logout : Icons.arrow_back,
-                label: first ? 'Sair' : 'Voltar',
-                onPressed: first ? _leave : () => _go(_index - 1),
+                key: ValueKey(leaves ? 'password-leave' : 'password-back'),
+                icon: leaves ? Icons.logout : Icons.arrow_back,
+                label: leaves ? 'Sair' : 'Voltar',
+                onPressed: leaves
+                    ? _leave
+                    : first
+                    ? () => Navigator.of(context).maybePop()
+                    : () => _go(_index - 1),
               ),
             ),
             const SizedBox(width: TaSpace.md),
@@ -204,9 +243,13 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 88)),
                 onPressed: _sending ? null : _advance,
                 icon: Icon(last ? Icons.check : Icons.arrow_forward),
-                label: Text(
-                  _sending ? 'Criando…' : (last ? 'Criar senha' : 'Próximo'),
-                ),
+                label: Text(switch ((_sending, last, widget.voluntary)) {
+                  (true, _, false) => 'Criando…',
+                  (true, _, true) => 'Trocando…',
+                  (false, false, _) => 'Próximo',
+                  (false, true, false) => 'Criar senha',
+                  (false, true, true) => 'Trocar senha',
+                }),
               ),
             ),
           ],

@@ -143,7 +143,7 @@ class TripReader {
         )
         .timeout(const Duration(seconds: 10));
     services.auth.noticeRefusal(res);
-    if (res.statusCode == 401) services.api.onUnauthorized?.call();
+    if (res.statusCode == 401) services.api.noticeUnauthorized(res);
     if (res.statusCode != 200) throw StateError('HTTP ${res.statusCode}');
     return (jsonDecode(res.body) as Map).cast<String, Object?>();
   }
