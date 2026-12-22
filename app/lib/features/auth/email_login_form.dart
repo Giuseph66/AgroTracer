@@ -4,6 +4,7 @@ import '../../core/auth/auth_session.dart';
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/number_pad.dart';
+import 'login_tag.dart';
 import 'login_widgets.dart';
 
 /// Entrada por e-mail e senha, para quem tem conta no site.
@@ -23,6 +24,9 @@ class _EmailLoginFormState extends State<EmailLoginForm> {
   bool _obscure = true;
   bool _sending = false;
   LoginFailure? _failure;
+
+  /// Recusas até aqui: cada uma balança o brinco.
+  int _refusals = 0;
 
   /// Quem ligou a verificação em duas etapas digita mais 6 números. O e-mail e
   /// a senha ficam guardados nos campos enquanto isso.
@@ -68,6 +72,8 @@ class _EmailLoginFormState extends State<EmailLoginForm> {
         _code = '';
       }
       _codeAlert = kind != AuthFeedbackKind.twoStep;
+      // Pedir o segundo código não é recusa.
+      if (_codeAlert && kind != AuthFeedbackKind.connection) _refusals++;
     });
     widget.onFailure(_failure);
   }
@@ -75,15 +81,24 @@ class _EmailLoginFormState extends State<EmailLoginForm> {
   Widget _codeStep(LoginFailure? failure) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (failure != null) ...[
-        LoginNotice(
-          icon: failure.icon,
-          message: failure.message,
-          alert: _codeAlert,
+      LoginTag(
+        swing: _refusals,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (failure != null) ...[
+              LoginNotice(
+                icon: failure.icon,
+                message: failure.message,
+                alert: _codeAlert,
+                compact: true,
+              ),
+              const SizedBox(height: TaSpace.sm),
+            ],
+            CodeBoxes(code: _code, length: _codeLength),
+          ],
         ),
-        const SizedBox(height: TaSpace.md),
-      ],
-      NumberDisplay(value: _code),
+      ),
       const SizedBox(height: TaSpace.md),
       NumberPad(
         value: _code,
@@ -91,12 +106,12 @@ class _EmailLoginFormState extends State<EmailLoginForm> {
         maxLength: _codeLength,
         compact: true,
       ),
-      const SizedBox(height: TaSpace.md),
+      const SizedBox(height: TaSpace.sm),
       LoginButton(
         busy: _sending,
         onPressed: _code.length == _codeLength ? _submit : null,
       ),
-      const SizedBox(height: TaSpace.md),
+      const SizedBox(height: TaSpace.sm),
       LoginLink(
         key: const ValueKey('login-other-email'),
         icon: Icons.mail_outline,
@@ -126,50 +141,68 @@ class _EmailLoginFormState extends State<EmailLoginForm> {
   Widget build(BuildContext context) {
     final failure = _failure;
     if (_askingCode) return _codeStep(failure);
-    return AutofillGroup(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (failure != null) ...[
-            LoginNotice(icon: failure.icon, message: failure.message),
-            const SizedBox(height: TaSpace.md),
-          ],
-          _label(context, 'E-mail de trabalho'),
-          TextField(
-            key: const ValueKey('login-email'),
-            controller: _email,
-            keyboardType: TextInputType.emailAddress,
-            textInputAction: TextInputAction.next,
-            autofillHints: const [AutofillHints.username],
-            style: TextStyle(color: TaColors.ink),
-            decoration: _decoration(Icons.badge_outlined),
-          ),
-          const SizedBox(height: TaSpace.md),
-          _label(context, 'Senha'),
-          TextField(
-            key: const ValueKey('login-password'),
-            controller: _password,
-            obscureText: _obscure,
-            textInputAction: TextInputAction.done,
-            autofillHints: const [AutofillHints.password],
-            style: TextStyle(color: TaColors.ink),
-            onSubmitted: (_) => _submit(),
-            decoration: _decoration(Icons.key_outlined).copyWith(
-              suffixIcon: IconButton(
-                tooltip: _obscure ? 'Mostrar senha' : 'Ocultar senha',
-                color: TaColors.inkSoft,
-                onPressed: () => setState(() => _obscure = !_obscure),
-                icon: Icon(
-                  _obscure
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
+    return LoginTag(
+      swing: _refusals,
+      // Campos claros com tinta estampada: a paleta escura não vale sobre o
+      // amarelo do brinco.
+      child: TextSelectionTheme(
+        data: TextSelectionThemeData(
+          cursorColor: TaColors.stamp,
+          selectionColor: TaColors.tagYellow.withValues(alpha: .5),
+          selectionHandleColor: TaColors.stamp,
+        ),
+        child: AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (failure != null) ...[
+                LoginNotice(
+                  icon: failure.icon,
+                  message: failure.message,
+                  compact: true,
+                ),
+                const SizedBox(height: TaSpace.sm),
+              ],
+              _label(context, 'E-mail de trabalho'),
+              TextField(
+                key: const ValueKey('login-email'),
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.username],
+                cursorColor: TaColors.stamp,
+                style: TextStyle(color: TaColors.stamp),
+                decoration: _decoration(Icons.badge_outlined),
+              ),
+              const SizedBox(height: TaSpace.md),
+              _label(context, 'Senha'),
+              TextField(
+                key: const ValueKey('login-password'),
+                controller: _password,
+                obscureText: _obscure,
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.password],
+                cursorColor: TaColors.stamp,
+                style: TextStyle(color: TaColors.stamp),
+                onSubmitted: (_) => _submit(),
+                decoration: _decoration(Icons.key_outlined).copyWith(
+                  suffixIcon: IconButton(
+                    tooltip: _obscure ? 'Mostrar senha' : 'Ocultar senha',
+                    color: TaColors.stamp,
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                    icon: Icon(
+                      _obscure
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                  ),
                 ),
               ),
-            ),
+              const SizedBox(height: TaSpace.lg),
+              LoginButton(busy: _sending, onPressed: _submit, onTag: true),
+            ],
           ),
-          const SizedBox(height: TaSpace.lg),
-          LoginButton(busy: _sending, onPressed: _submit),
-        ],
+        ),
       ),
     );
   }
@@ -180,7 +213,7 @@ class _EmailLoginFormState extends State<EmailLoginForm> {
       text,
       style: Theme.of(
         context,
-      ).textTheme.titleMedium!.copyWith(color: TaColors.paperInk),
+      ).textTheme.titleMedium!.copyWith(color: TaColors.stamp),
     ),
   );
 
@@ -189,17 +222,21 @@ class _EmailLoginFormState extends State<EmailLoginForm> {
       borderRadius: const BorderRadius.all(TaRadius.rSm),
       borderSide: BorderSide(color: color, width: width),
     );
+    final quiet = TaColors.stamp.withValues(alpha: .4);
     return InputDecoration(
-      prefixIcon: Icon(icon, color: TaColors.inkSoft),
+      // Os dois campos com a mesma altura, com ou sem o olho.
+      prefixIconConstraints: const BoxConstraints(minWidth: 52, minHeight: 72),
+      suffixIconConstraints: const BoxConstraints(minWidth: 56, minHeight: 72),
+      prefixIcon: Icon(icon, color: TaColors.stamp.withValues(alpha: .7)),
       filled: true,
-      fillColor: TaColors.paper,
+      fillColor: TaColors.paperInk,
       contentPadding: const EdgeInsets.symmetric(
         horizontal: TaSpace.md,
-        vertical: TaSpace.lg,
+        vertical: TaSpace.md,
       ),
-      border: border(TaColors.edge, 2),
-      enabledBorder: border(TaColors.edge, 2),
-      focusedBorder: border(TaColors.tagYellow, 3),
+      border: border(quiet, 1.5),
+      enabledBorder: border(quiet, 1.5),
+      focusedBorder: border(TaColors.stamp, 3),
     );
   }
 }

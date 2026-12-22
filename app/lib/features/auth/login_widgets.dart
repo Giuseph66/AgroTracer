@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_session.dart';
@@ -10,6 +12,7 @@ class LoginNotice extends StatelessWidget {
     required this.icon,
     required this.message,
     this.alert = true,
+    this.compact = false,
   });
 
   final IconData icon;
@@ -18,12 +21,15 @@ class LoginNotice extends StatelessWidget {
   /// Falso para o que não é erro (estar sem internet, AGENTS §2.4).
   final bool alert;
 
+  /// Dentro do brinco, onde o recado divide a altura com o teclado.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
       liveRegion: true,
       child: Container(
-        padding: const EdgeInsets.all(TaSpace.md),
+        padding: EdgeInsets.all(compact ? TaSpace.sm : TaSpace.md),
         decoration: BoxDecoration(
           color: alert ? TaColors.clayBg : TaColors.paper,
           borderRadius: const BorderRadius.all(TaRadius.rMd),
@@ -34,14 +40,20 @@ class LoginNotice extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(icon, size: 44, color: alert ? TaColors.clay : TaColors.ink),
-            const SizedBox(width: TaSpace.md),
+            Icon(
+              icon,
+              size: compact ? 32 : 44,
+              color: alert ? TaColors.clay : TaColors.ink,
+            ),
+            SizedBox(width: compact ? TaSpace.sm : TaSpace.md),
             Expanded(
               child: Text(
                 message,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium!.copyWith(color: TaColors.ink),
+                style: Theme.of(context).textTheme.titleMedium!.copyWith(
+                  color: TaColors.ink,
+                  fontSize: compact ? 16 : null,
+                  height: compact ? 1.25 : null,
+                ),
               ),
             ),
           ],
@@ -103,31 +115,64 @@ class LoginLink extends StatelessWidget {
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) => OutlinedButton.icon(
+  Widget build(BuildContext context) => OutlinedButton(
     style: OutlinedButton.styleFrom(
       foregroundColor: TaColors.paperInk,
       side: BorderSide(color: TaColors.paperInkSoft, width: 2),
-      minimumSize: const Size(64, 64),
+      minimumSize: const Size(72, 64),
+      padding: const EdgeInsets.symmetric(
+        horizontal: TaSpace.xs,
+        vertical: TaSpace.xs,
+      ),
     ),
     onPressed: onPressed,
-    icon: Icon(icon),
-    label: Text(label, textAlign: TextAlign.center),
+    // Figura em cima da palavra, como o "Ouvir": cabem dois lado a lado.
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(icon, size: 26),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 16, height: 1.15),
+        ),
+      ],
+    ),
   );
 }
 
-/// Botão principal da entrada, com o carregando dentro dele.
+/// Botão principal da entrada, com o carregando dentro dele. Sobre o brinco
+/// ([onTag]) as cores invertem: tinta estampada com letra amarela.
 class LoginButton extends StatelessWidget {
-  const LoginButton({super.key, required this.busy, required this.onPressed});
+  const LoginButton({
+    super.key,
+    required this.busy,
+    required this.onPressed,
+    this.onTag = false,
+  });
 
   final bool busy;
   final VoidCallback? onPressed;
+  final bool onTag;
 
   @override
   Widget build(BuildContext context) => FilledButton.icon(
-    style: FilledButton.styleFrom(
-      disabledBackgroundColor: TaColors.paperInk.withValues(alpha: .14),
-      disabledForegroundColor: TaColors.paperInkSoft,
-    ),
+    style: onTag
+        ? FilledButton.styleFrom(
+            backgroundColor: TaColors.stamp,
+            foregroundColor: TaColors.tagYellow,
+            disabledBackgroundColor: TaColors.stamp,
+            disabledForegroundColor: TaColors.tagYellow,
+            side: BorderSide.none,
+            minimumSize: const Size(64, 64),
+          )
+        : FilledButton.styleFrom(
+            disabledBackgroundColor: TaColors.paperInk.withValues(alpha: .14),
+            disabledForegroundColor: TaColors.paperInkSoft,
+            // Tela baixa: o teclado inteiro vem primeiro.
+            minimumSize: Size(64, math.min(TaMetrics.tap, 64)),
+          ),
     onPressed: busy ? null : onPressed,
     icon: busy
         ? SizedBox(
@@ -135,10 +180,65 @@ class LoginButton extends StatelessWidget {
             height: 28,
             child: CircularProgressIndicator(
               strokeWidth: 3,
-              color: TaColors.paperInk,
+              color: onTag ? TaColors.tagYellow : TaColors.paperInk,
             ),
           )
         : const Icon(Icons.login_rounded),
     label: Text(busy ? 'Entrando…' : 'Entrar'),
   );
+}
+
+/// As casas do código, em dois grupos como o site mostra. Papel claro e tinta
+/// estampada, nas três paletas.
+class CodeBoxes extends StatelessWidget {
+  const CodeBoxes({super.key, required this.code, required this.length});
+
+  final String code;
+  final int length;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.displayMedium!.copyWith(
+      color: TaColors.stamp,
+      fontSize: 36,
+      height: 1,
+    );
+    return Semantics(
+      label: code.isEmpty ? 'Nada digitado' : code.split('').join(' '),
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          for (var i = 0; i < length; i++) ...[
+            if (i > 0)
+              SizedBox(width: i == length ~/ 2 ? TaSpace.md : TaSpace.xs),
+            Expanded(
+              child: Container(
+                key: ValueKey('code-box-$i'),
+                height: 56,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: TaColors.paperInk,
+                  borderRadius: const BorderRadius.all(TaRadius.rSm),
+                  border: Border.all(
+                    color: i == code.length
+                        ? TaColors.stamp
+                        : TaColors.stamp.withValues(alpha: .4),
+                    width: i == code.length ? 4 : 1.5,
+                  ),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    i < code.length ? code[i] : '',
+                    textScaler: TextScaler.noScaling,
+                    style: style,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }

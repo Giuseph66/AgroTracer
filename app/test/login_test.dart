@@ -12,6 +12,7 @@ import 'package:traceagro_app/core/ui_profile/ui_style.dart';
 import 'package:traceagro_app/core/voice/voice.dart';
 import 'package:traceagro_app/features/auth/login_screen.dart';
 
+import 'support/fake_api.dart' show tap;
 import 'support/test_session.dart';
 
 void main() {
@@ -201,4 +202,59 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('360×640: tudo na tela sem rolar, com o teclado inteiro', (
+    tester,
+  ) async {
+    await open(tester, size: const Size(360, 640), style: UiStyle.guided);
+    Future<void> everything() async {
+      for (final finder in [
+        for (var d = 0; d < 10; d++) find.byKey(ValueKey('pad-$d')),
+        find.byKey(const ValueKey('pad-erase')),
+        find.byKey(const ValueKey('code-box-7')),
+        find.text('Entrar'),
+        find.text('Não tenho código'),
+        find.text('Entrar com e-mail'),
+      ]) {
+        expect(finder.hitTestable(), findsOneWidget);
+        expect(tester.getBottomLeft(finder).dy, lessThanOrEqualTo(640));
+      }
+    }
+
+    await tester.pumpAndSettle();
+    await everything();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('360×640 com letra 2,0 rola sem estourar, nas duas entradas', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      size: const Size(360, 640),
+      scale: 2,
+      style: UiStyle.guided,
+    );
+    await type(tester, '11112222');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tap(tester, find.text('Entrar com e-mail'));
+    await tester.ensureVisible(find.text('Entrar'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('com as animações desligadas o brinco não balança', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await open(tester);
+    expect(tester.hasRunningAnimations, isFalse);
+    await type(tester, '11112222');
+    await tester.pumpAndSettle();
+    final before = tester.getTopLeft(find.byKey(const ValueKey('code-box-0')));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(tester.getTopLeft(find.byKey(const ValueKey('code-box-0'))), before);
+  });
 }

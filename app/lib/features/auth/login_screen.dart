@@ -9,6 +9,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/voice/voice.dart';
 import '../../core/widgets/number_pad.dart';
 import 'email_login_form.dart';
+import 'login_tag.dart';
 import 'login_widgets.dart';
 import 'no_code_help.dart';
 
@@ -34,6 +35,12 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _sending = false;
   LoginFailure? _failure;
   LoginFailure? _emailFailure;
+
+  /// Recusas até aqui: cada uma balança o brinco.
+  int _refusals = 0;
+
+  /// O brinco já foi pendurado uma vez; trocar de visão não repete a entrada.
+  bool _hung = false;
 
   /// Copiado da sessão só quando ela para: o reteste automático de conexão
   /// liga e desliga `busy`/`error` e faria o recado piscar.
@@ -89,6 +96,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _sending = false;
       _code = '';
       _failure = failure;
+      if (failure != LoginFailure.offline) _refusals++;
     });
     unawaited(services.voice.speak(failure.message));
     // `pair` desliga o reteste da sessão: religa para o recado de sem
@@ -134,74 +142,89 @@ class _LoginScreenState extends State<LoginScreen> {
         text: _prompt,
         child: Scaffold(
           backgroundColor: TaColors.pasture,
-          body: SafeArea(
-            child: Column(
-              children: [
-                _topBar(),
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, box) {
-                      final wide =
-                          _view == _LoginView.code &&
-                          box.maxWidth >= 900 &&
-                          box.maxWidth > box.maxHeight;
-                      return SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(
-                          TaSpace.md,
-                          0,
-                          TaSpace.md,
-                          TaSpace.md,
-                        ),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: math.max(0, box.maxHeight - TaSpace.md),
-                          ),
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: wide ? 1100 : 520,
-                              ),
-                              child: switch (_view) {
-                                _LoginView.code => _codeView(wide, box),
-                                _LoginView.email => _emailView(),
-                                _LoginView.help => const NoCodeHelp(),
-                              },
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
+          body: Stack(
+            children: [
+              const Positioned.fill(child: PaddockBackdrop()),
+              SafeArea(child: LayoutBuilder(builder: _page)),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _topBar() => Padding(
+  Widget _page(BuildContext context, BoxConstraints screen) {
+    // Deitado: o brinco de um lado, o teclado do outro.
+    final wide =
+        _view == _LoginView.code &&
+        screen.maxWidth >= 560 &&
+        screen.maxWidth > screen.maxHeight;
+    // Sobrando altura, a marca vai grande para cima do brinco; senão fica no
+    // alto, ao lado do "Ouvir".
+    final tall = screen.maxHeight >= (wide ? 640 : 760);
+    return Column(
+      children: [
+        _topBar(brand: _view != _LoginView.help && !tall),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, box) => SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                TaSpace.md,
+                0,
+                TaSpace.md,
+                TaSpace.sm,
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: math.max(0, box.maxHeight - TaSpace.sm),
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: wide ? 1000 : 480),
+                    child: switch (_view) {
+                      _LoginView.code => _codeView(
+                        wide: wide,
+                        tall: tall,
+                        width: box.maxWidth,
+                      ),
+                      _LoginView.email => _emailView(tall),
+                      _LoginView.help => const NoCodeHelp(),
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _topBar({required bool brand}) => Padding(
     padding: const EdgeInsets.fromLTRB(
       TaSpace.md,
       TaSpace.sm,
       TaSpace.md,
-      TaSpace.sm,
+      TaSpace.xs,
     ),
     child: Row(
       children: [
+        if (_view != _LoginView.code) ...[
+          LoginLink(
+            key: const ValueKey('login-back'),
+            icon: Icons.arrow_back,
+            label: 'Voltar',
+            onPressed: () => _show(_LoginView.code),
+          ),
+          const SizedBox(width: TaSpace.sm),
+        ],
         Expanded(
-          child: _view == _LoginView.code
-              ? const SizedBox()
-              : Align(
-                  alignment: Alignment.centerLeft,
-                  child: LoginLink(
-                    key: const ValueKey('login-back'),
-                    icon: Icons.arrow_back,
-                    label: 'Voltar',
-                    onPressed: () => _show(_LoginView.code),
-                  ),
-                ),
+          child: Align(
+            alignment: _view == _LoginView.code
+                ? Alignment.centerLeft
+                : Alignment.center,
+            child: brand ? const _Brand() : const SizedBox(),
+          ),
         ),
         const SizedBox(width: TaSpace.sm),
         ListenButton(_speech),
@@ -209,71 +232,107 @@ class _LoginScreenState extends State<LoginScreen> {
     ),
   );
 
-  Widget _header() {
-    final failure = _failure;
-    if (failure != null) {
-      return LoginNotice(icon: failure.icon, message: failure.message);
-    }
-    if (_noNet) {
-      return LoginNotice(
-        icon: LoginFailure.offline.icon,
-        message: LoginFailure.offline.message,
-        alert: false,
-      );
-    }
-    return const _Brand();
+  /// O alto do brinco: o pedido, ou o recado que tomou o lugar dele.
+  Widget _tagHead() {
+    final failure = _failure ?? (_noNet ? LoginFailure.offline : null);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 40),
+      child: Center(
+        child: failure == null
+            ? Text(
+                'Digite o código',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.headlineMedium!.copyWith(
+                  color: TaColors.stamp,
+                  fontSize: 25,
+                ),
+              )
+            : LoginNotice(
+                icon: failure.icon,
+                message: failure.message,
+                alert: failure != LoginFailure.offline,
+                compact: true,
+              ),
+      ),
+    );
   }
 
-  Widget _codeView(bool wide, BoxConstraints box) {
-    final t = Theme.of(context).textTheme;
-    final intro = [
-      ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 88),
-        child: Center(child: _header()),
+  Widget _codeView({
+    required bool wide,
+    required bool tall,
+    required double width,
+  }) {
+    final entrance = !_hung;
+    _hung = true;
+    final tag = LoginTag(
+      swing: _refusals,
+      entrance: entrance,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _tagHead(),
+          const SizedBox(height: TaSpace.sm),
+          CodeBoxes(code: _code, length: LoginScreen.codeLength),
+        ],
       ),
-      const SizedBox(height: TaSpace.sm),
-      Text(
-        'Digite o código',
-        textAlign: TextAlign.center,
-        style: t.headlineMedium!.copyWith(color: TaColors.paperInk),
-      ),
-    ];
+    );
     final entry = [
-      _CodeBoxes(code: _code),
-      const SizedBox(height: TaSpace.md),
       NumberPad(
         value: _code,
         onChanged: _type,
         maxLength: LoginScreen.codeLength,
       ),
-      const SizedBox(height: TaSpace.md),
+      const SizedBox(height: TaSpace.sm),
       LoginButton(
         busy: _sending,
         onPressed: _code.length == LoginScreen.codeLength ? _enter : null,
       ),
     ];
-    final links = [
-      LoginLink(
-        icon: Icons.help_outline,
-        label: 'Não tenho código',
-        onPressed: _sending ? null : () => _show(_LoginView.help),
-      ),
-      const SizedBox(height: TaSpace.sm),
-      LoginLink(
-        icon: Icons.mail_outline,
-        label: 'Entrar com e-mail',
-        onPressed: _sending ? null : () => _show(_LoginView.email),
-      ),
+    final help = LoginLink(
+      icon: Icons.help_outline,
+      label: 'Não tenho código',
+      onPressed: _sending ? null : () => _show(_LoginView.help),
+    );
+    final email = LoginLink(
+      icon: Icons.mail_outline,
+      label: 'Entrar com e-mail',
+      onPressed: _sending ? null : () => _show(_LoginView.email),
+    );
+    // Lado a lado cabe sem rolar; com a letra muito grande, um embaixo do
+    // outro.
+    final column = wide ? (width - TaSpace.md) / 2 : width;
+    final brand = [
+      if (tall) ...[
+        const _Brand(stacked: true),
+        const SizedBox(height: TaSpace.lg),
+      ],
     ];
+    final links = column / MediaQuery.textScalerOf(context).scale(1) < 280
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TaSpace.sm,
+            children: [help, email],
+          )
+        : IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: TaSpace.sm,
+              children: [
+                Expanded(child: help),
+                Expanded(child: email),
+              ],
+            ),
+          );
     if (!wide) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ...intro,
-          const SizedBox(height: TaSpace.sm),
+          ...brand,
+          tag,
+          const SizedBox(height: TaSpace.md),
           ...entry,
-          const SizedBox(height: TaSpace.lg),
-          ...links,
+          const SizedBox(height: TaSpace.sm),
+          links,
         ],
       );
     }
@@ -283,13 +342,14 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ...intro,
-              const SizedBox(height: TaSpace.xl),
-              ...links,
+              ...brand,
+              tag,
+              const SizedBox(height: TaSpace.md),
+              links,
             ],
           ),
         ),
-        const SizedBox(width: TaSpace.xl),
+        const SizedBox(width: TaSpace.md),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -300,11 +360,13 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _emailView() => Column(
+  Widget _emailView(bool tall) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const _Brand(),
-      const SizedBox(height: TaSpace.lg),
+      if (tall) ...[
+        const _Brand(stacked: true),
+        const SizedBox(height: TaSpace.lg),
+      ],
       EmailLoginForm(
         onFailure: (failure) {
           setState(() => _emailFailure = failure);
@@ -317,78 +379,31 @@ class _LoginScreenState extends State<LoginScreen> {
   );
 }
 
+/// Emblema e nome: em linha no alto, ou empilhados quando há altura.
 class _Brand extends StatelessWidget {
-  const _Brand();
+  const _Brand({this.stacked = false});
 
-  @override
-  Widget build(BuildContext context) => FittedBox(
-    fit: BoxFit.scaleDown,
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Image.asset('assets/branding/emblem.png', height: 72),
-        const SizedBox(width: TaSpace.md),
-        Text(
-          'SOBERANO',
-          style: Theme.of(context).textTheme.displayMedium!.copyWith(
-            color: TaColors.paperInk,
-            fontSize: 30,
-            letterSpacing: 1.5,
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-/// As 8 casas do código, em dois grupos de 4 como o site mostra.
-class _CodeBoxes extends StatelessWidget {
-  const _CodeBoxes({required this.code});
-
-  final String code;
+  final bool stacked;
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.displayMedium!.copyWith(
-      color: TaColors.ink,
-      fontSize: 34,
-      height: 1,
-    );
-    return Semantics(
-      label: code.isEmpty ? 'Nada digitado' : code.split('').join(' '),
-      excludeSemantics: true,
-      child: Row(
-        children: [
-          for (var i = 0; i < LoginScreen.codeLength; i++) ...[
-            if (i > 0) SizedBox(width: i == 4 ? TaSpace.md : TaSpace.xs),
-            Expanded(
-              child: Container(
-                key: ValueKey('code-box-$i'),
-                height: 68,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: TaColors.paper,
-                  borderRadius: const BorderRadius.all(TaRadius.rSm),
-                  border: Border.all(
-                    color: i == code.length
-                        ? TaColors.tagYellow
-                        : TaColors.edge,
-                    width: i == code.length ? 4 : 2,
-                  ),
-                ),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    i < code.length ? code[i] : '',
-                    textScaler: TextScaler.noScaling,
-                    style: style,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
+    final children = [
+      Image.asset('assets/branding/emblem.png', height: stacked ? 96 : 52),
+      SizedBox(width: TaSpace.sm, height: TaSpace.sm),
+      Text(
+        'Soberano',
+        style: Theme.of(context).textTheme.displayMedium!.copyWith(
+          color: TaColors.paperInk,
+          fontSize: stacked ? 36 : 28,
+          letterSpacing: -.5,
+        ),
       ),
+    ];
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: stacked
+          ? Column(mainAxisSize: MainAxisSize.min, children: children)
+          : Row(mainAxisSize: MainAxisSize.min, children: children),
     );
   }
 }
