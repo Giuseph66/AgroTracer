@@ -14,6 +14,7 @@ import { date, dateTime, kg, NONE, number, plural, today } from '../lib/format';
 import { CHECKPOINTS, label, PARTNER_KINDS, PURPOSES, SHIPMENT_STATUS, VEHICLE_KINDS } from '../lib/labels';
 import { useAnimals, useDrivers, usePaddocks, usePartners, useShipments, useVehicles } from '../lib/queries';
 import { useRecord } from '../lib/record';
+import { inSupport } from '../lib/support';
 import type { Shipment, ShipmentDetail } from '../lib/types';
 import { uuidv7 } from '../lib/uuid';
 import { AnimalPicker } from '../ui/animal-picker';
@@ -66,6 +67,7 @@ export function ShipmentsPage() {
 }
 
 function Content({ shipments, onOpen }: { shipments: Shipment[]; onOpen: (id: string) => void }) {
+  const { user } = useAuth();
   const [tab, setTab] = useState<'open' | 'history'>('open');
   const [text, setText] = useState('');
   const [from, setFrom] = useState('');
@@ -156,7 +158,7 @@ function Content({ shipments, onOpen }: { shipments: Shipment[]; onOpen: (id: st
               <Field label="Saída até"><input type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} /></Field>
             </>
           )}
-          <Button icon={Download} disabled={rows.length === 0} onClick={() => exportRows(rows)}>Baixar planilha</Button>
+          {!inSupport(user) && <Button icon={Download} disabled={rows.length === 0} onClick={() => exportRows(rows)}>Baixar planilha</Button>}
           <Button icon={Printer} disabled={rows.length === 0} onClick={print}>Imprimir</Button>
         </div>
         {rows.length > 0 ? (

@@ -46,7 +46,7 @@ export function ReportsPage() {
             <Loaded query={animals}>{(list) => <Official animals={list.filter(inHerd)} property={user.propertyName} />}</Loaded>
           </Card>
         </div>
-        {exports && <div className="rep-downloads"><Downloads animals={animals} sheets={sheets} /></div>}
+        {sheets && <div className="rep-downloads"><Downloads animals={animals} /></div>}
       </div>
     </div>
   );
@@ -178,7 +178,7 @@ const animalLabel = (animal: Animal) => animal.visualTagNumber
   : animal.rfidCode ? `Chip ${animal.rfidCode}`
     : animal.officialAnimalId ? `Oficial ${animal.officialAnimalId}` : 'Animal sem identificação';
 
-function Downloads({ animals, sheets }: { animals: ReturnType<typeof useAnimals>; sheets: boolean }) {
+function Downloads({ animals }: { animals: ReturnType<typeof useAnimals> }) {
   const toast = useToast();
   const [chosen, setChosen] = useState('');
   const [busy, setBusy] = useState('');
@@ -207,7 +207,7 @@ function Downloads({ animals, sheets }: { animals: ReturnType<typeof useAnimals>
     <div className="stack">
       {error && <Notice tone="warn">{error}</Notice>}
       <div className="grid-2">
-        {sheets && <Card title="Planilha do rebanho">
+        <Card title="Planilha do rebanho">
           <div className="form">
             <p className="soft">Um animal por linha: brinco, chip, número oficial, peso, pasto e carência.</p>
             <div className="row">
@@ -216,7 +216,7 @@ function Downloads({ animals, sheets }: { animals: ReturnType<typeof useAnimals>
               </Button>
             </div>
           </div>
-        </Card>}
+        </Card>
         <Card title="Dossiê de um animal">
           <Loaded query={animals}>{(list) => list.length === 0
             ? <Empty title="Nenhum animal cadastrado">Quando o campo cadastrar um animal, escolha o brinco aqui.</Empty>

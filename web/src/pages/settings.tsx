@@ -126,7 +126,7 @@ function Profile({ me }: { me: Principal }) {
           </dl>
           <div className="row">
             {hasRole('ADMO', 'ADMP') && can('users.manage') && <Link className="btn" to="/pessoas">Abrir Pessoas</Link>}
-            {!drives && <Link className="btn" to="/propriedades">Abrir Propriedades</Link>}
+            {!drives && (me.organizationType !== 'FOUNDATION' || me.support) && <Link className="btn" to="/propriedades">Abrir Propriedades</Link>}
           </div>
         </div>
       </Card>
