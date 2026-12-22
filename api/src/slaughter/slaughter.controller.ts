@@ -1,0 +1,141 @@
+import { Controller, Get, Inject, Req } from '@nestjs/common';
+import { Pool } from 'pg';
+
+import { AuthPrincipal } from '../auth/auth.types';
+import { requireRole } from '../auth/require-role';
+import { PG_POOL } from '../database/database.module';
+
+/** Mesmos papéis da tela Abate. */
+const READERS = ['PROD', 'TECN', 'VETE', 'FRIG', 'CERT', 'AUDI', 'ADMO', 'ADMP'];
+
+const ANIMAL = `a.id AS "animalId", v.visual_tag_number AS "visualTagNumber", a.sex,
+  a.breed_code AS "breedCode"`;
+const VISUAL = `LEFT JOIN core.animal_identifier v
+  ON v.animal_id = a.id AND v.active AND v.identifier_type = 'VISUAL'`;
+const BLOCKED = `st.quarantined, COALESCE(st.withdrawal_until > now(), false) AS "inWithdrawal"`;
+
+type Carcass = { id: string; visualTagNumber: string | null; weightKg: number };
+type Lot = { carcassIds: string[]; outputWeightKg: number };
+
+@Controller('slaughter')
+export class SlaughterController {
+  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+
+  @Get()
+  async overview(@Req() request: { user: AuthPrincipal }) {
+    requireRole(request.user, READERS);
+    const { organizationId, propertyId, timeZone, roles } = request.user;
+    const [waiting, atPlant, slaughtered, carcasses, lots] = await Promise.all([
+      // Entregue a um parceiro de fora do sistema e ainda sem abate informado.
+      this.pool.query(
+        `SELECT DISTINCT ON (a.id) ${ANIMAL}, pt.name AS "partnerName", sh.purpose,
+                to_char(COALESCE(sh.received_at, sh.dispatched_at) AT TIME ZONE $3, 'YYYY-MM-DD') AS "arrivedOn",
+                false AS "atPlant", ${BLOCKED}
+           FROM core.shipment_animal sa
+           JOIN core.shipment sh ON sh.id = sa.shipment_id
+           JOIN core.property p ON p.id = sh.origin_property_id
+           JOIN core.partner pt ON pt.id = sh.destination_partner_id
+           JOIN core.animal a ON a.id = sa.animal_id
+           JOIN read_model.animal_state st ON st.animal_id = a.id
+           ${VISUAL}
+          WHERE sa.received AND p.organization_id = $1 AND p.id = $2
+            AND st.lifecycle_status = 'CLOSED'
+          ORDER BY a.id, sh.received_at DESC`,
+        [organizationId, propertyId, timeZone]),
+      // Quem opera a planta abate o gado que chegou nela.
+      roles.includes('FRIG') ? this.pool.query(
+        `SELECT DISTINCT ON (a.id) ${ANIMAL}, NULL AS "partnerName", sh.purpose,
+                to_char(sh.received_at AT TIME ZONE $3, 'YYYY-MM-DD') AS "arrivedOn",
+                true AS "atPlant", ${BLOCKED}
+           FROM core.shipment_animal sa
+           JOIN core.shipment sh ON sh.id = sa.shipment_id
+           JOIN core.animal a ON a.id = sa.animal_id
+           JOIN read_model.animal_state st ON st.animal_id = a.id
+           JOIN core.property p ON p.id = st.current_property_id
+           ${VISUAL}
+          WHERE sa.received AND sh.destination_property_id = p.id
+            AND p.organization_id = $1 AND p.id = $2
+            AND st.lifecycle_status IN ('ACTIVE', 'QUARANTINED')
+          ORDER BY a.id, sh.received_at DESC`,
+        [organizationId, propertyId, timeZone]) : { rows: [] },
+      this.pool.query(
+        `SELECT ${ANIMAL},
+                CASE WHEN pl.canonical_json->>'slaughterDate' ~ '^\\d{4}-\\d{2}-\\d{2}$'
+                     THEN pl.canonical_json->>'slaughterDate'
+                     ELSE to_char(e.occurred_at AT TIME ZONE $2, 'YYYY-MM-DD') END AS "slaughterDate",
+                st.last_weight_kg::float AS "lastWeightKg",
+                to_char(st.last_weight_at AT TIME ZONE $2, 'YYYY-MM-DD') AS "lastWeightOn",
+                c.id AS "carcassId", c.carcass_weight_kg::float AS "carcassWeightKg", c.typification
+           FROM core.event e
+           JOIN core.animal a ON a.id = e.animal_id
+           JOIN read_model.animal_state st ON st.animal_id = a.id
+           LEFT JOIN core.event_payload pl ON pl.event_id = e.id
+           LEFT JOIN read_model.carcass c ON c.animal_id = a.id AND c.organization_id = e.organization_id
+           ${VISUAL}
+          WHERE e.event_type = 'SLAUGHTER' AND e.organization_id = $1
+            AND st.lifecycle_status = 'SLAUGHTERED'
+          ORDER BY e.occurred_at DESC, v.visual_tag_number`,
+        [organizationId, timeZone]),
+      this.pool.query<Carcass>(
+        `SELECT c.id, v.visual_tag_number AS "visualTagNumber", c.carcass_weight_kg::float AS "weightKg"
+           FROM read_model.carcass c
+           JOIN core.animal a ON a.id = c.animal_id
+           ${VISUAL}
+          WHERE c.organization_id = $1
+          ORDER BY c.occurred_at DESC, v.visual_tag_number`,
+        [organizationId]),
+      this.pool.query<Lot>(
+        `SELECT l.public_code AS "publicCode", e.subject_id AS "lotId", l.cut_name AS "cutName",
+                l.output_weight_kg::float AS "outputWeightKg",
+                to_char(l.packaging_date, 'YYYY-MM-DD') AS "packagingDate",
+                to_char(l.expiry_date, 'YYYY-MM-DD') AS "expiryDate",
+                COALESCE(p.name, o.trade_name) AS "plantName",
+                array_agg(cc.carcass_id) AS "carcassIds"
+           FROM read_model.cut_lot l
+           JOIN core.event e ON e.id = l.event_id
+           JOIN core.organization o ON o.id = l.organization_id
+           LEFT JOIN core.property p ON p.id = l.property_id
+           JOIN read_model.cut_lot_carcass cc ON cc.cut_lot_id = l.id
+          WHERE l.organization_id = $1
+          GROUP BY l.id, e.subject_id, p.name, o.trade_name
+          ORDER BY l.occurred_at DESC`,
+        [organizationId]),
+    ]);
+    return {
+      data: {
+        waiting: [...waiting.rows, ...atPlant.rows],
+        slaughtered: slaughtered.rows,
+        carcasses: withBalance(carcasses.rows, lots.rows),
+        cutLots: lots.rows,
+      },
+    };
+  }
+}
+
+/**
+ * O balanço de peso (R34) vale para o grupo: carcaças que dividem um lote
+ * somam juntas. É a mesma conta que recusa o lote na gravação.
+ */
+function withBalance(carcasses: Carcass[], lots: Lot[]) {
+  const parent = new Map(carcasses.map((carcass) => [carcass.id, carcass.id]));
+  const root = (id: string): string => {
+    const up = parent.get(id) ?? id;
+    return up === id ? id : root(up);
+  };
+  for (const lot of lots) {
+    for (const id of lot.carcassIds.slice(1)) parent.set(root(id), root(lot.carcassIds[0]!));
+  }
+  const input = new Map<string, number>();
+  const output = new Map<string, number>();
+  for (const carcass of carcasses) {
+    input.set(root(carcass.id), (input.get(root(carcass.id)) ?? 0) + carcass.weightKg);
+  }
+  for (const lot of lots) {
+    const group = root(lot.carcassIds[0]!);
+    output.set(group, (output.get(group) ?? 0) + lot.outputWeightKg);
+  }
+  return carcasses.map((carcass) => {
+    const group = root(carcass.id);
+    return { ...carcass, group, groupInputKg: input.get(group)!, groupOutputKg: output.get(group) ?? 0 };
+  });
+}

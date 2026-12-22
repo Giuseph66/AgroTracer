@@ -17,6 +17,8 @@ import { DocumentsModule } from './documents/documents.module';
 import { RegistryModule } from './registry/registry.module';
 import { GtaModule } from './gta/gta.module';
 import { HealthModule } from './health/health.module';
+import { ReproductionModule } from './reproduction/reproduction.module';
+import { SlaughterModule } from './slaughter/slaughter.module';
 
 @Module({
   imports: [
@@ -37,6 +39,8 @@ import { HealthModule } from './health/health.module';
     RegistryModule,
     GtaModule,
     HealthModule,
+    ReproductionModule,
+    SlaughterModule,
   ],
 })
 export class AppModule {}
