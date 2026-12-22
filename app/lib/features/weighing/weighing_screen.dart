@@ -11,6 +11,7 @@ import '../../core/widgets/ear_tag.dart';
 import '../../core/widgets/guided.dart';
 import '../../core/widgets/number_pad.dart';
 import '../../core/widgets/ta_icons.dart';
+import '../../data/field_events.dart';
 import '../../domain/models.dart';
 
 /// Faixa plausível que a API aceita (`events.service.ts`, Doc 5 §4.3).
@@ -125,22 +126,10 @@ class _WeighAnimalState extends State<_WeighAnimal> {
 
   double? get _kg => parsePadNumber(_typed);
 
-  String? _problem(Animal animal) {
-    if (!animal.isOnFarm) return _whyNotHere(animal);
-    final kg = _kg;
-    if (kg == null) return 'Digite o peso da balança.';
-    if (kg < _minKg) return 'Peso baixo demais. Mínimo 15 kg.';
-    if (kg > _maxKg) return 'Peso alto demais. Máximo 1500 kg.';
-    return null;
-  }
+  String? _problem(Animal animal) =>
+      animal.isOnFarm ? weightProblem(_kg) : _whyNotHere(animal);
 
-  /// Variação acima de 30% alerta e não bloqueia: o animal está na balança e a
-  /// fila não espera (AGENTS §2.5.6).
-  bool _suspect(Animal animal) {
-    final kg = _kg;
-    final last = animal.lastWeightKg;
-    return kg != null && last > 0 && (kg - last).abs() / last > 0.30;
-  }
+  bool _suspect(Animal animal) => isSuspectWeight(_kg, animal);
 
   void _save() {
     final services = Services.of(context);
@@ -151,14 +140,9 @@ class _WeighAnimalState extends State<_WeighAnimal> {
     final kg = _kg!;
     final suspect = _suspect(animal);
 
-    final entry = services.outbox.enqueue(
-      kind: EventKind.weighing,
-      subjectId: animal.animalId,
-      animalId: animal.animalId,
-      subjectLabel: 'Brinco ${animal.visualTagNumber}',
-      payload: {'weightKg': kg, 'weightSource': 'MANUAL'},
-    );
-    services.herd.applyLocalWeighing(animal.animalId, kg);
+    final entry = recordFieldEvents(services, [
+      weighingEvent(animal, kg),
+    ]).single;
     widget.session.insert(0, entry);
     HapticFeedback.mediumImpact();
 
@@ -169,7 +153,7 @@ class _WeighAnimalState extends State<_WeighAnimal> {
         builder: (doneContext) => GuidedDoneScreen(
           title: 'Pronto!',
           message: [
-            'Brinco ${animal.visualTagNumber}: ${_format(kg)} kg.',
+            'Brinco ${animal.visualTagNumber}: ${formatKg(kg)} kg.',
             if (suspect) 'Muito diferente da última vez.',
             count == 1 ? '1 pesado agora.' : '$count pesados agora.',
           ].join(' '),
@@ -209,14 +193,18 @@ class _WeighAnimalState extends State<_WeighAnimal> {
                   'Digite o número da balança.',
               canAdvance: problem == null,
               blockedReason: problem,
-              builder: (context) => _weightStep(context, animal),
+              builder: (context) => WeightEntry(
+                animal: animal,
+                value: _typed,
+                onChanged: (value) => setState(() => _typed = value),
+              ),
             ),
             GuidedStep(
               question: 'Está certo?',
               speech: [
                 'Brinco $spokenTag',
                 if (kg != null)
-                  '${_format(kg).replaceAll(',', ' vírgula ')} quilos',
+                  '${formatKg(kg).replaceAll(',', ' vírgula ')} quilos',
                 if (_suspect(animal)) 'Atenção: muito diferente da última vez',
               ].join('. '),
               canAdvance: problem == null,
@@ -226,39 +214,6 @@ class _WeighAnimalState extends State<_WeighAnimal> {
           ],
         );
       },
-    );
-  }
-
-  Widget _weightStep(BuildContext context, Animal animal) {
-    final t = Theme.of(context).textTheme;
-    return GuidedSplit(
-      lead: [
-        Row(
-          children: [
-            EarTag(number: animal.visualTagNumber, size: EarTagSize.small),
-            const SizedBox(width: TaSpace.md),
-            Expanded(
-              child: NumberDisplay(value: _typed, unit: 'kg'),
-            ),
-          ],
-        ),
-        const SizedBox(height: TaSpace.xs),
-        Text(
-          animal.lastWeightKg > 0
-              ? 'Última vez: ${_format(animal.lastWeightKg)} kg'
-              : 'Sem peso anterior',
-          textAlign: TextAlign.center,
-          style: t.titleMedium,
-        ),
-        const SizedBox(height: TaSpace.xs),
-      ],
-      body: [
-        NumberPad(
-          value: _typed,
-          decimal: true,
-          onChanged: (value) => setState(() => _typed = value),
-        ),
-      ],
     );
   }
 
@@ -294,7 +249,7 @@ class _WeighAnimalState extends State<_WeighAnimal> {
           ),
           child: FittedBox(
             child: Text(
-              kg == null ? '–' : '${_format(kg)} kg',
+              kg == null ? '–' : '${formatKg(kg)} kg',
               textScaler: TextScaler.noScaling,
               style: t.displayLarge!.copyWith(
                 fontSize: 96,
@@ -306,12 +261,69 @@ class _WeighAnimalState extends State<_WeighAnimal> {
         if (animal.lastWeightKg > 0) ...[
           const SizedBox(height: TaSpace.sm),
           Text(
-            'Última vez: ${_format(animal.lastWeightKg)} kg',
+            'Última vez: ${formatKg(animal.lastWeightKg)} kg',
             textAlign: TextAlign.center,
             style: t.titleLarge!.copyWith(color: TaColors.inkSoft),
           ),
         ],
       ],
+    );
+  }
+}
+
+/// O que impede o peso digitado de ser gravado.
+String? weightProblem(double? kg) {
+  if (kg == null) return 'Digite o peso da balança.';
+  if (kg < _minKg) return 'Peso baixo demais. Mínimo 15 kg.';
+  if (kg > _maxKg) return 'Peso alto demais. Máximo 1500 kg.';
+  return null;
+}
+
+/// Variação acima de 30% alerta e não bloqueia: o animal está na balança e a
+/// fila não espera (AGENTS §2.5.6).
+bool isSuspectWeight(double? kg, Animal animal) {
+  final last = animal.lastWeightKg;
+  return kg != null && last > 0 && (kg - last).abs() / last > 0.30;
+}
+
+/// "Quanto pesou?": o brinco, o peso digitado, o da última vez e o teclado.
+class WeightEntry extends StatelessWidget {
+  const WeightEntry({
+    super.key,
+    required this.animal,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final Animal animal;
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return GuidedSplit(
+      lead: [
+        Row(
+          children: [
+            EarTag(number: animal.visualTagNumber, size: EarTagSize.small),
+            const SizedBox(width: TaSpace.md),
+            Expanded(
+              child: NumberDisplay(value: value, unit: 'kg'),
+            ),
+          ],
+        ),
+        const SizedBox(height: TaSpace.xs),
+        Text(
+          animal.lastWeightKg > 0
+              ? 'Última vez: ${formatKg(animal.lastWeightKg)} kg'
+              : 'Sem peso anterior',
+          textAlign: TextAlign.center,
+          style: t.titleMedium,
+        ),
+        const SizedBox(height: TaSpace.xs),
+      ],
+      body: [NumberPad(value: value, decimal: true, onChanged: onChanged)],
     );
   }
 }
@@ -342,7 +354,7 @@ class _SessionTape extends StatelessWidget {
           ),
           Text(
             '${last.subjectLabel}: '
-            '${_format(last.envelope.payload['weightKg'] as double)} kg',
+            '${formatKg(last.envelope.payload['weightKg'] as double)} kg',
             style: t.bodyLarge,
           ),
           SyncBadge(last.state, compact: true),
@@ -385,7 +397,7 @@ class _Alert extends StatelessWidget {
   );
 }
 
-String _format(double kg) =>
+String formatKg(double kg) =>
     (kg == kg.roundToDouble() ? kg.toStringAsFixed(0) : kg.toStringAsFixed(1))
         .replaceAll('.', ',');
 

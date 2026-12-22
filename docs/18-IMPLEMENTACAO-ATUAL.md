@@ -132,7 +132,7 @@ Estrutura em `app/lib/`:
 | `core/widgets/common.dart` | SyncBadge (estados Doc 8 §5), SectionLabel, TaCard, ConnectivityPill, formatadores de data |
 | `core/sync/canonical.dart` | Canonicalização + SHA-256 em Dart — **gêmea byte a byte** de `api/src/events/canonical.ts` |
 | `core/sync/event_envelope.dart` | Envelope Doc 5 §1; eventos novos recebem a identidade autenticada do Outbox; `DevIdentity` permanece só como fixture de teste/dispositivo até B12 |
-| `core/sync/outbox.dart` | Fila de eventos: sequência monotônica, estados, restauração local via SharedPreferences, `adoptServerSequence()` e stream de mudanças. **Drift/SQLCipher é backlog B11** |
+| `core/sync/outbox.dart` | Fila de eventos: sequência monotônica, estados, restauração local via SharedPreferences, `adoptServerSequence()` e stream de mudanças. `enqueueAll()` grava vários eventos de um manejo de uma vez (todos ou nenhum); os fatos usados por mais de uma tela nascem em `data/field_events.dart`. **Drift/SQLCipher é backlog B11** |
 | `core/sync/sync_service.dart` | Push em lote (500), backoff 5s→15min, ping de conectividade, adoção de sequência no boot, repescagem de provas de âncora a cada 8s, clock skew via header Date |
 | `core/auth/auth_session.dart` | Login obrigatório, validação `/auth/me`, expiração local do JWT, roles/permissões persistidas e logout |
 | `core/services.dart` | `AppServices` + InheritedWidget `Services`; sessão, identidade, sync e `apiBaseUrl` via `--dart-define=TRACEAGRO_API` |

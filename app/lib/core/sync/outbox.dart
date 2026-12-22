@@ -39,6 +39,27 @@ class OutboxEntry {
       state == SyncState.conflict || state == SyncState.rejectedByApi;
 }
 
+/// Um fato ainda sem envelope: o que [Outbox.enqueueAll] precisa para gravar.
+class EventDraft {
+  const EventDraft({
+    required this.kind,
+    required this.subjectId,
+    required this.subjectLabel,
+    required this.payload,
+    this.animalId,
+    this.occurredAt,
+    this.subjectType = 'ANIMAL',
+  });
+
+  final EventKind kind;
+  final String subjectId;
+  final String subjectLabel;
+  final Map<String, Object?> payload;
+  final String? animalId;
+  final DateTime? occurredAt;
+  final String subjectType;
+}
+
 /// Fila de eventos pendentes (Doc 8 §3).
 ///
 /// A ordem de saída é a da sequência do dispositivo, que é monotônica e nunca
@@ -91,8 +112,10 @@ class Outbox {
       _entries
           .where((e) => e.state == SyncState.pendingSync && _isMine(e))
           .toList()
-        ..sort((a, b) =>
-            a.envelope.deviceSequence.compareTo(b.envelope.deviceSequence));
+        ..sort(
+          (a, b) =>
+              a.envelope.deviceSequence.compareTo(b.envelope.deviceSequence),
+        );
 
   int get pendingCount => _entries.where((e) => e.isPending).length;
 
@@ -142,25 +165,48 @@ class Outbox {
     String? animalId,
     DateTime? occurredAt,
     String subjectType = 'ANIMAL',
-  }) {
-    final entry = OutboxEntry(
-      envelope: EventEnvelope.create(
-        kind: kind,
-        subjectId: subjectId,
-        animalId: animalId,
-        deviceSequence: nextSequence(),
-        payload: payload,
-        occurredAt: occurredAt,
-        subjectType: subjectType,
-        identity: _identity,
-      ),
+  }) => enqueueAll([
+    EventDraft(
       kind: kind,
+      subjectId: subjectId,
       subjectLabel: subjectLabel,
-    );
-    _entries.insert(0, entry);
+      payload: payload,
+      animalId: animalId,
+      occurredAt: occurredAt,
+      subjectType: subjectType,
+    ),
+  ]).single;
+
+  /// Grava vários fatos de uma vez: ou entram todos, ou nenhum. Os envelopes
+  /// são montados antes de tocar na fila e na sequência, então uma falha no
+  /// meio não deixa metade do manejo gravada (e repetir não duplica).
+  List<OutboxEntry> enqueueAll(Iterable<EventDraft> drafts) {
+    var sequence = _sequence;
+    final built = [
+      for (final draft in drafts)
+        OutboxEntry(
+          envelope: EventEnvelope.create(
+            kind: draft.kind,
+            subjectId: draft.subjectId,
+            animalId: draft.animalId,
+            deviceSequence: ++sequence,
+            payload: draft.payload,
+            occurredAt: draft.occurredAt,
+            subjectType: draft.subjectType,
+            identity: _identity,
+          ),
+          kind: draft.kind,
+          subjectLabel: draft.subjectLabel,
+        ),
+    ];
+    if (built.isEmpty) return built;
+    _sequence = sequence;
+    for (final entry in built) {
+      _entries.insert(0, entry);
+    }
     unawaited(_persist());
     _controller.add(null);
-    return entry;
+    return built;
   }
 
   void markSyncing(Iterable<OutboxEntry> batch) {
@@ -264,19 +310,20 @@ class Outbox {
 }
 
 Map<String, Object?> _entryToJson(OutboxEntry entry) => {
-      'envelope': entry.envelope.toJson(),
-      'kind': entry.kind.wireName,
-      'subjectLabel': entry.subjectLabel,
-      'state': entry.state.name,
-      'errorCode': entry.errorCode,
-      'errorDetail': entry.errorDetail,
-      'attempts': entry.attempts,
-      'blockchainTxId': entry.blockchainTxId,
-    };
+  'envelope': entry.envelope.toJson(),
+  'kind': entry.kind.wireName,
+  'subjectLabel': entry.subjectLabel,
+  'state': entry.state.name,
+  'errorCode': entry.errorCode,
+  'errorDetail': entry.errorDetail,
+  'attempts': entry.attempts,
+  'blockchainTxId': entry.blockchainTxId,
+};
 
 OutboxEntry _entryFromJson(Map raw) {
   final envelope = EventEnvelope.fromJson(
-      (raw['envelope'] as Map).cast<String, Object?>());
+    (raw['envelope'] as Map).cast<String, Object?>(),
+  );
   final savedState = _syncStateFromName(raw['state'] as String?);
   return OutboxEntry(
     envelope: envelope,
@@ -293,8 +340,8 @@ OutboxEntry _entryFromJson(Map raw) {
 }
 
 SyncState _syncStateFromName(String? name) => SyncState.values.firstWhere(
-      (state) => state.name == name,
-      orElse: () => SyncState.pendingSync,
-    );
+  (state) => state.name == name,
+  orElse: () => SyncState.pendingSync,
+);
 
 int _max(int a, int b) => a > b ? a : b;

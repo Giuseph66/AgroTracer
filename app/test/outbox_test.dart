@@ -85,13 +85,19 @@ void main() {
         kind: EventKind.weighing,
         subjectId: 'animal-1',
         subjectLabel: 'Brinco 4127',
-        payload: {'weightKg': 301.5, 'weightSource': 'SCALE', 'scaleId': 'AT-2'},
+        payload: {
+          'weightKg': 301.5,
+          'weightSource': 'SCALE',
+          'scaleId': 'AT-2',
+        },
       );
 
       expect(entry.state, SyncState.pendingSync);
       // Mesmo vetor de api/test/vectors.json — o servidor recalcula e compara.
-      expect(entry.envelope.payloadHash,
-          '24d31140332a105308b38d9dfe4e927fcd6e53e3f7c7c71a415dc01a74a84aea');
+      expect(
+        entry.envelope.payloadHash,
+        '24d31140332a105308b38d9dfe4e927fcd6e53e3f7c7c71a415dc01a74a84aea',
+      );
     });
 
     test('occurredAt e recordedAt são campos distintos (R24)', () {
@@ -105,8 +111,10 @@ void main() {
         occurredAt: ocorrencia,
       );
 
-      expect(entry.envelope.occurredAt.isBefore(entry.envelope.recordedAt),
-          isTrue);
+      expect(
+        entry.envelope.occurredAt.isBefore(entry.envelope.recordedAt),
+        isTrue,
+      );
     });
 
     test('falha de rede devolve o lote à fila, sem perder nada', () {
@@ -137,8 +145,11 @@ void main() {
       );
 
       outbox.markSyncing([entry]);
-      outbox.applyVerdict(entry.eventId,
-          state: SyncState.conflict, code: 'IDENTIFIER_TAKEN');
+      outbox.applyVerdict(
+        entry.eventId,
+        state: SyncState.conflict,
+        code: 'IDENTIFIER_TAKEN',
+      );
 
       expect(entry.needsAttention, isTrue);
       expect(outbox.conflictCount, 1);
@@ -153,10 +164,12 @@ void main() {
         subjectLabel: 'Brinco 9500',
         payload: {'sex': 'F'},
       );
-      outbox.applyVerdict(entry.eventId,
-          state: SyncState.conflict,
-          code: 'IDENTIFIER_TAKEN',
-          detail: 'RFID já ativo');
+      outbox.applyVerdict(
+        entry.eventId,
+        state: SyncState.conflict,
+        code: 'IDENTIFIER_TAKEN',
+        detail: 'RFID já ativo',
+      );
 
       outbox.retry(entry.eventId);
 
@@ -181,8 +194,11 @@ void main() {
         subjectLabel: 'Brinco 9500',
         payload: {'sex': 'F'},
       );
-      outbox.applyVerdict(conflicted.eventId,
-          state: SyncState.conflict, code: 'IDENTIFIER_TAKEN');
+      outbox.applyVerdict(
+        conflicted.eventId,
+        state: SyncState.conflict,
+        code: 'IDENTIFIER_TAKEN',
+      );
 
       outbox.discard(conflicted.eventId);
 
@@ -233,20 +249,23 @@ void main() {
         );
       }
 
-      final sequences =
-          outbox.pending.map((e) => e.envelope.deviceSequence).toList();
+      final sequences = outbox.pending
+          .map((e) => e.envelope.deviceSequence)
+          .toList();
       expect(sequences, [1, 2, 3, 4, 5]);
     });
 
     test('sessão autenticada propaga identidade para eventos futuros', () {
       final outbox = Outbox();
-      outbox.setIdentity(const EventIdentity(
-        organizationId: '22222222-2222-4222-8222-222222222222',
-        actorId: '33333333-3333-4333-8333-000000000002',
-        deviceId: '44444444-4444-4444-8444-444444444444',
-        propertyId: '66666666-6666-4666-8666-666666666666',
-        appVersion: '0.2.0',
-      ));
+      outbox.setIdentity(
+        const EventIdentity(
+          organizationId: '22222222-2222-4222-8222-222222222222',
+          actorId: '33333333-3333-4333-8333-000000000002',
+          deviceId: '44444444-4444-4444-8444-444444444444',
+          propertyId: '66666666-6666-4666-8666-666666666666',
+          appVersion: '0.2.0',
+        ),
+      );
 
       final event = outbox.enqueue(
         kind: EventKind.diagnosis,
@@ -255,10 +274,43 @@ void main() {
         payload: {'diagnosis': 'observação'},
       );
 
-      expect(event.envelope.actorId,
-          '33333333-3333-4333-8333-000000000002');
-      expect(event.envelope.toJson()['organizationId'],
-          '22222222-2222-4222-8222-222222222222');
+      expect(event.envelope.actorId, '33333333-3333-4333-8333-000000000002');
+      expect(
+        event.envelope.toJson()['organizationId'],
+        '22222222-2222-4222-8222-222222222222',
+      );
+    });
+
+    test('grava o manejo inteiro ou nada dele', () async {
+      SharedPreferences.setMockInitialValues({});
+      final outbox = Outbox(initialSequence: 10);
+      EventDraft draft(Object? value) => EventDraft(
+        kind: EventKind.weighing,
+        subjectId: 'animal-1',
+        animalId: 'animal-1',
+        subjectLabel: 'Brinco 4127',
+        payload: {'weightKg': value},
+      );
+
+      // O segundo não vira envelope: o primeiro não pode ficar para trás.
+      expect(
+        () => outbox.enqueueAll([draft(300.0), draft(Object())]),
+        throwsA(anything),
+      );
+      expect(outbox.entries, isEmpty);
+      expect(outbox.currentSequence, 10);
+
+      final saved = outbox.enqueueAll([draft(300.0), draft(310.0)]);
+      expect(saved.map((e) => e.envelope.deviceSequence), [11, 12]);
+      await outbox.flush();
+      final reopened = Outbox();
+      await reopened.restore();
+      expect(
+        reopened.pending.map((e) => e.eventId),
+        saved.map((e) => e.eventId),
+      );
+      reopened.dispose();
+      outbox.dispose();
     });
   });
 }

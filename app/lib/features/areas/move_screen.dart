@@ -13,6 +13,7 @@ import '../../core/widgets/ear_tag.dart';
 import '../../core/widgets/equal_height_grid.dart';
 import '../../core/widgets/guided.dart';
 import '../../core/widgets/ta_icons.dart';
+import '../../data/field_events.dart';
 import '../../domain/models.dart';
 import 'area_mapping.dart';
 
@@ -115,7 +116,7 @@ class _MoveScreenState extends State<MoveScreen> {
           builder: (_) => GuidedList(
             children: [
               for (final p in paddocks)
-                _PaddockChoice(
+                PaddockChoice(
                   key: ValueKey('move-to-${p.id}'),
                   paddock: p,
                   services: services,
@@ -235,7 +236,7 @@ class _MoveScreenState extends State<MoveScreen> {
           const SizedBox(height: TaSpace.sm),
           for (final p in herd.paddocks)
             if (p.id != destination?.id) ...[
-              _PaddockChoice(
+              PaddockChoice(
                 key: ValueKey('move-from-${p.id}'),
                 paddock: p,
                 services: services,
@@ -318,16 +319,9 @@ class _MoveScreenState extends State<MoveScreen> {
     // Um evento por animal com o mesmo batchId: é uma passagem de manejo só,
     // e a trilha precisa mostrar isso (Doc 5 §4.4).
     final batchId = const Uuid().v7();
-    for (final animal in moving) {
-      services.outbox.enqueue(
-        kind: EventKind.paddockChange,
-        subjectId: animal.animalId,
-        animalId: animal.animalId,
-        subjectLabel: 'Brinco ${animal.visualTagNumber} → ${destination.name}',
-        payload: {'paddockId': destination.id, 'batchId': batchId},
-      );
-      services.herd.applyLocalPaddock(animal.animalId, destination.id);
-    }
+    recordFieldEvents(services, [
+      for (final animal in moving) paddockEvent(animal, destination, batchId),
+    ]);
     unawaited(services.sync.sync());
 
     final count = moving.length;
@@ -351,8 +345,9 @@ class _MoveScreenState extends State<MoveScreen> {
   }
 }
 
-class _PaddockChoice extends StatelessWidget {
-  const _PaddockChoice({
+/// Pasto como escolha grande: nome, quantos animais e se há atenção.
+class PaddockChoice extends StatelessWidget {
+  const PaddockChoice({
     super.key,
     required this.paddock,
     required this.services,

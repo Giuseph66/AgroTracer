@@ -1,0 +1,163 @@
+/// Os fatos do curral que mais de uma tela grava: o evento e o efeito local
+/// dele num lugar só, para a passada gravar exatamente o que as telas de um
+/// serviço só gravam (Doc 20 §9).
+library;
+
+import '../core/services.dart';
+import '../core/sync/outbox.dart';
+import '../domain/models.dart';
+import 'herd_repository.dart';
+
+/// Um fato pronto para a fila e o que ele muda no aparelho até o servidor
+/// recalcular.
+class FieldEvent {
+  const FieldEvent(this.draft, [this.apply]);
+
+  final EventDraft draft;
+  final void Function(HerdRepository herd, OutboxEntry entry)? apply;
+}
+
+/// Grava os fatos juntos (todos ou nenhum) e só então aplica o efeito local.
+List<OutboxEntry> recordFieldEvents(
+  AppServices services,
+  List<FieldEvent> events,
+) {
+  final entries = services.outbox.enqueueAll([for (final e in events) e.draft]);
+  for (var i = 0; i < entries.length; i++) {
+    events[i].apply?.call(services.herd, entries[i]);
+  }
+  return entries;
+}
+
+FieldEvent _onAnimal(
+  Animal animal,
+  EventKind kind,
+  Map<String, Object?> payload, {
+  String? label,
+  void Function(HerdRepository herd, OutboxEntry entry)? apply,
+}) => FieldEvent(
+  EventDraft(
+    kind: kind,
+    subjectId: animal.animalId,
+    animalId: animal.animalId,
+    subjectLabel: label ?? 'Brinco ${animal.visualTagNumber}',
+    payload: payload,
+  ),
+  apply,
+);
+
+FieldEvent weighingEvent(Animal animal, double kg) => _onAnimal(
+  animal,
+  EventKind.weighing,
+  {'weightKg': kg, 'weightSource': 'MANUAL'},
+  apply: (herd, _) => herd.applyLocalWeighing(animal.animalId, kg),
+);
+
+/// [dose] como digitada, em mililitros; [batchId] liga a aplicação coletiva.
+FieldEvent vaccinationEvent(
+  Animal animal,
+  VetProduct product, {
+  required String dose,
+  required String? route,
+  required String batchId,
+  String lot = '',
+}) => _onAnimal(
+  animal,
+  EventKind.vaccination,
+  {
+    'productRef': product.code,
+    'dosage': '$dose ml',
+    'route': route,
+    'batchNumber': lot.isEmpty ? null : lot,
+    'batchId': batchId,
+  },
+  apply: (herd, entry) {
+    if (product.withdrawalSlaughterDays <= 0) return;
+    herd.applyLocalWithdrawal(
+      animal.animalId,
+      entry.envelope.occurredAt.add(
+        Duration(days: product.withdrawalSlaughterDays),
+      ),
+    );
+  },
+);
+
+FieldEvent paddockEvent(Animal animal, Paddock destination, String batchId) =>
+    _onAnimal(
+      animal,
+      EventKind.paddockChange,
+      {'paddockId': destination.id, 'batchId': batchId},
+      label: 'Brinco ${animal.visualTagNumber} → ${destination.name}',
+      apply: (herd, _) =>
+          herd.applyLocalPaddock(animal.animalId, destination.id),
+    );
+
+/// [number] são os 15 algarismos, sem espaço (contrato da API, ERR-IDF-002).
+FieldEvent officialNumberEvent(Animal animal, String number) => _onAnimal(
+  animal,
+  EventKind.linkIdentifier,
+  {'officialNumber': number},
+  apply: (herd, _) => herd.applyLocalIdentifier(
+    animal.animalId,
+    // Mesmo agrupamento com que o número chega do servidor.
+    officialAnimalId: '${number.substring(0, 3)} ${number.substring(3)}',
+  ),
+);
+
+/// SISBOV: 15 algarismos começando em 076.
+final officialNumberFormat = RegExp(r'^076\d{12}$');
+
+String _bare(String value) => value.replaceAll(' ', '');
+
+/// Fatos da fila que ainda podem valer: recusado ou em conflito não conta.
+Iterable<OutboxEntry> _standing(Outbox outbox, EventKind kind) =>
+    outbox.entries.where((e) => e.kind == kind && !e.needsAttention);
+
+/// Número oficial do animal, contando o que ainda está na fila: a atualização
+/// vinda do servidor não conhece o que não subiu. Só os algarismos.
+String? officialNumberOf(Animal animal, Outbox outbox) {
+  final known = animal.officialAnimalId;
+  if (known != null && _bare(known).isNotEmpty) return _bare(known);
+  for (final entry in _standing(outbox, EventKind.linkIdentifier)) {
+    if (entry.envelope.animalId != animal.animalId) continue;
+    final number = entry.envelope.payload['officialNumber'];
+    if (number is String) return number;
+  }
+  return null;
+}
+
+/// Outro animal, neste aparelho, que já usa [number].
+Animal? officialNumberOwner(
+  String number,
+  Animal animal,
+  HerdRepository herd,
+  Outbox outbox,
+) {
+  for (final other in herd.animals) {
+    if (other.animalId != animal.animalId &&
+        officialNumberOf(other, outbox) == number) {
+      return other;
+    }
+  }
+  return null;
+}
+
+const brucellosisTarget = 'BRUCELLOSIS';
+
+/// Vacina de brucelose é só de fêmea.
+bool brucellosisBlocksMale(VetProduct? product, Animal animal) =>
+    product?.target == brucellosisTarget && animal.sex == 'M';
+
+/// Já tem a vacina: o servidor sabe, ou ela está na fila do aparelho.
+bool hasBrucellosisDose(Animal animal, HerdRepository herd, Outbox outbox) {
+  if (animal.brucellosisVaccinatedAt != null) return true;
+  final codes = {
+    for (final p in herd.vetProducts)
+      if (p.target == brucellosisTarget) p.code,
+  };
+  return _standing(outbox, EventKind.vaccination).any(
+    (e) =>
+        e.envelope.animalId == animal.animalId &&
+        codes.contains(e.envelope.payload['productRef']),
+  );
+}
