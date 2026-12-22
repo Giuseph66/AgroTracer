@@ -1,5 +1,5 @@
 /* Paleta e medidas espelham app/lib/core/theme/tokens.dart (AGENTS §2.2). */
-:root {
+:root, [data-theme='light'] {
   --pasture: #1a2e1d;
   --pasture-deep: #122015;
   --pasture-line: #2f4633;
@@ -50,7 +50,7 @@
 
 /* Só na tela: a impressão sai sempre clara. */
 @media screen {
-  :root[data-theme='dark'] {
+  [data-theme='dark'] {
     --pasture: #0a120c;
     --pasture-deep: #1c2f20;
     --pasture-line: #35503a;

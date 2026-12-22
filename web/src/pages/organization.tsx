@@ -3,11 +3,14 @@ import './organization.css';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Download, KeyRound } from 'lucide-react';
 import { useState } from 'react';
+import { Link, Navigate } from 'react-router-dom';
 
 import { ApiError, download, get, send } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { date, dateTime, plural, today } from '../lib/format';
-import { Badge, Button, Card, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
+import { date, dateTime, NONE, plural, today } from '../lib/format';
+import { useProperties } from '../lib/queries';
+import { Barn } from '../ui/field-icons';
+import { Badge, Button, Card, Dialog, Empty, Field, Loaded, messageOf, Notice, useToast } from '../ui/kit';
 
 type Organization = {
   legalName: string;
@@ -36,98 +39,105 @@ type ApiKey = {
 
 const STATES = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
 
+/** A página virou parte dos Ajustes; o endereço e o item do menu continuam. */
 export function OrganizationPage() {
+  return <Navigate to="/ajustes/organizacao" replace />;
+}
+
+/** Quem de fora alcança os dados. Cada quadro só para quem a API atende. */
+export function OutsidePart() {
   const { user, hasRole } = useAuth();
-  const { organizationType, support, propertyIds } = user;
-  // A plataforma não recebe suporte nem tem dados de fazenda para outro sistema ler.
-  const client = organizationType !== 'FOUNDATION';
+  const { support, propertyIds } = user;
+  const integrations = hasRole('ADMO');
+  // A cópia leva todas as fazendas: não sai para o suporte nem para quem só alcança algumas.
+  const copy = !support && !propertyIds && hasRole('PROD', 'ADMO');
+  return (
+    <div className={integrations || copy ? 'grid-2' : ''}>
+      <Support canChange={!support && hasRole('PROD', 'ADMO')} />
+      {(integrations || copy) && (
+        <div className="stack">
+          {integrations && <Integrations canCreate={!support} />}
+          {copy && <Backup />}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export type OrganizationForm = Record<keyof Organization, string>;
+
+/** Os campos mostram o que está salvo mais o que falta salvar; quem grava é a barra dos Ajustes. */
+export function OrganizationPart({ draft, onChange }: { draft: Partial<OrganizationForm>; onChange: (draft: Partial<OrganizationForm>) => void }) {
   const query = useQuery({
     queryKey: ['organization'],
     queryFn: async () => (await get<{ data: Organization }>('/organization')).data,
   });
+  const farms = useProperties();
   return (
-    <>
-      <PageHead title="Organização">Os dados da sua organização.</PageHead>
-      <div className="grid-2">
-        <Card title="Dados">
-          <Loaded query={query}>{(organization) => <OrganizationForm organization={organization} />}</Loaded>
-        </Card>
-        {client && hasRole('PROD', 'ADMO', 'AUDI') && <Support canChange={!support && hasRole('PROD', 'ADMO')} />}
-        {client && hasRole('ADMO') && <Integrations canCreate={!support} />}
-        {/* A cópia leva todas as fazendas: não sai para o suporte nem para quem só alcança algumas. */}
-        {!support && !propertyIds && hasRole('PROD', 'ADMO') && <Backup />}
-      </div>
-    </>
+    <div className="org-part">
+      <Card title="Dados">
+        <Loaded query={query}>{(organization) => <OrganizationFields organization={organization} draft={draft} onChange={onChange} />}</Loaded>
+      </Card>
+      <Card title="Fazendas" flush action={<Link className="btn small" to="/propriedades">Abrir Propriedades</Link>}>
+        <Loaded query={farms}>
+          {(list) => list.length === 0
+            ? <Empty title="Nenhuma fazenda cadastrada" />
+            : (
+              <ul className="org-farms">
+                {list.map((farm) => (
+                  <li key={farm.id}>
+                    <i><Barn size={24} aria-hidden /></i>
+                    <span><strong>{farm.name}</strong><small>{[farm.municipality, farm.uf].filter(Boolean).join(', ') || NONE}</small></span>
+                    {farm.active ? <span className="soft small">{plural(farm.animalCount, 'animal', 'animais')}</span> : <Badge>Desativada</Badge>}
+                  </li>
+                ))}
+              </ul>
+            )}
+        </Loaded>
+      </Card>
+    </div>
   );
 }
 
-function OrganizationForm({ organization }: { organization: Organization }) {
+function OrganizationFields({ organization, draft, onChange }: { organization: Organization; draft: Partial<OrganizationForm>; onChange: (draft: Partial<OrganizationForm>) => void }) {
   const { hasRole } = useAuth();
-  const client = useQueryClient();
-  const toast = useToast();
   const canEdit = hasRole('ADMO', 'ADMP');
-  const [form, setForm] = useState(() => ({
-    legalName: organization.legalName,
-    tradeName: organization.tradeName ?? '',
-    cnpj: organization.cnpj ?? '',
-    phone: organization.phone ?? '',
-    email: organization.email ?? '',
-    municipality: organization.municipality ?? '',
-    uf: organization.uf ?? '',
-  }));
-  const set = (field: keyof typeof form) => (event: { target: { value: string } }) =>
-    setForm((current) => ({ ...current, [field]: event.target.value }));
-  const save = useMutation({
-    mutationFn: () => send('PATCH', '/organization', form),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ['organization'] });
-      toast('Dados salvos');
+  const saved = (field: keyof Organization) => organization[field] ?? '';
+  const bind = (field: keyof Organization) => ({
+    disabled: !canEdit,
+    value: draft[field] ?? saved(field),
+    onChange: (event: { target: { value: string } }) => {
+      const { [field]: _, ...rest } = draft;
+      onChange(event.target.value === saved(field) ? rest : { ...rest, [field]: event.target.value });
     },
   });
+  if (!canEdit) {
+    return (
+      <dl className="facts org-facts">
+        {([['Nome', 'legalName'], ['Nome fantasia', 'tradeName'], ['CNPJ', 'cnpj'], ['Telefone', 'phone'], ['E-mail', 'email'], ['Município', 'municipality'], ['UF', 'uf']] as const)
+          .map(([name, field]) => <div key={field}><dt>{name}</dt><dd>{saved(field) || NONE}</dd></div>)}
+      </dl>
+    );
+  }
   return (
-    <form
-      className="form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (canEdit && !save.isPending) save.mutate();
-      }}
-    >
-      {!canEdit && <Notice>Só o administrador muda estes dados.</Notice>}
-      {save.error && <Notice tone="warn">{messageOf(save.error)}</Notice>}
-      <Field label="Nome">
-        <input required minLength={2} maxLength={160} disabled={!canEdit} value={form.legalName} onChange={set('legalName')} />
-      </Field>
-      <Field label="Nome fantasia" hint="Se tiver">
-        <input maxLength={160} disabled={!canEdit} value={form.tradeName} onChange={set('tradeName')} />
-      </Field>
+    <div className="form">
+      <Field label="Nome"><input maxLength={160} {...bind('legalName')} /></Field>
+      <Field label="Nome fantasia" hint="Se tiver"><input maxLength={160} {...bind('tradeName')} /></Field>
       <div className="form-row">
-        <Field label="CNPJ" hint="Se tiver">
-          <input className="mono" maxLength={18} disabled={!canEdit} value={form.cnpj} onChange={set('cnpj')} />
-        </Field>
-        <Field label="Telefone">
-          <input type="tel" maxLength={30} disabled={!canEdit} value={form.phone} onChange={set('phone')} />
-        </Field>
+        <Field label="CNPJ" hint="Se tiver"><input className="mono" maxLength={18} {...bind('cnpj')} /></Field>
+        <Field label="Telefone"><input type="tel" maxLength={30} {...bind('phone')} /></Field>
       </div>
-      <Field label="E-mail">
-        <input type="email" maxLength={120} disabled={!canEdit} value={form.email} onChange={set('email')} />
-      </Field>
+      <Field label="E-mail"><input type="email" maxLength={120} {...bind('email')} /></Field>
       <div className="form-row">
-        <Field label="Município">
-          <input maxLength={80} disabled={!canEdit} value={form.municipality} onChange={set('municipality')} />
-        </Field>
+        <Field label="Município"><input maxLength={80} {...bind('municipality')} /></Field>
         <Field label="UF">
-          <select disabled={!canEdit} value={form.uf} onChange={set('uf')}>
+          <select {...bind('uf')}>
             <option value="">Escolha</option>
             {STATES.map((uf) => <option key={uf} value={uf}>{uf}</option>)}
           </select>
         </Field>
       </div>
-      {canEdit && (
-        <div>
-          <Button type="submit" variant="primary" busy={save.isPending}>Salvar dados</Button>
-        </div>
-      )}
-    </form>
+    </div>
   );
 }
 

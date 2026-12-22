@@ -12,7 +12,8 @@ import { AuthGate, PageArea, useAuth } from './lib/auth';
 import { kg, time } from './lib/format';
 import { useAnimals, useProperties } from './lib/queries';
 import { LoginPage } from './pages/login';
-import { useAppearanceOwner } from './lib/appearance';
+import './lib/leave';
+import { forgetArrival, useAccountAppearance, useStartPage } from './lib/settings';
 import { NoticeBell } from './ui/attention';
 import { Entrance } from './ui/entrance';
 import { Barn, Calf, Cow, Fence, Needle, Trough, Truck } from './ui/field-icons';
@@ -59,7 +60,7 @@ const TroughPage = page(() => import('./pages/trough'), 'TroughPage');
 const RolesPage = page(() => import('./pages/roles'), 'RolesPage');
 const HelpPage = page(() => import('./pages/help'), 'HelpPage');
 const ProfilePage = page(() => import('./pages/profile'), 'ProfilePage');
-const SettingsPage = page(() => import('./pages/settings'), 'SettingsPage');
+const SettingsPage = lazy(async () => ({ default: (await import('./pages/settings')).SettingsPage }));
 const ClientsPage = page(() => import('./pages/clients'), 'ClientsPage');
 const ClientPage = page(() => import('./pages/clients'), 'ClientPage');
 const SupportPage = page(() => import('./pages/support'), 'SupportPage');
@@ -135,7 +136,7 @@ export function App() {
 function Private() {
   return (
     <AuthGate
-      login={(onDone) => <LoginPage onDone={onDone} />}
+      login={(onDone) => <LoginPage onDone={() => { forgetArrival(); onDone(); }} />}
       loading={<Empty title="Abrindo a fazenda…" />}
       failed={(error, retry, signOut) => (
         <Empty title="Não foi possível abrir" action={(
@@ -169,7 +170,7 @@ function Private() {
 
 function Shell() {
   const { user, hasRole } = useAuth();
-  useAppearanceOwner(user.actorId);
+  const ready = useAccountAppearance(user.actorId);
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const content = useRef<HTMLDivElement>(null);
@@ -208,6 +209,9 @@ function Shell() {
     .filter((item) => seesPage(user.grants, item) && !(item.path === '/auditoria' && user.propertyIds));
   const has = (path: string) => pages.some((item) => item.path === path);
   const home = pages[0]?.path ?? '/ajustes';
+  const start = useStartPage(pages.map((item) => item.path));
+
+  if (!ready) return <Empty title="Abrindo a fazenda…" />;
 
   return (
     <HelpProvider pages={pages}>
@@ -228,6 +232,7 @@ function Shell() {
         <main className="page">
           <Suspense fallback={<div className="skeleton"><i /><i /></div>}>
             <Routes>
+              {start !== null && <Route path="/" element={start ? <Navigate to={start} replace /> : <div className="skeleton"><i /><i /></div>} />}
               {pages.map((item) => {
                 // O painel e o diário juntam áreas: ali o papel vale como um todo.
                 const area = item.path === '/' || Array.isArray(item.area) ? undefined : item.area;
@@ -235,7 +240,7 @@ function Shell() {
               })}
               {!has('/') && <Route path="/" element={<Navigate to={home} replace />} />}
               <Route path="/perfil" element={<ProfilePage />} />
-              <Route path="/ajustes" element={<SettingsPage />} />
+              <Route path="/ajustes/:tab?" element={<SettingsPage pages={pages} />} />
               <Route path="/ajuda" element={<HelpPage />} />
               {has('/rebanho') && <Route path="/rebanho/:animalId" element={<PageArea value="HERD"><AnimalPage /></PageArea>} />}
               {has('/clientes') && <Route path="/clientes/:id" element={<ClientPage />} />}

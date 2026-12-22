@@ -27,6 +27,7 @@ import { TrackingModule } from './tracking/tracking.module';
 import { NoticesModule } from './notices/notices.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
 import { TroughModule } from './trough/trough.module';
+import { MeModule } from './me/me.module';
 
 @Module({
   imports: [
@@ -57,6 +58,7 @@ import { TroughModule } from './trough/trough.module';
     SettingsModule,
     TroughModule,
     TrackingModule,
+    MeModule,
   ],
 })
 export class AppModule {}

@@ -20,6 +20,7 @@ const ACTIONS: Record<string, string> = {
   HEALTH_PROTOCOL_UPDATED: 'Mudança no calendário',
   PROPERTY_UPDATED: 'Mudança em propriedade',
   ORGANIZATION_UPDATED: 'Mudança na organização',
+  SETTINGS_UPDATED: 'Mudança nos ajustes',
   PASSWORD_CHANGED: 'Troca de senha',
   BACKUP_EXPORTED: 'Cópia dos dados',
   USER_CREATED: 'Cadastro de pessoa',
@@ -64,6 +65,11 @@ const FIELDS: Record<string, string> = {
   maxAgeMonths: 'idade máxima', repeatDays: 'repetição', propertyId: 'fazenda', userId: 'entrada no sistema',
   note: 'anotação', activeIngredient: 'princípio ativo', withdrawalSlaughterDays: 'carência de abate',
   withdrawalMilkDays: 'carência de leite', target: 'doença que previne',
+  'alerts.documentDays': 'prazo de documento', 'alerts.gtaDays': 'prazo da GTA', 'alerts.noWeightDays': 'tempo sem pesagem',
+  'alerts.calvingDays': 'prazo de parto', 'alerts.withdrawalDays': 'fim da carência', 'alerts.silentDeviceDays': 'celular sem sinal',
+  'alerts.examDays': 'espera de exame', 'herd.targetWeightKg': 'peso de venda', 'shipment.requireGta': 'GTA na saída',
+  'shipment.requireInvoice': 'nota fiscal na saída', 'shipment.requireLoaded': 'conferência do carregamento',
+  'tracking.enabled': 'rastreio', 'tracking.intervalSeconds': 'tempo do rastreio', 'trough.scale': 'escala do cocho',
 };
 
 type Entry = AuditEntry & { bySupport: boolean };
