@@ -47,8 +47,10 @@ class SyncScreen extends StatelessWidget {
               const SizedBox(height: TaSpace.md),
               ListenableBuilder(
                 listenable: services.sync,
-                builder: (context, _) =>
-                    _ConnectionCard(sync: services.sync, pending: services.outbox.pendingCount),
+                builder: (context, _) => _ConnectionCard(
+                  sync: services.sync,
+                  pending: services.outbox.pendingCount,
+                ),
               ),
               if (others > 0) ...[
                 const SizedBox(height: TaSpace.md),
@@ -65,21 +67,23 @@ class SyncScreen extends StatelessWidget {
               const SizedBox(height: TaSpace.sm),
               if (queue.isEmpty)
                 TaCard(
-                  child: Row(children: [
-                    Icon(Icons.check_circle_outline,
-                        color: TaColors.sage),
-                    const SizedBox(width: TaSpace.sm),
-                    Expanded(
-                      child: Text('Nada pendente. Tudo o que foi registrado '
+                  child: Row(
+                    children: [
+                      Icon(Icons.check_circle_outline, color: TaColors.sage),
+                      const SizedBox(width: TaSpace.sm),
+                      Expanded(
+                        child: Text(
+                          'Nada pendente. Tudo o que foi registrado '
                           'neste aparelho já subiu.',
-                          style: t.bodyMedium),
-                    ),
-                  ]),
+                          style: t.bodyMedium,
+                        ),
+                      ),
+                    ],
+                  ),
                 )
               else
                 TaCard(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: TaSpace.md),
+                  padding: const EdgeInsets.symmetric(horizontal: TaSpace.md),
                   child: Column(
                     children: [
                       for (var i = 0; i < queue.length; i++) ...[
@@ -108,29 +112,29 @@ class _ConnectionCard extends StatelessWidget {
     final suspended = Services.of(context).auth.suspended;
     final (icon, title, body) = switch (sync.connectivity) {
       _ when suspended => (
-          Icons.pause_circle_outline,
-          'Acesso parado',
-          'Os registros estão seguros no aparelho e sobem sozinhos quando '
-              'liberarem o acesso.',
-        ),
+        Icons.pause_circle_outline,
+        'Acesso parado',
+        'Os registros estão seguros no aparelho e sobem sozinhos quando '
+            'liberarem o acesso.',
+      ),
       ConnectivityState.online => (
-          Icons.cloud_done_outlined,
-          'Conectado',
-          sync.lastSyncAt == null
-              ? 'Pronto para enviar.'
-              : 'Última sincronização às ${hourFmt.format(sync.lastSyncAt!)}.',
-        ),
+        Icons.cloud_done_outlined,
+        'Conectado',
+        sync.lastSyncAt == null
+            ? 'Pronto para enviar.'
+            : 'Última sincronização às ${hourFmt.format(sync.lastSyncAt!)}.',
+      ),
       ConnectivityState.syncing => (
-          Icons.sync,
-          'Enviando registros',
-          '$pending na fila.',
-        ),
+        Icons.sync,
+        'Enviando registros',
+        '$pending na fila.',
+      ),
       ConnectivityState.offline => (
-          Icons.cloud_off_outlined,
-          'Sem conexão agora',
-          'Os registros estão seguros no aparelho e sobem sozinhos quando a '
-              'rede voltar.',
-        ),
+        Icons.cloud_off_outlined,
+        'Sem conexão agora',
+        'Os registros estão seguros no aparelho e sobem sozinhos quando a '
+            'rede voltar.',
+      ),
     };
 
     return TaCard(
@@ -211,37 +215,45 @@ class _ConflictCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('${entry.kind.label} · ${entry.subjectLabel}',
-              style: t.titleMedium!.copyWith(color: TaColors.clay)),
+          Text(
+            '${entry.kind.label} · ${entry.subjectLabel}',
+            style: t.titleMedium!.copyWith(color: TaColors.clay),
+          ),
           if (entry.errorCode != null)
-            Text(entry.errorCode!,
-                style: t.labelSmall!.copyWith(color: TaColors.clay)),
+            Text(
+              entry.errorCode!,
+              style: t.labelSmall!.copyWith(color: TaColors.clay),
+            ),
           const SizedBox(height: 4),
           Text(
             entry.errorDetail ??
                 (rejected
                     ? 'O servidor recusou este registro. Refaça a operação.'
                     : 'Este registro conflita com o estado atual. Escolha '
-                        'manter, corrigir ou descartar.'),
+                          'manter, corrigir ou descartar.'),
             style: t.bodyMedium,
           ),
           const SizedBox(height: TaSpace.sm),
-          Row(
+          // Em celular estreito ou com letra grande, um botão vai para baixo.
+          Wrap(
+            spacing: TaSpace.sm,
+            runSpacing: TaSpace.sm,
             children: [
               FilledButton(
                 style: FilledButton.styleFrom(
-                    minimumSize: Size(0, TaMetrics.tap < 60 ? 44 : TaMetrics.tap),
-                    backgroundColor: TaColors.clay,
-                    foregroundColor: TaColors.onClay),
+                  minimumSize: Size(0, TaMetrics.tap < 60 ? 44 : TaMetrics.tap),
+                  backgroundColor: TaColors.clay,
+                  foregroundColor: TaColors.onClay,
+                ),
                 onPressed: () => _openResolve(context, entry),
                 child: Text(rejected ? 'Refazer' : 'Resolver'),
               ),
-              const SizedBox(width: TaSpace.sm),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                    minimumSize: Size(0, TaMetrics.tap < 60 ? 44 : TaMetrics.tap),
-                    side: BorderSide(color: TaColors.clay),
-                    foregroundColor: TaColors.clay),
+                  minimumSize: Size(0, TaMetrics.tap < 60 ? 44 : TaMetrics.tap),
+                  side: BorderSide(color: TaColors.clay),
+                  foregroundColor: TaColors.clay,
+                ),
                 onPressed: () => openEntryDetails(context, entry),
                 child: const Text('Ver detalhes'),
               ),
@@ -268,12 +280,16 @@ Future<void> openEntryDetails(BuildContext context, OutboxEntry entry) {
           child: ListView(
             shrinkWrap: true,
             children: [
-              Text('${entry.kind.label} · ${entry.subjectLabel}',
-                  style: t.headlineMedium),
+              Text(
+                '${entry.kind.label} · ${entry.subjectLabel}',
+                style: t.headlineMedium,
+              ),
               const SizedBox(height: TaSpace.md),
               if (entry.errorCode != null) ...[
-                Text(entry.errorCode!,
-                    style: t.labelMedium!.copyWith(color: TaColors.clay)),
+                Text(
+                  entry.errorCode!,
+                  style: t.labelMedium!.copyWith(color: TaColors.clay),
+                ),
                 const SizedBox(height: 4),
               ],
               if (entry.errorDetail != null)
@@ -285,8 +301,9 @@ Future<void> openEntryDetails(BuildContext context, OutboxEntry entry) {
               _DetailRow(label: 'Tipo', value: e.eventType),
               _DetailRow(label: 'Sequência', value: '${e.deviceSequence}'),
               _DetailRow(
-                  label: 'Registrado em',
-                  value: dayHourFmt.format(entry.recordedAt)),
+                label: 'Registrado em',
+                value: dayHourFmt.format(entry.recordedAt),
+              ),
               _DetailRow(label: 'Tentativas', value: '${entry.attempts}'),
               _DetailRow(label: 'Hash', value: e.payloadHash),
               const SizedBox(height: TaSpace.lg),
@@ -336,8 +353,10 @@ Future<void> _openResolve(BuildContext context, OutboxEntry entry) async {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(rejected ? 'Registro recusado' : 'Registro em conflito',
-                  style: t.headlineMedium),
+              Text(
+                rejected ? 'Registro recusado' : 'Registro em conflito',
+                style: t.headlineMedium,
+              ),
               const SizedBox(height: TaSpace.sm),
               Text(
                 entry.errorDetail ??
@@ -414,10 +433,7 @@ class _DetailRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 120,
-            child: Text(label, style: t.bodySmall),
-          ),
+          SizedBox(width: 120, child: Text(label, style: t.bodySmall)),
           Expanded(child: Text(value, style: t.labelSmall)),
         ],
       ),
