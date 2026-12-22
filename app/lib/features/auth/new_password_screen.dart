@@ -172,6 +172,7 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
       builder: (context) => GuidedDoneScreen(
         title: 'Senha trocada',
         message: 'Da próxima vez, entre com a senha nova.',
+        waitsToSend: false,
         againLabel: 'Voltar ao perfil',
         againIcon: Icons.arrow_back,
         onAgain: () => Navigator.of(context).pop(),

@@ -101,6 +101,8 @@ void main() {
 
     expect(api.name, 'Maria das Dores');
     expect(find.text('Nome guardado'), findsOneWidget);
+    // O servidor já aceitou: nada espera envio.
+    expect(find.text('Guardado no aparelho'), findsNothing);
     expect(services.auth.identity.actorName, 'Maria das Dores');
     expect(services.outbox.identity.actorName, 'Maria das Dores');
     final prefs = await SharedPreferences.getInstance();
@@ -223,6 +225,7 @@ void main() {
     expect(services.auth.token, 'token-novo');
     expect(services.auth.isAuthenticated, isTrue);
     expect(find.text('Senha trocada'), findsOneWidget);
+    expect(find.text('Guardado no aparelho'), findsNothing);
     await tap(tester, find.text('Voltar ao perfil'));
     expect(find.byType(ProfileScreen), findsOneWidget);
     services.sync.stop();

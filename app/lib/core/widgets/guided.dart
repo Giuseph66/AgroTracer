@@ -926,10 +926,15 @@ class GuidedDoneScreen extends StatelessWidget {
     required this.againIcon,
     required this.onAgain,
     this.picture,
+    this.waitsToSend = true,
   });
 
   final String title;
   final String message;
+
+  /// Falso para o que o servidor já aceitou (senha, nome, telefone): não há
+  /// registro guardado no aparelho esperando envio.
+  final bool waitsToSend;
 
   /// O que foi gravado, em figura (o brinco do animal, o produto).
   final Widget? picture;
@@ -991,39 +996,41 @@ class GuidedDoneScreen extends StatelessWidget {
                                   style: t.displayLarge,
                                 ),
                                 const SizedBox(height: TaSpace.md),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: TaSpace.md,
-                                    vertical: TaSpace.sm,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: TaColors.amberBg,
-                                    borderRadius: BorderRadius.circular(999),
-                                    border: Border.all(
-                                      color: TaColors.amber,
-                                      width: 2,
+                                if (waitsToSend) ...[
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: TaSpace.md,
+                                      vertical: TaSpace.sm,
                                     ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.schedule,
+                                    decoration: BoxDecoration(
+                                      color: TaColors.amberBg,
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
                                         color: TaColors.amber,
+                                        width: 2,
                                       ),
-                                      const SizedBox(width: TaSpace.sm),
-                                      Flexible(
-                                        child: Text(
-                                          'Guardado no aparelho',
-                                          style: t.titleMedium!.copyWith(
-                                            color: TaColors.amber,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.schedule,
+                                          color: TaColors.amber,
+                                        ),
+                                        const SizedBox(width: TaSpace.sm),
+                                        Flexible(
+                                          child: Text(
+                                            'Guardado no aparelho',
+                                            style: t.titleMedium!.copyWith(
+                                              color: TaColors.amber,
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: TaSpace.md),
+                                  const SizedBox(height: TaSpace.md),
+                                ],
                                 Text(
                                   message,
                                   textAlign: TextAlign.center,

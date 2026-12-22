@@ -89,7 +89,7 @@ class _EditPhoneScreenState extends State<EditPhoneScreen> {
       question: 'Qual é o seu telefone?',
       hint: current == null
           ? 'Com o DDD.'
-          : 'Com o DDD. Hoje está: ${formatPhone(current)}',
+          : 'Com o DDD.\nHoje está: ${formatPhone(current)}',
       input: _digits,
       saveLabel: 'Guardar telefone',
       doneTitle: 'Telefone guardado',
@@ -191,6 +191,7 @@ class _EditPageState extends State<_EditPage> {
           builder: (context) => GuidedDoneScreen(
             title: title,
             message: message,
+            waitsToSend: false,
             againLabel: 'Voltar ao perfil',
             againIcon: Icons.arrow_back,
             onAgain: () => Navigator.of(context).pop(),
