@@ -1,30 +1,76 @@
 import { useQueryClient, useMutation } from '@tanstack/react-query';
-import { Copy, KeyRound, Printer, UserPlus } from 'lucide-react';
+import { Copy, KeyRound, MessageCircle, Printer, ShieldOff, UserPlus } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 
 import { send } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { dateTime } from '../lib/format';
-import { useList } from '../lib/queries';
-import type { Person, Role } from '../lib/types';
+import { dateTime, plural } from '../lib/format';
+import { useList, useProperties } from '../lib/queries';
+import type { Person, Principal, Role } from '../lib/types';
 import { Badge, Button, Card, Choice, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
 import { DataTable } from '../ui/table';
 
+type Member = Person & {
+  /** Só algarismos, com DDD. */
+  phone: string | null;
+  twoStep: boolean;
+  /** Vazio = trabalha em todas. */
+  propertyIds: string[];
+};
 type Code = { code: string; expiresAt: string };
-type Issued = { person: Person; code?: Code; error?: string };
+type Issued = { person: Member; code?: Code; error?: string };
+
+/** Os papéis como o produtor pensa neles; a frase de cada um segue o que a API libera. */
+const ROLE_GROUPS: { title: string; roles: Record<string, string> }[] = [
+  {
+    title: 'Trabalham no campo',
+    roles: { OPER: 'Lida com o gado: brinco, peso, pasto e embarque. Vacina só pelo celular.' },
+  },
+  {
+    title: 'Técnicos',
+    roles: {
+      TECN: 'Faz o manejo, pesa, vacina e registra exame.',
+      VETE: 'Vacina, trata, diz a doença, registra exame e quarentena.',
+    },
+  },
+  {
+    title: 'Escritório',
+    roles: {
+      PROD: 'Manda na fazenda: cadastra gado, vacina, monta embarque e baixa relatórios.',
+      ADMO: 'Cuida das pessoas e dos celulares e anexa documentos. Só com este papel, não registra nada do gado.',
+      ADMP: 'Cuida dos clientes e dá suporte.',
+    },
+  },
+  {
+    title: 'De fora',
+    roles: {
+      TRAN: 'Motorista: vê e avisa só as próprias viagens.',
+      FRIG: 'Frigorífico: recebe o gado e registra o abate.',
+      CERT: 'Certificadora: olha os registros e baixa relatórios.',
+      AUDI: 'Auditor: só olha e baixa relatórios.',
+      PUBL: 'Vê só o que é público.',
+    },
+  },
+];
+
+const digits = (value: string) => value.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+const phoneText = (value: string) => value.replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3');
+const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((item) => b.includes(item));
+const isPlatform = (user: Principal) => (user as Principal & { organizationType?: string }).organizationType === 'FOUNDATION';
 
 export function PeoplePage() {
   const { user } = useAuth();
-  const people = useList<Person[]>(['people'], '/admin/users');
+  const people = useList<Member[]>(['people'], '/admin/users');
   const roles = useList<Role[]>(['roles'], '/admin/roles');
   const [creating, setCreating] = useState(false);
-  const [editing, setEditing] = useState<Person | null>(null);
+  const [editing, setEditing] = useState<Member | null>(null);
   const [issued, setIssued] = useState<Issued | null>(null);
   const request = useRef(0);
 
   // O código é uma credencial: vive só neste estado, nunca no cache de consultas.
   // O pedido parte do clique, porque cada pedido cancela o código anterior.
-  const generate = async (person: Person) => {
+  const generate = async (person: Member) => {
     const current = ++request.current;
     setIssued({ person });
     try {
@@ -39,16 +85,24 @@ export function PeoplePage() {
     setIssued(null);
   };
 
+  const properties = useProperties();
+  const platform = isPlatform(user);
   const roleName = (code: string) => roles.data?.find((role) => role.code === code)?.name ?? code;
+  /** Só se escreve algo quando a pessoa não alcança todas as fazendas. */
+  const farms = (person: Member) => {
+    if (person.propertyIds.length === 0 || person.roles.includes('ADMO')) return '';
+    const names = person.propertyIds.map((id) => properties.data?.find((item) => item.id === id)?.name);
+    return names.length <= 2 && names.every(Boolean) ? `Só em ${names.join(' e ')}` : `Só em ${plural(names.length, 'fazenda', 'fazendas')}`;
+  };
 
   return (
     <>
       <div className="people-content">
         <PageHead
-          title="Pessoas"
+          title={platform ? 'Equipe' : 'Pessoas'}
           actions={<Button variant="primary" icon={UserPlus} onClick={() => setCreating(true)}>Cadastrar pessoa</Button>}
         >
-          Quem usa o celular no campo não precisa de e-mail nem senha, só de um código.
+          {platform ? 'Quem da plataforma entra no sistema.' : 'Quem usa o celular no campo não precisa de e-mail nem senha, só de um código.'}
         </PageHead>
         <Card flush>
           <Loaded query={people}>{(rows) => rows.length === 0
@@ -59,9 +113,38 @@ export function PeoplePage() {
                 rowKey={(person) => person.id}
                 noun={['pessoa', 'pessoas']}
                 columns={[
-                  { id: 'name', label: 'Nome', sort: (person) => person.name, render: (person) => <strong>{person.name}</strong> },
-                  { id: 'roles', label: 'Papéis', render: (person) => person.roles.map(roleName).join(', ') || '—' },
-                  { id: 'access', label: 'Como entra', sort: (person) => person.email ?? '', render: (person) => person.email ?? 'Código no celular' },
+                  {
+                    id: 'name',
+                    label: 'Nome',
+                    sort: (person) => person.name,
+                    render: (person) => (
+                      <>
+                        <strong>{person.name}</strong>
+                        {person.phone && <div className="soft small">{phoneText(person.phone)}</div>}
+                      </>
+                    ),
+                  },
+                  {
+                    id: 'roles',
+                    label: 'Papéis',
+                    render: (person) => (
+                      <>
+                        {person.roles.map(roleName).join(', ') || '—'}
+                        {farms(person) && <div className="soft small">{farms(person)}</div>}
+                      </>
+                    ),
+                  },
+                  {
+                    id: 'access',
+                    label: 'Como entra',
+                    sort: (person) => person.email ?? '',
+                    render: (person) => (
+                      <>
+                        {person.email ?? 'Código no celular'}
+                        {person.twoStep && <div className="soft small">Com duas etapas</div>}
+                      </>
+                    ),
+                  },
                   {
                     id: 'status',
                     label: 'Situação',
@@ -112,42 +195,63 @@ export function PeoplePage() {
 }
 
 function PersonDialog({ person, self, roles, onClose, onSaved }: {
-  person?: Person;
+  person?: Member;
   self?: boolean;
   roles: ReturnType<typeof useList<Role[]>>;
   onClose: () => void;
-  onSaved: (person: Person) => void;
+  onSaved: (person: Member) => void;
 }) {
+  const { user } = useAuth();
+  const platform = isPlatform(user);
   const client = useQueryClient();
   const toast = useToast();
   const [name, setName] = useState(person?.name ?? '');
-  const [use, setUse] = useState<'phone' | 'site'>('phone');
+  const [phone, setPhone] = useState(person?.phone ? phoneText(person.phone) : '');
+  const [use, setUse] = useState<'phone' | 'site'>(platform ? 'site' : 'phone');
   const [email, setEmail] = useState(person?.email ?? '');
   const [password, setPassword] = useState('');
   const [status, setStatus] = useState<Person['status']>(person?.status ?? 'ACTIVE');
-  const [chosen, setChosen] = useState<string[]>(person?.roles ?? ['OPER']);
+  const [chosen, setChosen] = useState<string[]>(person?.roles ?? (platform ? [] : ['OPER']));
+  const [some, setSome] = useState(!!person?.propertyIds.length);
+  const [farmIds, setFarmIds] = useState<string[]>(person?.propertyIds ?? []);
   const [invalid, setInvalid] = useState('');
 
   const site = person ? email.trim() !== '' || password !== '' : use === 'site';
   // Papel fora da lista (só outro administrador da plataforma vê) seria perdido ao salvar.
   const locked = !!roles.data && chosen.some((code) => !roles.data.some((role) => role.code === code));
+  const properties = useProperties();
+  // A desativada em que a pessoa já está continua na lista, para não sumir ao salvar.
+  const farms = properties.data?.filter((item) => item.active || person?.propertyIds.includes(item.id)) ?? [];
+  const admin = chosen.includes('ADMO');
+  const pickFarms = !platform && (farms.length > 1 || !!person?.propertyIds.length);
+  const propertyIds = some ? farmIds : [];
 
   const save = useMutation({
     mutationFn: async () => {
+      // Quem administra alcança todas: nada a gravar sobre fazendas.
+      const farmsChanged = pickFarms && !admin && !sameSet(propertyIds, person?.propertyIds ?? []);
       if (!person) {
-        const body = { name: name.trim(), roles: chosen, ...(site ? { email: email.trim(), password } : {}) };
-        return (await send<{ data: Person }>('POST', '/admin/users', body)).data;
+        const body = {
+          name: name.trim(),
+          roles: chosen,
+          ...(phone.trim() ? { phone: phone.trim() } : {}),
+          ...(site ? { email: email.trim(), password } : {}),
+          ...(farmsChanged ? { propertyIds } : {}),
+        };
+        return (await send<{ data: Member }>('POST', '/admin/users', body)).data;
       }
-      const sameRoles = chosen.length === person.roles.length && chosen.every((code) => person.roles.includes(code));
+      const sameRoles = sameSet(chosen, person.roles);
       const body = {
         ...(name.trim() !== person.name ? { name: name.trim() } : {}),
         ...(email.trim() && email.trim() !== person.email ? { email: email.trim() } : {}),
         ...(password ? { password } : {}),
         ...(status !== person.status ? { status } : {}),
         ...(sameRoles ? {} : { roles: chosen }),
+        ...(digits(phone) !== (person.phone ?? '') ? { phone: phone.trim() || null } : {}),
+        ...(farmsChanged ? { propertyIds } : {}),
       };
       if (Object.keys(body).length === 0) return person;
-      return (await send<{ data: Person }>('PATCH', `/admin/users/${person.id}`, body)).data;
+      return (await send<{ data: Member }>('PATCH', `/admin/users/${person.id}`, body)).data;
     },
     onSuccess: (saved) => {
       void client.invalidateQueries({ queryKey: ['people'] });
@@ -161,9 +265,11 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
     let problem = '';
     if (name.trim().length < 2) problem = 'Escreva o nome.';
     else if (chosen.length === 0) problem = 'Marque pelo menos um papel.';
+    else if (phone.trim() && !/^[1-9]\d{9,10}$/.test(digits(phone))) problem = 'Escreva o telefone com DDD, 10 ou 11 números.';
+    else if (pickFarms && !admin && some && farmIds.length === 0) problem = 'Marque pelo menos uma fazenda ou escolha Todas.';
     else if (site && !email.trim()) problem = 'Escreva o e-mail.';
     else if (password && password.length < 8) problem = 'A senha precisa de 8 letras ou números, no mínimo.';
-    else if (site && !person?.email && !password) problem = 'Crie uma senha para o site.';
+    else if (site && !self && !person?.email && !password) problem = 'Crie uma senha para o site.';
     setInvalid(problem);
     if (!problem) save.mutate();
   };
@@ -188,6 +294,9 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
         <Field label="Nome">
           <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" />
         </Field>
+        <Field label="Telefone" hint="Com DDD. Serve para mandar o código pelo WhatsApp.">
+          <input type="tel" maxLength={30} value={phone} onChange={(event) => setPhone(event.target.value)} autoComplete="off" />
+        </Field>
         {!person && (
           <Choice
             label="Vai usar"
@@ -204,27 +313,75 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
             <Field label="E-mail">
               <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="off" />
             </Field>
-            <Field label={person?.email ? 'Nova senha' : 'Senha'} hint={person?.email ? 'Deixe vazio para manter a atual.' : 'No mínimo 8.'}>
-              <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" />
-            </Field>
+            {!self && (
+              <Field
+                label={person?.email ? 'Nova senha provisória' : 'Senha provisória'}
+                hint={`${person?.email ? 'Vazio mantém a atual.' : 'No mínimo 8.'} A pessoa troca na primeira entrada.`}
+              >
+                <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" />
+              </Field>
+            )}
           </div>
         )}
-        <Loaded query={roles}>{(list) => (
-          <fieldset style={{ border: 0, padding: 0, margin: 0 }} disabled={locked}>
-            <legend style={{ fontWeight: 600, fontSize: 'calc(14px * var(--fs))', padding: 0 }}>Papéis</legend>
-            {list.map((role) => (
-              <label key={role.code} className="check">
-                <input
-                  type="checkbox"
-                  checked={chosen.includes(role.code)}
-                  onChange={(event) => setChosen(event.target.checked ? [...chosen, role.code] : chosen.filter((code) => code !== role.code))}
-                />
-                <div>{role.name}<small>{role.description}</small></div>
-              </label>
-            ))}
-          </fieldset>
-        )}</Loaded>
+        {self && (
+          <p className="soft small">Sua senha e a verificação em duas etapas mudam em <Link to="/ajustes?aba=seguranca">Ajustes</Link>.</p>
+        )}
+        <Loaded query={roles}>{(list) => {
+          const grouped = ROLE_GROUPS.flatMap((group) => Object.keys(group.roles));
+          const groups = [
+            ...ROLE_GROUPS.map((group) => ({ title: group.title, roles: list.filter((role) => role.code in group.roles).map((role) => ({ ...role, description: group.roles[role.code]! })) })),
+            { title: 'Outros', roles: list.filter((role) => !grouped.includes(role.code)) },
+          ].filter((group) => group.roles.length > 0);
+          return (
+            <fieldset style={{ border: 0, padding: 0, margin: 0 }} disabled={locked}>
+              <legend style={{ fontWeight: 600, fontSize: 'calc(14px * var(--fs))', padding: 0 }}>Papéis</legend>
+              {groups.map((group) => (
+                <div key={group.title} role="group" aria-label={group.title}>
+                  <h3 className="soft" style={{ marginTop: 10 }}>{group.title}</h3>
+                  {group.roles.map((role) => (
+                    <label key={role.code} className="check">
+                      <input
+                        type="checkbox"
+                        checked={chosen.includes(role.code)}
+                        onChange={(event) => setChosen(event.target.checked ? [...chosen, role.code] : chosen.filter((code) => code !== role.code))}
+                      />
+                      <div>{role.name}<small>{role.description}</small></div>
+                    </label>
+                  ))}
+                </div>
+              ))}
+            </fieldset>
+          );
+        }}</Loaded>
         {locked && <p className="soft small">Só um administrador da plataforma muda os papéis desta pessoa.</p>}
+        {!platform && admin && pickFarms && (
+          <p className="soft small">Quem é administrador da organização sempre alcança todas as fazendas.</p>
+        )}
+        {!admin && pickFarms && (
+          <>
+            <Choice
+              label="Fazendas em que trabalha"
+              value={some ? 'some' : 'all'}
+              onChange={(value) => setSome(value === 'some')}
+              options={[{ value: 'all', label: 'Todas' }, { value: 'some', label: 'Só algumas' }]}
+            />
+            {some && (
+              <div role="group" aria-label="Fazendas marcadas">
+                {farms.map((farm) => (
+                  <label key={farm.id} className="check">
+                    <input
+                      type="checkbox"
+                      checked={farmIds.includes(farm.id)}
+                      onChange={(event) => setFarmIds(event.target.checked ? [...farmIds, farm.id] : farmIds.filter((id) => id !== farm.id))}
+                    />
+                    <div>{farm.name}{!farm.active && <small>Desativada</small>}</div>
+                  </label>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+        {person?.twoStep && !self && <ResetTwoStep person={person} />}
         {person && !self && (
           <>
             <Choice
@@ -241,6 +398,32 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
   );
 }
 
+/** Perdeu o celular da verificação: a pessoa volta a entrar só com a senha. */
+function ResetTwoStep({ person }: { person: Member }) {
+  const client = useQueryClient();
+  const [sure, setSure] = useState(false);
+  const reset = useMutation({
+    mutationFn: () => send('PATCH', `/admin/users/${person.id}`, { resetTwoStep: true }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['people'] }),
+  });
+  if (reset.isSuccess) return <Notice tone="ok">Verificação tirada. {person.name} entra só com a senha.</Notice>;
+  return (
+    <div className="field">
+      <span>Verificação em duas etapas: ligada</span>
+      <small>Se a pessoa perdeu o celular, tire para ela entrar só com a senha.</small>
+      {reset.error && <Notice tone="warn">{messageOf(reset.error)}</Notice>}
+      {sure ? (
+        <div className="row">
+          <Button variant="danger" busy={reset.isPending} onClick={() => reset.mutate()}>Sim, tirar a verificação</Button>
+          <Button onClick={() => setSure(false)}>Deixar ligada</Button>
+        </div>
+      ) : (
+        <div><Button icon={ShieldOff} onClick={() => setSure(true)}>Tirar a verificação em duas etapas</Button></div>
+      )}
+    </div>
+  );
+}
+
 const PRINT = `@media print {
   .people-content, .side, .topbar, .toasts { display: none !important; }
   dialog::backdrop { display: none; }
@@ -252,6 +435,10 @@ function CodeDialog({ issued, onClose, onRetry }: { issued: Issued; onClose: () 
   const { person, code, error } = issued;
   const [copied, setCopied] = useState('');
   const grouped = code ? `${code.code.slice(0, 4)} ${code.code.slice(4)}` : '';
+  // Abre a conversa com o texto pronto; quem envia é a pessoa que clicou.
+  const whatsapp = code && person.phone && `https://wa.me/55${person.phone}?text=${encodeURIComponent(
+    `${person.name}, este é o seu código do Soberano: ${grouped}\nAbra o Soberano no celular e digite os 8 números.\nVale uma vez só, por 24 horas. Não passe para ninguém.`,
+  )}`;
 
   const copy = async () => {
     try {
@@ -268,6 +455,11 @@ function CodeDialog({ issued, onClose, onRetry }: { issued: Issued; onClose: () 
       onClose={onClose}
       footer={code && (
         <>
+          {whatsapp && (
+            <a className="btn" href={whatsapp} target="_blank" rel="noreferrer">
+              <MessageCircle size={18} aria-hidden />Enviar pelo WhatsApp
+            </a>
+          )}
           <Button icon={Copy} onClick={() => void copy()}>Copiar</Button>
           <Button icon={Printer} onClick={() => window.print()}>Imprimir</Button>
           <Button variant="primary" onClick={onClose}>Fechar código</Button>
@@ -290,9 +482,10 @@ function CodeDialog({ issued, onClose, onRetry }: { issued: Issued; onClose: () 
             <li>Digite os 8 números.</li>
           </ol>
           <Notice>
-            Vale uma vez só, até {dateTime(code.expiresAt)}. Gerar outro código cancela este.
+            Vale uma vez só e por 24 horas, até {dateTime(code.expiresAt)}. Gerar outro código cancela este.
             Entregue apenas a {person.name}.
           </Notice>
+          {!person.phone && <p className="soft small">Para mandar pelo WhatsApp, cadastre o telefone em Mudar acesso.</p>}
           {copied && <p className="soft small" role="status">{copied}</p>}
         </div>
       )}
