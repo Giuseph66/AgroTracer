@@ -15,6 +15,7 @@ import '../../core/widgets/profile_action_tile.dart';
 import '../../core/widgets/task_status_card.dart';
 import '../../domain/models.dart';
 import '../animal/animal_screen.dart';
+import '../alerts/alerts_screen.dart' show arrivingShipments;
 import '../animals/animals_screen.dart';
 import '../settings/settings_screen.dart';
 import '../shipment/shipment_screen.dart';
@@ -234,12 +235,8 @@ class _TodayCard extends StatelessWidget {
               DateUtils.isSameDay(e.recordedAt, now),
         )
         .length;
-    final inWithdrawal = animals
-        .where((a) => a.status == LifecycleStatus.quarantined)
-        .toList();
-    final waitingShipments = services.herd.shipments
-        .where((shipment) => shipment.status == 'DISPATCHED')
-        .length;
+    final inWithdrawal = animalsInWithdrawal(services.herd);
+    final waitingShipments = arrivingShipments(services).length;
 
     Widget row(String value, String label, {VoidCallback? onTap}) => InkWell(
       onTap: onTap,
@@ -257,11 +254,7 @@ class _TodayCard extends StatelessWidget {
             const SizedBox(width: TaSpace.sm),
             Expanded(child: Text(label, style: t.bodyMedium)),
             if (onTap != null)
-              Icon(
-                Icons.chevron_right,
-                size: 20,
-                color: TaColors.inkSoft,
-              ),
+              Icon(Icons.chevron_right, size: 20, color: TaColors.inkSoft),
           ],
         ),
       ),

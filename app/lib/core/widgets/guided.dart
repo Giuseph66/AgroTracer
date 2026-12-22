@@ -11,18 +11,10 @@ import '../voice/voice.dart';
 /// Faixa do alto fora do Início: um botão "Início" grande, sempre no mesmo
 /// lugar, para quem se perdeu voltar ao começo com um toque.
 class GuidedTopBar extends StatelessWidget {
-  const GuidedTopBar({
-    super.key,
-    required this.onHome,
-    this.title,
-    this.speech,
-  });
+  const GuidedTopBar({super.key, required this.onHome, this.title});
 
   final VoidCallback onHome;
   final String? title;
-
-  /// Texto do botão "Ouvir" desta tela; nulo esconde o botão.
-  final String? speech;
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +52,7 @@ class GuidedTopBar extends StatelessWidget {
             ),
           ] else
             const Spacer(),
-          if (speech != null) ListenButton(speech!),
+          const ListenButton(null),
         ],
       ),
     );
@@ -297,7 +289,6 @@ class GuidedBigButton extends StatelessWidget {
     required this.onTap,
     this.primary = false,
     this.badgeCount = 0,
-    this.minHeight = 120,
   });
 
   final IconData icon;
@@ -305,7 +296,11 @@ class GuidedBigButton extends StatelessWidget {
   final VoidCallback onTap;
   final bool primary;
   final int badgeCount;
-  final double minHeight;
+
+  /// Duas colunas no telefone, três ou quatro no tablet; com a letra grande do
+  /// aparelho, menos colunas em vez de palavra partida.
+  static int columnsFor(BuildContext context, double width) =>
+      (width / MediaQuery.textScalerOf(context).scale(150)).floor().clamp(1, 4);
 
   @override
   Widget build(BuildContext context) {
@@ -333,30 +328,31 @@ class GuidedBigButton extends StatelessWidget {
             onTap();
           },
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: minHeight),
+            constraints: const BoxConstraints(minHeight: 148),
             child: Padding(
               padding: const EdgeInsets.symmetric(
-                horizontal: TaSpace.lg,
+                horizontal: TaSpace.sm,
                 vertical: TaSpace.md,
               ),
-              child: Row(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Badge(
                     isLabelVisible: badgeCount > 0,
                     backgroundColor: TaColors.clay,
                     textColor: TaColors.onClay,
                     label: Text('$badgeCount'),
-                    child: Icon(icon, size: 52, color: fg),
+                    child: Icon(icon, size: 76, color: fg),
                   ),
-                  const SizedBox(width: TaSpace.lg),
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: t.displayMedium!.copyWith(
-                        color: fg,
-                        fontSize: 30,
-                        height: 1.1,
-                      ),
+                  const SizedBox(height: TaSpace.sm),
+                  Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: t.titleLarge!.copyWith(
+                      color: fg,
+                      fontSize: 23,
+                      height: 1.1,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ],
@@ -682,6 +678,35 @@ class _GuidedStepsState extends State<GuidedSteps> {
     final step = widget.steps[index.clamp(0, widget.steps.length - 1)];
     final last = index == widget.steps.length - 1;
     final total = widget.steps.length;
+    // Tela baixa ou letra grande: a pergunta rola junto, senão ela e o rodapé
+    // comem o espaço das figuras.
+    final short =
+        MediaQuery.sizeOf(context).height /
+            MediaQuery.textScalerOf(context).scale(1) <
+        640;
+    final question = Padding(
+      padding: short
+          ? EdgeInsets.zero
+          : const EdgeInsets.fromLTRB(
+              TaSpace.md,
+              TaSpace.md,
+              TaSpace.md,
+              TaSpace.sm,
+            ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(step.question, style: t.displayMedium!.copyWith(fontSize: 32)),
+          if (step.hint != null) ...[
+            const SizedBox(height: TaSpace.xs),
+            Text(
+              step.hint!,
+              style: t.bodyLarge!.copyWith(color: TaColors.inkSoft),
+            ),
+          ],
+        ],
+      ),
+    );
 
     return PopScope(
       // Voltar do aparelho volta uma pergunta, não abandona o formulário.
@@ -735,46 +760,31 @@ class _GuidedStepsState extends State<GuidedSteps> {
                           ),
                         ],
                         const SizedBox(width: TaSpace.md),
-                        Text(
-                          'Passo ${index + 1} de $total',
-                          style: t.bodyMedium!.copyWith(
-                            color: TaColors.inkSoft,
-                            fontWeight: FontWeight.w700,
+                        Flexible(
+                          child: Text(
+                            'Passo ${index + 1} de $total',
+                            style: t.bodyMedium!.copyWith(
+                              color: TaColors.inkSoft,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    TaSpace.md,
-                    TaSpace.md,
-                    TaSpace.md,
-                    TaSpace.sm,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        step.question,
-                        style: t.displayMedium!.copyWith(fontSize: 32),
-                      ),
-                      if (step.hint != null) ...[
-                        const SizedBox(height: TaSpace.xs),
-                        Text(
-                          step.hint!,
-                          style: t.bodyLarge!.copyWith(color: TaColors.inkSoft),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+                if (!short) question,
                 Expanded(
                   child: ListView(
                     key: ValueKey('guided-step-$index'),
                     padding: const EdgeInsets.all(TaSpace.md),
-                    children: [GuidedWidth(child: step.builder(context))],
+                    children: [
+                      if (short) ...[
+                        question,
+                        const SizedBox(height: TaSpace.md),
+                      ],
+                      GuidedWidth(child: step.builder(context)),
+                    ],
                   ),
                 ),
                 GuidedFooter(

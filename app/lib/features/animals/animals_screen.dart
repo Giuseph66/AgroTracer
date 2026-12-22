@@ -1,14 +1,29 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:uuid/uuid.dart';
 
-import '../../core/platform/download.dart';
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/ui_profile/ui_access.dart';
+import '../../core/ui_profile/ui_profile_scope.dart';
+import '../../core/voice/voice.dart';
+import '../../core/widgets/animal_finder.dart';
 import '../../core/widgets/common.dart';
+import '../../core/widgets/guided.dart';
+import '../../core/widgets/ta_icons.dart';
+import '../../data/herd_repository.dart';
 import '../../domain/models.dart';
 import '../animal/animal_screen.dart';
+import 'new_animal_screen.dart';
+
+/// Mesmo alcance da ação "Nascimento": quem cria animal no campo (Doc 7).
+const _registerAccess = UiAccess(
+  permissions: {'field.operate'},
+  roles: {'OPER', 'PROD', 'TECN'},
+  legacyRoles: {'OPER', 'PROD', 'TECN'},
+);
+
+void _openAnimal(BuildContext context, Animal animal) => Navigator.of(
+  context,
+).push(MaterialPageRoute(builder: (_) => AnimalScreen(animal: animal)));
 
 /// Lista de animais da propriedade, com busca por qualquer identificador —
 /// visual, RFID ou oficial. São informações distintas e a busca aceita as três
@@ -30,6 +45,7 @@ class _AnimalsScreenState extends State<AnimalsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (UiProfileScope.styleOf(context).isGuided) return const _GuidedHerd();
     final services = Services.of(context);
     final t = Theme.of(context).textTheme;
 
@@ -59,10 +75,11 @@ class _AnimalsScreenState extends State<AnimalsScreen> {
                     if (paddockFilter != null && a.paddockId != paddockFilter) {
                       return false;
                     }
+                    final age = a.ageMonths;
                     return switch (ageFilter) {
-                      '0–12 m' => a.ageMonths <= 12,
-                      '13–24 m' => a.ageMonths >= 13 && a.ageMonths <= 24,
-                      '25+ m' => a.ageMonths >= 25,
+                      '0–12 m' => age != null && age <= 12,
+                      '13–24 m' => age != null && age >= 13 && age <= 24,
+                      '25+ m' => age != null && age >= 25,
                       _ => true,
                     };
                   })
@@ -80,184 +97,210 @@ class _AnimalsScreenState extends State<AnimalsScreen> {
 
           return RefreshIndicator(
             onRefresh: services.herd.refresh,
-            child: ListView(
-              padding: const EdgeInsets.all(TaSpace.md),
-              children: [
-                Row(
-                  children: [
-                    Expanded(child: Text('Animais', style: t.displayMedium)),
-                    IconButton(
-                      tooltip: 'Cadastrar animal',
-                      onPressed: () =>
-                          openRegisterAnimalSheet(context, services),
-                      icon: const Icon(Icons.add_circle_outline),
-                    ),
-                    IconButton(
-                      tooltip: 'Exportar inventário CSV',
-                      onPressed: () => _exportInventory(context, services),
-                      icon: const Icon(Icons.file_download_outlined),
-                    ),
-                  ],
-                ),
-                Text(
-                  services.herd.loadedFromServer
-                      ? 'sincronizado com o servidor'
-                      : 'dados locais deste aparelho',
-                  style: t.bodySmall,
-                ),
-                const SizedBox(height: TaSpace.md),
-                TextField(
-                  onChanged: (v) => setState(() => query = v),
-                  decoration: InputDecoration(
-                    hintText: 'Brinco, RFID, SISBOV ou lote',
-                    prefixIcon: const Icon(Icons.search),
-                    filled: true,
-                    fillColor: TaColors.paper,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.all(TaRadius.rMd),
-                      borderSide: BorderSide(color: TaColors.line),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.all(TaRadius.rMd),
-                      borderSide: BorderSide(color: TaColors.line),
-                    ),
+            child: CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    TaSpace.md,
+                    TaSpace.md,
+                    TaSpace.md,
+                    0,
                   ),
-                ),
-                const SizedBox(height: TaSpace.md),
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<LifecycleStatus?>(
-                        initialValue: statusFilter,
+                  sliver: SliverList.list(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text('Animais', style: t.displayMedium),
+                          ),
+                          if (_registerAccess.allows(services.auth))
+                            IconButton(
+                              tooltip: 'Cadastrar animal',
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const NewAnimalScreen(),
+                                ),
+                              ),
+                              icon: const Icon(Icons.add_circle_outline),
+                            ),
+                        ],
+                      ),
+                      Text(
+                        services.herd.loadedFromServer
+                            ? 'sincronizado com o servidor'
+                            : 'dados locais deste aparelho',
+                        style: t.bodySmall,
+                      ),
+                      const SizedBox(height: TaSpace.md),
+                      TextField(
+                        onChanged: (v) => setState(() => query = v),
+                        decoration: InputDecoration(
+                          hintText: 'Brinco, RFID, SISBOV ou lote',
+                          prefixIcon: const Icon(Icons.search),
+                          filled: true,
+                          fillColor: TaColors.paper,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.all(TaRadius.rMd),
+                            borderSide: BorderSide(color: TaColors.line),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.all(TaRadius.rMd),
+                            borderSide: BorderSide(color: TaColors.line),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: TaSpace.md),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: DropdownButtonFormField<LifecycleStatus?>(
+                              initialValue: statusFilter,
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Status',
+                                isDense: true,
+                              ),
+                              items: [
+                                const DropdownMenuItem<LifecycleStatus?>(
+                                  value: null,
+                                  child: Text('Todos'),
+                                ),
+                                ...LifecycleStatus.values.map(
+                                  (status) => DropdownMenuItem(
+                                    value: status,
+                                    child: Text(status.label),
+                                  ),
+                                ),
+                              ],
+                              onChanged: (value) =>
+                                  setState(() => statusFilter = value),
+                            ),
+                          ),
+                          const SizedBox(width: TaSpace.sm),
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue: sort,
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Ordenar',
+                                isDense: true,
+                              ),
+                              items: const ['Brinco', 'Peso', 'GMD']
+                                  .map(
+                                    (item) => DropdownMenuItem(
+                                      value: item,
+                                      child: Text(item),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (value) =>
+                                  setState(() => sort = value ?? sort),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: TaSpace.sm),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: DropdownButtonFormField<String?>(
+                              initialValue: sexFilter,
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Sexo',
+                                isDense: true,
+                              ),
+                              items: const [
+                                DropdownMenuItem<String?>(
+                                  value: null,
+                                  child: Text('Todos'),
+                                ),
+                                DropdownMenuItem<String?>(
+                                  value: 'F',
+                                  child: Text('Fêmeas'),
+                                ),
+                                DropdownMenuItem<String?>(
+                                  value: 'M',
+                                  child: Text('Machos'),
+                                ),
+                              ],
+                              onChanged: (value) =>
+                                  setState(() => sexFilter = value),
+                            ),
+                          ),
+                          const SizedBox(width: TaSpace.sm),
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue: ageFilter,
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Idade',
+                                isDense: true,
+                              ),
+                              items:
+                                  const ['Todas', '0–12 m', '13–24 m', '25+ m']
+                                      .map(
+                                        (item) => DropdownMenuItem(
+                                          value: item,
+                                          child: Text(item),
+                                        ),
+                                      )
+                                      .toList(),
+                              onChanged: (value) => setState(
+                                () => ageFilter = value ?? ageFilter,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: TaSpace.sm),
+                      DropdownButtonFormField<String?>(
+                        initialValue: paddockFilter,
+                        isExpanded: true,
                         decoration: const InputDecoration(
-                          labelText: 'Status',
+                          labelText: 'Pasto',
                           isDense: true,
                         ),
                         items: [
-                          const DropdownMenuItem<LifecycleStatus?>(
+                          const DropdownMenuItem<String?>(
                             value: null,
-                            child: Text('Todos'),
+                            child: Text('Todos os pastos'),
                           ),
-                          ...LifecycleStatus.values.map(
-                            (status) => DropdownMenuItem(
-                              value: status,
-                              child: Text(status.label),
+                          ...services.herd.paddocks.map(
+                            (paddock) => DropdownMenuItem<String?>(
+                              value: paddock.id,
+                              child: Text(paddock.name),
                             ),
                           ),
                         ],
                         onChanged: (value) =>
-                            setState(() => statusFilter = value),
+                            setState(() => paddockFilter = value),
                       ),
-                    ),
-                    const SizedBox(width: TaSpace.sm),
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: sort,
-                        decoration: const InputDecoration(
-                          labelText: 'Ordenar',
-                          isDense: true,
-                        ),
-                        items: const ['Brinco', 'Peso', 'GMD']
-                            .map(
-                              (item) => DropdownMenuItem(
-                                value: item,
-                                child: Text(item),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (value) =>
-                            setState(() => sort = value ?? sort),
+                      const SizedBox(height: TaSpace.md),
+                      Text(
+                        '${animals.length} animal(is) neste recorte',
+                        style: t.labelMedium,
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: TaSpace.sm),
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<String?>(
-                        initialValue: sexFilter,
-                        decoration: const InputDecoration(
-                          labelText: 'Sexo',
-                          isDense: true,
-                        ),
-                        items: const [
-                          DropdownMenuItem<String?>(
-                            value: null,
-                            child: Text('Todos'),
-                          ),
-                          DropdownMenuItem<String?>(
-                            value: 'F',
-                            child: Text('Fêmeas'),
-                          ),
-                          DropdownMenuItem<String?>(
-                            value: 'M',
-                            child: Text('Machos'),
-                          ),
-                        ],
-                        onChanged: (value) => setState(() => sexFilter = value),
-                      ),
-                    ),
-                    const SizedBox(width: TaSpace.sm),
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: ageFilter,
-                        decoration: const InputDecoration(
-                          labelText: 'Idade',
-                          isDense: true,
-                        ),
-                        items: const ['Todas', '0–12 m', '13–24 m', '25+ m']
-                            .map(
-                              (item) => DropdownMenuItem(
-                                value: item,
-                                child: Text(item),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (value) =>
-                            setState(() => ageFilter = value ?? ageFilter),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: TaSpace.sm),
-                DropdownButtonFormField<String?>(
-                  initialValue: paddockFilter,
-                  decoration: const InputDecoration(
-                    labelText: 'Piquete',
-                    isDense: true,
+                      const SizedBox(height: TaSpace.sm),
+                    ],
                   ),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('Todos os piquetes'),
-                    ),
-                    ...services.herd.paddocks.map(
-                      (paddock) => DropdownMenuItem<String?>(
-                        value: paddock.id,
-                        child: Text(paddock.name),
-                      ),
-                    ),
-                  ],
-                  onChanged: (value) => setState(() => paddockFilter = value),
                 ),
-                const SizedBox(height: TaSpace.md),
-                Text(
-                  '${animals.length} animal(is) neste recorte',
-                  style: t.labelMedium,
-                ),
-                const SizedBox(height: TaSpace.sm),
-                for (final a in animals) _AnimalRow(animal: a),
-                if (animals.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: TaSpace.xl),
-                    child: _EmptyState(
-                      loading: services.herd.loading,
-                      searching: q.isNotEmpty,
-                      unreachable: !services.herd.loadedFromServer,
-                      onRetry: services.herd.refresh,
-                    ),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    TaSpace.md,
+                    0,
+                    TaSpace.md,
+                    TaSpace.md,
                   ),
+                  sliver: animals.isEmpty
+                      ? SliverToBoxAdapter(
+                          child: _EmptyState(herd: services.herd),
+                        )
+                      : SliverList.builder(
+                          itemCount: animals.length,
+                          itemBuilder: (_, i) => _AnimalRow(animal: animals[i]),
+                        ),
+                ),
               ],
             ),
           );
@@ -265,353 +308,398 @@ class _AnimalsScreenState extends State<AnimalsScreen> {
       ),
     );
   }
-
-  Future<void> _exportInventory(
-    BuildContext context,
-    AppServices services,
-  ) async {
-    try {
-      final csv = await services.api.inventoryCsv(
-        services.auth.identity.propertyId,
-      );
-      if (!context.mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (_) => AlertDialog(
-          title: const Text('Inventário CSV'),
-          content: SizedBox(
-            width: 720,
-            child: SingleChildScrollView(child: SelectableText(csv)),
-          ),
-          actions: [
-            TextButton.icon(
-              onPressed: () async {
-                final downloaded = await downloadBytes(
-                  'traceagro-inventario.csv',
-                  utf8.encode(csv),
-                  'text/csv;charset=utf-8',
-                );
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      downloaded
-                          ? 'Inventário CSV baixado.'
-                          : 'CSV gerado; o compartilhamento nativo será habilitado no aparelho.',
-                    ),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.download_outlined),
-              label: const Text('Baixar CSV'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Fechar'),
-            ),
-          ],
-        ),
-      );
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Inventário indisponível sem conexão.')),
-        );
-      }
-    }
-  }
 }
 
-/// Cadastro manual de animal para rebanho pré-existente. Quando a leitura de
-/// RFID encontra um brinco desconhecido, [initialRfid] chega preenchido —
-/// o cadastro já nasce vinculado ao brinco lido, sem precisar vincular depois.
-Future<void> openRegisterAnimalSheet(
-  BuildContext context,
-  AppServices services, {
-  String? initialRfid,
-}) async {
-  final visual = TextEditingController();
-  final official = TextEditingController();
-  final breed = TextEditingController();
-  final birth = TextEditingController(text: '2024-01-01');
-  final lot = TextEditingController();
-  final rfid = TextEditingController(text: initialRfid ?? '');
-  final formKey = GlobalKey<FormState>();
-  var sex = 'F';
-  final created = await showModalBottomSheet<bool>(
-    context: context,
-    isScrollControlled: true,
-    builder: (sheetContext) => StatefulBuilder(
-      builder: (sheetContext, setModalState) => PopScope(
-        canPop: false,
-        // Fechar a folha com um campo ainda focado (voltar, toque fora,
-        // arrastar) derruba o app: o Flutter tenta desmontar o TextFormField
-        // no mesmo passo em que reatribui o foco, e as duas coisas competem
-        // (`_dependents.isEmpty`, framework.dart) — reproduzido com hardware
-        // real. Tirar o foco antes de deixar a folha fechar evita a corrida.
-        onPopInvokedWithResult: (didPop, result) {
-          if (didPop) return;
-          FocusManager.instance.primaryFocus?.unfocus();
-          Navigator.of(sheetContext).pop(result);
-        },
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            TaSpace.md,
-            TaSpace.md,
-            TaSpace.md,
-            MediaQuery.viewInsetsOf(sheetContext).bottom + TaSpace.md,
-          ),
-          child: Form(
-            key: formKey,
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                Text(
-                  'Cadastrar animal',
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
-                const Text(
-                  'Registro manual para rebanho pré-existente; o brinco pode ser vinculado depois.',
-                ),
-                const SizedBox(height: TaSpace.md),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: visual,
-                        decoration: const InputDecoration(
-                          labelText: 'Número visual',
-                        ),
-                        validator: (v) => v == null || v.trim().isEmpty
-                            ? 'Obrigatório'
-                            : null,
-                      ),
-                    ),
-                    const SizedBox(width: TaSpace.sm),
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: sex,
-                        decoration: const InputDecoration(labelText: 'Sexo'),
-                        items: const [
-                          DropdownMenuItem(value: 'F', child: Text('Fêmea')),
-                          DropdownMenuItem(value: 'M', child: Text('Macho')),
-                        ],
-                        onChanged: (v) => setModalState(() => sex = v ?? sex),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: TaSpace.sm),
-                TextFormField(
-                  controller: official,
-                  decoration: const InputDecoration(
-                    labelText: 'SISBOV/PNIB (opcional)',
-                  ),
-                ),
-                const SizedBox(height: TaSpace.sm),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: breed,
-                        decoration: const InputDecoration(labelText: 'Raça'),
-                        validator: (v) => v == null || v.trim().isEmpty
-                            ? 'Obrigatório'
-                            : null,
-                      ),
-                    ),
-                    const SizedBox(width: TaSpace.sm),
-                    Expanded(
-                      child: TextFormField(
-                        controller: lot,
-                        decoration: const InputDecoration(
-                          labelText: 'Lote (opcional)',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: TaSpace.sm),
-                TextFormField(
-                  controller: birth,
-                  decoration: const InputDecoration(
-                    labelText: 'Nascimento (AAAA-MM-DD)',
-                  ),
-                  validator: (v) => DateTime.tryParse(v ?? '') == null
-                      ? 'Data inválida'
-                      : null,
-                ),
-                const SizedBox(height: TaSpace.sm),
-                TextFormField(
-                  controller: rfid,
-                  decoration: const InputDecoration(
-                    labelText: 'RFID (opcional)',
-                  ),
-                ),
-                const SizedBox(height: TaSpace.md),
-                FilledButton.icon(
-                  onPressed: () {
-                    if (!formKey.currentState!.validate()) return;
-                    final animalId = const Uuid().v7();
-                    services.outbox.enqueue(
-                      kind: EventKind.registerAnimal,
-                      subjectId: animalId,
-                      animalId: animalId,
-                      subjectLabel: 'Brinco ${visual.text.trim()}',
-                      payload: {
-                        'speciesCode': 'BOVINE',
-                        'sex': sex,
-                        'birthType': 'IMPORTED_RECORD',
-                        'birthDate': birth.text.trim(),
-                        'breedCode': breed.text.trim().toUpperCase(),
-                        'officialAnimalId': official.text.trim().isEmpty
-                            ? null
-                            : official.text.trim(),
-                        'herdLot': lot.text.trim().isEmpty
-                            ? null
-                            : lot.text.trim(),
-                        'initialIdentifiers': [
-                          {
-                            'type': 'VISUAL',
-                            'visualTagNumber': visual.text.trim(),
-                          },
-                          if (rfid.text.trim().isNotEmpty)
-                            {'type': 'RFID', 'rfidCode': rfid.text.trim()},
-                        ],
-                      },
-                    );
-                    // Sem isso, o animal só existe pro app depois de
-                    // sincronizar — enquanto offline, nem a leitura por RFID
-                    // nem a lista o encontram, e cada bip volta "desconhecido".
-                    services.herd.applyLocalRegistration(
-                      animalId: animalId,
-                      visualTagNumber: visual.text.trim(),
-                      rfidCode: rfid.text.trim().isEmpty
-                          ? null
-                          : rfid.text.trim(),
-                      officialAnimalId: official.text.trim().isEmpty
-                          ? null
-                          : official.text.trim(),
-                      sex: sex,
-                      breed: breed.text.trim().toUpperCase(),
-                      birthDate:
-                          DateTime.tryParse(birth.text.trim()) ??
-                          DateTime.now(),
-                      lot: lot.text.trim().isEmpty ? null : lot.text.trim(),
-                    );
-                    Navigator.of(sheetContext).pop(true);
-                  },
-                  icon: const Icon(Icons.save_outlined),
-                  label: const Text('Colocar na fila'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-  // O future de showModalBottomSheet resolve assim que Navigator.pop() é
-  // chamado — antes da animação de fechamento terminar. Descartar os
-  // controllers na hora enquanto o TextFormField ainda está montado
-  // (deslizando pra fora) derruba o app ("TextEditingController usado após
-  // dispose", cascateando pra `_dependents.isEmpty` do framework). Espera a
-  // transição da folha (Material, ~250ms) terminar antes de descartar.
-  await Future.delayed(const Duration(milliseconds: 300));
-  visual.dispose();
-  official.dispose();
-  breed.dispose();
-  birth.dispose();
-  lot.dispose();
-  rfid.dispose();
-  if (created == true && context.mounted) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Cadastro na fila de envio')));
-  }
-}
-
-/// Vazio tem três causas diferentes e cada uma pede uma ação diferente:
-/// ainda carregando, busca sem resultado, ou rebanho não carregado por falta
-/// de rede. Um texto único para os três casos deixaria o operador sem saber
-/// se o animal não existe ou se o aparelho é que não sabe.
+/// Vazio tem causas diferentes e cada uma pede uma ação diferente: ainda
+/// carregando, sem rede (não sei), recorte sem resultado ou rebanho vazio.
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({
-    required this.loading,
-    required this.searching,
-    required this.unreachable,
-    required this.onRetry,
-  });
+  const _EmptyState({required this.herd});
 
-  final bool loading;
-  final bool searching;
-  final bool unreachable;
-  final VoidCallback onRetry;
+  final HerdRepository herd;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-
-    if (loading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    if (searching) {
-      return Column(
+    final kind = _emptyKind(herd);
+    return Padding(
+      padding: const EdgeInsets.only(top: TaSpace.lg),
+      child: Column(
         children: [
-          Icon(Icons.search_off, size: 40, color: TaColors.inkSoft),
+          Icon(kind.icon, size: 96, color: TaColors.inkSoft),
           const SizedBox(height: TaSpace.sm),
-          Text(
-            'Nenhum animal com esse identificador aqui.',
-            style: t.bodyMedium,
-          ),
-          Text(
-            'Confira o número ou leia o brinco no curral.',
-            style: t.bodySmall,
-          ),
+          Text(kind.text, style: t.titleLarge, textAlign: TextAlign.center),
+          if (kind == _Empty.loading) ...[
+            const SizedBox(height: TaSpace.md),
+            const CircularProgressIndicator(),
+          ],
+          if (kind == _Empty.unreachable) ...[
+            const SizedBox(height: TaSpace.md),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 88)),
+              onPressed: herd.refresh,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Tentar de novo'),
+            ),
+          ],
         ],
-      );
-    }
+      ),
+    );
+  }
+}
 
-    if (unreachable) {
-      return Column(
-        children: [
-          Icon(
-            Icons.cloud_off_outlined,
-            size: 40,
-            color: TaColors.inkSoft,
-          ),
-          const SizedBox(height: TaSpace.sm),
-          Text(
-            'O rebanho ainda não foi baixado para este aparelho.',
-            style: t.bodyMedium,
-            textAlign: TextAlign.center,
-          ),
-          Text(
-            'Conecte-se uma vez para trabalhar offline depois.',
-            style: t.bodySmall,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: TaSpace.md),
-          OutlinedButton.icon(
-            onPressed: onRetry,
-            icon: const Icon(Icons.refresh),
-            label: const Text('Tentar de novo'),
-          ),
-        ],
-      );
-    }
+enum _Empty {
+  loading(Icons.downloading, 'Baixando os animais.'),
+  unreachable(
+    Icons.cloud_off_outlined,
+    'A lista ainda não chegou. Ligue a internet uma vez.',
+  ),
+  filtered(Icons.search_off, 'Nenhum animal aqui.'),
+  none(TaIcons.cow, 'Nenhum animal cadastrado.');
 
-    return Column(
-      children: [
-        Icon(Icons.inbox_outlined, size: 40, color: TaColors.inkSoft),
-        const SizedBox(height: TaSpace.sm),
-        Text(
-          'Nenhum animal cadastrado nesta propriedade.',
-          style: t.bodyMedium,
+  const _Empty(this.icon, this.text);
+
+  final IconData icon;
+  final String text;
+}
+
+_Empty _emptyKind(HerdRepository herd) {
+  if (herd.animals.isNotEmpty) return _Empty.filtered;
+  if (herd.loading) return _Empty.loading;
+  return herd.loadedFromServer ? _Empty.none : _Empty.unreachable;
+}
+
+enum _Filter {
+  all('Todos', TaIcons.cow),
+  females('Fêmeas', TaIcons.female),
+  males('Machos', TaIcons.male),
+  medicine('Em remédio', TaIcons.medicine),
+  quarantine('Quarentena', TaIcons.sickness),
+  gone('Saíram', TaIcons.truck);
+
+  const _Filter(this.label, this.icon);
+
+  final String label;
+  final IconData icon;
+
+  /// Quem saiu da fazenda só aparece em "Saíram".
+  bool accepts(Animal a) => switch (this) {
+    all => a.isOnFarm,
+    females => a.isOnFarm && a.sex == 'F',
+    males => a.isOnFarm && a.sex == 'M',
+    medicine => a.isOnFarm && a.inWithdrawal,
+    quarantine => a.status == LifecycleStatus.quarantined,
+    gone => !a.isOnFarm,
+  };
+}
+
+/// Passo a passo: achar pelo brinco, escolher por figura e rolar a lista.
+class _GuidedHerd extends StatefulWidget {
+  const _GuidedHerd();
+
+  @override
+  State<_GuidedHerd> createState() => _GuidedHerdState();
+}
+
+class _GuidedHerdState extends State<_GuidedHerd> {
+  _Filter selected = _Filter.all;
+
+  @override
+  Widget build(BuildContext context) {
+    final herd = Services.of(context).herd;
+    final t = Theme.of(context).textTheme;
+
+    return SafeArea(
+      child: ListenableBuilder(
+        listenable: herd,
+        builder: (context, _) {
+          final filters = [
+            for (final f in _Filter.values)
+              if ((f != _Filter.quarantine && f != _Filter.gone) ||
+                  herd.animals.any(f.accepts))
+                f,
+          ];
+          final filter = filters.contains(selected) ? selected : _Filter.all;
+          final animals = herd.animals.where(filter.accepts).toList()
+            ..sort((a, b) => a.visualTagNumber.compareTo(b.visualTagNumber));
+          final count = animals.length == 1
+              ? '1 animal'
+              : '${animals.length} animais';
+          final speech = herd.animals.isEmpty
+              ? _emptyKind(herd).text
+              : '${filter.label}: $count. Para achar um, toque em Procurar '
+                    'brinco. Ou escolha uma figura.';
+
+          return AutoSpeak(
+            text: speech,
+            child: RefreshIndicator(
+              onRefresh: herd.refresh,
+              child: CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.all(TaSpace.md),
+                    sliver: SliverToBoxAdapter(
+                      child: GuidedWidth(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text('Animais', style: t.displayMedium),
+                            const SizedBox(height: TaSpace.md),
+                            GuidedBigButton(
+                              icon: TaIcons.tag,
+                              label: 'Procurar brinco',
+                              primary: true,
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const _FindAnimalScreen(),
+                                ),
+                              ),
+                            ),
+                            if (herd.animals.isNotEmpty) ...[
+                              const SizedBox(height: TaSpace.md),
+                              _FilterGrid(
+                                filters: filters,
+                                selected: filter,
+                                onSelected: (f) => setState(() => selected = f),
+                              ),
+                              const SizedBox(height: TaSpace.md),
+                              Text(
+                                count,
+                                textAlign: TextAlign.center,
+                                style: t.displayLarge,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      TaSpace.md,
+                      0,
+                      TaSpace.md,
+                      TaSpace.md,
+                    ),
+                    sliver: animals.isEmpty
+                        ? SliverToBoxAdapter(child: _EmptyState(herd: herd))
+                        : SliverList.builder(
+                            itemCount: animals.length,
+                            itemBuilder: (context, i) => Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: TaSpace.sm,
+                              ),
+                              child: GuidedWidth(
+                                child: _GuidedRow(animal: animals[i]),
+                              ),
+                            ),
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Figuras que quebram linha; menores que `GuidedPicture` para a lista não
+/// sumir da primeira tela.
+class _FilterGrid extends StatelessWidget {
+  const _FilterGrid({
+    required this.filters,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<_Filter> filters;
+  final _Filter selected;
+  final ValueChanged<_Filter> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    const radius = BorderRadius.all(TaRadius.rMd);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final columns = (box.maxWidth / (104 * scale.clamp(1.0, 1.1)))
+            .floor()
+            .clamp(2, 6);
+        final width = (box.maxWidth - TaSpace.sm * (columns - 1)) / columns;
+        return Wrap(
+          spacing: TaSpace.sm,
+          runSpacing: TaSpace.sm,
+          children: [
+            for (final f in filters)
+              SizedBox(
+                width: width,
+                child: Semantics(
+                  button: true,
+                  selected: f == selected,
+                  label: f.label,
+                  excludeSemantics: true,
+                  onTap: () => onSelected(f),
+                  child: Material(
+                    key: ValueKey('herd-filter-${f.name}'),
+                    color: f == selected ? TaColors.tagYellow : TaColors.paper,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: radius,
+                      side: BorderSide(
+                        color: f == selected ? TaColors.stamp : TaColors.edge,
+                        width: f == selected ? 4 : 2,
+                      ),
+                    ),
+                    child: InkWell(
+                      borderRadius: radius,
+                      onTap: () => onSelected(f),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 96),
+                        child: Padding(
+                          padding: const EdgeInsets.all(TaSpace.sm),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                f.icon,
+                                size: 44,
+                                color: f == selected
+                                    ? TaColors.stamp
+                                    : TaColors.ink,
+                              ),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  f.label,
+                                  maxLines: 1,
+                                  style: t.titleMedium!.copyWith(
+                                    color: f == selected
+                                        ? TaColors.stamp
+                                        : TaColors.ink,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _GuidedRow extends StatelessWidget {
+  const _GuidedRow({required this.animal});
+
+  final Animal animal;
+
+  @override
+  Widget build(BuildContext context) {
+    final (IconData, String)? flag = switch (animal.status) {
+      LifecycleStatus.dead => (TaIcons.skull, 'Morreu'),
+      LifecycleStatus.inTransit => (TaIcons.truck, 'No caminhão'),
+      LifecycleStatus.slaughtered => (TaIcons.truck, 'Abatido'),
+      LifecycleStatus.closed => (TaIcons.gate, 'Saiu'),
+      LifecycleStatus.quarantined => (TaIcons.sickness, 'Quarentena'),
+      _ => animal.inWithdrawal ? (TaIcons.medicine, 'Em remédio') : null,
+    };
+    return Semantics(
+      hint: flag?.$2,
+      child: AnimalRow(
+        animal: animal,
+        onTap: () => _openAnimal(context, animal),
+        trailing: flag == null
+            ? null
+            : Icon(flag.$1, size: 40, color: TaColors.clay),
+      ),
+    );
+  }
+}
+
+class _FindAnimalScreen extends StatelessWidget {
+  const _FindAnimalScreen();
+
+  @override
+  Widget build(BuildContext context) => GuidedPage(
+    title: 'Procurar brinco',
+    question: 'Qual é o brinco?',
+    speech: 'Passe o leitor no brinco, ou digite o número.',
+    children: [
+      AnimalFinder(
+        onFound: (animal) => Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => AnimalScreen(animal: animal)),
         ),
-        Text('Registre o primeiro pela leitura de brinco.', style: t.bodySmall),
-      ],
+      ),
+    ],
+  );
+}
+
+/// Animais na fazenda que ainda não podem ir para abate, o que vence antes
+/// primeiro. O alerta conta por aqui, para número e lista nunca divergirem.
+List<Animal> animalsInWithdrawal(HerdRepository herd) =>
+    herd.animals.where((a) => a.isOnFarm && a.inWithdrawal).toList()
+      ..sort((a, b) => a.withdrawalUntil!.compareTo(b.withdrawalUntil!));
+
+String withdrawalLeft(DateTime until) {
+  final days = until.difference(DateTime.now()).inDays;
+  if (days <= 0) return 'termina hoje';
+  return days == 1 ? 'falta 1 dia' : 'faltam $days dias';
+}
+
+class WithdrawalAnimalsScreen extends StatelessWidget {
+  const WithdrawalAnimalsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final herd = Services.of(context).herd;
+    final t = Theme.of(context).textTheme;
+    return ListenableBuilder(
+      listenable: herd,
+      builder: (context, _) {
+        final animals = animalsInWithdrawal(herd);
+        final speech = animals.isEmpty
+            ? 'Nenhum animal em remédio.'
+            : 'Em remédio: ${animals.length}. Não pode mandar para abate.';
+        return AutoSpeak(
+          text: speech,
+          child: Scaffold(
+            appBar: guidedAppBar(context, title: 'Em remédio', speech: speech),
+            body: SafeArea(
+              top: false,
+              child: animals.isEmpty
+                  ? Center(child: Text(speech, style: t.titleLarge))
+                  : ListView.builder(
+                      padding: const EdgeInsets.all(TaSpace.md),
+                      itemCount: animals.length,
+                      itemBuilder: (context, i) => Padding(
+                        padding: const EdgeInsets.only(bottom: TaSpace.md),
+                        child: GuidedWidth(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _GuidedRow(animal: animals[i]),
+                              Text(
+                                '${dayFmt.format(animals[i].withdrawalUntil!)}'
+                                ' · ${withdrawalLeft(animals[i].withdrawalUntil!)}',
+                                textAlign: TextAlign.center,
+                                style: t.titleMedium,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -623,14 +711,14 @@ class _AnimalRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final quarantined = animal.status == LifecycleStatus.quarantined;
+    final flag = animal.status == LifecycleStatus.quarantined
+        ? 'Quarentena'
+        : (animal.inWithdrawal ? 'Carência' : null);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: TaSpace.sm),
       child: TaCard(
-        onTap: () => Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => AnimalScreen(animal: animal))),
+        onTap: () => _openAnimal(context, animal),
         padding: const EdgeInsets.all(TaSpace.sm),
         child: Row(
           children: [
@@ -662,7 +750,7 @@ class _AnimalRow extends StatelessWidget {
                 ],
               ),
             ),
-            if (quarantined)
+            if (flag != null)
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -673,7 +761,7 @@ class _AnimalRow extends StatelessWidget {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  'Carência',
+                  flag,
                   style: t.bodySmall!.copyWith(
                     color: TaColors.clay,
                     fontWeight: FontWeight.w700,

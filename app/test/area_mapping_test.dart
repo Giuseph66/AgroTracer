@@ -77,24 +77,6 @@ void main() {
     });
   });
 
-  group('anel de volta para a API', () {
-    test('inverte para [longitude, latitude] do GeoJSON', () {
-      final api = ringToApi(const [
-        GeoPoint(-17.88, -51.72),
-        GeoPoint(-17.88, -51.71),
-        GeoPoint(-17.87, -51.71),
-      ]);
-
-      expect(api.first, [-51.72, -17.88]);
-    });
-
-    test('ida e volta preserva as coordenadas', () {
-      final original = paddock();
-      final ring = original.toMapArea()!.ring;
-      expect(ringToApi(ring), original.boundary);
-    });
-  });
-
   group('parseGeoJsonRing', () {
     test('descarta o ponto de fechamento repetido', () {
       final ring = parseGeoJsonRing({

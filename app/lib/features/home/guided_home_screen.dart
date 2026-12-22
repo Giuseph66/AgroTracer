@@ -7,17 +7,19 @@ import '../../core/ui_profile/shell_tabs.dart';
 import '../../core/ui_profile/ui_action.dart';
 import '../../core/ui_profile/ui_profile.dart';
 import '../../core/ui_profile/ui_profile_scope.dart';
+import '../../core/voice/voice.dart';
+import '../../core/widgets/equal_height_grid.dart';
 import '../../core/widgets/guided.dart';
 import '../../core/widgets/task_status_card.dart';
 import 'home_actions.dart';
 
-/// Quantos botões gigantes cabem no Início do Passo a passo. O resto vai para
-/// "Mais coisas": pouca escolha por tela é o que faz o estilo funcionar para
-/// quem tem pouca prática com celular.
-const guidedHomeLimit = 3;
+/// Quantas figuras cabem no Início do Passo a passo sem rolar um telefone
+/// comum. Quem lê pouco escolhe pela figura, e figura escondida atrás de "Mais
+/// coisas" não existe; o que passa disso é o menos usado do perfil.
+const guidedHomeLimit = 6;
 
-/// Início do estilo Passo a passo: estado de envio, uma pergunta e até três
-/// botões gigantes. Mesmas ações e mesma ordem do perfil (Doc 20 §7), já
+/// Início do estilo Passo a passo: estado de envio, uma pergunta e as tarefas
+/// em figuras grandes. Mesmas ações e mesma ordem do perfil (Doc 20 §7), já
 /// filtradas pela sessão — o estilo só muda quantas aparecem de uma vez.
 class GuidedHomeScreen extends StatelessWidget {
   const GuidedHomeScreen({super.key});
@@ -38,66 +40,105 @@ class GuidedHomeScreen extends StatelessWidget {
         builder: (context, _) {
           final pending = services.outbox.pendingCount;
           final conflicts = services.outbox.conflictCount;
-          final actions = homeActionsFor(homeActionCatalog, profile, services.auth);
+          final actions = homeActionsFor(
+            homeActionCatalog,
+            profile,
+            services.auth,
+          );
           final first = actions.take(guidedHomeLimit).toList();
           final rest = actions.skip(guidedHomeLimit).toList();
 
-          return SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.all(TaSpace.md),
-              children: [
-                TaskStatusCard(
-                  pending: pending,
-                  conflicts: conflicts,
-                  online: services.sync.connectivity != ConnectivityState.offline,
-                  onSend: services.sync.sync,
-                  onResolve: () => ShellTabs.maybeOf(context)?.select(ShellTab.pending),
-                ),
-                const SizedBox(height: TaSpace.lg),
-                Text(
-                  '${_greeting(DateTime.now())}, ${services.auth.identity.actorName}.',
-                  style: t.displayMedium,
-                ),
-                const SizedBox(height: TaSpace.xs),
-                Text(
-                  'O que você quer fazer?',
-                  style: t.titleLarge!.copyWith(color: TaColors.inkSoft),
-                ),
-                const SizedBox(height: TaSpace.lg),
-                if (first.isEmpty)
-                  Text(
-                    'Sua conta não tem ações de campo liberadas. Se precisar '
-                    'registrar algo, peça acesso ao administrador da fazenda.',
-                    style: t.bodyLarge,
-                  ),
-                for (var i = 0; i < first.length; i++) ...[
-                  GuidedBigButton(
-                    key: ValueKey('home-action-${first[i].id}'),
-                    icon: first[i].icon,
-                    label: first[i].labelFor(profile),
-                    // As duas primeiras são as mais frequentes do perfil.
-                    primary: i < 2,
-                    minHeight: i < 2 ? 128 : 112,
-                    badgeCount: first[i].tab == ShellTab.pending ? conflicts : 0,
-                    onTap: () => openUiAction(context, first[i], profile),
+          final name = services.auth.identity.actorName.split(' ').first;
+          final hello = _greeting(DateTime.now());
+          final greeting = name.isEmpty ? '$hello.' : '$hello, $name.';
+          return AutoSpeak(
+            text:
+                '$greeting O que você quer fazer? '
+                '${first.map((a) => a.shortLabel).join('. ')}.',
+            child: SafeArea(
+              child: ListView(
+                padding: const EdgeInsets.all(TaSpace.md),
+                children: [
+                  TaskStatusCard(
+                    pending: pending,
+                    conflicts: conflicts,
+                    online:
+                        services.sync.connectivity != ConnectivityState.offline,
+                    onSend: services.sync.sync,
+                    onResolve: () =>
+                        ShellTabs.maybeOf(context)?.select(ShellTab.pending),
                   ),
                   const SizedBox(height: TaSpace.md),
-                ],
-                GuidedRow(
-                  key: const ValueKey('guided-more'),
-                  icon: Icons.more_horiz,
-                  label: 'Mais coisas',
-                  detail: rest.isEmpty ? 'Pendências e ajustes' : null,
-                  onTap: () {
-                    final tabs = ShellTabs.maybeOf(context);
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => GuidedMoreScreen(actions: rest, tabs: tabs),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              greeting,
+                              style: t.titleMedium!.copyWith(
+                                color: TaColors.inkSoft,
+                              ),
+                            ),
+                            Text(
+                              'O que você quer fazer?',
+                              style: t.titleLarge!.copyWith(
+                                fontSize: 24,
+                                height: 1.15,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    );
-                  },
-                ),
-              ],
+                      const SizedBox(width: TaSpace.sm),
+                      const ListenButton(null, onDark: false),
+                    ],
+                  ),
+                  const SizedBox(height: TaSpace.md),
+                  if (first.isEmpty)
+                    Text(
+                      'Sua conta não tem ações de campo liberadas. Se precisar '
+                      'registrar algo, peça acesso ao administrador da fazenda.',
+                      style: t.bodyLarge,
+                    ),
+                  EqualHeightGrid(
+                    columnsFor: (width) =>
+                        GuidedBigButton.columnsFor(context, width),
+                    spacing: 12,
+                    children: [
+                      for (final (i, action) in first.indexed)
+                        GuidedBigButton(
+                          key: ValueKey('home-action-${action.id}'),
+                          icon: action.icon,
+                          label: action.shortLabel,
+                          // As duas primeiras são as mais frequentes do perfil.
+                          primary: i < 2,
+                          badgeCount: action.tab == ShellTab.pending
+                              ? conflicts
+                              : 0,
+                          onTap: () => openUiAction(context, action, profile),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  GuidedRow(
+                    key: const ValueKey('guided-more'),
+                    icon: Icons.more_horiz,
+                    label: 'Mais coisas',
+                    detail: rest.isEmpty ? 'Pendências e ajustes' : null,
+                    onTap: () {
+                      final tabs = ShellTabs.maybeOf(context);
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              GuidedMoreScreen(actions: rest, tabs: tabs),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
           );
         },
@@ -109,7 +150,11 @@ class GuidedHomeScreen extends StatelessWidget {
 /// "Mais coisas": o resto das ações do perfil, uma por linha grande, mais
 /// Pendências e Ajustes — que no Passo a passo não têm barra inferior.
 class GuidedMoreScreen extends StatelessWidget {
-  const GuidedMoreScreen({super.key, required this.actions, required this.tabs});
+  const GuidedMoreScreen({
+    super.key,
+    required this.actions,
+    required this.tabs,
+  });
 
   final List<UiAction> actions;
 
@@ -119,7 +164,6 @@ class GuidedMoreScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final profile = UiProfileScope.profileOf(context);
-    final t = Theme.of(context).textTheme;
     final hasPending = actions.any((a) => a.tab == ShellTab.pending);
 
     void openTab(ShellTab tab) {
@@ -133,52 +177,53 @@ class GuidedMoreScreen extends StatelessWidget {
         return;
       }
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => action.screen!(context, profile)),
+        MaterialPageRoute(
+          // As abas vão junto: a tela pode levar a pessoa a Pendências.
+          builder: (_) => ShellTabs(
+            select: tabs?.select ?? (_) {},
+            child: Builder(
+              builder: (context) => action.screen!(context, profile),
+            ),
+          ),
+        ),
       );
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Mais coisas'),
-        backgroundColor: TaColors.pasture,
-        foregroundColor: TaColors.paperInk,
-      ),
-      body: SafeArea(
-        top: false,
-        child: ListView(
-          padding: const EdgeInsets.all(TaSpace.md),
-          children: [
-            Text('Escolha o que fazer', style: t.displayMedium!.copyWith(fontSize: 32)),
-            const SizedBox(height: TaSpace.md),
-            for (final action in actions) ...[
-              GuidedRow(
-                key: ValueKey('more-action-${action.id}'),
-                icon: action.icon,
-                label: action.labelFor(profile),
-                onTap: () => open(action),
-              ),
-              const SizedBox(height: TaSpace.md),
-            ],
-            if (!hasPending) ...[
-              GuidedRow(
-                key: const ValueKey('more-action-pending'),
-                icon: Icons.pending_actions_outlined,
-                label: 'Pendências',
-                detail: 'O que falta enviar',
-                onTap: () => openTab(ShellTab.pending),
-              ),
-              const SizedBox(height: TaSpace.md),
-            ],
-            GuidedRow(
-              key: const ValueKey('more-action-settings'),
-              icon: Icons.text_fields,
-              label: 'Ajustes',
-              detail: 'Estilo da tela, conta e aparelho',
-              onTap: () => openTab(ShellTab.settings),
-            ),
-          ],
+    return GuidedPage(
+      title: 'Mais coisas',
+      question: 'Escolha o que fazer',
+      speech:
+          'Escolha o que fazer. '
+          '${actions.map((a) => a.shortLabel).join('. ')}. '
+          'Pendências. Ajustes.',
+      children: [
+        for (final action in actions) ...[
+          GuidedRow(
+            key: ValueKey('more-action-${action.id}'),
+            icon: action.icon,
+            label: action.shortLabel,
+            onTap: () => open(action),
+          ),
+          const SizedBox(height: TaSpace.md),
+        ],
+        if (!hasPending) ...[
+          GuidedRow(
+            key: const ValueKey('more-action-pending'),
+            icon: Icons.pending_actions_outlined,
+            label: 'Pendências',
+            detail: 'O que falta enviar',
+            onTap: () => openTab(ShellTab.pending),
+          ),
+          const SizedBox(height: TaSpace.md),
+        ],
+        GuidedRow(
+          key: const ValueKey('more-action-settings'),
+          icon: Icons.settings_outlined,
+          label: 'Ajustes',
+          detail: 'Som, letra e sair',
+          onTap: () => openTab(ShellTab.settings),
         ),
-      ),
+      ],
     );
   }
 }

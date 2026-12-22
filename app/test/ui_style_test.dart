@@ -187,8 +187,14 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('more-action-settings')));
       await tester.pumpAndSettle();
-      expect(find.text('Estilo da tela'.toUpperCase()), findsOneWidget);
       expect(find.byKey(const ValueKey('guided-home')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const ValueKey('settings-more')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('settings-more')));
+      await tester.pumpAndSettle();
+      expect(find.text('Estilo da tela'.toUpperCase()), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('guided-appbar-back')));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const ValueKey('guided-home')));
       await tester.pumpAndSettle();
@@ -236,20 +242,40 @@ void main() {
       final next = find.byKey(const ValueKey('guided-next'));
       ButtonStyleButton nextButton() => tester.widget<ButtonStyleButton>(next);
 
-      expect(find.text('Qual vacina ou remédio?'), findsOneWidget);
+      Future<void> tapKey(String key) async {
+        await tester.tap(find.byKey(ValueKey(key)));
+        await tester.pump();
+      }
+
+      expect(find.text('O que vai dar?'), findsOneWidget);
       expect(nextButton().onPressed, isNull, reason: 'sem produto, não avança');
-      await tester.tap(find.byKey(const ValueKey('vac-product-IVM')));
-      await tester.pump();
+      await tapKey('vac-product-IVM');
       await tester.tap(next);
       await tester.pump();
 
-      expect(find.text('Quanto e por onde?'), findsOneWidget);
+      expect(find.text('Quais animais?'), findsOneWidget);
+      await tapKey('vac-mode-one');
+
+      for (final digit in '4201'.split('')) {
+        await tester.ensureVisible(find.byKey(ValueKey('pad-$digit')));
+        await tester.pump();
+        await tapKey('pad-$digit');
+      }
+      await tester.ensureVisible(find.byKey(const ValueKey('animal-row-a1')));
+      await tester.pump();
+      await tapKey('animal-row-a1');
       await tester.tap(next);
       await tester.pump();
 
-      expect(find.text('Em quais animais?'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('vac-animal-a1')));
+      expect(find.text('Quanto deu?'), findsOneWidget);
+      expect(nextButton().onPressed, isNull, reason: 'dose começa vazia');
+      await tapKey('pad-5');
+      await tester.tap(next);
       await tester.pump();
+
+      expect(find.text('Por onde?'), findsOneWidget);
+      expect(nextButton().onPressed, isNull, reason: 'via sem padrão');
+      await tapKey('vac-route-SC');
       await tester.tap(next);
       await tester.pump();
 
@@ -264,6 +290,7 @@ void main() {
       expect(entries, hasLength(1));
       expect(entries.single.envelope.animalId, 'a1');
       expect(entries.single.envelope.payload['productRef'], 'IVM');
+      expect(entries.single.envelope.payload['dosage'], '5 ml');
       expect(entries.single.envelope.payload['route'], 'SC');
       expect(find.byType(GuidedDoneScreen), findsOneWidget);
       expect(find.text('Guardado no aparelho'), findsOneWidget);

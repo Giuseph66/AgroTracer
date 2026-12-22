@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../auth/auth_session.dart';
+import 'letter_size.dart';
 import 'ui_profile.dart';
 import 'ui_profile_resolver.dart';
 import 'ui_style.dart';
@@ -30,6 +31,9 @@ class UiPreferences extends ChangeNotifier {
   /// com letra grande não pode reencontrar a letra pequena ao sair e voltar.
   static const lastStyleKey = 'traceagro.ui.style.last';
 
+  static String letterStorageKey(String actorId) =>
+      'traceagro.ui.letter.$actorId';
+
   final AuthSession _auth;
   SharedPreferences? _prefs;
   String? _actorId;
@@ -37,6 +41,7 @@ class UiPreferences extends ChangeNotifier {
   UiProfile? _preference;
   UiStyle? _stylePreference;
   UiStyle? _lastStyle;
+  LetterSize _letterSize = LetterSize.normal;
 
   /// Usuário cuja preferência está carregada; nulo sem sessão.
   String? get actorId => _actorId;
@@ -55,7 +60,7 @@ class UiPreferences extends ChangeNotifier {
   UiStyle? get stylePreference => _stylePreference;
 
   /// Quem nunca escolheu começa no Passo a passo: o app é para quem lê pouco,
-  /// e o trabalho de escritório ficou no site (Doc 20 §17).
+  /// e o trabalho de escritório ficou no site (Doc 21 §2).
   static const defaultStyle = UiStyle.guided;
 
   /// Estilo em uso. Sem sessão, o da última pessoa (tela de entrada); com
@@ -64,18 +69,32 @@ class UiPreferences extends ChangeNotifier {
       ? (_lastStyle ?? defaultStyle)
       : (_stylePreference ?? defaultStyle);
 
+  LetterSize get letterSize => _letterSize;
+
+  Future<void> setLetterSize(LetterSize size) async {
+    final actor = _actorId;
+    if (actor == null || size == _letterSize) return;
+    _letterSize = size;
+    notifyListeners();
+    final prefs = _prefs ??= await SharedPreferences.getInstance();
+    await prefs.setString(letterStorageKey(actor), size.name);
+  }
+
   /// Abre o armazenamento antes da primeira tela, para a preferência já estar
   /// aplicada quando o shell aparece (sem piscar o perfil automático).
   Future<void> init() async {
     _prefs ??= await SharedPreferences.getInstance();
     final stored = _read(_actorId);
     final storedStyle = _readStyle(_actorId);
+    final storedLetter = _readLetter(_actorId);
     final last = UiStyle.fromStorage(_prefs!.getString(lastStyleKey));
     if (stored != _preference ||
         storedStyle != _stylePreference ||
+        storedLetter != _letterSize ||
         last != _lastStyle) {
       _preference = stored;
       _stylePreference = storedStyle;
+      _letterSize = storedLetter;
       _lastStyle = last;
       notifyListeners();
     }
@@ -120,6 +139,7 @@ class UiPreferences extends ChangeNotifier {
     if (actorChanged) {
       _preference = _read(actor);
       _stylePreference = _readStyle(actor);
+      _letterSize = _readLetter(actor);
       if (actor != null) _rememberLastStyle(style);
     }
     notifyListeners();
@@ -134,6 +154,12 @@ class UiPreferences extends ChangeNotifier {
   UiStyle? _readStyle(String? actor) => actor == null
       ? null
       : UiStyle.fromStorage(_prefs?.getString(styleStorageKey(actor)));
+
+  LetterSize _readLetter(String? actor) =>
+      LetterSize.fromStorage(
+        actor == null ? null : _prefs?.getString(letterStorageKey(actor)),
+      ) ??
+      LetterSize.normal;
 
   UiProfile? _read(String? actor) => actor == null
       ? null

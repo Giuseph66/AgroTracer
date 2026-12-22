@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:traceagro_map/traceagro_map.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/common.dart';
+import '../../core/widgets/ta_icons.dart';
 import '../../domain/models.dart';
 import '../animal/animal_screen.dart';
 import 'area_mapping.dart';
+import 'move_screen.dart';
 
 /// Ficha da área selecionada.
 ///
-/// Responde, nesta ordem, o que o operador precisa saber ao tocar num piquete:
+/// Responde, nesta ordem, o que o operador precisa saber ao tocar num pasto:
 /// quanto mede e quantos animais tem, quem está com restrição, e o que dá para
 /// fazer daqui. Os animais com problema aparecem primeiro — são eles que
 /// motivam abrir a ficha.
@@ -21,17 +22,13 @@ class AreaDetailSheet extends StatefulWidget {
     required this.paddock,
     required this.services,
     this.onClose,
-    this.onEditBoundary,
     this.onViewOnMap,
-    this.onChanged,
   });
 
   final Paddock paddock;
   final AppServices services;
   final VoidCallback? onClose;
-  final VoidCallback? onEditBoundary;
   final VoidCallback? onViewOnMap;
-  final VoidCallback? onChanged;
 
   @override
   State<AreaDetailSheet> createState() => _AreaDetailSheetState();
@@ -63,7 +60,7 @@ class _AreaDetailSheetState extends State<AreaDetailSheet> {
     final theme = MapTheme.of(context);
     final t = Theme.of(context).textTheme;
     final paddock = widget.paddock;
-    final status = paddock.animalCount == 0
+    final status = animalsIn(widget.services.herd, paddock) == 0
         ? AreaHealthStatus.empty
         : paddock.hasAlert
             ? AreaHealthStatus.withdrawal
@@ -123,7 +120,7 @@ class _AreaDetailSheetState extends State<AreaDetailSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('PIQUETE · VERSÃO ${paddock.version}',
+              Text('PASTO · VERSÃO ${paddock.version}',
                   style: t.titleSmall),
               Text(paddock.name, style: t.displayMedium),
               const SizedBox(height: 6),
@@ -164,8 +161,8 @@ class _AreaDetailSheetState extends State<AreaDetailSheet> {
   }
 
   Widget _stats(TextTheme t, Paddock paddock) {
-    final stocking =
-        paddock.areaHa > 0 ? paddock.animalCount / paddock.areaHa : null;
+    final count = animalsIn(widget.services.herd, paddock);
+    final stocking = paddock.areaHa > 0 ? count / paddock.areaHa : null;
 
     Widget stat(String value, String label) => Expanded(
           child: Column(
@@ -184,8 +181,7 @@ class _AreaDetailSheetState extends State<AreaDetailSheet> {
           paddock.areaHa.toStringAsFixed(1).replaceAll('.', ','),
           'hectares',
         ),
-        stat('${paddock.animalCount}',
-            paddock.animalCount == 1 ? 'animal' : 'animais'),
+        stat('$count', count == 1 ? 'animal' : 'animais'),
         stat(
           stocking == null
               ? '—'
@@ -231,8 +227,7 @@ class _AreaDetailSheetState extends State<AreaDetailSheet> {
                 const SizedBox(width: TaSpace.sm),
                 Expanded(
                   child: Text(
-                    'Piquete vazio. Mova um lote para cá pela ficha do animal '
-                    'ou pelo botão abaixo.',
+                    'Pasto vazio.',
                     style: t.bodySmall,
                   ),
                 ),
@@ -274,48 +269,24 @@ class _AreaDetailSheetState extends State<AreaDetailSheet> {
   }
 
   Widget _actions() {
+    final canMove = moveAccess.allows(widget.services.auth);
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.onViewOnMap != null) ...[
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: widget.onViewOnMap,
-              icon: const Icon(Icons.center_focus_strong_outlined),
-              label: const Text('Ver no mapa'),
-            ),
+          FilledButton.icon(
+            onPressed: widget.onViewOnMap,
+            icon: const Icon(Icons.center_focus_strong_outlined),
+            label: const Text('Ver no mapa'),
           ),
           const SizedBox(height: TaSpace.sm),
         ],
-        Row(
-          children: [
-            Expanded(
-              child: widget.onViewOnMap == null
-                  ? FilledButton.icon(
-                      onPressed: _moveAnimals,
-                      icon: const Icon(Icons.drive_file_move_outlined),
-                      label: const Text('Mover animais'),
-                    )
-                  : OutlinedButton.icon(
-                      onPressed: _moveAnimals,
-                      icon: const Icon(Icons.drive_file_move_outlined),
-                      label: const Text('Mover animais'),
-                    ),
-            ),
-            if (widget.onEditBoundary != null) ...[
-              const SizedBox(width: TaSpace.sm),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: widget.onEditBoundary,
-                  icon: const Icon(Icons.edit_outlined),
-                  label: Text(widget.paddock.hasBoundary
-                      ? 'Editar contorno'
-                      : 'Desenhar'),
-                ),
-              ),
-            ],
-          ],
-        ),
+        if (canMove)
+          OutlinedButton.icon(
+            onPressed: _moveAnimals,
+            icon: const Icon(TaIcons.fence),
+            label: const Text('Mover animais para cá'),
+          ),
       ],
     );
   }
@@ -326,8 +297,8 @@ class _AreaDetailSheetState extends State<AreaDetailSheet> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Este animal ainda não foi baixado para o aparelho. '
-            'Sincronize para abrir a ficha.',
+            'Este animal ainda não chegou neste aparelho. '
+            'Ligue a internet para abrir a ficha.',
           ),
         ),
       );
@@ -338,62 +309,13 @@ class _AreaDetailSheetState extends State<AreaDetailSheet> {
     );
   }
 
-  /// Move animais para este piquete. A seleção é múltipla porque manejo se faz
-  /// por lote: mover 40 animais um a um não é operação de campo.
   Future<void> _moveAnimals() async {
-    final candidates = widget.services.herd.animals
-        .where((a) => a.paddockId != widget.paddock.id)
-        .toList();
-
-    if (candidates.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Todos os animais já estão neste piquete.')),
-      );
-      return;
-    }
-
-    final selected = await showModalBottomSheet<List<Animal>>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _MoveAnimalsSheet(
-        target: widget.paddock,
-        candidates: candidates,
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => MoveScreen(destinationId: widget.paddock.id),
       ),
     );
-
-    if (selected == null || selected.isEmpty || !mounted) return;
-
-    // Um evento por animal, com o mesmo batchId: é uma passagem de manejo só,
-    // e a trilha precisa mostrar isso (Doc 5 §4.4).
-    final batchId = const Uuid().v7();
-    for (final animal in selected) {
-      widget.services.outbox.enqueue(
-        kind: EventKind.paddockChange,
-        subjectId: animal.animalId,
-        animalId: animal.animalId,
-        subjectLabel: 'Brinco ${animal.visualTagNumber} → ${widget.paddock.name}',
-        payload: {
-          'paddockId': widget.paddock.id,
-          'batchId': batchId,
-        },
-      );
-    }
-
-    widget.services.sync.sync();
-    widget.onChanged?.call();
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            selected.length == 1
-                ? '1 animal movido para ${widget.paddock.name}.'
-                : '${selected.length} animais movidos para ${widget.paddock.name}.',
-          ),
-        ),
-      );
-      setState(_load);
-    }
+    if (mounted) setState(_load);
   }
 }
 
@@ -505,124 +427,5 @@ class _AnimalRow extends StatelessWidget {
     final days = until.difference(DateTime.now()).inDays;
     if (days <= 0) return 'Carência termina hoje';
     return 'Carência por mais $days ${days == 1 ? "dia" : "dias"}';
-  }
-}
-
-/// Seleção múltipla de animais para mover.
-class _MoveAnimalsSheet extends StatefulWidget {
-  const _MoveAnimalsSheet({required this.target, required this.candidates});
-
-  final Paddock target;
-  final List<Animal> candidates;
-
-  @override
-  State<_MoveAnimalsSheet> createState() => _MoveAnimalsSheetState();
-}
-
-class _MoveAnimalsSheetState extends State<_MoveAnimalsSheet> {
-  final Set<String> selected = {};
-  String query = '';
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final q = query.trim().toLowerCase();
-    final list = widget.candidates.where((a) {
-      if (q.isEmpty) return true;
-      return a.visualTagNumber.contains(q) || a.lot.toLowerCase().contains(q);
-    }).toList();
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        TaSpace.md,
-        TaSpace.md,
-        TaSpace.md,
-        MediaQuery.viewInsetsOf(context).bottom + TaSpace.md,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Mover para ${widget.target.name}', style: t.headlineMedium),
-          Text(
-            'Marque os animais. O registro vai para a fila e sobe na próxima '
-            'sincronização.',
-            style: t.bodySmall,
-          ),
-          const SizedBox(height: TaSpace.md),
-          TextField(
-            onChanged: (v) => setState(() => query = v),
-            decoration: const InputDecoration(
-              hintText: 'Brinco ou lote',
-              prefixIcon: Icon(Icons.search),
-              isDense: true,
-            ),
-          ),
-          const SizedBox(height: TaSpace.sm),
-          Row(
-            children: [
-              TextButton(
-                onPressed: () => setState(() {
-                  selected
-                    ..clear()
-                    ..addAll(list.map((a) => a.animalId));
-                }),
-                child: Text('Marcar ${list.length}'),
-              ),
-              if (selected.isNotEmpty)
-                TextButton(
-                  onPressed: () => setState(selected.clear),
-                  child: const Text('Limpar'),
-                ),
-            ],
-          ),
-          Flexible(
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: list.length,
-              itemBuilder: (context, i) {
-                final animal = list[i];
-                return CheckboxListTile(
-                  value: selected.contains(animal.animalId),
-                  onChanged: (checked) => setState(() {
-                    if (checked == true) {
-                      selected.add(animal.animalId);
-                    } else {
-                      selected.remove(animal.animalId);
-                    }
-                  }),
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: Text('Brinco ${animal.visualTagNumber}'),
-                  // shortDescription já traz sexo, raça, idade e lote de
-                  // manejo; repetir o lote deixava "Recria 12 · Recria 12".
-                  subtitle: Text(animal.shortDescription),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: TaSpace.sm),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: selected.isEmpty
-                  ? null
-                  : () => Navigator.of(context).pop(
-                        widget.candidates
-                            .where((a) => selected.contains(a.animalId))
-                            .toList(),
-                      ),
-              icon: const Icon(Icons.check),
-              label: Text(
-                selected.isEmpty
-                    ? 'Marque ao menos um animal'
-                    : 'Mover ${selected.length} '
-                        '${selected.length == 1 ? "animal" : "animais"}',
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }

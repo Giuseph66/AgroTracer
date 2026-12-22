@@ -8,11 +8,11 @@ enum SyncState {
   localDraft('Rascunho'),
   pendingSync('Aguardando envio'),
   syncing('Enviando'),
-  acceptedByApi('Aceito'),
-  pendingBlockchain('Ancorando'),
+  acceptedByApi('Recebido'),
+  pendingBlockchain('Recebido'),
   confirmedOnBlockchain('Comprovado'),
-  rejectedByApi('Rejeitado'),
-  conflict('Conflito');
+  rejectedByApi('Não aceito'),
+  conflict('Precisa de você');
 
   const SyncState(this.label);
   final String label;
@@ -103,7 +103,7 @@ class Animal {
     this.officialAnimalId,
     required this.sex,
     required this.breed,
-    required this.ageMonths,
+    this.ageMonths,
     required this.lot,
     required this.status,
     required this.lastWeightKg,
@@ -119,7 +119,9 @@ class Animal {
   final String? officialAnimalId;
   final String sex; // 'M' | 'F'
   final String breed;
-  final int ageMonths;
+
+  /// Nulo quando não há data de nascimento: idade desconhecida não é zero.
+  final int? ageMonths;
   final String lot;
   final LifecycleStatus status;
   final double lastWeightKg;
@@ -129,7 +131,9 @@ class Animal {
   final String? damId;
 
   String get shortDescription =>
-      '$sex · $breed · $ageMonths m · $lot';
+      [sex, breed, if (ageMonths != null) '$ageMonths m', lot]
+          .where((part) => part.isNotEmpty)
+          .join(' · ');
 
   /// Está na fazenda e pode ser manejado agora (R14).
   bool get isOnFarm =>
@@ -183,6 +187,7 @@ class VetProduct {
   const VetProduct({
     required this.code,
     required this.name,
+    this.kind,
     this.activeIngredient,
     required this.withdrawalSlaughterDays,
     required this.withdrawalMilkDays,
@@ -190,6 +195,9 @@ class VetProduct {
 
   final String code;
   final String name;
+
+  /// Tipo do catálogo da API (VACCINE, DEWORMER, MEDICINE); nulo em cache antigo.
+  final String? kind;
   final String? activeIngredient;
   final int withdrawalSlaughterDays;
   final int withdrawalMilkDays;
@@ -260,6 +268,7 @@ class Shipment {
     required this.animalCount,
     required this.receivedCount,
     required this.discrepancyCount,
+    this.destinationPropertyId,
     this.vehiclePlate,
     this.gtaNumber,
   });
@@ -270,10 +279,13 @@ class Shipment {
   final int animalCount;
   final int receivedCount;
   final int discrepancyCount;
+  final String? destinationPropertyId;
   final String? vehiclePlate;
   final String? gtaNumber;
 
-  bool get needsAttention => discrepancyCount > 0 || status == 'DISPATCHED';
+  /// Caminhão a caminho de [propertyId]; o que saiu daqui não se confere aqui.
+  bool isArrivingAt(String propertyId) =>
+      status == 'DISPATCHED' && destinationPropertyId == propertyId;
 }
 
 class ShipmentAnimal {
@@ -374,34 +386,3 @@ class SyncQueueItem {
   final String? errorCode;
 }
 
-class AccessRole {
-  const AccessRole({
-    required this.code,
-    required this.name,
-    required this.description,
-  });
-
-  final String code;
-  final String name;
-  final String description;
-}
-
-class ManagedUser {
-  const ManagedUser({
-    required this.id,
-    required this.name,
-    required this.email,
-    required this.status,
-    required this.roles,
-    required this.createdAt,
-  });
-
-  final String id;
-  final String name;
-  final String email;
-  final String status;
-  final List<String> roles;
-  final DateTime createdAt;
-
-  bool get active => status == 'ACTIVE';
-}

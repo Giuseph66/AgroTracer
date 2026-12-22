@@ -1,18 +1,41 @@
 import 'package:flutter/material.dart';
-import 'dart:convert';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/services.dart';
-import '../../core/platform/download.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/ui_profile/ui_access.dart';
+import '../../core/voice/voice.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/ear_tag.dart';
+import '../../core/widgets/equal_height_grid.dart';
+import '../../core/widgets/guided.dart';
+import '../../core/widgets/ta_icons.dart';
 import '../../data/herd_repository.dart';
 import '../../domain/models.dart';
+import '../areas/move_screen.dart';
+import '../death/death_screen.dart';
 import '../identifier/reidentification_screen.dart';
 import '../vaccination/vaccination_screen.dart';
+import '../weighing/weighing_screen.dart';
 
-/// Ficha do animal: identidade (brinco), derivados (peso, GMD, status — R9/R11)
-/// e linha do tempo de eventos com estado de sincronização e prova.
+// Mesmos valores das ações do Início (`home_actions.dart`).
+const _weighAccess = UiAccess(
+  permissions: {'field.operate'},
+  roles: {'OPER', 'TECN'},
+  legacyRoles: {'OPER', 'TECN'},
+);
+const _vaccinateAccess = UiAccess(
+  permissions: {'health.apply'},
+  roles: {'OPER', 'TECN', 'VETE'},
+  legacyRoles: {'TECN', 'VETE'},
+);
+const _moveAccess = UiAccess(
+  permissions: {'field.operate'},
+  roles: {'OPER', 'PROD', 'TECN'},
+  legacyRoles: {'OPER', 'PROD', 'TECN'},
+);
+
+/// Ficha do animal: brinco, como ele está, o que dá para fazer e a história.
 class AnimalScreen extends StatefulWidget {
   const AnimalScreen({super.key, required this.animal});
   final Animal animal;
@@ -22,444 +45,413 @@ class AnimalScreen extends StatefulWidget {
 }
 
 class _AnimalScreenState extends State<AnimalScreen> {
-  late Future<TimelineResult> _timeline;
-
-  Animal get animal => widget.animal;
+  Future<TimelineResult>? _timeline;
+  Future<List<AnimalIdentifier>>? _identifiers;
+  Future<List<AnimalRelation>>? _relations;
+  bool _details = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _timeline = Services.of(context).herd.timeline(animal.animalId);
+    _timeline ??= Services.of(context).herd.timeline(widget.animal.animalId);
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
+    final services = Services.of(context);
+    return ListenableBuilder(
+      listenable: services.herd,
+      builder: (context, _) => StreamBuilder<void>(
+        stream: services.outbox.changes,
+        builder: (context, _) => _buildPage(
+          context,
+          services,
+          services.herd.byId(widget.animal.animalId) ?? widget.animal,
+        ),
+      ),
+    );
+  }
 
-    return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          SliverAppBar(
-            backgroundColor: TaColors.pasture,
-            foregroundColor: TaColors.paperInk,
-            pinned: true,
-            expandedHeight: 320,
-            flexibleSpace: FlexibleSpaceBar(
-              background: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: kToolbarHeight),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      EarTag(
-                        number: animal.visualTagNumber,
-                        rfid: animal.rfidCode,
-                        size: EarTagSize.large,
-                      ),
-                      const SizedBox(height: TaSpace.sm),
-                      Text(
-                        animal.shortDescription,
-                        style: t.titleMedium!.copyWith(
-                          color: TaColors.paperInk,
-                        ),
-                      ),
-                      if (animal.officialAnimalId != null)
-                        Text(
-                          'SISBOV ${animal.officialAnimalId}',
-                          style: t.labelSmall!.copyWith(
-                            color: TaColors.paperInkSoft,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          SliverPadding(
+  Widget _buildPage(
+    BuildContext context,
+    AppServices services,
+    Animal animal,
+  ) {
+    final t = Theme.of(context).textTheme;
+    final status = _statusOf(animal);
+    final sex = animal.sex == 'F' ? 'Fêmea' : 'Macho';
+    final weight = animal.lastWeightKg > 0
+        ? '${animal.lastWeightKg.toStringAsFixed(0)} kg'
+        : 'sem peso';
+    final paddock = animal.paddockId == null
+        ? 'sem pasto'
+        : services.herd.paddocks
+                  .where((p) => p.id == animal.paddockId)
+                  .firstOrNull
+                  ?.name ??
+              'pasto sem nome';
+    final age = switch (animal.ageMonths) {
+      null => 'idade não informada',
+      0 => 'menos de 1 mês',
+      1 => '1 mês',
+      final months => '$months meses',
+    };
+    final speech =
+        'Brinco ${animal.visualTagNumber.split('').join(' ')}. $sex. '
+        '${status.label}. '
+        '${animal.lastWeightKg > 0 ? 'Último peso $weight' : 'Sem peso'}.';
+
+    return AutoSpeak(
+      text: speech,
+      child: Scaffold(
+        appBar: guidedAppBar(context, title: 'Animal', speech: speech),
+        body: SafeArea(
+          top: false,
+          child: ListView(
             padding: const EdgeInsets.all(TaSpace.md),
-            sliver: SliverList.list(
-              children: [
-                _DerivedStats(animal: animal),
-                const SizedBox(height: TaSpace.md),
-                FutureBuilder<List<AnimalRelation>>(
-                  future: Services.of(context).api.relations(animal.animalId),
-                  builder: (context, snapshot) {
-                    final relations = snapshot.data ?? const <AnimalRelation>[];
-                    if (relations.isEmpty) return const SizedBox.shrink();
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: TaSpace.md),
-                      child: _RelationsCard(relations: relations),
-                    );
-                  },
-                ),
-                Row(
+            children: [
+              GuidedWidth(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                VaccinationScreen(initialAnimal: animal),
-                          ),
+                    Center(
+                      // O número é desenho: letra ampliada quebraria a placa.
+                      child: MediaQuery.withNoTextScaling(
+                        child: EarTag(
+                          number: animal.visualTagNumber,
+                          size: EarTagSize.large,
                         ),
-                        icon: const Icon(Icons.vaccines_outlined),
-                        label: const Text('Vacinar'),
                       ),
                     ),
-                    const SizedBox(width: TaSpace.sm),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const VaccinationScreen(),
-                          ),
-                        ),
-                        icon: const Icon(Icons.add_task_outlined),
-                        label: const Text('Novo registro'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: TaSpace.sm),
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => ReidentificationScreen(animal: animal),
-                    ),
-                  ),
-                  icon: const Icon(Icons.sync_alt),
-                  label: const Text('Trocar brinco / carimbar'),
-                ),
-                const SizedBox(height: TaSpace.sm),
-                OutlinedButton.icon(
-                  onPressed: () => _showDossier(context),
-                  icon: const Icon(Icons.description_outlined),
-                  label: const Text('Exportar dossiê verificável'),
-                ),
-                if (animal.withdrawalUntil != null) ...[
-                  const SizedBox(height: TaSpace.md),
-                  _WithdrawalBanner(until: animal.withdrawalUntil!),
-                ],
-                if (animal.paddockId != null) ...[
-                  const SizedBox(height: TaSpace.md),
-                  TaCard(
-                    child: Row(
+                    const SizedBox(height: TaSpace.md),
+                    _StatusBanner(status),
+                    const SizedBox(height: TaSpace.md),
+                    EqualHeightGrid(
+                      columnsFor: (width) => width >= 600 ? 4 : 2,
                       children: [
-                        Icon(Icons.map_outlined, color: TaColors.pastureInk),
-                        const SizedBox(width: TaSpace.sm),
-                        Text(
-                          'Piquete ${animal.paddockId}',
-                          style: t.bodyMedium,
+                        _Fact(
+                          animal.sex == 'F' ? TaIcons.female : TaIcons.male,
+                          'Sexo',
+                          sex,
                         ),
+                        _Fact(Icons.cake_outlined, 'Idade', age),
+                        _Fact(TaIcons.weightKg, 'Peso', weight),
+                        _Fact(TaIcons.grass, 'Pasto', paddock),
                       ],
                     ),
+                    ..._actions(context, services, animal),
+                    const SizedBox(height: TaSpace.lg),
+                    Text('História', style: t.headlineMedium),
+                    const SizedBox(height: TaSpace.sm),
+                    FutureBuilder<TimelineResult>(
+                      future: _timeline,
+                      builder: (context, snapshot) =>
+                          _history(context, services, snapshot.data),
+                    ),
+                    const SizedBox(height: TaSpace.lg),
+                    OutlinedButton.icon(
+                      key: const ValueKey('animal-details'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 88),
+                      ),
+                      onPressed: () => setState(() {
+                        _details = !_details;
+                        if (!_details) return;
+                        _identifiers ??= services.api.identifiers(
+                          animal.animalId,
+                        );
+                        _relations ??= services.api.relations(animal.animalId);
+                      }),
+                      icon: Icon(
+                        _details ? Icons.expand_less : Icons.expand_more,
+                      ),
+                      label: const Text('Detalhes técnicos'),
+                    ),
+                    if (_details) ...[
+                      const SizedBox(height: TaSpace.sm),
+                      _technical(context, services, animal),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _actions(
+    BuildContext context,
+    AppServices services,
+    Animal animal,
+  ) {
+    if (!animal.isOnFarm) return const [];
+    final auth = services.auth;
+    Widget action(
+      String id,
+      IconData icon,
+      String label,
+      Widget Function() screen,
+    ) => GuidedPicture(
+      key: ValueKey('animal-action-$id'),
+      icon: icon,
+      label: label,
+      selected: false,
+      onTap: () => Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => screen())),
+    );
+
+    final actions = [
+      if (_weighAccess.allows(auth))
+        action(
+          'weigh',
+          TaIcons.scale,
+          'Pesar',
+          () => WeighingScreen(animal: animal),
+        ),
+      if (_vaccinateAccess.allows(auth))
+        action(
+          'vaccinate',
+          TaIcons.needle,
+          'Vacinar',
+          () => VaccinationScreen(initialAnimal: animal),
+        ),
+      if (_moveAccess.allows(auth))
+        action(
+          'move',
+          TaIcons.fence,
+          'Mudar de pasto',
+          () => MoveScreen(animal: animal),
+        ),
+      if (reidentificationAccess.allows(auth))
+        action(
+          'swap',
+          TaIcons.tag,
+          'Trocar brinco',
+          () => ReidentificationScreen(animal: animal),
+        ),
+      if (deathAccess.allows(auth))
+        action(
+          'death',
+          TaIcons.skull,
+          'Morreu',
+          () => DeathScreen(animal: animal),
+        ),
+    ];
+    if (actions.isEmpty) return const [];
+    return [
+      const SizedBox(height: TaSpace.lg),
+      EqualHeightGrid(
+        columnsFor: EqualHeightGrid.responsiveColumns,
+        children: actions,
+      ),
+    ];
+  }
+
+  /// Junta o que veio do servidor com o que ainda está só no aparelho.
+  Widget _history(
+    BuildContext context,
+    AppServices services,
+    TimelineResult? result,
+  ) {
+    final t = Theme.of(context).textTheme;
+    final server = result?.events ?? const <TraceEvent>[];
+    final known = {for (final e in server) e.eventId};
+    final entries = [
+      ...server,
+      for (final entry in services.outbox.entries)
+        if (entry.envelope.animalId == widget.animal.animalId &&
+            !known.contains(entry.eventId))
+          TraceEvent(
+            eventId: entry.eventId,
+            kind: entry.kind,
+            occurredAt: entry.envelope.occurredAt.toLocal(),
+            syncState: entry.state,
+            actor: '',
+            detail: switch (entry.kind) {
+              EventKind.weighing => switch (entry.envelope.payload['weightKg']) {
+                final num kg => '${'$kg'.replaceAll('.', ',')} kg',
+                _ => null,
+              },
+              EventKind.vaccination =>
+                entry.envelope.payload['productRef'] as String?,
+              _ => null,
+            },
+          ),
+    ]..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (result == null)
+          const Padding(
+            padding: EdgeInsets.all(TaSpace.md),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (result.unreachable)
+          TaCard(
+            child: Row(
+              children: [
+                Icon(
+                  Icons.cloud_off_outlined,
+                  size: 40,
+                  color: TaColors.inkSoft,
+                ),
+                const SizedBox(width: TaSpace.md),
+                Expanded(
+                  child: Text(
+                    'Sem internet: não deu para ver a história antiga.',
+                    style: t.bodyLarge,
                   ),
-                ],
-                const SizedBox(height: TaSpace.lg),
-                const SectionLabel('Identificadores'),
-                const SizedBox(height: TaSpace.sm),
-                FutureBuilder<List<AnimalIdentifier>>(
-                  future: Services.of(context).api.identifiers(animal.animalId),
-                  builder: (context, snapshot) {
-                    if (!snapshot.hasData) {
-                      return const TaCard(child: LinearProgressIndicator());
-                    }
-                    final identifiers = snapshot.data!;
-                    return TaCard(
-                      child: Column(
-                        children: [
-                          for (var i = 0; i < identifiers.length; i++) ...[
-                            if (i > 0) const Divider(),
-                            Row(
-                              children: [
-                                Icon(
-                                  identifiers[i].active
-                                      ? Icons.verified_outlined
-                                      : Icons.history,
-                                  color: identifiers[i].active
-                                      ? TaColors.sage
-                                      : TaColors.inkSoft,
-                                ),
-                                const SizedBox(width: TaSpace.sm),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        '${identifiers[i].type} · ${identifiers[i].label}',
-                                        style: t.bodyMedium!.copyWith(
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                      Text(
-                                        identifiers[i].active
-                                            ? 'ativo desde ${dayFmt.format(identifiers[i].linkedAt)}'
-                                            : 'inativo · ${identifiers[i].unlinkReason ?? 'sem motivo'}',
-                                        style: t.bodySmall,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ],
-                      ),
-                    );
-                  },
                 ),
-                const SizedBox(height: TaSpace.lg),
-                const SectionLabel('Linha do tempo'),
-                const SizedBox(height: TaSpace.sm),
-                FutureBuilder<TimelineResult>(
-                  future: _timeline,
-                  builder: (context, snapshot) {
-                    if (!snapshot.hasData) {
-                      return const TaCard(
-                        child: Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(TaSpace.md),
-                            child: CircularProgressIndicator(),
-                          ),
-                        ),
-                      );
-                    }
-                    final result = snapshot.data!;
-                    final timeline = result.events;
-                    if (result.unreachable) {
-                      return TaCard(
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.cloud_off_outlined,
-                              color: TaColors.inkSoft,
-                            ),
-                            const SizedBox(width: TaSpace.sm),
-                            Expanded(
-                              child: Text(
-                                'Sem conexão: o histórico deste animal não foi '
-                                'carregado. Os registros feitos aqui continuam '
-                                'na fila de envio.',
-                                style: t.bodyMedium,
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }
-                    if (timeline.isEmpty) {
-                      return TaCard(
-                        child: Text(
-                          'Nenhum evento registrado para este animal ainda.',
-                          style: t.bodyMedium,
-                        ),
-                      );
-                    }
-                    return TaCard(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: TaSpace.md,
-                        vertical: TaSpace.sm,
-                      ),
-                      child: Column(
-                        children: [
-                          for (var i = 0; i < timeline.length; i++)
-                            _TimelineTile(
-                              event: timeline[i],
-                              last: i == timeline.length - 1,
-                            ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: TaSpace.lg),
+              ],
+            ),
+          )
+        else if (entries.isEmpty)
+          TaCard(child: Text('Nada anotado ainda.', style: t.bodyLarge)),
+        for (final event in entries) ...[
+          const SizedBox(height: TaSpace.sm),
+          _HistoryRow(event, detail: _detailOf(services, event)),
+        ],
+      ],
+    );
+  }
+
+  /// Só peso e vacina têm detalhe que se entende no curral; a vacina pelo
+  /// nome, nunca pelo código do catálogo.
+  String? _detailOf(AppServices services, TraceEvent event) {
+    final first = event.detail?.split(' · ').first;
+    return switch (event.kind) {
+      EventKind.weighing => first,
+      EventKind.vaccination =>
+        services.herd.vetProducts
+            .where((p) => p.code == first)
+            .firstOrNull
+            ?.name,
+      _ => null,
+    };
+  }
+
+  Widget _technical(
+    BuildContext context,
+    AppServices services,
+    Animal animal,
+  ) {
+    final mono = GoogleFonts.splineSansMono(fontSize: 13, color: TaColors.ink);
+    Widget line(String text) => Padding(
+      padding: const EdgeInsets.only(bottom: TaSpace.xs),
+      child: Text(text, style: mono),
+    );
+    return TaCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (animal.officialAnimalId != null)
+            line('SISBOV ${animal.officialAnimalId}'),
+          if (animal.rfidCode.isNotEmpty) line('Chip ${animal.rfidCode}'),
+          line('ID ${animal.animalId}'),
+          line('Raça ${animal.breed}'),
+          if (animal.lot.isNotEmpty) line('Lote ${animal.lot}'),
+          line(
+            'GMD ${animal.gmdKgDay.toStringAsFixed(2).replaceAll('.', ',')} '
+            'kg/dia',
+          ),
+          FutureBuilder<List<AnimalIdentifier>>(
+            future: _identifiers,
+            builder: (context, snapshot) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (snapshot.hasError) line('Brincos antigos: sem internet'),
+                for (final i in snapshot.data ?? const <AnimalIdentifier>[])
+                  line(
+                    '${i.type} ${i.label} · '
+                    '${i.active ? 'ativo' : 'inativo ${i.unlinkReason ?? ''}'}',
+                  ),
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _showDossier(BuildContext context) async {
-    try {
-      final dossier = await Services.of(
-        context,
-      ).api.animalDossier(animal.animalId);
-      if (!context.mounted) return;
-      final pretty = const JsonEncoder.withIndent('  ').convert(dossier);
-      await showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Dossiê verificável'),
-          content: SizedBox(
-            width: 720,
-            child: SingleChildScrollView(child: SelectableText(pretty)),
-          ),
-          actions: [
-            TextButton.icon(
-              onPressed: () => _downloadPdf(context),
-              icon: const Icon(Icons.picture_as_pdf_outlined),
-              label: const Text('Baixar PDF'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Fechar'),
-            ),
-          ],
-        ),
-      );
-    } catch (err) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Não foi possível gerar o dossiê: $err')),
-      );
-    }
-  }
-
-  Future<void> _downloadPdf(BuildContext context) async {
-    try {
-      final bytes = await Services.of(
-        context,
-      ).api.animalDossierPdf(animal.animalId);
-      final downloaded = await downloadBytes(
-        'traceagro-${animal.visualTagNumber}-dossie.pdf',
-        bytes,
-        'application/pdf',
-      );
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            downloaded
-                ? 'PDF do dossiê baixado.'
-                : 'PDF gerado; o compartilhamento nativo será habilitado no aparelho.',
-          ),
-        ),
-      );
-    } catch (err) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Não foi possível baixar o PDF: $err')),
-      );
-    }
-  }
-}
-
-class _RelationsCard extends StatelessWidget {
-  const _RelationsCard({required this.relations});
-  final List<AnimalRelation> relations;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return TaCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SectionLabel('Reprodução'),
-          const SizedBox(height: TaSpace.sm),
-          for (final relation in relations)
-            Padding(
-              padding: const EdgeInsets.only(bottom: TaSpace.xs),
-              child: Row(
-                children: [
-                  Icon(
-                    relation.relation == 'DAM'
-                        ? Icons.female
-                        : Icons.child_friendly_outlined,
-                    color: TaColors.pastureInk,
+          FutureBuilder<List<AnimalRelation>>(
+            future: _relations,
+            builder: (context, snapshot) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final r in snapshot.data ?? const <AnimalRelation>[])
+                  line(
+                    '${r.relation == 'DAM' ? 'Mãe' : 'Cria'} '
+                    '${r.visualTagNumber}',
                   ),
-                  const SizedBox(width: TaSpace.sm),
-                  Expanded(
-                    child: Text(
-                      '${relation.relation == 'DAM' ? 'Mãe' : 'Cria'} · brinco ${relation.visualTagNumber} · ${relation.sex} · ${relation.breed}',
-                      style: t.bodyMedium,
-                    ),
-                  ),
-                ],
-              ),
+              ],
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DerivedStats extends StatelessWidget {
-  const _DerivedStats({required this.animal});
-  final Animal animal;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-
-    Widget stat(String value, String unit, String label) => Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Wrap: com letra grande a unidade desce de linha em vez de cortar.
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.end,
-            spacing: 3,
-            children: [
-              Text(
-                value,
-                style: t.headlineMedium!.copyWith(color: TaColors.pastureInk),
+          ),
+          for (final entry in services.outbox.entries)
+            if (entry.envelope.animalId == animal.animalId)
+              line(
+                'Registro ${entry.eventId}\nhash ${entry.envelope.payloadHash}',
               ),
-              Text(unit, style: t.bodySmall),
-            ],
-          ),
-          Text(label, style: t.bodySmall),
-        ],
-      ),
-    );
-
-    return TaCard(
-      child: Row(
-        children: [
-          stat(animal.lastWeightKg.toStringAsFixed(0), 'kg', 'último peso'),
-          stat(
-            animal.gmdKgDay.toStringAsFixed(2).replaceAll('.', ','),
-            'kg/dia',
-            'GMD 30d',
-          ),
-          stat('${animal.ageMonths}', 'meses', 'idade'),
         ],
       ),
     );
   }
 }
 
-class _WithdrawalBanner extends StatelessWidget {
-  const _WithdrawalBanner({required this.until});
-  final DateTime until;
+typedef _Status = ({
+  IconData icon,
+  String label,
+  String? detail,
+  bool alert,
+});
+
+_Status _statusOf(Animal animal) {
+  _Status of(IconData icon, String label, {String? detail, bool alert = true}) =>
+      (icon: icon, label: label, detail: detail, alert: alert);
+  return switch (animal.status) {
+    LifecycleStatus.dead => of(TaIcons.skull, 'Morreu'),
+    LifecycleStatus.slaughtered => of(Icons.block, 'Abatido'),
+    LifecycleStatus.closed => of(TaIcons.gate, 'Saiu da fazenda'),
+    LifecycleStatus.inTransit => of(TaIcons.truck, 'No embarque'),
+    _ when animal.inWithdrawal => of(
+      Icons.timer_outlined,
+      'Em carência',
+      detail:
+          'Não pode ir para abate até ${_dayAndMonth(animal.withdrawalUntil!)}.',
+    ),
+    LifecycleStatus.quarantined => of(TaIcons.sickness, 'Em quarentena'),
+    LifecycleStatus.active => of(TaIcons.barn, 'Na fazenda', alert: false),
+  };
+}
+
+class _StatusBanner extends StatelessWidget {
+  const _StatusBanner(this.status);
+  final _Status status;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final days = until.difference(DateTime.now()).inDays;
+    final color = status.alert ? TaColors.clay : TaColors.sage;
     return Container(
       padding: const EdgeInsets.all(TaSpace.md),
       decoration: BoxDecoration(
-        color: TaColors.clayBg,
-        borderRadius: BorderRadius.all(TaRadius.rLg),
-        border: Border.fromBorderSide(BorderSide(color: TaColors.clay)),
+        color: status.alert ? TaColors.clayBg : TaColors.sageBg,
+        borderRadius: const BorderRadius.all(TaRadius.rLg),
+        border: Border.all(color: color, width: 3),
       ),
       child: Row(
         children: [
-          Icon(Icons.timer_outlined, color: TaColors.clay),
-          const SizedBox(width: TaSpace.sm),
+          Icon(status.icon, size: 56, color: color),
+          const SizedBox(width: TaSpace.md),
           Expanded(
-            child: Text(
-              'Carência ativa: abate bloqueado por mais $days dias '
-              '(até ${dayFmt.format(until)})',
-              style: t.bodyMedium!.copyWith(
-                color: TaColors.clay,
-                fontWeight: FontWeight.w700,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  status.label,
+                  style: t.headlineMedium!.copyWith(color: color),
+                ),
+                if (status.detail != null)
+                  Text(status.detail!, style: t.titleMedium),
+              ],
             ),
           ),
         ],
@@ -468,68 +460,125 @@ class _WithdrawalBanner extends StatelessWidget {
   }
 }
 
-class _TimelineTile extends StatelessWidget {
-  const _TimelineTile({required this.event, required this.last});
-  final TraceEvent event;
-  final bool last;
+class _Fact extends StatelessWidget {
+  const _Fact(this.icon, this.name, this.value);
+  final IconData icon;
+  final String name;
+  final String value;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return IntrinsicHeight(
+    return Semantics(
+      label: '$name: $value',
+      excludeSemantics: true,
+      child: TaCard(
+        padding: const EdgeInsets.all(TaSpace.sm),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 48, color: TaColors.pastureInk),
+            Text(value, textAlign: TextAlign.center, style: t.titleLarge),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HistoryRow extends StatelessWidget {
+  const _HistoryRow(this.event, {this.detail});
+  final TraceEvent event;
+  final String? detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final (icon, label) = _figure(event.kind);
+    return TaCard(
+      padding: const EdgeInsets.all(TaSpace.sm),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Trilho vertical com nó.
-          SizedBox(
-            width: 24,
-            child: Column(
-              children: [
-                Container(
-                  margin: const EdgeInsets.only(top: 16),
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: event.syncState == SyncState.confirmedOnBlockchain
-                        ? TaColors.sage
-                        : TaColors.tagYellow,
-                    border: Border.all(color: TaColors.pastureInk, width: 1.5),
-                  ),
-                ),
-                if (!last)
-                  Expanded(child: Container(width: 1.5, color: TaColors.line)),
-              ],
-            ),
-          ),
-          const SizedBox(width: TaSpace.sm),
+          Icon(icon, size: 48, color: TaColors.pastureInk),
+          const SizedBox(width: TaSpace.md),
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(event.kind.label, style: t.titleMedium),
-                      ),
-                      SyncBadge(event.syncState, compact: true),
-                    ],
-                  ),
-                  if (event.detail != null)
-                    Text(event.detail!, style: t.bodyMedium),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${dayHourFmt.format(event.occurredAt)} · ${event.actor}',
-                    style: t.labelSmall,
-                  ),
-                ],
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: t.titleLarge),
+                if (detail != null) Text(detail!, style: t.titleMedium),
+                Text(
+                  event.flagged
+                      ? '${dayInWords(event.occurredAt)} · corrigido'
+                      : dayInWords(event.occurredAt),
+                  style: t.bodyLarge,
+                ),
+                const SizedBox(height: TaSpace.xs),
+                SyncBadge(event.syncState),
+              ],
             ),
           ),
         ],
       ),
     );
   }
+}
+
+(IconData, String) _figure(EventKind kind) => switch (kind) {
+  EventKind.registerAnimal => (TaIcons.cow, 'Cadastro'),
+  EventKind.linkIdentifier => (TaIcons.tag, 'Brinco colocado'),
+  EventKind.reidentification => (TaIcons.tag, 'Troca de brinco'),
+  EventKind.correctRegistration => (Icons.edit_outlined, 'Cadastro corrigido'),
+  EventKind.weighing => (TaIcons.scale, 'Peso'),
+  EventKind.lotChange => (TaIcons.cow, 'Troca de lote'),
+  EventKind.paddockChange => (TaIcons.fence, 'Mudou de pasto'),
+  EventKind.vaccination => (TaIcons.needle, 'Vacina'),
+  EventKind.exam => (TaIcons.bottle, 'Exame'),
+  EventKind.diagnosis => (TaIcons.sickness, 'Doença'),
+  EventKind.treatment => (TaIcons.pill, 'Remédio'),
+  EventKind.withdrawalPeriod => (Icons.timer_outlined, 'Carência'),
+  EventKind.quarantine => (TaIcons.sickness, 'Quarentena'),
+  EventKind.release => (Icons.check_circle_outline, 'Liberado'),
+  EventKind.calving => (TaIcons.calf, 'Parto'),
+  EventKind.offspringLink => (TaIcons.calf, 'Bezerro'),
+  EventKind.propertyEntry => (TaIcons.gate, 'Chegou na fazenda'),
+  EventKind.propertyExit => (TaIcons.gate, 'Saiu da fazenda'),
+  EventKind.shipmentDispatched => (TaIcons.truck, 'Embarque'),
+  EventKind.shipmentReceived => (TaIcons.truck, 'Chegou do embarque'),
+  EventKind.gtaRegistered => (Icons.description_outlined, 'Guia de trânsito'),
+  EventKind.death => (TaIcons.skull, 'Morreu'),
+  EventKind.corrected => (Icons.event_note_outlined, 'Anotação'),
+};
+
+const _months = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+];
+
+String _dayAndMonth(DateTime date) =>
+    '${date.day} de ${_months[date.month - 1]}';
+
+/// "hoje", "ontem", "12 de março" (com o ano quando não é o atual).
+String dayInWords(DateTime date, {DateTime? now}) {
+  final today = now ?? DateTime.now();
+  bool same(DateTime other) =>
+      date.year == other.year &&
+      date.month == other.month &&
+      date.day == other.day;
+  if (same(today)) return 'hoje';
+  if (same(DateTime(today.year, today.month, today.day - 1))) return 'ontem';
+  return date.year == today.year
+      ? _dayAndMonth(date)
+      : '${_dayAndMonth(date)} de ${date.year}';
 }

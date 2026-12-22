@@ -1,5 +1,6 @@
 import 'package:traceagro_map/traceagro_map.dart';
 
+import '../../data/herd_repository.dart';
 import '../../domain/models.dart';
 
 /// Ponte entre o domínio do app e o pacote de mapa.
@@ -42,10 +43,6 @@ AreaHealthStatus _statusFor(Paddock paddock) {
 List<MapArea> toMapAreas(Iterable<Paddock> paddocks) =>
     paddocks.map((p) => p.toMapArea()).whereType<MapArea>().toList();
 
-/// Anel do mapa de volta para o formato da API (GeoJSON: longitude primeiro).
-List<List<double>> ringToApi(List<GeoPoint> ring) =>
-    ring.map((p) => p.toGeoJsonCoordinate()).toList();
-
 extension PaddockAnimalMapping on PaddockAnimal {
   /// Estado sanitário do animal, para colorir a linha na lista da área.
   AreaHealthStatus get mapStatus {
@@ -56,3 +53,11 @@ extension PaddockAnimalMapping on PaddockAnimal {
     return AreaHealthStatus.clear;
   }
 }
+
+/// Quantos animais o aparelho sabe que estão no pasto, já contando as mudanças
+/// ainda não enviadas. Sem o rebanho baixado, vale o número do servidor.
+int animalsIn(HerdRepository herd, Paddock paddock) => herd.animals.isEmpty
+    ? paddock.animalCount
+    : herd.animals
+          .where((a) => a.isOnFarm && a.paddockId == paddock.id)
+          .length;

@@ -50,6 +50,9 @@ class Voice extends ChangeNotifier {
   final VoiceEngine _engine;
   bool _auto = false;
 
+  /// O que a tela aberta diz. A faixa do alto repete isto em "Ouvir".
+  String current = '';
+
   /// Lê cada tela sozinha ao abrir, sem precisar tocar em "Ouvir".
   bool get auto => _auto;
 
@@ -68,6 +71,12 @@ class Voice extends ChangeNotifier {
     if (!value) unawaited(stop());
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(storageKey, value);
+  }
+
+  /// A tela aberta se apresenta; só fala sozinha se a pessoa pediu.
+  void announce(String text) {
+    current = text;
+    if (_auto) unawaited(speak(text));
   }
 
   Future<void> speak(String text) async {
@@ -91,10 +100,16 @@ class Voice extends ChangeNotifier {
 class ListenButton extends StatelessWidget {
   const ListenButton(this.text, {super.key, this.onDark = true});
 
-  final String text;
+  /// O que falar; nulo repete o que a tela aberta anunciou.
+  final String? text;
 
   /// Sobre a faixa verde do alto (padrão) ou sobre o fundo da página.
   final bool onDark;
+
+  void _listen(BuildContext context) {
+    final voice = Services.of(context).voice;
+    voice.speak(text ?? voice.current);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -103,12 +118,12 @@ class ListenButton extends StatelessWidget {
       button: true,
       label: 'Ouvir',
       excludeSemantics: true,
-      onTap: () => Services.of(context).voice.speak(text),
+      onTap: () => _listen(context),
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
           borderRadius: const BorderRadius.all(TaRadius.rMd),
-          onTap: () => Services.of(context).voice.speak(text),
+          onTap: () => _listen(context),
           child: Container(
             constraints: const BoxConstraints(minWidth: 72, minHeight: 64),
             padding: const EdgeInsets.symmetric(horizontal: TaSpace.sm),
@@ -177,8 +192,7 @@ class _AutoSpeakState extends State<AutoSpeak> {
       // Tela coberta por outra (ou aba escondida) não fala por cima.
       if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
       if (!Visibility.of(context)) return;
-      final voice = Services.of(context).voice;
-      if (voice.auto) voice.speak(widget.text);
+      Services.of(context).voice.announce(widget.text);
     });
   }
 

@@ -28,18 +28,29 @@ class EarTag extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            Text(
-              number,
-              style: GoogleFonts.archivoBlack(
-                fontSize: s.numberSize,
-                color: TaColors.stamp,
-                height: 1,
+            // A placa tem tamanho fixo: o número encolhe para caber e não
+            // acompanha a letra aumentada do sistema.
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: s.width * .08),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  number,
+                  maxLines: 1,
+                  textScaler: TextScaler.noScaling,
+                  style: GoogleFonts.archivoBlack(
+                    fontSize: s.numberSize,
+                    color: TaColors.stamp,
+                    height: 1,
+                  ),
+                ),
               ),
             ),
             if (rfid != null) ...[
               const SizedBox(height: 2),
               Text(
                 rfid!,
+                textScaler: TextScaler.noScaling,
                 style: GoogleFonts.splineSansMono(
                   fontSize: s.rfidSize,
                   color: TaColors.stamp.withValues(alpha: .65),

@@ -1,0 +1,204 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:traceagro_app/core/auth/auth_session.dart';
+import 'package:traceagro_app/core/services.dart';
+import 'package:traceagro_app/core/ui_profile/ui_preferences.dart';
+import 'package:traceagro_app/core/ui_profile/ui_style.dart';
+import 'package:traceagro_app/core/voice/voice.dart';
+import 'package:traceagro_app/features/auth/login_screen.dart';
+
+import 'support/test_session.dart';
+
+void main() {
+  late List<http.Request> requests;
+  late RecordingVoice voice;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    requests = [];
+    voice = RecordingVoice();
+  });
+
+  Future<AppServices> open(
+    WidgetTester tester, {
+    int status = 401,
+    bool offline = false,
+    Size size = const Size(412, 915),
+    double scale = 1,
+    UiStyle? style,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    if (style != null) {
+      SharedPreferences.setMockInitialValues({
+        UiPreferences.lastStyleKey: style.storageValue,
+      });
+    }
+    final services = AppServices(
+      session: AuthSession(
+        baseUrl: 'https://base.traceagro.test',
+        client: MockClient((request) async {
+          requests.add(request);
+          if (offline) throw http.ClientException('Failed to fetch');
+          return http.Response('{}', status);
+        }),
+      ),
+      voice: Voice(engine: voice),
+    );
+    if (!offline) addTearDown(services.dispose);
+    await services.ui.init();
+    await tester.pumpWidget(
+      appWith(
+        services,
+        const LoginScreen(),
+        textScaler: TextScaler.linear(scale),
+      ),
+    );
+    await tester.pump();
+    return services;
+  }
+
+  Future<void> type(WidgetTester tester, String digits) async {
+    for (final digit in digits.split('')) {
+      final key = find.byKey(ValueKey('pad-$digit'));
+      await tester.ensureVisible(key);
+      await tester.tap(key);
+      await tester.pump();
+    }
+  }
+
+  String boxes(WidgetTester tester) => [
+    for (var i = 0; i < 8; i++)
+      tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byKey(ValueKey('code-box-$i')),
+              matching: find.byType(Text),
+            ),
+          )
+          .data,
+  ].join();
+
+  testWidgets('o oitavo número envia o código sozinho, uma vez', (
+    tester,
+  ) async {
+    await open(tester);
+    await type(tester, '4071935');
+    expect(requests, isEmpty);
+    expect(boxes(tester), '4071935');
+
+    await type(tester, '2');
+    await tester.pump();
+
+    expect(requests, hasLength(1));
+    expect(requests.single.url.path, '/v1/auth/pair');
+    expect((jsonDecode(requests.single.body) as Map)['code'], '40719352');
+  });
+
+  testWidgets('código recusado: recado, voz e casas limpas', (tester) async {
+    await open(tester);
+    await type(tester, '11112222');
+    await tester.pump();
+
+    const message =
+        'Este código não confere ou já venceu. Peça um novo na fazenda.';
+    expect(find.text(message), findsOneWidget);
+    expect(voice.spoken, [message]);
+    expect(boxes(tester), isEmpty);
+  });
+
+  testWidgets('o teclado não anda ao digitar de novo depois do erro', (
+    tester,
+  ) async {
+    await open(tester, size: const Size(360, 740), scale: 1.5);
+    await type(tester, '11112222');
+    await tester.pump();
+
+    final key = find.byKey(const ValueKey('pad-1'));
+    await tester.ensureVisible(key);
+    final before = tester.getTopLeft(key);
+    await tester.tap(key);
+    await tester.pump();
+
+    expect(tester.getTopLeft(key), before);
+  });
+
+  testWidgets('429 explica a espera', (tester) async {
+    await open(tester, status: 429);
+    await type(tester, '11112222');
+    await tester.pump();
+
+    expect(find.text('Muitas tentativas. Espere 15 minutos.'), findsOneWidget);
+  });
+
+  testWidgets('sem internet explica que a primeira entrada precisa dela', (
+    tester,
+  ) async {
+    final services = await open(tester, offline: true);
+    await type(tester, '11112222');
+    await tester.pump();
+
+    expect(
+      find.text('Sem internet. A primeira entrada precisa de internet.'),
+      findsOneWidget,
+    );
+    expect(boxes(tester), isEmpty);
+    // O reteste de conexão deixa um timer armado.
+    await tester.pumpWidget(const SizedBox());
+    services.dispose();
+  });
+
+  for (final style in UiStyle.values) {
+    testWidgets('entrar com e-mail continua valendo (${style.name})', (
+      tester,
+    ) async {
+      await open(tester, style: style, size: const Size(360, 740), scale: 1.5);
+      final link = find.text('Entrar com e-mail');
+      await tester.ensureVisible(link);
+      await tester.tap(link);
+      await tester.pump();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('login-email')),
+        'pessoa@fazenda.test',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('login-password')),
+        'segredo',
+      );
+      await tester.ensureVisible(find.text('Entrar'));
+      await tester.tap(find.text('Entrar'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(requests.single.url.path, '/v1/auth/dev-login');
+      expect(find.textContaining('E-mail ou senha'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final size in const [Size(360, 740), Size(800, 1280), Size(1280, 800)]) {
+    testWidgets('cabe em ${size.width}x${size.height} com letra 1,5', (
+      tester,
+    ) async {
+      await open(tester, size: size, scale: 1.5);
+      expect(tester.takeException(), isNull);
+      await type(tester, '11112222');
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+
+      final help = find.text('Não tenho código');
+      await tester.ensureVisible(help);
+      await tester.tap(help);
+      await tester.pump();
+      expect(find.textContaining('Gerar código do celular'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+}

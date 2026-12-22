@@ -16,6 +16,7 @@ class UiAction {
     required this.icon,
     required this.access,
     this.labels = const {},
+    this.short,
     this.screen,
     this.tab,
     this.homeOrder = const {},
@@ -27,6 +28,10 @@ class UiAction {
 
   /// Rótulo próprio de um perfil ("Pesar" no Operador).
   final Map<UiProfile, String> labels;
+
+  /// Uma ou duas palavras do curral, para o bloco com figura do Passo a passo
+  /// ("Nasceu", "Morreu"): quem lê pouco reconhece a palavra curta.
+  final String? short;
   final IconData icon;
   final UiAccess access;
 
@@ -44,6 +49,9 @@ class UiAction {
   final Set<UiProfile> primaryIn;
 
   String labelFor(UiProfile profile) => labels[profile] ?? label;
+
+  String get shortLabel => short ?? label;
+
 }
 
 /// Ações do Início do perfil, na ordem dele, já filtradas pela autorização

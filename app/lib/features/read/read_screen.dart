@@ -1,17 +1,25 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
-import '../../core/hardware/rfid_hardware_capture.dart';
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/animal_finder.dart';
 import '../../core/widgets/ear_tag.dart';
+import '../../core/widgets/equal_height_grid.dart';
+import '../../core/widgets/guided.dart';
+import '../../core/widgets/ta_icons.dart';
 import '../../domain/models.dart';
 import '../animal/animal_screen.dart';
-import '../animals/animals_screen.dart' show openRegisterAnimalSheet;
+import '../animals/new_animal_screen.dart';
+import '../areas/move_screen.dart';
+import '../home/home_actions.dart' show homeActionCatalog;
+import '../identifier/reidentification_screen.dart';
+import '../vaccination/vaccination_screen.dart';
+import '../weighing/weighing_screen.dart';
 
-/// M24/M25 — Leitura RFID. Três estados: aguardando leitura, animal
-/// identificado, brinco desconhecido (caminho controlado do Doc 8 §10).
+/// Ler brinco (M24/M25): acha o animal pelo chip ou pelo número e pergunta o
+/// que fazer. Consultar não é fato de domínio (não há evento de leitura no
+/// Doc 5): esta tela não grava nada.
 class ReadScreen extends StatefulWidget {
   const ReadScreen({super.key});
 
@@ -19,324 +27,323 @@ class ReadScreen extends StatefulWidget {
   State<ReadScreen> createState() => _ReadScreenState();
 }
 
-enum _ReadPhase { idle, reading, found, unknown }
+class _ReadScreenState extends State<ReadScreen> {
+  String? _animalId;
+  String? _unknownChip;
 
-class _ReadScreenState extends State<ReadScreen> with RfidHardwareCapture {
-  _ReadPhase phase = _ReadPhase.idle;
-  Animal? animal;
-  String? rawRfid;
-  Timer? _timer;
-  // Só o que foi lido nesta tela. Começa em zero: contador e lote fixos no
-  // código pareciam dado real (AGENTS §2.5.4 — nunca dado fabricado).
-  int _readCount = 0;
-  bool _readerSeen = false;
+  void _restart() => setState(() {
+    _animalId = null;
+    _unknownChip = null;
+  });
 
-  @override
-  bool get rfidCapturePaused =>
-      phase == _ReadPhase.found || phase == _ReadPhase.unknown;
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    disposeRfidCapture();
-    super.dispose();
-  }
-
-  @override
-  void onRfidScan(String code) {
-    final herd = Services.of(context).herd;
-    final match = herd.byRfid(code);
-    setState(() {
-      _readerSeen = true;
-      if (match != null) {
-        animal = match;
-        rawRfid = match.rfidCode;
-        phase = _ReadPhase.found;
-        _readCount++;
-      } else {
-        animal = null;
-        rawRfid = code;
-        phase = _ReadPhase.unknown;
-      }
-    });
-  }
-
-  void _resetToIdle() {
-    setState(() => phase = _ReadPhase.idle);
-    requestRfidFocus();
-  }
-
-  Future<void> _openRawRegistration() async {
-    final services = Services.of(context);
-    await openRegisterAnimalSheet(context, services, initialRfid: rawRfid);
-    if (!mounted) return;
-    _resetToIdle();
-  }
-
-  void _simulateRead({required bool known}) {
-    setState(() => phase = _ReadPhase.reading);
-    _timer = Timer(const Duration(milliseconds: 900), () {
-      if (!mounted) return;
-      final herd = Services.of(context).herd;
-      setState(() {
-        if (known && herd.animals.isNotEmpty) {
-          animal = herd.animals.first;
-          rawRfid = animal!.rfidCode;
-          phase = _ReadPhase.found;
-          _readCount++;
-        } else {
-          animal = null;
-          rawRfid = '982 000999888777';
-          phase = _ReadPhase.unknown;
-        }
-      });
-    });
-  }
+  void _show(Animal animal) => setState(() {
+    _animalId = animal.animalId;
+    _unknownChip = null;
+  });
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return Scaffold(
-      backgroundColor: TaColors.pasture,
-      appBar: AppBar(
-        backgroundColor: TaColors.pasture,
-        foregroundColor: TaColors.paperInk,
-        title: Text('Leitura RFID',
-            style: t.titleLarge!.copyWith(color: TaColors.paperInk)),
-        actions: [
-          if (_readerSeen)
-            Padding(
-              padding: const EdgeInsets.only(right: TaSpace.md),
-              child: Center(
-                child: Text('LEITOR CONECTADO',
-                    style: t.labelSmall!.copyWith(color: TaColors.sage)),
-              ),
-            ),
-        ],
+    final herd = Services.of(context).herd;
+    return ListenableBuilder(
+      listenable: herd,
+      builder: (context, _) {
+        final animal = _animalId == null ? null : herd.byId(_animalId!);
+        final searching = animal == null && _unknownChip == null;
+        return PopScope(
+          canPop: searching,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _restart();
+          },
+          child: animal != null
+              ? _found(context, animal)
+              : _unknownChip != null
+              ? _unknown(context, _unknownChip!)
+              : _search(),
+        );
+      },
+    );
+  }
+
+  Widget _search() => GuidedPage(
+    key: const ValueKey('read-search'),
+    title: 'Ler brinco',
+    question: 'Qual é o animal?',
+    speech: 'Encoste o leitor no brinco do animal, ou digite o número.',
+    children: [
+      AnimalFinder(
+        onFound: _show,
+        onUnknownRfid: (code) => setState(() => _unknownChip = code),
       ),
-      body: SafeArea(
-        child: Focus(
-          focusNode: rfidFocusNode,
-          autofocus: true,
-          onKeyEvent: onRfidKeyEvent,
-          child: Padding(
-            padding: const EdgeInsets.all(TaSpace.md),
-            child: Column(
-              children: [
-                Expanded(child: Center(child: _buildPhase(context))),
-                _buildFooter(context),
-              ],
+    ],
+  );
+
+  Widget _found(BuildContext context, Animal animal) {
+    final services = Services.of(context);
+    final auth = services.auth;
+    bool allowed(String id) =>
+        homeActionCatalog.firstWhere((a) => a.id == id).access.allows(auth);
+
+    final state = _AnimalState.of(animal);
+    final sex = animal.sex == 'F' ? 'Fêmea' : 'Macho';
+    final weight = animal.lastWeightKg > 0
+        ? '${NumberFormat('0.#', 'en').format(animal.lastWeightKg).replaceAll('.', ',')} kg'
+        : 'Sem peso';
+    final paddock = services.herd.paddocks
+        .where((p) => p.id == animal.paddockId)
+        .firstOrNull
+        ?.name;
+    final pasture = paddock ?? 'Pasto não informado';
+    final digits = animal.visualTagNumber.split('').join(' ');
+
+    void open(Widget screen) =>
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+
+    // R14: quem não está na fazenda não recebe manejo.
+    final actions = <Widget>[
+      if (animal.isOnFarm) ...[
+        if (allowed('weighing'))
+          _action(
+            'weigh',
+            TaIcons.scale,
+            'Pesar',
+            () => open(WeighingScreen(animal: animal)),
+            primary: true,
+          ),
+        if (allowed('vaccination'))
+          _action(
+            'vaccinate',
+            TaIcons.needle,
+            'Vacinar',
+            () => open(VaccinationScreen(initialAnimal: animal)),
+          ),
+        if (reidentificationAccess.allows(auth))
+          _action(
+            'retag',
+            TaIcons.tag,
+            'Trocar brinco',
+            () => open(ReidentificationScreen(animal: animal)),
+          ),
+        if (allowed('paddocks'))
+          _action(
+            'move',
+            TaIcons.fence,
+            'Mudar pasto',
+            () => open(MoveScreen(animal: animal)),
+          ),
+      ],
+      _action(
+        'details',
+        TaIcons.cow,
+        'Ver tudo',
+        () => open(AnimalScreen(animal: animal)),
+      ),
+    ];
+
+    return GuidedPage(
+      key: ValueKey('read-found-${animal.animalId}'),
+      title: 'Ler brinco',
+      question: 'O que fazer com ele?',
+      speech:
+          'Brinco $digits. $sex. ${state.label}. $weight. $pasture. '
+          'O que fazer com ele?',
+      onBack: _restart,
+      footer: _again('Ler outro'),
+      children: [
+        Center(
+          // A placa tem tamanho fixo: cresce a figura inteira, não só o texto.
+          child: SizedBox(
+            width: 180,
+            child: FittedBox(
+              child: EarTag(
+                number: animal.visualTagNumber,
+                size: EarTagSize.large,
+              ),
             ),
           ),
         ),
-      ),
+        const SizedBox(height: TaSpace.md),
+        _StateBanner(state),
+        const SizedBox(height: TaSpace.md),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: TaSpace.lg,
+          runSpacing: TaSpace.sm,
+          children: [
+            _Fact(animal.sex == 'F' ? TaIcons.female : TaIcons.male, sex),
+            _Fact(TaIcons.weightKg, weight),
+            _Fact(TaIcons.grass, pasture),
+          ],
+        ),
+        const SizedBox(height: TaSpace.lg),
+        _grid(actions),
+      ],
     );
   }
 
-  Widget _buildPhase(BuildContext context) {
+  Widget _unknown(BuildContext context, String code) {
     final t = Theme.of(context).textTheme;
-    switch (phase) {
-      case _ReadPhase.idle:
-      case _ReadPhase.reading:
-        final reading = phase == _ReadPhase.reading;
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            InkWell(
-              onTap: reading ? null : () => _simulateRead(known: true),
-              customBorder: const CircleBorder(),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                width: TaMetrics.orb,
-                height: TaMetrics.orb,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: reading
-                      ? TaColors.tagYellow.withValues(alpha: .25)
-                      : TaColors.tagYellow,
-                  border: Border.all(color: TaColors.tagYellowDeep, width: 3),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    reading
-                        ? SizedBox(
-                            width: 44,
-                            height: 44,
-                            child: CircularProgressIndicator(
-                                color: TaColors.tagYellow, strokeWidth: 5),
-                          )
-                        : Icon(Icons.sensors,
-                            size: TaMetrics.orb * .29, color: TaColors.stamp),
-                    const SizedBox(height: TaSpace.sm),
-                    Text(
-                      reading ? 'Lendo…' : 'Aproximar\ndo brinco',
-                      textAlign: TextAlign.center,
-                      style: t.titleMedium!.copyWith(
-                          color: reading
-                              ? TaColors.paperInk
-                              : TaColors.stamp),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: TaSpace.lg),
-            TextButton(
-              onPressed: reading ? null : () => _simulateRead(known: false),
-              child: Text('Simular brinco desconhecido',
-                  style: t.bodySmall!
-                      .copyWith(color: TaColors.paperInkSoft)),
-            ),
-          ],
-        );
-
-      case _ReadPhase.found:
-        final a = animal!;
-        return SingleChildScrollView(
-          child: Column(
-            children: [
-              Text('Brinco lido · qualidade boa',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall!
-                      .copyWith(color: TaColors.paperInkSoft)),
-              const SizedBox(height: TaSpace.md),
-              EarTag(
-                  number: a.visualTagNumber,
-                  rfid: a.rfidCode,
-                  size: EarTagSize.large),
-              const SizedBox(height: TaSpace.md),
-              Text(a.shortDescription,
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium!
-                      .copyWith(color: TaColors.paperInk)),
-              const SizedBox(height: 4),
-              Wrap(
-                spacing: TaSpace.sm,
-                children: [
-                  _statChip('${a.lastWeightKg.toStringAsFixed(1).replaceAll('.', ',')} kg'),
-                  _statChip('GMD ${a.gmdKgDay.toStringAsFixed(2).replaceAll('.', ',')} kg/dia'),
-                  _statChip(a.status.label),
-                ],
-              ),
-              const SizedBox(height: TaSpace.lg),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () {
-                        Navigator.of(context).push(MaterialPageRoute(
-                            builder: (_) => AnimalScreen(animal: a)));
-                      },
-                      icon: const Icon(Icons.badge_outlined),
-                      label: const Text('Abrir animal'),
-                    ),
-                  ),
-                  const SizedBox(width: TaSpace.sm),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: TaColors.paperInk,
-                        side: BorderSide(
-                            color: TaColors.paperInkSoft, width: 1.5),
-                      ),
-                      onPressed: () => _resetToIdle(),
-                      icon: const Icon(Icons.sensors),
-                      label: const Text('Próximo'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+    return GuidedPage(
+      key: const ValueKey('read-unknown'),
+      title: 'Ler brinco',
+      question: 'Brinco sem cadastro',
+      speech:
+          'Este brinco não está na sua lista. '
+          'Você pode ler de novo ou registrar o brinco.',
+      onBack: _restart,
+      footer: _again('Ler outro'),
+      children: [
+        Icon(Icons.help_outline, size: 120, color: TaColors.clay),
+        const SizedBox(height: TaSpace.sm),
+        Text(code, textAlign: TextAlign.center, style: t.labelMedium),
+        const SizedBox(height: TaSpace.lg),
+        _grid([
+          _action(
+            'retry',
+            Icons.sensors,
+            'Ler de novo',
+            _restart,
+            primary: true,
           ),
-        );
-
-      case _ReadPhase.unknown:
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.help_outline, size: 56, color: TaColors.tagYellow),
-            const SizedBox(height: TaSpace.md),
-            Text('Brinco não identificado',
-                style: Theme.of(context)
-                    .textTheme
-                    .headlineMedium!
-                    .copyWith(color: TaColors.paperInk)),
-            const SizedBox(height: TaSpace.sm),
-            Text(rawRfid!,
-                style: Theme.of(context)
-                    .textTheme
-                    .labelMedium!
-                    .copyWith(color: TaColors.tagYellow, fontSize: 16)),
-            const SizedBox(height: TaSpace.sm),
-            Text(
-              'Este brinco não está no banco desta propriedade.\n'
-              'Registre a ocorrência: ela vira pendência de resolução\nna sincronização.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium!
-                  .copyWith(color: TaColors.paperInkSoft),
-            ),
-            const SizedBox(height: TaSpace.lg),
-            FilledButton.icon(
-              onPressed: () => _openRawRegistration(),
-              icon: const Icon(Icons.note_add_outlined),
-              label: const Text('Registrar com brinco bruto'),
-            ),
-            TextButton(
-              onPressed: () => _resetToIdle(),
-              child: Text('Descartar leitura',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodyMedium!
-                      .copyWith(color: TaColors.paperInkSoft)),
-            ),
-          ],
-        );
-    }
-  }
-
-  Widget _statChip(String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(label,
-          style: Theme.of(context)
-              .textTheme
-              .bodySmall!
-              .copyWith(color: TaColors.paperInk, fontWeight: FontWeight.w700)),
+          _action(
+            'register',
+            TaIcons.tag,
+            'Registrar brinco',
+            () => _register(code),
+          ),
+        ]),
+      ],
     );
   }
 
-  Widget _buildFooter(BuildContext context) {
-    final t = Theme.of(context).textTheme;
+  Future<void> _register(String code) async {
+    final registered = await Navigator.of(context).push<Animal>(
+      MaterialPageRoute(builder: (_) => NewAnimalScreen(rfid: code)),
+    );
+    if (mounted && registered != null) _show(registered);
+  }
+
+  Widget _action(
+    String id,
+    IconData icon,
+    String label,
+    VoidCallback onTap, {
+    bool primary = false,
+  }) => GuidedBigButton(
+    key: ValueKey('read-$id'),
+    icon: icon,
+    label: label,
+    onTap: onTap,
+    primary: primary,
+  );
+
+  Widget _grid(List<Widget> actions) => Builder(
+    builder: (context) => EqualHeightGrid(
+      columnsFor: (width) => GuidedBigButton.columnsFor(context, width),
+      children: actions,
+    ),
+  );
+
+  Widget _again(String label) => OutlinedButton.icon(
+    key: const ValueKey('read-again'),
+    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 88)),
+    onPressed: _restart,
+    icon: const Icon(Icons.sensors),
+    label: Text(label),
+  );
+}
+
+class _AnimalState {
+  const _AnimalState(this.icon, this.label, {this.alert = false});
+
+  factory _AnimalState.of(Animal animal) {
+    if (!animal.isOnFarm) {
+      final why = switch (animal.status) {
+        LifecycleStatus.dead => 'morreu',
+        LifecycleStatus.inTransit => 'em viagem',
+        LifecycleStatus.slaughtered => 'abatido',
+        _ => 'saiu',
+      };
+      return _AnimalState(
+        animal.status == LifecycleStatus.dead ? TaIcons.skull : TaIcons.truck,
+        'Fora da fazenda: $why',
+        alert: true,
+      );
+    }
+    if (animal.inWithdrawal) {
+      final until = DateFormat(
+        'dd/MM',
+      ).format(animal.withdrawalUntil!.toLocal());
+      return _AnimalState(
+        Icons.timer_outlined,
+        'Em carência até $until',
+        alert: true,
+      );
+    }
+    if (animal.status == LifecycleStatus.quarantined) {
+      return const _AnimalState(
+        Icons.warning_amber_rounded,
+        'Em quarentena',
+        alert: true,
+      );
+    }
+    return const _AnimalState(Icons.check_circle_outline, 'Bom para manejar');
+  }
+
+  final IconData icon;
+  final String label;
+  final bool alert;
+}
+
+class _StateBanner extends StatelessWidget {
+  const _StateBanner(this.state);
+
+  final _AnimalState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = state.alert ? TaColors.clay : TaColors.sage;
     return Container(
+      key: const ValueKey('read-state'),
       padding: const EdgeInsets.all(TaSpace.md),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .08),
+        color: state.alert ? TaColors.clayBg : TaColors.sageBg,
         borderRadius: const BorderRadius.all(TaRadius.rLg),
+        border: Border.all(color: color, width: 3),
       ),
       child: Row(
         children: [
-          Text('$_readCount',
-              style: t.headlineMedium!.copyWith(color: TaColors.tagYellow)),
-          const SizedBox(width: TaSpace.sm),
+          Icon(state.icon, size: 52, color: color),
+          const SizedBox(width: TaSpace.md),
           Expanded(
             child: Text(
-                _readCount == 1
-                    ? 'brinco lido agora'
-                    : 'brincos lidos agora',
-                key: const ValueKey('read-session-count'),
-                style: t.bodyMedium!.copyWith(color: TaColors.paperInkSoft)),
+              state.label,
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge!.copyWith(color: color),
+            ),
           ),
         ],
       ),
     );
   }
+}
+
+/// Figura e valor lado a lado: sexo, peso e pasto.
+class _Fact extends StatelessWidget {
+  const _Fact(this.icon, this.text);
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 36, color: TaColors.ink),
+      const SizedBox(width: TaSpace.sm),
+      Flexible(
+        child: Text(text, style: Theme.of(context).textTheme.titleLarge),
+      ),
+    ],
+  );
 }

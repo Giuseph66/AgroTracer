@@ -12,8 +12,7 @@ class ApiClient {
     this.tokenProvider,
     this.onUnauthorized,
     http.Client? client,
-  })
-    : _client = client ?? http.Client();
+  }) : _client = client ?? http.Client();
 
   final String baseUrl;
   final String? Function()? tokenProvider;
@@ -130,6 +129,7 @@ class ApiClient {
           (j) => VetProduct(
             code: j['code'] as String,
             name: j['name'] as String,
+            kind: j['kind'] as String?,
             activeIngredient: j['activeIngredient'] as String?,
             withdrawalSlaughterDays:
                 (j['withdrawalSlaughterDays'] as num?)?.toInt() ?? 0,
@@ -165,52 +165,6 @@ class ApiClient {
           ),
         )
         .toList();
-  }
-
-  /// Redesenha o contorno de um piquete. O servidor arquiva a geometria
-  /// anterior e devolve a nova versão.
-  Future<Paddock> updatePaddockBoundary(
-    String propertyId,
-    String paddockId,
-    List<List<double>> ring,
-  ) async {
-    final res = await _client
-        .put(
-          Uri.parse(
-            '$baseUrl/v1/properties/$propertyId/paddocks/$paddockId/boundary',
-          ),
-          headers: {'content-type': 'application/json', ..._headers},
-          body: jsonEncode({
-            'points': ring.map((c) => {'x': c[0], 'y': c[1]}).toList(),
-          }),
-        )
-        .timeout(const Duration(seconds: 15));
-
-    _checkUnauthorized(res);
-    if (res.statusCode != 200 && res.statusCode != 201) {
-      throw http.ClientException('HTTP ${res.statusCode}');
-    }
-
-    final body = jsonDecode(res.body) as Map<String, Object?>;
-    // A API responde 200 com corpo de erro quando o polígono não passa na
-    // validação do PostGIS; sem esta checagem o app trataria recusa como
-    // sucesso e mostraria o contorno antigo como se tivesse sido salvo.
-    if (body['error'] != null) {
-      throw PaddockBoundaryRejected(
-        body['error'] as String,
-        (body['detail'] as String?) ?? 'contorno recusado pelo servidor',
-      );
-    }
-
-    return Paddock(
-      id: body['id'] as String,
-      name: body['name'] as String,
-      areaHa: _toDouble(body['areaHa']) ?? 0,
-      animalCount: 0,
-      alertCount: 0,
-      boundary: parseGeoJsonRing(body['geometry']),
-      version: (body['version'] as num?)?.toInt() ?? 1,
-    );
   }
 
   Future<List<PaddockAnimal>> paddockAnimals(
@@ -266,6 +220,7 @@ class ApiClient {
           (j) => Shipment(
             shipmentId: j['shipmentId'] as String,
             purpose: (j['purpose'] as String?) ?? 'OTHER',
+            destinationPropertyId: j['destinationPropertyId'] as String?,
             status: (j['status'] as String?) ?? 'DRAFT',
             animalCount: (j['animalCount'] as num?)?.toInt() ?? 0,
             receivedCount: (j['receivedCount'] as num?)?.toInt() ?? 0,
@@ -307,20 +262,6 @@ class ApiClient {
     );
   }
 
-  Future<String> inventoryCsv(String propertyId) async {
-    final res = await _client
-        .get(
-          Uri.parse('$baseUrl/v1/reports/animals.csv?propertyId=$propertyId'),
-          headers: _headers,
-        )
-        .timeout(const Duration(seconds: 10));
-    _checkUnauthorized(res);
-    if (res.statusCode != 200) {
-      throw http.ClientException('HTTP ${res.statusCode}');
-    }
-    return res.body;
-  }
-
   Future<Map<String, Object?>> animalDossier(String animalId) async {
     final res = await _client
         .get(
@@ -349,117 +290,6 @@ class ApiClient {
     return res.bodyBytes;
   }
 
-  Future<void> createPaddock(
-    String propertyId,
-    String name,
-    List<List<double>> points,
-  ) async {
-    final res = await _client
-        .post(
-          Uri.parse('$baseUrl/v1/properties/$propertyId/paddocks'),
-          headers: {'content-type': 'application/json', ..._headers},
-          body: jsonEncode({
-            'name': name,
-            'points': points
-                .map((point) => {'x': point[0], 'y': point[1]})
-                .toList(),
-          }),
-        )
-        .timeout(const Duration(seconds: 10));
-    _checkUnauthorized(res);
-    if (res.statusCode != 201) {
-      throw http.ClientException('HTTP ${res.statusCode}: ${res.body}');
-    }
-  }
-
-  Future<List<AccessRole>> adminRoles() async {
-    final res = await _client
-        .get(Uri.parse('$baseUrl/v1/admin/roles'), headers: _headers)
-        .timeout(const Duration(seconds: 10));
-    _expectSuccess(res);
-    final data = (jsonDecode(res.body) as Map)['data'] as List;
-    return data
-        .whereType<Map>()
-        .map(
-          (role) => AccessRole(
-            code: role['code'] as String,
-            name: role['name'] as String,
-            description: role['description'] as String,
-          ),
-        )
-        .toList();
-  }
-
-  Future<List<ManagedUser>> adminUsers() async {
-    final res = await _client
-        .get(Uri.parse('$baseUrl/v1/admin/users'), headers: _headers)
-        .timeout(const Duration(seconds: 10));
-    _expectSuccess(res);
-    final data = (jsonDecode(res.body) as Map)['data'] as List;
-    return data.whereType<Map>().map(_managedUserFromJson).toList();
-  }
-
-  Future<ManagedUser> createAdminUser({
-    required String name,
-    required String email,
-    required String password,
-    required List<String> roles,
-  }) async {
-    final res = await _client
-        .post(
-          Uri.parse('$baseUrl/v1/admin/users'),
-          headers: {'content-type': 'application/json', ..._headers},
-          body: jsonEncode({
-            'name': name,
-            'email': email,
-            'password': password,
-            'roles': roles,
-          }),
-        )
-        .timeout(const Duration(seconds: 10));
-    _expectSuccess(res);
-    return _managedUserFromJson((jsonDecode(res.body) as Map)['data'] as Map);
-  }
-
-  Future<ManagedUser> updateAdminUser(
-    String userId, {
-    String? name,
-    String? email,
-    String? password,
-    String? status,
-    List<String>? roles,
-  }) async {
-    final res = await _client
-        .patch(
-          Uri.parse('$baseUrl/v1/admin/users/$userId'),
-          headers: {'content-type': 'application/json', ..._headers},
-          body: jsonEncode({
-            'name': ?name,
-            'email': ?email,
-            'password': ?password,
-            'status': ?status,
-            'roles': ?roles,
-          }),
-        )
-        .timeout(const Duration(seconds: 10));
-    _expectSuccess(res);
-    return _managedUserFromJson((jsonDecode(res.body) as Map)['data'] as Map);
-  }
-
-  void _expectSuccess(http.Response response) {
-    _checkUnauthorized(response);
-    if (response.statusCode >= 200 && response.statusCode < 300) return;
-    String message = 'Não foi possível concluir esta alteração.';
-    try {
-      final body = jsonDecode(response.body) as Map;
-      final raw = body['message'];
-      if (raw is String && raw.isNotEmpty) message = raw;
-    } catch (_) {
-      // Resposta sem JSON: mantém a mensagem amigável e estável.
-    }
-    throw AdminApiException(message, response.statusCode);
-  }
-
   void _checkUnauthorized(http.Response response) {
     if (response.statusCode != 401) return;
     onUnauthorized?.call();
@@ -469,16 +299,6 @@ class ApiClient {
   void close() => _client.close();
 }
 
-class AdminApiException implements Exception {
-  const AdminApiException(this.message, this.statusCode);
-
-  final String message;
-  final int statusCode;
-
-  @override
-  String toString() => message;
-}
-
 class SessionExpiredException implements Exception {
   const SessionExpiredException();
 
@@ -486,19 +306,10 @@ class SessionExpiredException implements Exception {
   String toString() => 'Sua sessão terminou. Entre novamente para continuar.';
 }
 
-ManagedUser _managedUserFromJson(Map raw) => ManagedUser(
-  id: raw['id'] as String,
-  name: raw['name'] as String,
-  email: (raw['email'] as String?) ?? 'sem e-mail',
-  status: raw['status'] as String,
-  roles: ((raw['roles'] as List?) ?? const []).whereType<String>().toList(),
-  createdAt: DateTime.parse(raw['createdAt'] as String).toLocal(),
-);
-
 Animal _animalFromJson(Map<String, Object?> j) {
   final birth = j['birthDate'] as String?;
   final months = birth == null
-      ? 0
+      ? null
       : (DateTime.now().difference(DateTime.parse(birth)).inDays / 30.44)
             .floor();
   final withdrawal = j['withdrawalUntil'] as String?;
@@ -513,9 +324,7 @@ Animal _animalFromJson(Map<String, Object?> j) {
     lot: (j['herdLot'] as String?) ?? 'Sem lote',
     status: _statusFrom(
       j['lifecycleStatus'] as String?,
-      quarantined:
-          withdrawal != null &&
-          DateTime.parse(withdrawal).isAfter(DateTime.now()),
+      quarantined: j['quarantined'] == true,
     ),
     lastWeightKg: _toDouble(j['lastWeightKg']) ?? 0,
     gmdKgDay: _toDouble(j['gmdKgDay']) ?? 0,
@@ -570,15 +379,16 @@ SyncState _syncStateFrom(String? s) => switch (s) {
   _ => SyncState.acceptedByApi,
 };
 
+/// Quarentena só vale para quem está na fazenda: morto ou em viagem continua
+/// morto ou em viagem. Carência é outra coisa e fica em `withdrawalUntil`.
 LifecycleStatus _statusFrom(String? s, {required bool quarantined}) {
-  if (quarantined) return LifecycleStatus.quarantined;
   return switch (s) {
     'IN_TRANSIT' => LifecycleStatus.inTransit,
     'QUARANTINED' => LifecycleStatus.quarantined,
     'SLAUGHTERED' => LifecycleStatus.slaughtered,
     'DEAD' => LifecycleStatus.dead,
     'CLOSED' => LifecycleStatus.closed,
-    _ => LifecycleStatus.active,
+    _ => quarantined ? LifecycleStatus.quarantined : LifecycleStatus.active,
   };
 }
 
@@ -606,28 +416,6 @@ String _breedLabel(String? code) => switch (code) {
   null => '—',
   _ => code[0] + code.substring(1).toLowerCase(),
 };
-
-/// Lança quando o servidor recusa um contorno. Carrega o código para o app
-/// poder distinguir "polígono cruzado" de "piquete não encontrado" e dizer ao
-/// operador o que fazer.
-class PaddockBoundaryRejected implements Exception {
-  const PaddockBoundaryRejected(this.code, this.detail);
-
-  final String code;
-  final String detail;
-
-  /// Frase para o operador — o código técnico fica para o suporte.
-  String get message => switch (code) {
-    'ERR-AREA-002' => 'O contorno precisa de pelo menos três pontos.',
-    'ERR-AREA-003' =>
-      'O contorno se cruza. Refaça o desenho sem cruzar as linhas.',
-    'ERR-AREA-004' => 'Este piquete não existe mais no servidor.',
-    _ => detail,
-  };
-
-  @override
-  String toString() => 'PaddockBoundaryRejected($code): $detail';
-}
 
 /// Extrai o anel externo de um Polygon GeoJSON como pares
 /// `[longitude, latitude]`.

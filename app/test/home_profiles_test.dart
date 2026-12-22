@@ -18,15 +18,15 @@ import 'support/test_session.dart';
 const _allowedByRole = <String, Set<String>>{
   'OPER': {'read', 'weighing', 'animals', 'alerts', 'birth', 'paddocks', 'shipments', 'pending'},
   // D5: PROD tem field.operate, mas o Doc 7 não lhe dá "C" de pesagem.
-  'PROD': {'read', 'animals', 'alerts', 'birth', 'paddocks', 'shipments', 'pending'},
+  'PROD': {'read', 'animals', 'alerts', 'birth', 'paddocks', 'shipments', 'pending', 'death'},
   'TECN': {'read', 'weighing', 'animals', 'alerts', 'vaccination', 'birth', 'paddocks', 'shipments', 'pending'},
-  'VETE': {'animals', 'alerts', 'vaccination', 'pending'},
+  'VETE': {'animals', 'alerts', 'vaccination', 'pending', 'death'},
   'CERT': {'animals', 'alerts', 'pending'},
   'TRAN': {'animals', 'alerts', 'pending'},
   'FRIG': {'animals', 'alerts', 'pending'},
   'AUDI': {'animals', 'alerts', 'pending'},
-  'ADMO': {'animals', 'alerts', 'admin', 'pending'},
-  'ADMP': {'animals', 'alerts', 'admin', 'pending'},
+  'ADMO': {'animals', 'alerts', 'pending'},
+  'ADMP': {'animals', 'alerts', 'pending'},
   'PUBL': {'pending'},
 };
 
@@ -127,14 +127,15 @@ void main() {
         'Pesar',
         'Ver animal',
         'Registrar nascimento',
-        'Piquetes',
+        'Mudar de pasto',
         'Embarques',
         'Pendências',
       ]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
       expect(find.text('Vacinar'), findsNothing);
-      expect(find.text('Central de acesso'), findsNothing);
+      // Doc 5: morte é de PROD e VETE.
+      expect(find.text('Registrar morte'), findsNothing);
       // Estado de envio sempre visível, em palavras de trabalho.
       expect(find.text('Tudo enviado'), findsOneWidget);
       expect(find.textContaining('HOJE NA'), findsNothing);

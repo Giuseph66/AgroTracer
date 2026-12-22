@@ -245,12 +245,15 @@ class HerdRepository extends ChangeNotifier {
     String? rfidCode,
     String? officialAnimalId,
     required String sex,
-    required String breed,
-    required DateTime birthDate,
+    String breed = '',
+    DateTime? birthDate,
     String? lot,
+    String? damId,
   }) {
     if (_animals.any((a) => a.animalId == animalId)) return;
-    final ageMonths = DateTime.now().difference(birthDate).inDays ~/ 30;
+    final ageMonths = birthDate == null
+        ? null
+        : DateTime.now().difference(birthDate).inDays ~/ 30;
     _animals = [
       ..._animals,
       Animal(
@@ -260,11 +263,12 @@ class HerdRepository extends ChangeNotifier {
         officialAnimalId: officialAnimalId,
         sex: sex,
         breed: breed,
-        ageMonths: ageMonths < 0 ? 0 : ageMonths,
+        ageMonths: ageMonths != null && ageMonths < 0 ? 0 : ageMonths,
         lot: lot ?? '',
         status: LifecycleStatus.active,
         lastWeightKg: 0,
         gmdKgDay: 0,
+        damId: damId,
       ),
     ];
     _persistCache();
@@ -313,7 +317,7 @@ Animal _animalFromCache(Map<String, Object?> j) => Animal(
   officialAnimalId: j['officialAnimalId'] as String?,
   sex: j['sex'] as String,
   breed: j['breed'] as String,
-  ageMonths: (j['ageMonths'] as num?)?.toInt() ?? 0,
+  ageMonths: (j['ageMonths'] as num?)?.toInt(),
   lot: j['lot'] as String,
   status: LifecycleStatus.values.firstWhere(
     (s) => s.name == j['status'],
@@ -331,6 +335,7 @@ Animal _animalFromCache(Map<String, Object?> j) => Animal(
 Map<String, Object?> _productToCache(VetProduct p) => {
   'code': p.code,
   'name': p.name,
+  'kind': p.kind,
   'activeIngredient': p.activeIngredient,
   'withdrawalSlaughterDays': p.withdrawalSlaughterDays,
   'withdrawalMilkDays': p.withdrawalMilkDays,
@@ -339,6 +344,7 @@ Map<String, Object?> _productToCache(VetProduct p) => {
 VetProduct _productFromCache(Map<String, Object?> j) => VetProduct(
   code: j['code'] as String,
   name: j['name'] as String,
+  kind: j['kind'] as String?,
   activeIngredient: j['activeIngredient'] as String?,
   withdrawalSlaughterDays: (j['withdrawalSlaughterDays'] as num?)?.toInt() ?? 0,
   withdrawalMilkDays: (j['withdrawalMilkDays'] as num?)?.toInt() ?? 0,
@@ -372,6 +378,7 @@ Paddock _paddockFromCache(Map<String, Object?> j) => Paddock(
 Map<String, Object?> _shipmentToCache(Shipment s) => {
   'shipmentId': s.shipmentId,
   'purpose': s.purpose,
+  'destinationPropertyId': s.destinationPropertyId,
   'status': s.status,
   'animalCount': s.animalCount,
   'receivedCount': s.receivedCount,
@@ -383,6 +390,7 @@ Map<String, Object?> _shipmentToCache(Shipment s) => {
 Shipment _shipmentFromCache(Map<String, Object?> j) => Shipment(
   shipmentId: j['shipmentId'] as String,
   purpose: j['purpose'] as String,
+  destinationPropertyId: j['destinationPropertyId'] as String?,
   status: j['status'] as String,
   animalCount: (j['animalCount'] as num?)?.toInt() ?? 0,
   receivedCount: (j['receivedCount'] as num?)?.toInt() ?? 0,

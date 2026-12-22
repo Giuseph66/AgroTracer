@@ -40,7 +40,7 @@ class _AnimalFinderState extends State<AnimalFinder>
   static const _maxResults = 6;
 
   String _typed = '';
-  String? _unknown;
+  String? _warning;
 
   @override
   void initState() {
@@ -74,7 +74,24 @@ class _AnimalFinderState extends State<AnimalFinder>
       widget.onUnknownRfid!(code);
       return;
     }
-    setState(() => _unknown = code);
+    setState(
+      () => _warning = found == null
+          ? 'Este brinco não está na sua lista: $code'
+          : _whyNot(found),
+    );
+  }
+
+  /// O animal existe, mas não dá para escolher: diz o motivo em vez de fingir
+  /// que o número não existe.
+  String _whyNot(Animal animal) {
+    final tag = 'Brinco ${animal.visualTagNumber}';
+    return switch (animal.status) {
+      LifecycleStatus.inTransit => '$tag está viajando.',
+      LifecycleStatus.dead => '$tag morreu.',
+      LifecycleStatus.slaughtered => '$tag foi abatido.',
+      _ when !animal.isOnFarm => '$tag não está mais na fazenda.',
+      _ => '$tag não serve para esta tarefa.',
+    };
   }
 
   bool _allowed(Animal animal) =>
@@ -94,11 +111,14 @@ class _AnimalFinderState extends State<AnimalFinder>
           final matches = _typed.isEmpty
               ? const <Animal>[]
               : herd.matchingTag(_typed).where(_allowed).toList();
+          final refused = matches.isEmpty
+              ? herd.byTag(_typed).firstOrNull
+              : null;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (_unknown != null) ...[
-                _Warning('Este brinco não está na sua lista: $_unknown'),
+              if (_warning != null) ...[
+                _Warning(_warning!),
                 const SizedBox(height: TaSpace.md),
               ],
               _ReaderHint(empty: herd.animals.isEmpty),
@@ -119,14 +139,18 @@ class _AnimalFinderState extends State<AnimalFinder>
                   ),
                 ),
               if (_typed.isNotEmpty && matches.isEmpty) ...[
-                _Warning('Nenhum animal com o número $_typed.'),
+                _Warning(
+                  refused == null
+                      ? 'Nenhum animal com o número $_typed.'
+                      : _whyNot(refused),
+                ),
                 const SizedBox(height: TaSpace.sm),
               ],
               NumberPad(
                 value: _typed,
                 onChanged: (value) => setState(() {
                   _typed = value;
-                  _unknown = null;
+                  _warning = null;
                 }),
               ),
             ],

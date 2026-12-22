@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:traceagro_app/core/services.dart';
 import 'package:traceagro_app/features/home/home_screen.dart';
+import 'package:traceagro_app/core/widgets/animal_finder.dart';
 import 'package:traceagro_app/features/read/read_screen.dart';
 import 'package:traceagro_app/features/sync/sync_screen.dart';
 import 'package:traceagro_app/domain/models.dart';
@@ -33,8 +34,9 @@ void main() {
     expect(find.text('Pesar'), findsOneWidget);
   });
 
-  testWidgets('sem rede, a sincronização explica onde os dados estão',
-      (tester) async {
+  testWidgets('sem rede, a sincronização explica onde os dados estão', (
+    tester,
+  ) async {
     await tester.pumpWidget(_wrap(const SyncScreen(), services));
     await tester.pump();
 
@@ -68,8 +70,8 @@ void main() {
     await tester.pumpWidget(appWith(services, const ReadScreen()));
     await tester.pump();
 
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('brincos lidos agora'), findsOneWidget);
+    expect(find.text('Qual é o animal?'), findsOneWidget);
+    expect(find.byType(AnimalRow), findsNothing);
     expect(find.textContaining('Recria'), findsNothing);
   });
 }

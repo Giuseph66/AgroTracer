@@ -3,6 +3,7 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/services.dart';
 import 'core/theme/tokens.dart';
+import 'core/ui_profile/letter_size.dart';
 import 'core/ui_profile/shell_tabs.dart';
 import 'core/ui_profile/ui_action.dart';
 import 'core/ui_profile/ui_profile_config.dart';
@@ -14,6 +15,7 @@ import 'features/animals/animals_screen.dart';
 import 'features/home/home_actions.dart';
 import 'features/home/guided_home_screen.dart';
 import 'features/home/home_screen.dart';
+import 'features/onboarding/onboarding_screen.dart';
 import 'features/read/read_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/sync/sync_screen.dart';
@@ -61,6 +63,8 @@ class _SoberanoAppState extends State<SoberanoApp> {
             // A troca de estilo é instantânea: cor e tamanho mudam juntos, sem
             // meio-termo animado entre duas paletas.
             themeAnimationDuration: Duration.zero,
+            builder: (context, child) =>
+                LetterSizeHost(preferences: services.ui, child: child!),
             home: const AuthGate(),
           ),
         ),
@@ -107,10 +111,43 @@ class AuthGate extends StatelessWidget {
         if (!auth.isAuthenticated) {
           return const LoginScreen();
         }
-        return const AppShell();
+        final actorId = auth.identity.actorId;
+        return _FirstUseGate(key: ValueKey(actorId), actorId: actorId);
       },
     );
   }
+}
+
+/// Na primeira entrada de cada pessoa, mostra como o app funciona antes do
+/// Início; depois disso só reabre por Ajustes.
+class _FirstUseGate extends StatefulWidget {
+  const _FirstUseGate({super.key, required this.actorId});
+
+  final String actorId;
+
+  @override
+  State<_FirstUseGate> createState() => _FirstUseGateState();
+}
+
+class _FirstUseGateState extends State<_FirstUseGate> {
+  bool? _done;
+
+  @override
+  void initState() {
+    super.initState();
+    OnboardingScreen.isDone(widget.actorId).then((done) {
+      if (mounted) setState(() => _done = done);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => switch (_done) {
+    null => ColoredBox(color: TaColors.pasture),
+    false => OnboardingScreen(
+      onDone: () => setState(() => _done = true),
+    ),
+    true => const AppShell(),
+  };
 }
 
 /// Navegação de campo: 4 destinos + botão central "Ler" — o gesto mais
@@ -181,7 +218,7 @@ class _AppShellState extends State<AppShell> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.sensors, size: TaMetrics.navIcon + 4),
+                        Icon(readAction.icon, size: TaMetrics.navIcon + 4),
                         Text(
                           config.readFabLabel,
                           textAlign: TextAlign.center,

@@ -4,22 +4,23 @@ import 'package:traceagro_map/traceagro_map.dart';
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/common.dart';
+import '../../core/widgets/ta_icons.dart';
 import '../../domain/models.dart';
 import 'area_detail_sheet.dart';
-import 'area_editor_screen.dart';
 import 'area_mapping.dart';
+import 'move_screen.dart';
 
 /// Áreas da propriedade.
 ///
 /// O mapa é a visão principal: a pergunta que o produtor faz antes de qualquer
 /// manejo — "onde tem restrição hoje?" — se responde de olhada, pela cor. A
 /// lista continua disponível para comparar números lado a lado e para alcançar
-/// os piquetes que ainda não têm contorno desenhado.
+/// os pastos sem divisa. Divisa se cria e muda no site, não no app.
 class AreasScreen extends StatefulWidget {
   const AreasScreen({super.key, this.startInList = false});
 
-  /// Abre na lista de piquetes. Quem só vai mover animais não precisa
-  /// passar pelo mapa nem ver o editor de contorno (Doc 20 §7.1).
+  /// Abre na lista de pastos. Quem só vai mover animais não precisa passar
+  /// pelo mapa (Doc 20 §7.1).
   final bool startInList;
 
   @override
@@ -44,12 +45,40 @@ class _AreasScreenState extends State<AreasScreen> {
       theme: const MapTheme(),
       child: Scaffold(
         backgroundColor: TaColors.paperDim,
+        bottomNavigationBar:
+            selectedId == null && moveAccess.allows(services.auth)
+            ? ListenableBuilder(
+                listenable: services.herd,
+                builder: (context, _) => services.herd.paddocks.isEmpty
+                    ? const SizedBox.shrink()
+                    // Sem GuidedFooter: o Center dele tomaria a tela inteira.
+                    : SafeArea(
+                        top: false,
+                        child: Padding(
+                          padding: const EdgeInsets.all(TaSpace.md),
+                          child: FilledButton.icon(
+                            key: const ValueKey('areas-move'),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(88),
+                            ),
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const MoveScreen(),
+                              ),
+                            ),
+                            icon: const Icon(TaIcons.fence),
+                            label: const Text('Mudar de pasto'),
+                          ),
+                        ),
+                      ),
+              )
+            : null,
         body: ListenableBuilder(
           listenable: services.herd,
           builder: (context, _) {
             final paddocks = services.herd.paddocks;
             if (paddocks.isEmpty) {
-              return _EmptyAreas(onCreate: () => _createPaddock(services));
+              return const _EmptyAreas();
             }
             return mode == _ViewMode.map
                 ? _buildMap(services, paddocks)
@@ -75,8 +104,7 @@ class _AreasScreenState extends State<AreasScreen> {
         Positioned.fill(
           child: areas.isEmpty
               ? _NoBoundaries(
-                  count: paddocks.length,
-                  onCreate: () => _createPaddock(services),
+                  onSeeList: () => setState(() => mode = _ViewMode.list),
                 )
               : AreaMapView(
                   key: _mapKey,
@@ -109,7 +137,6 @@ class _AreasScreenState extends State<AreasScreen> {
                 : () => _mapKey.currentState?.fitAllAreas(),
             onLocate: locating ? null : _locateMe,
             locating: locating,
-            onCreate: () => _createPaddock(services),
           ),
         ),
 
@@ -142,8 +169,6 @@ class _AreasScreenState extends State<AreasScreen> {
               paddock: selected,
               services: services,
               onClose: () => setState(() => selectedId = null),
-              onEditBoundary: () => _editBoundary(services, selected),
-              onChanged: services.herd.refreshAreas,
             ),
           ),
       ],
@@ -168,7 +193,6 @@ class _AreasScreenState extends State<AreasScreen> {
           mode: mode,
           tiles: tiles,
           onToggleMode: () => setState(() => mode = _ViewMode.map),
-          onCreate: () => _createPaddock(services),
         ),
         Expanded(
           child: RefreshIndicator(
@@ -179,11 +203,10 @@ class _AreasScreenState extends State<AreasScreen> {
                 for (final paddock in paddocks)
                   _PaddockCard(
                     paddock: paddock,
+                    animals: animalsIn(services.herd, paddock),
                     onTap: () => _openDetail(services, paddock),
-                    onDrawBoundary: paddock.hasBoundary
-                        ? null
-                        : () => _editBoundary(services, paddock),
                   ),
+                const _SiteNote(),
               ],
             ),
           ),
@@ -205,17 +228,12 @@ class _AreasScreenState extends State<AreasScreen> {
           paddock: paddock,
           services: services,
           onClose: () => Navigator.of(sheetContext).pop(),
-          onEditBoundary: () {
-            Navigator.of(sheetContext).pop();
-            _editBoundary(services, paddock);
-          },
           onViewOnMap: paddock.hasBoundary
               ? () {
                   Navigator.of(sheetContext).pop();
                   _focusPaddockOnMap(services, paddock);
                 }
               : null,
-          onChanged: services.herd.refreshAreas,
         ),
       ),
     );
@@ -265,36 +283,6 @@ class _AreasScreenState extends State<AreasScreen> {
       );
     }
   }
-
-  Future<void> _createPaddock(AppServices services) async {
-    final created = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => AreaEditorScreen(
-          services: services,
-          referenceAreas: toMapAreas(services.herd.paddocks),
-        ),
-      ),
-    );
-    if (created == true) {
-      await services.herd.refreshAreas();
-      if (mounted) setState(() => mode = _ViewMode.map);
-    }
-  }
-
-  Future<void> _editBoundary(AppServices services, Paddock paddock) async {
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => AreaEditorScreen(
-          services: services,
-          paddock: paddock,
-          referenceAreas: toMapAreas(
-            services.herd.paddocks.where((p) => p.id != paddock.id),
-          ),
-        ),
-      ),
-    );
-    if (saved == true) await services.herd.refreshAreas();
-  }
 }
 
 // --------------------------------------------------------------------- peças
@@ -305,7 +293,6 @@ class _Header extends StatelessWidget {
     required this.mode,
     required this.tiles,
     required this.onToggleMode,
-    required this.onCreate,
     this.onToggleTiles,
     this.onFit,
     this.onLocate,
@@ -316,7 +303,6 @@ class _Header extends StatelessWidget {
   final _ViewMode mode;
   final TileSource tiles;
   final VoidCallback onToggleMode;
-  final VoidCallback onCreate;
   final VoidCallback? onToggleTiles;
   final VoidCallback? onFit;
 
@@ -328,8 +314,6 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final totalHa = paddocks.fold<double>(0, (s, p) => s + p.areaHa);
-    final animals = paddocks.fold<int>(0, (s, p) => s + p.animalCount);
     final alerts = paddocks.where((p) => p.hasAlert).length;
 
     return Container(
@@ -353,11 +337,9 @@ class _Header extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SectionLabel('Áreas', onDark: true),
                     Text(
-                      '${paddocks.length} ${paddocks.length == 1 ? "piquete" : "piquetes"} · '
-                      '${totalHa.toStringAsFixed(0)} ha · $animals animais',
-                      style: t.titleMedium!.copyWith(color: TaColors.paperInk),
+                      '${paddocks.length} ${paddocks.length == 1 ? "pasto" : "pastos"}',
+                      style: t.titleLarge!.copyWith(color: TaColors.paperInk),
                     ),
                   ],
                 ),
@@ -402,12 +384,6 @@ class _Header extends StatelessWidget {
                           color: TaColors.paperInk),
                   tooltip: 'Ir para minha localização',
                 ),
-              IconButton(
-                onPressed: onCreate,
-                icon: Icon(Icons.add_location_alt_outlined,
-                    color: TaColors.tagYellow),
-                tooltip: 'Desenhar piquete',
-              ),
             ],
           ),
           if (alerts > 0)
@@ -418,9 +394,11 @@ class _Header extends StatelessWidget {
                   Icon(Icons.warning_amber_rounded,
                       size: 15, color: TaColors.tagYellow),
                   const SizedBox(width: 5),
-                  Text(
-                    '$alerts ${alerts == 1 ? "área" : "áreas"} com restrição sanitária',
-                    style: t.bodySmall!.copyWith(color: TaColors.tagYellow),
+                  Flexible(
+                    child: Text(
+                      '$alerts ${alerts == 1 ? "pasto" : "pastos"} com atenção',
+                      style: t.bodySmall!.copyWith(color: TaColors.tagYellow),
+                    ),
                   ),
                 ],
               ),
@@ -434,13 +412,13 @@ class _Header extends StatelessWidget {
 class _PaddockCard extends StatelessWidget {
   const _PaddockCard({
     required this.paddock,
+    required this.animals,
     required this.onTap,
-    this.onDrawBoundary,
   });
 
   final Paddock paddock;
+  final int animals;
   final VoidCallback onTap;
-  final VoidCallback? onDrawBoundary;
 
   @override
   Widget build(BuildContext context) {
@@ -473,7 +451,7 @@ class _PaddockCard extends StatelessWidget {
                       Text(paddock.name, style: t.titleMedium),
                       Text(
                         '${paddock.areaHa.toStringAsFixed(1).replaceAll('.', ',')} ha · '
-                        '${paddock.animalCount} animais',
+                        '$animals ${animals == 1 ? "animal" : "animais"}',
                         style: t.bodySmall,
                       ),
                       if (alert)
@@ -493,7 +471,7 @@ class _PaddockCard extends StatelessWidget {
                 ),
               ],
             ),
-            if (onDrawBoundary != null) ...[
+            if (!paddock.hasBoundary) ...[
               const Divider(height: TaSpace.lg),
               Row(
                 children: [
@@ -501,12 +479,8 @@ class _PaddockCard extends StatelessWidget {
                       size: 18, color: TaColors.inkSoft),
                   const SizedBox(width: TaSpace.sm),
                   Expanded(
-                    child: Text('Sem contorno — não aparece no mapa.',
+                    child: Text('Sem divisa — não aparece no mapa.',
                         style: t.bodySmall),
-                  ),
-                  TextButton(
-                    onPressed: onDrawBoundary,
-                    child: const Text('Desenhar'),
                   ),
                 ],
               ),
@@ -535,8 +509,8 @@ class _MissingBoundaryBanner extends StatelessWidget {
           Expanded(
             child: Text(
               count == 1
-                  ? '1 piquete ainda não tem contorno e não aparece aqui.'
-                  : '$count piquetes ainda não têm contorno e não aparecem aqui.',
+                  ? '1 pasto sem divisa não aparece aqui.'
+                  : '$count pastos sem divisa não aparecem aqui.',
               style: t.bodySmall,
             ),
           ),
@@ -547,11 +521,26 @@ class _MissingBoundaryBanner extends StatelessWidget {
   }
 }
 
-class _NoBoundaries extends StatelessWidget {
-  const _NoBoundaries({required this.count, required this.onCreate});
+const _siteCopy = 'Para criar ou mudar divisa, use o site.';
 
-  final int count;
-  final VoidCallback onCreate;
+class _SiteNote extends StatelessWidget {
+  const _SiteNote();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(TaSpace.md),
+    child: Text(
+      _siteCopy,
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.bodyLarge,
+    ),
+  );
+}
+
+class _NoBoundaries extends StatelessWidget {
+  const _NoBoundaries({required this.onSeeList});
+
+  final VoidCallback onSeeList;
 
   @override
   Widget build(BuildContext context) {
@@ -561,64 +550,47 @@ class _NoBoundaries extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(
           TaSpace.xl, 140, TaSpace.xl, TaSpace.xl),
       alignment: Alignment.topCenter,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.map_outlined, size: 48, color: TaColors.inkSoft),
-          const SizedBox(height: TaSpace.md),
-          Text('Nenhum piquete tem contorno desenhado',
-              style: t.titleLarge, textAlign: TextAlign.center),
-          const SizedBox(height: TaSpace.sm),
-          Text(
-            count == 1
-                ? 'O piquete cadastrado não tem área no mapa. Desenhe o contorno '
-                    'para acompanhar lotação e sanidade por local.'
-                : 'Os $count piquetes cadastrados não têm área no mapa. Desenhe '
-                    'os contornos para acompanhar lotação e sanidade por local.',
-            style: t.bodyMedium,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: TaSpace.md),
-          FilledButton.icon(
-            onPressed: onCreate,
-            icon: const Icon(Icons.draw_outlined),
-            label: const Text('Desenhar no mapa'),
-          ),
-        ],
+      child: SingleChildScrollView(
+        child: Column(
+          children: [
+            Icon(Icons.map_outlined, size: 48, color: TaColors.inkSoft),
+            const SizedBox(height: TaSpace.md),
+            Text('Nenhum pasto tem divisa',
+                style: t.titleLarge, textAlign: TextAlign.center),
+            const _SiteNote(),
+            FilledButton.icon(
+              onPressed: onSeeList,
+              icon: const Icon(Icons.view_list),
+              label: const Text('Ver lista'),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
 class _EmptyAreas extends StatelessWidget {
-  const _EmptyAreas({required this.onCreate});
-  final VoidCallback onCreate;
+  const _EmptyAreas();
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return SafeArea(
       child: Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(TaSpace.xl),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.map_outlined, size: 52, color: TaColors.inkSoft),
+              Icon(TaIcons.fence, size: 72, color: TaColors.inkSoft),
               const SizedBox(height: TaSpace.md),
-              Text('Nenhum piquete cadastrado', style: t.titleLarge),
-              const SizedBox(height: TaSpace.sm),
-              Text(
-                'Desenhe as áreas no mapa para acompanhar lotação e alertas '
-                'sanitários por local.',
-                textAlign: TextAlign.center,
-                style: t.bodyMedium,
-              ),
-              const SizedBox(height: TaSpace.md),
-              FilledButton.icon(
-                onPressed: onCreate,
-                icon: const Icon(Icons.add_location_alt_outlined),
-                label: const Text('Desenhar primeiro piquete'),
+              Text('Nenhum pasto neste aparelho',
+                  style: t.titleLarge, textAlign: TextAlign.center),
+              const _SiteNote(),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.arrow_back),
+                label: const Text('Voltar'),
               ),
             ],
           ),

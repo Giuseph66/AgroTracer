@@ -1,433 +1,412 @@
 import 'package:flutter/material.dart';
-import 'package:uuid/uuid.dart';
+import 'package:http/http.dart' as http;
 
-import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/services.dart';
+import '../../core/sync/outbox.dart';
+import '../../core/ui_profile/ui_access.dart';
+import '../../core/voice/voice.dart';
 import '../../core/widgets/common.dart';
+import '../../core/widgets/guided.dart';
+import '../../core/widgets/ta_icons.dart';
 import '../../domain/models.dart';
+import 'receive_screen.dart';
+import 'shipment_data.dart';
 
-const _uuid = Uuid();
+/// Doc 7 §3 "Movimentações — receber", cruzado com o catálogo da API (D5).
+const _receiveAccess = UiAccess(
+  permissions: {'field.operate', 'shipment.receive'},
+  roles: {'OPER', 'PROD', 'TECN', 'FRIG'},
+  legacyRoles: {'OPER', 'PROD', 'TECN', 'FRIG'},
+);
 
+const _newOnWeb = 'Embarque novo se monta no site.';
+
+/// Acompanhar e receber gado. Montar, expedir e GTA ficam no site.
 class ShipmentScreen extends StatefulWidget {
-  const ShipmentScreen({super.key});
+  const ShipmentScreen({super.key, this.client});
+
+  /// Só para teste.
+  final http.Client? client;
 
   @override
   State<ShipmentScreen> createState() => _ShipmentScreenState();
 }
 
 class _ShipmentScreenState extends State<ShipmentScreen> {
-  String purpose = 'MANEJO';
-  final destinationController = TextEditingController();
-  final plateController = TextEditingController();
-  final selected = <String>{};
+  TripReader? _reader;
+  TripList? _list;
+  bool _loading = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_reader != null) return;
+    _reader = TripReader(Services.of(context), client: widget.client);
+    _load();
+  }
 
   @override
   void dispose() {
-    destinationController.dispose();
-    plateController.dispose();
+    _reader?.close();
     super.dispose();
+  }
+
+  Future<void> _load() async {
+    final reader = _reader!;
+    setState(() => _loading = true);
+    final old = await reader.cached();
+    if (!mounted) return;
+    if (old.known) setState(() => _list = old);
+    final fresh = await reader.fetch();
+    if (!mounted) return;
+    setState(() {
+      _list = fresh;
+      _loading = false;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final services = Services.of(context);
-    final t = Theme.of(context).textTheme;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Embarques'),
-        backgroundColor: TaColors.pasture,
-        foregroundColor: TaColors.paperInk,
-      ),
-      body: ListenableBuilder(
-        listenable: services.herd,
-        builder: (context, _) => ListView(
-          padding: const EdgeInsets.all(TaSpace.md),
-          children: [
-            Text('Movimentar rebanho', style: t.displayMedium),
-            Text(
-              'A expedição registra a saída e leva os animais ao estado em trânsito.',
-              style: t.bodySmall,
-            ),
-            const SizedBox(height: TaSpace.lg),
-            const SectionLabel('Embarques recentes'),
-            const SizedBox(height: TaSpace.sm),
-            if (services.herd.shipments.isEmpty)
-              const TaCard(
-                child: Text('Nenhum embarque registrado nesta propriedade.'),
-              )
-            else
-              for (final shipment in services.herd.shipments)
-                _ShipmentCard(
-                  shipment: shipment,
-                  onTap: () => _openShipmentDetail(context, services, shipment),
-                ),
-            const SizedBox(height: TaSpace.lg),
-            const SectionLabel('Nova expedição'),
-            const SizedBox(height: TaSpace.sm),
-            TextField(
-              controller: destinationController,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                labelText: 'ID da propriedade destino',
-                hintText: 'UUID da propriedade',
-              ),
-            ),
-            const SizedBox(height: TaSpace.sm),
-            Row(
-              children: [
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    initialValue: purpose,
-                    decoration: const InputDecoration(labelText: 'Finalidade'),
-                    items: const ['MANEJO', 'ABATE', 'VENDA', 'TRANSFERENCIA']
-                        .map(
-                          (value) => DropdownMenuItem(
-                            value: value,
-                            child: Text(value),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) =>
-                        setState(() => purpose = value ?? purpose),
-                  ),
-                ),
-                const SizedBox(width: TaSpace.sm),
-                Expanded(
-                  child: TextField(
-                    controller: plateController,
-                    decoration: const InputDecoration(
-                      labelText: 'Placa (opcional)',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: TaSpace.md),
-            Text(
-              '${selected.length} animal(is) selecionado(s)',
-              style: t.labelMedium,
-            ),
-            const SizedBox(height: TaSpace.sm),
-            for (final animal in services.herd.animals)
-              _AnimalChoice(
-                animal: animal,
-                selected: selected.contains(animal.animalId),
-                onTap: () => setState(
-                  () => selected.contains(animal.animalId)
-                      ? selected.remove(animal.animalId)
-                      : selected.add(animal.animalId),
-                ),
-              ),
-            const SizedBox(height: TaSpace.md),
-            FilledButton.icon(
-              onPressed:
-                  selected.isEmpty || destinationController.text.trim().isEmpty
-                  ? null
-                  : () => _dispatch(services),
-              icon: const Icon(Icons.local_shipping_outlined),
-              label: const Text('Expedir embarque'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+    return StreamBuilder<void>(
+      stream: services.outbox.changes,
+      builder: (context, _) {
+        final list = _list;
+        // Na estrada primeiro: é o que pede alguém.
+        final trips = [
+          ...?list?.trips.where((t) => t.status == 'DISPATCHED'),
+          ...?list?.trips.where((t) => t.status != 'DISPATCHED'),
+        ];
+        final onRoad = trips
+            .where(
+              (t) =>
+                  t.status == 'DISPATCHED' && _queued(services, t.id) == null,
+            )
+            .length;
 
-  void _dispatch(AppServices services) {
-    final shipmentId = _uuid.v7();
-    services.outbox.enqueue(
-      kind: EventKind.shipmentDispatched,
-      subjectId: shipmentId,
-      subjectType: 'SHIPMENT',
-      subjectLabel: 'Embarque ${shipmentId.substring(0, 8)}',
-      payload: {
-        'shipmentId': shipmentId,
-        'animalIds': selected.toList(),
-        'destinationPropertyId': destinationController.text.trim(),
-        'purpose': purpose,
-        'vehiclePlate': plateController.text.trim().isEmpty
+        // A voz diz o mesmo que a tela: quem não lê também precisa saber
+        // que "sem internet" não é "não tem".
+        final offline = list?.problem == TripProblem.offline;
+        final String? state = trips.isEmpty
+            ? _loading
+                  ? 'Procurando embarques.'
+                  : list!.problem == null
+                  ? 'Nenhum embarque.'
+                  : offline
+                  ? 'Sem internet. Não sei se tem embarque.'
+                  : 'Não consegui buscar os embarques.'
+            : list!.problem == null
             ? null
-            : plateController.text.trim(),
-      },
-    );
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Embarque na fila de envio')));
-    Navigator.of(context).pop();
-  }
+            : offline
+            ? 'Sem internet. Lista da última vez.'
+            : 'Não consegui atualizar a lista.';
+        // Lista baixada sem os animais de um caminhão: dá para tentar de novo.
+        final incomplete = trips.any(
+          (t) =>
+              t.status == 'DISPATCHED' &&
+              t.destinationPropertyId == services.herd.propertyId &&
+              t.animals == null,
+        );
 
-  Future<void> _openShipmentDetail(
-    BuildContext context,
-    AppServices services,
-    Shipment shipment,
-  ) async {
-    final changed = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) =>
-          _ShipmentDetailSheet(services: services, shipment: shipment),
-    );
-    if (changed == true && context.mounted) {
-      await services.herd.refreshShipments();
-    }
-  }
-}
-
-class _AnimalChoice extends StatelessWidget {
-  const _AnimalChoice({
-    required this.animal,
-    required this.selected,
-    required this.onTap,
-  });
-  final Animal animal;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: TaSpace.sm),
-    child: TaCard(
-      onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: TaSpace.sm, vertical: 3),
-      child: Row(
-        children: [
-          Checkbox(value: selected, onChanged: (_) => onTap()),
-          Expanded(
-            child: Text(
-              'Brinco ${animal.visualTagNumber} · ${animal.lot}',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-          ),
-          if (animal.withdrawalUntil != null)
-            Icon(Icons.warning_amber_rounded, color: TaColors.clay),
-        ],
-      ),
-    ),
-  );
-}
-
-class _ShipmentCard extends StatelessWidget {
-  const _ShipmentCard({required this.shipment, required this.onTap});
-  final Shipment shipment;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: TaSpace.sm),
-    child: TaCard(
-      onTap: onTap,
-      child: Row(
-        children: [
-          Icon(
-            shipment.status == 'RECEIVED'
-                ? Icons.inventory_2_outlined
-                : Icons.local_shipping_outlined,
-            color: shipment.discrepancyCount > 0 ? TaColors.clay : TaColors.sky,
-          ),
-          const SizedBox(width: TaSpace.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  shipment.purpose,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                Text(
-                  '${shipment.receivedCount}/${shipment.animalCount} conferidos · ${shipment.status}',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-            ),
-          ),
-          if (shipment.discrepancyCount > 0)
-            Text(
-              '${shipment.discrepancyCount} divergência(s)',
-              style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                color: TaColors.clay,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          Icon(Icons.chevron_right, color: TaColors.inkSoft),
-        ],
-      ),
-    ),
-  );
-}
-
-class _ShipmentDetailSheet extends StatefulWidget {
-  const _ShipmentDetailSheet({required this.services, required this.shipment});
-
-  final AppServices services;
-  final Shipment shipment;
-
-  @override
-  State<_ShipmentDetailSheet> createState() => _ShipmentDetailSheetState();
-}
-
-class _ShipmentDetailSheetState extends State<_ShipmentDetailSheet> {
-  late final Future<ShipmentDetail> _detail;
-  final received = <String>{};
-  final gtaNumber = TextEditingController();
-  final gtaUf = TextEditingController();
-  bool sending = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _detail = widget.services.api.shipmentDetail(widget.shipment.shipmentId);
-  }
-
-  @override
-  void dispose() {
-    gtaNumber.dispose();
-    gtaUf.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(
-      TaSpace.md,
-      TaSpace.md,
-      TaSpace.md,
-      MediaQuery.viewInsetsOf(context).bottom + TaSpace.md,
-    ),
-    child: FutureBuilder<ShipmentDetail>(
-      future: _detail,
-      builder: (context, snapshot) {
-        if (!snapshot.hasData) {
-          return const SizedBox(
-            height: 180,
-            child: Center(child: CircularProgressIndicator()),
-          );
-        }
-        final detail = snapshot.data!;
-        final canReceive = detail.status == 'DISPATCHED';
-        return ListView(
-          shrinkWrap: true,
+        return GuidedPage(
+          title: 'Embarques',
+          question: 'Gado na estrada',
+          hint: _newOnWeb,
+          speech: [
+            ?state,
+            if (trips.isNotEmpty)
+              '$onRoad ${onRoad == 1 ? 'embarque' : 'embarques'} na estrada.',
+            _newOnWeb,
+          ].join(' '),
           children: [
-            Text(
-              'Conferir embarque',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-            Text(
-              '${detail.animals.length} animal(is) · ${detail.status}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: TaSpace.md),
-            const SectionLabel('Leitura de chegada'),
-            const SizedBox(height: TaSpace.sm),
-            for (final animal in detail.animals)
-              CheckboxListTile(
-                value: received.contains(animal.animalId) || animal.received,
-                onChanged: canReceive
-                    ? (value) => setState(() {
-                        if (value == true) {
-                          received.add(animal.animalId);
-                        } else {
-                          received.remove(animal.animalId);
-                        }
-                      })
-                    : null,
-                title: Text('Brinco ${animal.label}'),
-                subtitle: animal.discrepancy == null
-                    ? null
-                    : Text(animal.discrepancy!),
-                secondary: Icon(
-                  animal.discrepancy == null
-                      ? Icons.pets_outlined
-                      : Icons.warning_amber_rounded,
-                  color: animal.discrepancy == null
-                      ? TaColors.sage
-                      : TaColors.clay,
-                ),
-                contentPadding: EdgeInsets.zero,
-              ),
-            if (canReceive)
-              FilledButton.icon(
-                onPressed: sending ? null : () => _receive(detail),
-                icon: const Icon(Icons.fact_check_outlined),
-                label: Text('Fechar conferência (${received.length})'),
-              ),
-            const SizedBox(height: TaSpace.md),
-            const SectionLabel('GTA manual'),
-            const SizedBox(height: TaSpace.sm),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: gtaNumber,
-                    onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(labelText: 'Número'),
-                  ),
-                ),
-                const SizedBox(width: TaSpace.sm),
-                SizedBox(
-                  width: 78,
-                  child: TextField(
-                    controller: gtaUf,
-                    onChanged: (_) => setState(() {}),
-                    textCapitalization: TextCapitalization.characters,
-                    maxLength: 2,
-                    decoration: const InputDecoration(
-                      labelText: 'UF',
-                      counterText: '',
+            if (trips.isEmpty)
+              _BigState(
+                icon: _loading || list!.problem == null
+                    ? TaIcons.truck
+                    : Icons.cloud_off,
+                text: state!,
+                busy: _loading,
+              )
+            else if (state != null) ...[
+              _Notice(icon: Icons.cloud_off, text: state),
+              const SizedBox(height: TaSpace.md),
+            ],
+            for (final trip in trips) ...[
+              _TripCard(
+                key: ValueKey('trip-${trip.id}'),
+                trip: trip,
+                queued: _queued(services, trip.id),
+                canReceive: _receiveAccess.allows(services.auth),
+                // A API não confere o destino do recebimento: só a tela.
+                arrivesHere:
+                    trip.destinationPropertyId == services.herd.propertyId,
+                onReceive: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ReceiveScreen(trip: trip),
                     ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: TaSpace.sm),
-            OutlinedButton.icon(
-              onPressed:
-                  sending ||
-                      gtaNumber.text.trim().isEmpty ||
-                      gtaUf.text.trim().length != 2
-                  ? null
-                  : () => _registerGta(detail),
-              icon: const Icon(Icons.attach_file_outlined),
-              label: Text(
-                detail.gtaNumber == null ? 'Registrar GTA' : 'Atualizar GTA',
+                  );
+                  if (mounted) await _load();
+                },
               ),
-            ),
+              const SizedBox(height: TaSpace.md),
+            ],
+            if (!_loading && (list?.problem != null || incomplete))
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 88),
+                ),
+                onPressed: _load,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Buscar de novo'),
+              ),
           ],
         );
       },
+    );
+  }
+
+  /// Chegada já anotada neste aparelho e não recusada.
+  OutboxEntry? _queued(AppServices services, String shipmentId) => services
+      .outbox
+      .entries
+      .where(
+        (e) =>
+            e.kind == EventKind.shipmentReceived &&
+            e.envelope.payload['shipmentId'] == shipmentId &&
+            !e.needsAttention,
+      )
+      .firstOrNull;
+}
+
+class _TripCard extends StatelessWidget {
+  const _TripCard({
+    super.key,
+    required this.trip,
+    required this.queued,
+    required this.canReceive,
+    required this.arrivesHere,
+    required this.onReceive,
+  });
+
+  final Trip trip;
+  final OutboxEntry? queued;
+  final bool canReceive;
+  final bool arrivesHere;
+  final VoidCallback onReceive;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    // Enquanto o servidor não responde, vale o que foi anotado aqui, com a
+    // falta à vista (R16).
+    var status = trip.status;
+    var missing = trip.missingCount;
+    if (status == 'DISPATCHED' && queued != null) {
+      final read = queued!.envelope.payload['readAnimalIds'] as List;
+      missing = trip.animalCount - read.length;
+      status = missing > 0 ? 'RECEIVED_WITH_DISCREPANCY' : 'RECEIVED';
+    }
+    final (icon, word, color, background) = switch (status) {
+            'DISPATCHED' => (
+              TaIcons.truck,
+              'Na estrada',
+              TaColors.sky,
+              TaColors.skyBg,
+            ),
+            'RECEIVED' => (
+              Icons.check_circle,
+              'Chegou',
+              TaColors.sage,
+              TaColors.sageBg,
+            ),
+            'RECEIVED_WITH_DISCREPANCY' => (
+              Icons.warning_amber_rounded,
+              'Chegou com diferença',
+              TaColors.clay,
+              TaColors.clayBg,
+            ),
+            'CANCELLED' => (
+              Icons.block,
+              'Cancelado',
+              TaColors.inkSoft,
+              TaColors.paperDim,
+            ),
+            _ => (
+              Icons.schedule,
+              'Não saiu',
+              TaColors.inkSoft,
+              TaColors.paperDim,
+            ),
+    };
+    final count = trip.animalCount;
+    final animals = count == 1 ? 'animal' : 'animais';
+    final onRoad = status == 'DISPATCHED';
+    final left = onRoad && trip.dispatchedAt != null
+        ? 'Saiu ${_ago(trip.dispatchedAt!)}'
+        : null;
+    final from = trip.originName == null ? null : 'De: ${trip.originName}';
+    final to = trip.destinationName == null
+        ? null
+        : 'Para: ${trip.destinationName}';
+
+    return TaCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  color: background,
+                  borderRadius: const BorderRadius.all(TaRadius.rMd),
+                ),
+                child: Icon(TaIcons.truck, size: 48, color: color),
+              ),
+              const Spacer(),
+              ListenButton(
+                [
+                  word,
+                  if (missing > 0 && status == 'RECEIVED_WITH_DISCREPANCY')
+                    'Faltou $missing',
+                  '$count $animals',
+                  ?from,
+                  ?to,
+                  ?left,
+                ].join('. '),
+                onDark: false,
+              ),
+            ],
+          ),
+          const SizedBox(height: TaSpace.sm),
+          Row(
+            children: [
+              Icon(icon, size: 34, color: color),
+              const SizedBox(width: TaSpace.sm),
+              Expanded(
+                child: Text(word, style: t.titleLarge!.copyWith(color: color)),
+              ),
+            ],
+          ),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: TaSpace.sm,
+            children: [
+              Text('$count', style: t.displayLarge!.copyWith(fontSize: 64)),
+              Text(animals, style: t.titleLarge),
+            ],
+          ),
+          if (from != null) Text(from, style: t.titleMedium),
+          if (to != null) Text(to, style: t.titleMedium),
+          if (left != null) Text(left, style: t.bodyLarge),
+          if (status == 'RECEIVED_WITH_DISCREPANCY') ...[
+            const SizedBox(height: TaSpace.sm),
+            _Notice(
+              icon: Icons.warning_amber_rounded,
+              text: missing > 0
+                  ? 'Faltou: $missing. Confira no site.'
+                  : 'Confira no site.',
+              alert: true,
+            ),
+          ],
+          if (queued != null) ...[
+            const SizedBox(height: TaSpace.sm),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: SyncBadge(queued!.state),
+            ),
+          ],
+          if (onRoad && arrivesHere && canReceive) ...[
+            const SizedBox(height: TaSpace.md),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 88)),
+              onPressed: trip.animals?.isNotEmpty ?? false ? onReceive : null,
+              icon: const Icon(TaIcons.gate, size: 32),
+              label: const Text('Receber gado'),
+            ),
+            if (!(trip.animals?.isNotEmpty ?? false))
+              Text(
+                'Ligue a internet para receber.',
+                textAlign: TextAlign.center,
+                style: t.bodyLarge,
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  static String _ago(DateTime when) {
+    final d = DateTime.now().difference(when);
+    if (d.inHours < 1) return 'há pouco';
+    if (d.inHours < 24) {
+      return d.inHours == 1 ? 'há 1 hora' : 'há ${d.inHours} horas';
+    }
+    return d.inDays == 1 ? 'há 1 dia' : 'há ${d.inDays} dias';
+  }
+}
+
+class _Notice extends StatelessWidget {
+  const _Notice({required this.icon, required this.text, this.alert = false});
+
+  final IconData icon;
+  final String text;
+  final bool alert;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = alert ? TaColors.clay : TaColors.ink;
+    return Container(
+      padding: const EdgeInsets.all(TaSpace.md),
+      decoration: BoxDecoration(
+        color: alert ? TaColors.clayBg : TaColors.paper,
+        borderRadius: const BorderRadius.all(TaRadius.rMd),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 34, color: color),
+          const SizedBox(width: TaSpace.md),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium!.copyWith(color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BigState extends StatelessWidget {
+  const _BigState({required this.icon, required this.text, this.busy = false});
+
+  final IconData icon;
+  final String text;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: TaSpace.xl),
+    child: Column(
+      children: [
+        Icon(icon, size: 160, color: TaColors.inkSoft),
+        const SizedBox(height: TaSpace.md),
+        Text(
+          text,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        if (busy) ...[
+          const SizedBox(height: TaSpace.md),
+          const CircularProgressIndicator(),
+        ],
+      ],
     ),
   );
-
-  void _receive(ShipmentDetail detail) {
-    setState(() => sending = true);
-    widget.services.outbox.enqueue(
-      kind: EventKind.shipmentReceived,
-      subjectId: detail.shipmentId,
-      subjectType: 'SHIPMENT',
-      subjectLabel: 'Recebimento ${detail.shipmentId.substring(0, 8)}',
-      payload: {
-        'shipmentId': detail.shipmentId,
-        'readAnimalIds': received.toList(),
-      },
-    );
-    Navigator.of(context).pop(true);
-  }
-
-  void _registerGta(ShipmentDetail detail) {
-    setState(() => sending = true);
-    widget.services.outbox.enqueue(
-      kind: EventKind.gtaRegistered,
-      subjectId: detail.shipmentId,
-      subjectType: 'SHIPMENT',
-      subjectLabel: 'GTA ${gtaNumber.text.trim()}',
-      payload: {
-        'shipmentId': detail.shipmentId,
-        'gtaNumber': gtaNumber.text.trim(),
-        'gtaUf': gtaUf.text.trim().toUpperCase(),
-      },
-    );
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('GTA na fila de envio')));
-    Navigator.of(context).pop(true);
-  }
 }

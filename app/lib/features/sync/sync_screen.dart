@@ -11,6 +11,8 @@ import '../../core/ui_profile/ui_profile_config.dart';
 import '../../core/ui_profile/ui_profile_scope.dart';
 import '../../core/widgets/common.dart';
 import '../../domain/models.dart';
+import 'entry_words.dart';
+import 'guided_sync_view.dart';
 
 /// Central de sincronização — a fila de saída (Doc 8 §3) visível ao operador:
 /// o que espera, o que subiu, o que precisa de decisão humana.
@@ -22,6 +24,8 @@ class SyncScreen extends StatelessWidget {
     final services = Services.of(context);
     final t = Theme.of(context).textTheme;
 
+    if (UiProfileScope.styleOf(context).isGuided) return const GuidedSyncView();
+
     return SafeArea(
       child: StreamBuilder<void>(
         stream: services.outbox.changes,
@@ -29,6 +33,8 @@ class SyncScreen extends StatelessWidget {
           final entries = services.outbox.entries;
           final conflicts = entries.where((e) => e.needsAttention).toList();
           final queue = entries.where((e) => !e.needsAttention).toList();
+
+          final others = services.outbox.heldForOthersCount;
 
           return ListView(
             padding: const EdgeInsets.all(TaSpace.md),
@@ -44,6 +50,10 @@ class SyncScreen extends StatelessWidget {
                 builder: (context, _) =>
                     _ConnectionCard(sync: services.sync, pending: services.outbox.pendingCount),
               ),
+              if (others > 0) ...[
+                const SizedBox(height: TaSpace.md),
+                Text(heldForOthersText(others), style: t.bodyMedium),
+              ],
               if (conflicts.isNotEmpty) ...[
                 const SizedBox(height: TaSpace.lg),
                 const SectionLabel('Precisam de você'),
@@ -225,7 +235,7 @@ class _ConflictCard extends StatelessWidget {
                     minimumSize: Size(0, TaMetrics.tap < 60 ? 44 : TaMetrics.tap),
                     side: BorderSide(color: TaColors.clay),
                     foregroundColor: TaColors.clay),
-                onPressed: () => _openDetails(context, entry),
+                onPressed: () => openEntryDetails(context, entry),
                 child: const Text('Ver detalhes'),
               ),
             ],
@@ -238,7 +248,7 @@ class _ConflictCard extends StatelessWidget {
 
 /// O que o servidor respondeu, inteiro. Sem isso o operador vê só o código do
 /// erro e não tem como saber qual registro do campo está travado.
-Future<void> _openDetails(BuildContext context, OutboxEntry entry) {
+Future<void> openEntryDetails(BuildContext context, OutboxEntry entry) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,

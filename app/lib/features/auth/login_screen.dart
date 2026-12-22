@@ -1,645 +1,395 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 
 import '../../core/auth/auth_session.dart';
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/voice/voice.dart';
+import '../../core/widgets/number_pad.dart';
+import 'email_login_form.dart';
+import 'login_widgets.dart';
+import 'no_code_help.dart';
 
-/// Tela de login: o ritual de abrir a operação do dia. Tratamento imersivo
-/// (fundo pasture, foco único, zero navegação concorrente) — a mesma
-/// linguagem das telas de campo (leitura, pesagem), não de uma tela de
-/// gestão. O brinco é o herói: a mesma peça que identifica cada animal
-/// no app passa a identificar o operador antes de qualquer registro — e
-/// entra em cena como um carimbo real: bate, assenta, o resto do formulário
-/// segue em cascata. Um único momento orquestrado, não decoração contínua.
+enum _LoginView { code, email, help }
+
+/// Entrada do app. Quem mexe no gado não tem e-mail nem senha: digita o
+/// código de 8 números gerado no site, que vale pouco tempo e uma vez.
+///
+/// As outras visões são estado desta tela, não rotas: o `AuthGate` troca a
+/// tela por baixo ao entrar, e uma rota empilhada ficaria cobrindo o app.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
+
+  static const codeLength = 8;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen>
-    with SingleTickerProviderStateMixin {
-  final _email = TextEditingController();
-  final _password = TextEditingController();
-  bool _obscure = true;
-  late final AnimationController _reveal;
+class _LoginScreenState extends State<LoginScreen> {
+  _LoginView _view = _LoginView.code;
+  String _code = '';
+  bool _sending = false;
+  LoginFailure? _failure;
+  LoginFailure? _emailFailure;
+
+  /// Copiado da sessão só quando ela para: o reteste automático de conexão
+  /// liga e desliga `busy`/`error` e faria o recado piscar.
+  bool _noNet = false;
+  AuthSession? _auth;
 
   @override
-  void initState() {
-    super.initState();
-    _reveal = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    );
-    final reduceMotion =
-        SchedulerBinding.instance.platformDispatcher.accessibilityFeatures
-            .disableAnimations;
-    if (reduceMotion) {
-      _reveal.value = 1;
-    } else {
-      _reveal.forward();
-    }
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final auth = Services.of(context).auth;
+    if (identical(auth, _auth)) return;
+    _auth?.removeListener(_followAuth);
+    _auth = auth..addListener(_followAuth);
+    _noNet = auth.feedbackKind == AuthFeedbackKind.connection;
   }
 
-  Future<void> _login(AppServices services) async {
-    await services.login(_email.text.trim(), _password.text);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final services = Services.of(context);
-    return Scaffold(
-      backgroundColor: TaColors.pasture,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = constraints.maxWidth >= 900;
-            return SingleChildScrollView(
-              padding: EdgeInsets.symmetric(
-                horizontal: wide ? TaSpace.xxl : TaSpace.lg,
-                vertical: TaSpace.lg,
-              ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight - TaSpace.xl,
-                ),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: wide ? 920 : 420),
-                    child: wide
-                        ? _WideLayout(
-                            reveal: _reveal,
-                            services: services,
-                            email: _email,
-                            password: _password,
-                            obscure: _obscure,
-                            onToggleObscure: () =>
-                                setState(() => _obscure = !_obscure),
-                            onLogin: () => _login(services),
-                          )
-                        : _NarrowLayout(
-                            reveal: _reveal,
-                            services: services,
-                            email: _email,
-                            password: _password,
-                            obscure: _obscure,
-                            onToggleObscure: () =>
-                                setState(() => _obscure = !_obscure),
-                            onLogin: () => _login(services),
-                          ),
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-    );
+  void _followAuth() {
+    final auth = _auth!;
+    if (auth.busy) return;
+    final noNet = auth.feedbackKind == AuthFeedbackKind.connection;
+    if (noNet == _noNet) return;
+    setState(() {
+      _noNet = noNet;
+      if (!noNet && _failure == LoginFailure.offline) _failure = null;
+    });
   }
 
   @override
   void dispose() {
-    _reveal.dispose();
-    _email.dispose();
-    _password.dispose();
+    _auth?.removeListener(_followAuth);
     super.dispose();
   }
-}
 
-class _NarrowLayout extends StatelessWidget {
-  const _NarrowLayout({
-    required this.reveal,
-    required this.services,
-    required this.email,
-    required this.password,
-    required this.obscure,
-    required this.onToggleObscure,
-    required this.onLogin,
-  });
-
-  final Animation<double> reveal;
-  final AppServices services;
-  final TextEditingController email;
-  final TextEditingController password;
-  final bool obscure;
-  final VoidCallback onToggleObscure;
-  final Future<void> Function() onLogin;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Center(
-          child: _TagStamp(
-            animation: reveal,
-            end: .55,
-            child: const _BrandMark(),
-          ),
-        ),
-        const SizedBox(height: TaSpace.xl),
-        _Reveal(
-          animation: reveal,
-          start: .35,
-          end: .7,
-          child: const _Heading(),
-        ),
-        const SizedBox(height: TaSpace.xl),
-        _AccessForm(
-          reveal: reveal,
-          services: services,
-          email: email,
-          password: password,
-          obscure: obscure,
-          onToggleObscure: onToggleObscure,
-          onLogin: onLogin,
-        ),
-        const SizedBox(height: TaSpace.xl),
-        _Reveal(
-          animation: reveal,
-          start: .8,
-          end: 1,
-          offsetY: 6,
-          child: const _DeviceFooter(),
-        ),
-      ],
-    );
+  void _type(String value) {
+    if (_sending) return;
+    setState(() {
+      _code = value;
+    });
+    if (value.length == LoginScreen.codeLength) unawaited(_enter());
   }
-}
 
-class _WideLayout extends StatelessWidget {
-  const _WideLayout({
-    required this.reveal,
-    required this.services,
-    required this.email,
-    required this.password,
-    required this.obscure,
-    required this.onToggleObscure,
-    required this.onLogin,
-  });
+  Future<void> _enter() async {
+    if (_sending || _code.length != LoginScreen.codeLength) return;
+    final services = Services.of(context);
+    setState(() {
+      _sending = true;
+      _failure = null;
+    });
+    final ok = await services.pair(_code);
+    if (ok || !mounted) return;
+    final failure = LoginFailure.from(services.auth);
+    setState(() {
+      _sending = false;
+      _code = '';
+      _failure = failure;
+    });
+    unawaited(services.voice.speak(failure.message));
+    // `pair` desliga o reteste da sessão: religa para o recado de sem
+    // internet sair sozinho quando o sinal voltar.
+    if (services.auth.feedbackKind == AuthFeedbackKind.connection) {
+      unawaited(services.auth.bootstrap());
+    }
+  }
 
-  final Animation<double> reveal;
-  final AppServices services;
-  final TextEditingController email;
-  final TextEditingController password;
-  final bool obscure;
-  final VoidCallback onToggleObscure;
-  final Future<void> Function() onLogin;
+  void _show(_LoginView view) {
+    if (_sending) return;
+    setState(() {
+      _view = view;
+      _code = '';
+      _failure = null;
+      _emailFailure = null;
+    });
+  }
+
+  String get _prompt => switch (_view) {
+    _LoginView.code =>
+      'Digite o código. São 8 números que a fazenda deu para você.',
+    _LoginView.email => 'Digite o e-mail e a senha.',
+    _LoginView.help => NoCodeHelp.speech,
+  };
+
+  String get _speech => switch (_view) {
+    _LoginView.code =>
+      _failure?.message ??
+          (_noNet ? '${LoginFailure.offline.message} $_prompt' : _prompt),
+    _LoginView.email => _emailFailure?.message ?? _prompt,
+    _LoginView.help => _prompt,
+  };
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                flex: 5,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _TagStamp(
-                      animation: reveal,
-                      end: .55,
-                      child: const _BrandMark(),
-                    ),
-                    const SizedBox(height: TaSpace.lg),
-                    _Reveal(
-                      animation: reveal,
-                      start: .35,
-                      end: .7,
-                      child: const _Heading(),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: TaSpace.xl),
-                child: SizedBox(
-                  width: 1,
-                  child: ColoredBox(
-                    color: TaColors.paperInkSoft.withValues(alpha: .18),
+    return PopScope(
+      canPop: _view == _LoginView.code,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _show(_LoginView.code);
+      },
+      child: AutoSpeak(
+        text: _prompt,
+        child: Scaffold(
+          backgroundColor: TaColors.pasture,
+          body: SafeArea(
+            child: Column(
+              children: [
+                _topBar(),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final wide =
+                          _view == _LoginView.code &&
+                          box.maxWidth >= 900 &&
+                          box.maxWidth > box.maxHeight;
+                      return SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(
+                          TaSpace.md,
+                          0,
+                          TaSpace.md,
+                          TaSpace.md,
+                        ),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: math.max(0, box.maxHeight - TaSpace.md),
+                          ),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: wide ? 1100 : 520,
+                              ),
+                              child: switch (_view) {
+                                _LoginView.code => _codeView(wide, box),
+                                _LoginView.email => _emailView(),
+                                _LoginView.help => const NoCodeHelp(),
+                              },
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
-              ),
-              Expanded(
-                flex: 5,
-                child: _AccessForm(
-                  reveal: reveal,
-                  services: services,
-                  email: email,
-                  password: password,
-                  obscure: obscure,
-                  onToggleObscure: onToggleObscure,
-                  onLogin: onLogin,
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _topBar() => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      TaSpace.md,
+      TaSpace.sm,
+      TaSpace.md,
+      TaSpace.sm,
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: _view == _LoginView.code
+              ? const SizedBox()
+              : Align(
+                  alignment: Alignment.centerLeft,
+                  child: LoginLink(
+                    key: const ValueKey('login-back'),
+                    icon: Icons.arrow_back,
+                    label: 'Voltar',
+                    onPressed: () => _show(_LoginView.code),
+                  ),
                 ),
-              ),
+        ),
+        const SizedBox(width: TaSpace.sm),
+        ListenButton(_speech),
+      ],
+    ),
+  );
+
+  Widget _header() {
+    final failure = _failure;
+    if (failure != null) {
+      return LoginNotice(icon: failure.icon, message: failure.message);
+    }
+    if (_noNet) {
+      return LoginNotice(
+        icon: LoginFailure.offline.icon,
+        message: LoginFailure.offline.message,
+        alert: false,
+      );
+    }
+    return const _Brand();
+  }
+
+  Widget _codeView(bool wide, BoxConstraints box) {
+    final t = Theme.of(context).textTheme;
+    final intro = [
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 88),
+        child: Center(child: _header()),
+      ),
+      const SizedBox(height: TaSpace.sm),
+      Text(
+        'Digite o código',
+        textAlign: TextAlign.center,
+        style: t.headlineMedium!.copyWith(color: TaColors.paperInk),
+      ),
+    ];
+    final entry = [
+      _CodeBoxes(code: _code),
+      const SizedBox(height: TaSpace.md),
+      NumberPad(
+        value: _code,
+        onChanged: _type,
+        maxLength: LoginScreen.codeLength,
+        keyHeight: box.maxHeight >= 700 ? 76 : 64,
+      ),
+      const SizedBox(height: TaSpace.md),
+      LoginButton(
+        busy: _sending,
+        onPressed: _code.length == LoginScreen.codeLength ? _enter : null,
+      ),
+    ];
+    final links = [
+      LoginLink(
+        icon: Icons.help_outline,
+        label: 'Não tenho código',
+        onPressed: _sending ? null : () => _show(_LoginView.help),
+      ),
+      const SizedBox(height: TaSpace.sm),
+      LoginLink(
+        icon: Icons.mail_outline,
+        label: 'Entrar com e-mail',
+        onPressed: _sending ? null : () => _show(_LoginView.email),
+      ),
+    ];
+    if (!wide) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ...intro,
+          const SizedBox(height: TaSpace.sm),
+          ...entry,
+          const SizedBox(height: TaSpace.lg),
+          ...links,
+        ],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ...intro,
+              const SizedBox(height: TaSpace.xl),
+              ...links,
             ],
           ),
         ),
-        const SizedBox(height: TaSpace.xxl),
-        _Reveal(
-          animation: reveal,
-          start: .8,
-          end: 1,
-          offsetY: 6,
-          child: const _DeviceFooter(),
+        const SizedBox(width: TaSpace.xl),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: entry,
+          ),
         ),
       ],
     );
   }
+
+  Widget _emailView() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const _Brand(),
+      const SizedBox(height: TaSpace.lg),
+      EmailLoginForm(
+        onFailure: (failure) {
+          setState(() => _emailFailure = failure);
+          if (failure != null) {
+            unawaited(Services.of(context).voice.speak(failure.message));
+          }
+        },
+      ),
+    ],
+  );
 }
 
-/// Fade + leve deslocamento vertical, escalonado por um intervalo do
-/// controller compartilhado — o equivalente Flutter de uma linha na
-/// timeline de uma animação coreografada (stagger).
-class _Reveal extends StatelessWidget {
-  const _Reveal({
-    required this.animation,
-    required this.start,
-    required this.end,
-    this.offsetY = 14,
-    required this.child,
-  });
-
-  final Animation<double> animation;
-  final double start;
-  final double end;
-  final double offsetY;
-  final Widget child;
+class _Brand extends StatelessWidget {
+  const _Brand();
 
   @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: animation,
-      child: child,
-      builder: (context, child) {
-        final linear = ((animation.value - start) / (end - start)).clamp(
-          0.0,
-          1.0,
-        );
-        final eased = Curves.easeOutCubic.transform(linear);
-        return Opacity(
-          opacity: linear,
-          child: Transform.translate(
-            offset: Offset(0, offsetY * (1 - eased)),
-            child: child,
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// O momento de destaque da sequência: o brinco bate na tela como um carimbo
-/// de verdade — escala com leve estouro (easeOutBack) e assenta a rotação.
-/// É o único elemento com esse tratamento; tudo ao redor fica quieto.
-class _TagStamp extends StatelessWidget {
-  const _TagStamp({required this.animation, required this.end, required this.child});
-
-  final Animation<double> animation;
-  final double end;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: animation,
-      child: child,
-      builder: (context, child) {
-        final linear = (animation.value / end).clamp(0.0, 1.0);
-        final scale = Curves.easeOutBack.transform(linear);
-        final settle = Curves.easeOut.transform(linear);
-        return Opacity(
-          opacity: linear,
-          child: Transform.rotate(
-            angle: (1 - settle) * -.1,
-            child: Transform.scale(scale: scale, child: child),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Marca do login: o emblema (mesma peça do ícone do app) com o nome
-/// tipografado abaixo — não a arte crua do logo em JPEG, para respeitar a
-/// tipografia do design system e continuar nítido em qualquer tamanho.
-class _BrandMark extends StatelessWidget {
-  const _BrandMark();
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return Column(
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Image.asset('assets/branding/emblem.png', width: 168),
-        const SizedBox(height: TaSpace.sm),
+        Image.asset('assets/branding/emblem.png', height: 72),
+        const SizedBox(width: TaSpace.md),
         Text(
           'SOBERANO',
-          style: t.displayMedium!.copyWith(
+          style: Theme.of(context).textTheme.displayMedium!.copyWith(
             color: TaColors.paperInk,
-            fontSize: 32,
+            fontSize: 30,
             letterSpacing: 1.5,
           ),
         ),
       ],
-    );
-  }
+    ),
+  );
 }
 
-class _Heading extends StatelessWidget {
-  const _Heading();
+/// As 8 casas do código, em dois grupos de 4 como o site mostra.
+class _CodeBoxes extends StatelessWidget {
+  const _CodeBoxes({required this.code});
+
+  final String code;
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Abrir a operação\nde hoje.',
-          style: t.displayMedium!.copyWith(
-            color: TaColors.paperInk,
-            letterSpacing: -.6,
-          ),
-        ),
-        const SizedBox(height: TaSpace.sm),
-        Text(
-          'Sua identidade acompanha cada registro em Fazenda Santa Rita.',
-          style: t.bodyMedium!.copyWith(color: TaColors.paperInkSoft),
-        ),
-      ],
+    final style = Theme.of(context).textTheme.displayMedium!.copyWith(
+      color: TaColors.ink,
+      fontSize: 34,
+      height: 1,
     );
-  }
-}
-
-class _AccessForm extends StatelessWidget {
-  const _AccessForm({
-    required this.reveal,
-    required this.services,
-    required this.email,
-    required this.password,
-    required this.obscure,
-    required this.onToggleObscure,
-    required this.onLogin,
-  });
-
-  final Animation<double> reveal;
-  final AppServices services;
-  final TextEditingController email;
-  final TextEditingController password;
-  final bool obscure;
-  final VoidCallback onToggleObscure;
-  final Future<void> Function() onLogin;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: services.auth,
-      builder: (context, _) {
-        final auth = services.auth;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Reveal(
-              animation: reveal,
-              start: .5,
-              end: .8,
-              child: _LabeledField(
-                label: 'E-mail de trabalho',
-                child: TextField(
-                  controller: email,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  autofillHints: const [AutofillHints.username],
-                  style: TextStyle(color: TaColors.ink),
-                  decoration: _fieldDecoration(icon: Icons.badge_outlined),
+    return Semantics(
+      label: code.isEmpty ? 'Nada digitado' : code.split('').join(' '),
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          for (var i = 0; i < LoginScreen.codeLength; i++) ...[
+            if (i > 0) SizedBox(width: i == 4 ? TaSpace.md : TaSpace.xs),
+            Expanded(
+              child: Container(
+                key: ValueKey('code-box-$i'),
+                height: 68,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: TaColors.paper,
+                  borderRadius: const BorderRadius.all(TaRadius.rSm),
+                  border: Border.all(
+                    color: i == code.length
+                        ? TaColors.tagYellow
+                        : TaColors.edge,
+                    width: i == code.length ? 4 : 2,
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: TaSpace.md),
-            _Reveal(
-              animation: reveal,
-              start: .56,
-              end: .86,
-              child: _LabeledField(
-                label: 'Senha',
-                child: TextField(
-                  controller: password,
-                  obscureText: obscure,
-                  textInputAction: TextInputAction.done,
-                  autofillHints: const [AutofillHints.password],
-                  style: TextStyle(color: TaColors.ink),
-                  onSubmitted: (_) {
-                    if (!auth.busy) onLogin();
-                  },
-                  decoration: _fieldDecoration(icon: Icons.key_outlined)
-                      .copyWith(
-                        suffixIcon: IconButton(
-                          tooltip: obscure ? 'Mostrar senha' : 'Ocultar senha',
-                          color: TaColors.inkSoft,
-                          onPressed: onToggleObscure,
-                          icon: Icon(
-                            obscure
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                          ),
-                        ),
-                      ),
-                ),
-              ),
-            ),
-            if (auth.busy || auth.error != null) ...[
-              const SizedBox(height: TaSpace.sm),
-              _StatusLine(
-                busy: auth.busy,
-                message: auth.error,
-                kind: auth.feedbackKind,
-                onRetry: auth.feedbackKind == AuthFeedbackKind.connection
-                    ? auth.bootstrap
-                    : null,
-              ),
-            ],
-            const SizedBox(height: TaSpace.md),
-            _Reveal(
-              animation: reveal,
-              start: .68,
-              end: .95,
-              offsetY: 10,
-              child: FilledButton.icon(
-                onPressed: auth.busy ? null : onLogin,
-                icon: auth.busy
-                    ? SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: TaColors.stamp,
-                        ),
-                      )
-                    : const Icon(Icons.login_rounded),
-                label: Text(
-                  auth.busy ? 'Conferindo acesso…' : 'Abrir operação',
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    i < code.length ? code[i] : '',
+                    textScaler: TextScaler.noScaling,
+                    style: style,
+                  ),
                 ),
               ),
             ),
           ],
-        );
-      },
-    );
-  }
-
-  InputDecoration _fieldDecoration({required IconData icon}) {
-    return InputDecoration(
-      prefixIcon: Icon(icon, color: TaColors.inkSoft),
-      filled: true,
-      fillColor: TaColors.paper,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: TaSpace.md,
-        vertical: 18,
+        ],
       ),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.all(TaRadius.rSm),
-        borderSide: BorderSide(color: TaColors.line),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.all(TaRadius.rSm),
-        borderSide: BorderSide(color: TaColors.line),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.all(TaRadius.rSm),
-        borderSide: BorderSide(color: TaColors.tagYellowDeep, width: 2),
-      ),
-    );
-  }
-}
-
-/// Rótulo fixo acima do campo em vez do `labelText` flutuante do Material.
-/// O rótulo flutuante do `OutlineInputBorder` sempre fica meio dentro/meio
-/// fora do campo (a metade de dentro cai sobre o preenchimento `paper`
-/// claro, a de fora sobre o fundo `pasture` escuro) — nenhuma cor única lê
-/// bem nos dois ao mesmo tempo. Um rótulo estático ao lado resolve de vez.
-class _LabeledField extends StatelessWidget {
-  const _LabeledField({required this.label, required this.child});
-
-  final String label;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          label,
-          style: t.bodySmall!.copyWith(
-            color: TaColors.paperInkSoft,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 6),
-        child,
-      ],
-    );
-  }
-}
-
-/// Estado de conexão da tentativa de acesso. Discreto por padrão — offline
-/// não é erro (AGENTS §2.5) — só ganha o tom de alerta quando há mesmo uma
-/// falha para o operador resolver.
-class _StatusLine extends StatelessWidget {
-  const _StatusLine({
-    required this.busy,
-    required this.message,
-    required this.kind,
-    required this.onRetry,
-  });
-
-  final bool busy;
-  final String? message;
-  final AuthFeedbackKind? kind;
-  final Future<void> Function()? onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    if (busy && message == null) {
-      return Text(
-        'Conferindo a base de campo…',
-        style: t.bodySmall!.copyWith(color: TaColors.paperInkSoft),
-      );
-    }
-    if (message == null) return const SizedBox.shrink();
-
-    final icon = switch (kind) {
-      AuthFeedbackKind.connection => Icons.cloud_off_outlined,
-      AuthFeedbackKind.credentials => Icons.key_off_outlined,
-      _ => Icons.info_outline,
-    };
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 16, color: TaColors.clayOnDark),
-        const SizedBox(width: TaSpace.sm),
-        Expanded(
-          child: Text(
-            message!,
-            style: t.bodySmall!.copyWith(color: TaColors.clayOnDark),
-          ),
-        ),
-        if (onRetry != null)
-          InkWell(
-            onTap: busy ? null : onRetry,
-            borderRadius: BorderRadius.circular(999),
-            child: Padding(
-              padding: const EdgeInsets.all(2),
-              child: Icon(
-                Icons.refresh_rounded,
-                size: 16,
-                color: TaColors.clayOnDark.withValues(alpha: busy ? .4 : 1),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _DeviceFooter extends StatelessWidget {
-  const _DeviceFooter();
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return Row(
-      children: [
-        Icon(
-          Icons.verified_user_outlined,
-          size: 15,
-          color: TaColors.paperInkSoft.withValues(alpha: .8),
-        ),
-        const SizedBox(width: TaSpace.sm),
-        Expanded(
-          child: Text(
-            'A sessão vincula você, a propriedade e este aparelho aos '
-            'registros do campo.',
-            style: t.bodySmall!.copyWith(color: TaColors.paperInkSoft),
-          ),
-        ),
-        const SizedBox(width: TaSpace.sm),
-        Text(
-          'TERMINAL A1',
-          style: t.labelSmall!.copyWith(
-            color: TaColors.paperInkSoft.withValues(alpha: .7),
-          ),
-        ),
-      ],
     );
   }
 }

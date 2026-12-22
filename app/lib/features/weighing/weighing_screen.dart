@@ -1,477 +1,398 @@
-import 'dart:async';
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/hardware/rfid_hardware_capture.dart';
 import '../../core/services.dart';
 import '../../core/sync/outbox.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/animal_finder.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/ear_tag.dart';
+import '../../core/widgets/guided.dart';
+import '../../core/widgets/number_pad.dart';
+import '../../core/widgets/ta_icons.dart';
 import '../../domain/models.dart';
 
-/// UC-02 — pesagem em brete. O ciclo é sempre o mesmo: o brinco entra, o peso
-/// aparece, o operador confirma. Nada além disso pode estar no caminho, porque
-/// o animal já está na balança e a fila não espera.
+/// Faixa plausível que a API aceita (`events.service.ts`, Doc 5 §4.3).
+const _minKg = 15.0;
+const _maxKg = 1500.0;
+
+/// UC-02 — pesagem em brete: qual animal, quanto pesou, está certo. O peso é
+/// sempre o que a pessoa leu na balança e digitou; o app não mede nada.
 class WeighingScreen extends StatefulWidget {
-  const WeighingScreen({super.key});
+  const WeighingScreen({super.key, this.animal});
+
+  /// Vindo da ficha: pula a escolha e já pergunta o peso.
+  final Animal? animal;
 
   @override
   State<WeighingScreen> createState() => _WeighingScreenState();
 }
 
-enum _Step { waitingTag, waitingScale, ready }
-
-class _WeighingScreenState extends State<WeighingScreen>
-    with RfidHardwareCapture {
-  final _random = Random();
-  final _manualController = TextEditingController();
-
-  _Step step = _Step.waitingTag;
-  Animal? animal;
-  double? weightKg;
-  bool scaleStable = false;
-  bool manualEntry = false;
-  Timer? _timer;
-
-  /// Registradas nesta sessão de brete, mais recente primeiro.
-  final List<OutboxEntry> session = [];
+class _WeighingScreenState extends State<WeighingScreen> {
+  final _session = <OutboxEntry>[];
 
   @override
-  bool get rfidCapturePaused => step != _Step.waitingTag;
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    _manualController.dispose();
-    disposeRfidCapture();
-    super.dispose();
-  }
-
-  /// Leitor USB físico: só reage enquanto aguarda brinco (Doc 8 §10);
-  /// brinco desconhecido no brete não interrompe a fila — só avisa, porque
-  /// o animal já está na balança.
-  @override
-  void onRfidScan(String code) {
-    final match = Services.of(context).herd.byRfid(code);
-    if (match == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Brinco não encontrado: $code')),
-      );
-      return;
+  Widget build(BuildContext context) {
+    final given = widget.animal;
+    if (given == null) return _FindAnimal(session: _session);
+    final current = Services.of(context).herd.byId(given.animalId) ?? given;
+    if (!current.isOnFarm) {
+      return _FindAnimal(session: _session, blocked: current);
     }
-    _startWeighing(match);
-  }
-
-  void _readTag() {
-    final pool = Services.of(context).herd.animals;
-    if (pool.isEmpty) return;
-    _startWeighing(pool[_random.nextInt(pool.length)]);
-  }
-
-  void _startWeighing(Animal a) {
-    setState(() {
-      animal = a;
-      step = _Step.waitingScale;
-      weightKg = null;
-      scaleStable = false;
-      manualEntry = false;
-    });
-
-    // A balança leva um instante para estabilizar; o app não aceita valor
-    // instável, porque peso oscilando vira pesagem errada no histórico.
-    _timer?.cancel();
-    _timer = Timer(const Duration(milliseconds: 1100), () {
-      if (!mounted) return;
-      setState(() {
-        weightKg = (a.lastWeightKg + _random.nextDouble() * 12 - 2)
-            .clamp(15, 1500)
-            .toDouble();
-        scaleStable = true;
-        step = _Step.ready;
-      });
-    });
-  }
-
-  void _useManualWeight() {
-    final parsed =
-        double.tryParse(_manualController.text.replaceAll(',', '.'));
-    if (parsed == null) return;
-    setState(() {
-      weightKg = parsed;
-      scaleStable = true;
-      manualEntry = true;
-      step = _Step.ready;
-    });
-  }
-
-  void _confirm() {
-    final services = Services.of(context);
-    final a = animal!;
-    final kg = double.parse(weightKg!.toStringAsFixed(1));
-
-    // O evento nasce aqui: hash calculado no aparelho, sequência do dispositivo
-    // atribuída, estado PENDING_SYNC. A partir deste ponto ele é imutável.
-    final entry = services.outbox.enqueue(
-      kind: EventKind.weighing,
-      subjectId: a.animalId,
-      animalId: a.animalId,
-      subjectLabel: 'Brinco ${a.visualTagNumber}',
-      payload: {
-        'weightKg': kg,
-        'weightSource': manualEntry ? 'MANUAL' : 'SCALE',
-        if (!manualEntry) 'scaleId': 'AT-2',
-        'stabilityFlag': scaleStable,
-      },
+    return _WeighAnimal(
+      animal: current,
+      session: _session,
+      // Não há busca por baixo desta tela: "Pesar outro" abre uma.
+      onAgain: (doneContext) => Navigator.of(doneContext).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => _FindAnimal(session: _session)),
+      ),
     );
+  }
+}
 
-    services.herd.applyLocalWeighing(a.animalId, kg);
-    unawaited(services.sync.sync());
+class _FindAnimal extends StatefulWidget {
+  const _FindAnimal({required this.session, this.blocked});
 
-    HapticFeedback.mediumImpact();
-    setState(() {
-      session.insert(0, entry);
-      step = _Step.waitingTag;
-      animal = null;
-      weightKg = null;
-      _manualController.clear();
-    });
-    requestRfidFocus();
+  /// Pesagens gravadas desde que a tela abriu, mais recente primeiro.
+  final List<OutboxEntry> session;
+
+  /// Animal pedido pela ficha que não pode ser manejado (R14).
+  final Animal? blocked;
+
+  @override
+  State<_FindAnimal> createState() => _FindAnimalState();
+}
+
+class _FindAnimalState extends State<_FindAnimal> {
+  Future<void> _weigh(Animal animal) async {
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _WeighAnimal(
+          animal: animal,
+          session: widget.session,
+          onAgain: (doneContext) => Navigator.of(doneContext).pop(),
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return Scaffold(
-      backgroundColor: TaColors.pasture,
-      appBar: AppBar(
-        backgroundColor: TaColors.pasture,
-        foregroundColor: TaColors.paperInk,
-        title: Text('Pesagem no brete',
-            style: t.titleLarge!.copyWith(color: TaColors.paperInk)),
-        actions: [
-          // Nos estilos de letra grande o título vale mais que o código da
-          // balança, que não cabe junto na barra.
-          if (TaMetrics.tap < 60)
-            Padding(
-            padding: const EdgeInsets.only(right: TaSpace.md),
-            child: Center(
-              child: Text('Balança AT-2',
-                  style: t.labelSmall!.copyWith(color: TaColors.paperInkSoft)),
-            ),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Focus(
-          focusNode: rfidFocusNode,
-          autofocus: true,
-          onKeyEvent: onRfidKeyEvent,
-          child: Column(
-            children: [
-              Expanded(child: _buildStage(context)),
-              _SessionStrip(entries: session),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStage(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-
-    if (step == _Step.waitingTag) {
-      return Padding(
-        padding: const EdgeInsets.all(TaSpace.md),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            InkWell(
-              onTap: _readTag,
-              customBorder: const CircleBorder(),
-              child: Container(
-                width: TaMetrics.orb - 20,
-                height: TaMetrics.orb - 20,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: TaColors.tagYellow,
-                  border:
-                      Border.all(color: TaColors.tagYellowDeep, width: 3),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.sensors,
-                        size: TaMetrics.orb / 4, color: TaColors.stamp),
-                    const SizedBox(height: 6),
-                    Text('Passar animal',
-                        style: t.titleMedium!.copyWith(color: TaColors.stamp)),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: TaSpace.lg),
-            Text('O brinco entra e o peso vem sozinho.',
-                style: t.bodyMedium!.copyWith(color: TaColors.paperInkSoft)),
-          ],
-        ),
-      );
-    }
-
-    final a = animal!;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(TaSpace.md),
-      child: Column(
-        children: [
-          EarTag(number: a.visualTagNumber, size: EarTagSize.medium),
-          const SizedBox(height: TaSpace.sm),
-          Text(a.shortDescription,
-              style: t.titleMedium!.copyWith(color: TaColors.paperInk)),
-          Text(
-            'último peso ${a.lastWeightKg.toStringAsFixed(1).replaceAll('.', ',')} kg',
-            style: t.bodySmall!.copyWith(color: TaColors.paperInkSoft),
-          ),
-          const SizedBox(height: TaSpace.lg),
-          _WeightDisplay(
-            weightKg: weightKg,
-            stable: scaleStable,
-            manual: manualEntry,
-          ),
-          const SizedBox(height: TaSpace.md),
-          if (step == _Step.ready) ...[
-            _variationHint(context, a),
-            const SizedBox(height: TaSpace.md),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _confirm,
-                icon: const Icon(Icons.check),
-                label: const Text('Confirmar e liberar'),
-              ),
-            ),
-          ],
-          const SizedBox(height: TaSpace.sm),
-          _manualRow(context),
-          TextButton(
-            onPressed: () {
-              setState(() {
-                step = _Step.waitingTag;
-                animal = null;
-                weightKg = null;
-              });
-              requestRfidFocus();
-            },
-            child: Text('Descartar animal',
-                style: t.bodySmall!.copyWith(color: TaColors.paperInkSoft)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Variação grande não bloqueia — alerta. Peso é fato observado; travar a
-  /// fila do brete por suspeita custa mais do que revisar depois (Doc 5 §4.3).
-  Widget _variationHint(BuildContext context, Animal a) {
-    if (weightKg == null || a.lastWeightKg <= 0) return const SizedBox.shrink();
-    final delta = (weightKg! - a.lastWeightKg) / a.lastWeightKg;
-    if (delta.abs() < 0.30) return const SizedBox.shrink();
-    return Container(
-      padding: const EdgeInsets.all(TaSpace.sm),
-      decoration: BoxDecoration(
-        color: TaColors.clayBg,
-        borderRadius: BorderRadius.circular(TaRadius.sm),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.error_outline, color: TaColors.clay, size: 18),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              'Variação de ${(delta * 100).abs().toStringAsFixed(0)}% desde a última '
-              'pesagem. Registra assim mesmo e marca para revisão.',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall!
-                  .copyWith(color: TaColors.clay),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _manualRow(BuildContext context) {
-    return Row(
+    // Depois de pesar outro, o aviso do animal da ficha já não vale.
+    final blocked = widget.session.isEmpty ? widget.blocked : null;
+    return GuidedPage(
+      title: 'Pesar',
+      question: 'Qual animal?',
+      speech: blocked == null
+          ? 'Qual animal? Passe o leitor no brinco ou digite o número.'
+          : '${_whyNotHere(blocked)} Escolha outro animal.',
+      footer: widget.session.isEmpty
+          ? null
+          : _SessionTape(entries: widget.session),
       children: [
-        Expanded(
-          child: TextField(
-            controller: _manualController,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            style: TextStyle(color: TaColors.paperInk),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: 'Digitar peso (kg)',
-              hintStyle: TextStyle(color: TaColors.paperInkSoft),
-              filled: true,
-              fillColor: Colors.white.withValues(alpha: .08),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(TaRadius.md),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: TaSpace.sm),
-        OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            minimumSize: Size(0, TaMetrics.tap < 60 ? 48 : TaMetrics.tap),
-            foregroundColor: TaColors.paperInk,
-            side: BorderSide(color: TaColors.paperInkSoft),
-          ),
-          onPressed: _useManualWeight,
-          child: const Text('Usar'),
-        ),
+        if (blocked != null) ...[
+          _Alert(_whyNotHere(blocked)),
+          const SizedBox(height: TaSpace.md),
+        ],
+        // A chave limpa o número digitado depois de cada pesagem.
+        AnimalFinder(key: ValueKey(widget.session.length), onFound: _weigh),
       ],
     );
   }
 }
 
-class _WeightDisplay extends StatelessWidget {
-  const _WeightDisplay({
-    required this.weightKg,
-    required this.stable,
-    required this.manual,
+class _WeighAnimal extends StatefulWidget {
+  const _WeighAnimal({
+    required this.animal,
+    required this.session,
+    required this.onAgain,
   });
 
-  final double? weightKg;
-  final bool stable;
-  final bool manual;
+  final Animal animal;
+  final List<OutboxEntry> session;
+  final void Function(BuildContext doneContext) onAgain;
+
+  @override
+  State<_WeighAnimal> createState() => _WeighAnimalState();
+}
+
+class _WeighAnimalState extends State<_WeighAnimal> {
+  String _typed = '';
+  bool _saved = false;
+
+  double? get _kg => parsePadNumber(_typed);
+
+  String? _problem(Animal animal) {
+    if (!animal.isOnFarm) return _whyNotHere(animal);
+    final kg = _kg;
+    if (kg == null) return 'Digite o peso da balança.';
+    if (kg < _minKg) return 'Peso baixo demais. Mínimo 15 kg.';
+    if (kg > _maxKg) return 'Peso alto demais. Máximo 1500 kg.';
+    return null;
+  }
+
+  /// Variação acima de 30% alerta e não bloqueia: o animal está na balança e a
+  /// fila não espera (AGENTS §2.5.6).
+  bool _suspect(Animal animal) {
+    final kg = _kg;
+    final last = animal.lastWeightKg;
+    return kg != null && last > 0 && (kg - last).abs() / last > 0.30;
+  }
+
+  void _save() {
+    final services = Services.of(context);
+    final animal = services.herd.byId(widget.animal.animalId) ?? widget.animal;
+    // Evento não se apaga: toque repetido não pode virar segunda pesagem.
+    if (_saved || _problem(animal) != null) return;
+    _saved = true;
+    final kg = _kg!;
+    final suspect = _suspect(animal);
+
+    final entry = services.outbox.enqueue(
+      kind: EventKind.weighing,
+      subjectId: animal.animalId,
+      animalId: animal.animalId,
+      subjectLabel: 'Brinco ${animal.visualTagNumber}',
+      payload: {'weightKg': kg, 'weightSource': 'MANUAL'},
+    );
+    services.herd.applyLocalWeighing(animal.animalId, kg);
+    widget.session.insert(0, entry);
+    HapticFeedback.mediumImpact();
+
+    final count = widget.session.length;
+    final onAgain = widget.onAgain;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (doneContext) => GuidedDoneScreen(
+          title: 'Pronto!',
+          message: [
+            'Brinco ${animal.visualTagNumber}: ${_format(kg)} kg.',
+            if (suspect) 'Muito diferente da última vez.',
+            count == 1 ? '1 pesado agora.' : '$count pesados agora.',
+          ].join(' '),
+          picture: EarTag(
+            number: animal.visualTagNumber,
+            size: EarTagSize.large,
+          ),
+          againLabel: 'Pesar outro',
+          againIcon: TaIcons.scale,
+          onAgain: () => onAgain(doneContext),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final herd = Services.of(context).herd;
+    return ListenableBuilder(
+      listenable: herd,
+      builder: (context, _) {
+        final animal = herd.byId(widget.animal.animalId) ?? widget.animal;
+        final problem = _problem(animal);
+        final spokenTag = animal.visualTagNumber.split('').join(' ');
+        final kg = _kg;
+        return GuidedSteps(
+          title: 'Pesar',
+          finishLabel: 'Gravar peso',
+          finishIcon: Icons.check,
+          onFinish: _save,
+          steps: [
+            GuidedStep(
+              question: 'Quanto pesou?',
+              // Fixo: com o número digitado, a voz falaria a cada tecla.
+              speech:
+                  'Brinco $spokenTag. Quanto pesou? '
+                  'Digite o número da balança.',
+              canAdvance: problem == null,
+              blockedReason: problem,
+              builder: (context) => _weightStep(context, animal),
+            ),
+            GuidedStep(
+              question: 'Está certo?',
+              speech: [
+                'Brinco $spokenTag',
+                if (kg != null)
+                  '${_format(kg).replaceAll(',', ' vírgula ')} quilos',
+                if (_suspect(animal)) 'Atenção: muito diferente da última vez',
+              ].join('. '),
+              canAdvance: problem == null,
+              blockedReason: problem,
+              builder: (context) => _checkStep(context, animal),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _weightStep(BuildContext context, Animal animal) {
+    final t = Theme.of(context).textTheme;
+    final short = MediaQuery.sizeOf(context).height < 850;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            EarTag(number: animal.visualTagNumber, size: EarTagSize.small),
+            const SizedBox(width: TaSpace.md),
+            Expanded(
+              child: Text(
+                animal.lastWeightKg > 0
+                    ? 'Última vez: ${_format(animal.lastWeightKg)} kg'
+                    : 'Sem peso anterior',
+                style: t.titleLarge,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: TaSpace.sm),
+        NumberDisplay(value: _typed, unit: 'kg'),
+        const SizedBox(height: TaSpace.sm),
+        NumberPad(
+          value: _typed,
+          decimal: true,
+          keyHeight: short ? 64 : 76,
+          onChanged: (value) => setState(() => _typed = value),
+        ),
+      ],
+    );
+  }
+
+  Widget _checkStep(BuildContext context, Animal animal) {
+    final t = Theme.of(context).textTheme;
+    final kg = _kg;
+    final suspect = _suspect(animal);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (suspect) ...[
+          _Alert(
+            (kg! > animal.lastWeightKg)
+                ? 'Muito mais pesado que da última vez. Confira.'
+                : 'Muito mais leve que da última vez. Confira.',
+          ),
+          const SizedBox(height: TaSpace.md),
+        ],
+        Center(
+          child: EarTag(number: animal.visualTagNumber, size: EarTagSize.large),
+        ),
+        const SizedBox(height: TaSpace.md),
+        Container(
+          padding: const EdgeInsets.all(TaSpace.md),
+          decoration: BoxDecoration(
+            color: suspect ? TaColors.clayBg : TaColors.paper,
+            borderRadius: const BorderRadius.all(TaRadius.rLg),
+            border: Border.all(
+              color: suspect ? TaColors.clay : TaColors.tagYellow,
+              width: 4,
+            ),
+          ),
+          child: FittedBox(
+            child: Text(
+              kg == null ? '–' : '${_format(kg)} kg',
+              textScaler: TextScaler.noScaling,
+              style: t.displayLarge!.copyWith(
+                fontSize: 96,
+                color: suspect ? TaColors.clay : TaColors.ink,
+              ),
+            ),
+          ),
+        ),
+        if (animal.lastWeightKg > 0) ...[
+          const SizedBox(height: TaSpace.sm),
+          Text(
+            'Última vez: ${_format(animal.lastWeightKg)} kg',
+            textAlign: TextAlign.center,
+            style: t.titleLarge!.copyWith(color: TaColors.inkSoft),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Fita da sessão: mostra que o anterior entrou, sem sair da fila.
+class _SessionTape extends StatelessWidget {
+  const _SessionTape({required this.entries});
+
+  final List<OutboxEntry> entries;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final waiting = weightKg == null;
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: TaSpace.lg),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .08),
-        borderRadius: const BorderRadius.all(TaRadius.rLg),
-        border: Border.all(
-          color: waiting ? TaColors.paperInkSoft : TaColors.tagYellow,
-          width: 2,
-        ),
-      ),
-      child: Column(
+    final last = entries.first;
+    return StreamBuilder<void>(
+      stream: Services.of(context).outbox.changes,
+      builder: (context, _) => Wrap(
+        spacing: TaSpace.md,
+        runSpacing: TaSpace.xs,
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          if (waiting) ...[
-            SizedBox(
-              width: 28,
-              height: 28,
-              child: CircularProgressIndicator(
-                  color: TaColors.tagYellow, strokeWidth: 3),
-            ),
-            const SizedBox(height: TaSpace.sm),
-            Text('Estabilizando…',
-                style: t.bodyMedium!.copyWith(color: TaColors.paperInkSoft)),
-          ] else ...[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(
-                  weightKg!.toStringAsFixed(1).replaceAll('.', ','),
-                  style: t.displayLarge!
-                      .copyWith(
-                          color: TaColors.tagYellow,
-                          fontSize: TaMetrics.tap < 60 ? 64 : 76),
-                ),
-                const SizedBox(width: 6),
-                Text('kg',
-                    style:
-                        t.titleLarge!.copyWith(color: TaColors.paperInkSoft)),
-              ],
-            ),
-            Text(
-              manual ? 'digitado pelo operador' : 'balança estável',
-              style: t.bodySmall!.copyWith(color: TaColors.paperInkSoft),
-            ),
-          ],
+          Text(
+            entries.length == 1
+                ? '1 pesado agora'
+                : '${entries.length} pesados agora',
+            style: t.titleMedium,
+          ),
+          Text(
+            '${last.subjectLabel}: '
+            '${_format(last.envelope.payload['weightKg'] as double)} kg',
+            style: t.bodyLarge,
+          ),
+          SyncBadge(last.state, compact: true),
         ],
       ),
     );
   }
 }
 
-/// Fita da sessão: o operador precisa ver que o registro anterior entrou, sem
-/// sair da tela nem esperar sincronização.
-class _SessionStrip extends StatelessWidget {
-  const _SessionStrip({required this.entries});
-  final List<OutboxEntry> entries;
+class _Alert extends StatelessWidget {
+  const _Alert(this.text);
+
+  final String text;
 
   @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return Container(
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Container(
       padding: const EdgeInsets.all(TaSpace.md),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .06),
-        borderRadius: const BorderRadius.vertical(top: TaRadius.rLg),
+        color: TaColors.clayBg,
+        borderRadius: const BorderRadius.all(TaRadius.rMd),
+        border: Border.all(color: TaColors.clay, width: 2),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Text('${entries.length}',
-                  style: t.headlineMedium!.copyWith(color: TaColors.tagYellow)),
-              const SizedBox(width: TaSpace.sm),
-              Expanded(
-                child: Text('pesagens nesta sessão',
-                    style:
-                        t.bodyMedium!.copyWith(color: TaColors.paperInkSoft)),
-              ),
-            ],
-          ),
-          if (entries.isNotEmpty) ...[
-            const SizedBox(height: TaSpace.sm),
-            SizedBox(
-              height: 34,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: entries.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 6),
-                itemBuilder: (_, i) {
-                  final e = entries[i];
-                  final kg = e.envelope.payload['weightKg'];
-                  return Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: .1),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Row(
-                      children: [
-                        Text('${e.subjectLabel} · $kg kg',
-                            style: t.bodySmall!
-                                .copyWith(color: TaColors.paperInk)),
-                        const SizedBox(width: 6),
-                        SyncBadge(e.state, compact: true),
-                      ],
-                    ),
-                  );
-                },
-              ),
+          Icon(Icons.warning_amber_rounded, size: 48, color: TaColors.clay),
+          const SizedBox(width: TaSpace.md),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium!.copyWith(color: TaColors.clay),
             ),
-          ],
+          ),
         ],
       ),
-    );
-  }
+    ),
+  );
+}
+
+String _format(double kg) =>
+    (kg == kg.roundToDouble() ? kg.toStringAsFixed(0) : kg.toStringAsFixed(1))
+        .replaceAll('.', ',');
+
+String _whyNotHere(Animal animal) {
+  final why = switch (animal.status) {
+    LifecycleStatus.inTransit => 'está viajando',
+    LifecycleStatus.dead => 'morreu',
+    LifecycleStatus.slaughtered => 'foi abatido',
+    _ => 'saiu da fazenda',
+  };
+  return 'Brinco ${animal.visualTagNumber} $why. Não dá para pesar.';
 }

@@ -8,7 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import '../sync/event_envelope.dart';
 
-enum AuthFeedbackKind { connection, credentials, service }
+enum AuthFeedbackKind { connection, credentials, tooManyTries, service }
 
 /// Backoff do reteste automático de conectividade na tela de login (mesmo
 /// padrão do SyncService): a base pode estar subindo ou o sinal pode
@@ -90,10 +90,18 @@ class AuthSession extends ChangeNotifier {
           Uri.parse('$baseUrl/v1/auth/me'),
           headers: {'authorization': 'Bearer $accessToken'},
         );
-        if (me.statusCode == 200) {
-          _applyPrincipal((jsonDecode(me.body) as Map)['data'] as Map);
+        final principal = me.statusCode == 200
+            ? (jsonDecode(me.body) as Map)['data'] as Map
+            : const {};
+        if (principal['deviceId'] != null) {
+          _applyPrincipal(principal);
           await _persist();
           await _renew();
+        } else if (me.statusCode == 200) {
+          // Sessão de versão antiga, sem aparelho identificado: a API recusaria
+          // todo registro dela. Entrar de novo identifica este celular; a fila
+          // continua guardada.
+          await logout(notify: false);
         } else if (me.statusCode == 401 || me.statusCode == 403) {
           await logout(notify: false);
         } else {
@@ -250,9 +258,8 @@ class AuthSession extends ChangeNotifier {
     deviceId: raw['deviceId'] as String,
     propertyId: raw['propertyId'] as String,
     appVersion: (raw['appVersion'] as String?) ?? DevIdentity.appVersion,
-    actorName:
-        (raw['name'] as String?) ?? (raw['actorName'] as String?) ?? 'João P.',
-    propertyName: (raw['propertyName'] as String?) ?? 'Fazenda Santa Rita',
+    actorName: (raw['name'] as String?) ?? (raw['actorName'] as String?) ?? '',
+    propertyName: (raw['propertyName'] as String?) ?? '',
   );
 
   List<String> _stringList(Object? value) => value is List
@@ -267,7 +274,7 @@ class AuthSession extends ChangeNotifier {
           'E-mail ou senha não conferem. Revise os dados e tente de novo.',
         ),
         429 => const _AuthFeedback(
-          AuthFeedbackKind.service,
+          AuthFeedbackKind.tooManyTries,
           'Foram muitas tentativas. Aguarde um instante antes de entrar.',
         ),
         >= 500 => const _AuthFeedback(
