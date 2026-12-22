@@ -21,8 +21,35 @@ class Trip {
     this.destinationName,
     this.destinationPropertyId,
     this.dispatchedAt,
+    this.receivedAt,
+    this.vehiclePlate,
+    this.gtaNumber,
     this.animals,
   });
+
+  /// Uma linha de `GET /v1/shipments` ou das viagens de `GET /v1/driver/me`.
+  factory Trip.fromJson(
+    Map<String, Object?> json, {
+    List<ShipmentAnimal>? animals,
+  }) {
+    final count = (json['animalCount'] as num?)?.toInt() ?? 0;
+    return Trip(
+      id: json['shipmentId'] as String,
+      status: (json['status'] as String?) ?? 'DRAFT',
+      animalCount: count,
+      missingCount: count - ((json['receivedCount'] as num?)?.toInt() ?? 0),
+      originName: json['originName'] as String?,
+      originPropertyId: json['originPropertyId'] as String?,
+      purpose: json['purpose'] as String?,
+      destinationName: json['destinationName'] as String?,
+      destinationPropertyId: json['destinationPropertyId'] as String?,
+      dispatchedAt: DateTime.tryParse('${json['dispatchedAt']}'),
+      receivedAt: DateTime.tryParse('${json['receivedAt']}'),
+      vehiclePlate: json['vehiclePlate'] as String?,
+      gtaNumber: json['gtaNumber'] as String?,
+      animals: animals,
+    );
+  }
 
   final String id;
   final String status;
@@ -36,6 +63,15 @@ class Trip {
   final String? destinationName;
   final String? destinationPropertyId;
   final DateTime? dispatchedAt;
+  final DateTime? receivedAt;
+  final String? vehiclePlate;
+  final String? gtaNumber;
+
+  /// Em preparo: a lista ainda muda no site e o gado não saiu.
+  bool get isDraft => status == 'DRAFT';
+
+  /// Embarque descartado antes de sair: nunca foi viagem.
+  bool get isDiscarded => status == 'CANCELLED' && dispatchedAt == null;
 
   /// Quem saiu no caminhão. Sem essa lista não há o que gravar na chegada.
   final List<ShipmentAnimal>? animals;
@@ -87,7 +123,9 @@ class TripReader {
     // O cache do rebanho não sabe origem nem destino: só mostra.
     final old = [
       for (final s in services.herd.shipments)
-        Trip(id: s.shipmentId, status: s.status, animalCount: s.animalCount),
+        // Sem a hora de saída não dá para saber se foi viagem ou descarte.
+        if (s.status != 'CANCELLED')
+          Trip(id: s.shipmentId, status: s.status, animalCount: s.animalCount),
     ];
     return TripList(old, known: old.isNotEmpty);
   }
@@ -104,15 +142,19 @@ class TripReader {
       final animals = <String, Object?>{...?(await _read())?.animals};
       for (final s in list) {
         // Motorista não recebe gado: não baixa quem vem no caminhão.
-        if (driving ||
-            s['status'] != 'DISPATCHED' ||
-            (s['destinationPropertyId'] != farm &&
-                s['originPropertyId'] != farm)) {
+        final leaving = s['originPropertyId'] == farm;
+        final wanted =
+            s['status'] == 'DISPATCHED' &&
+                (leaving || s['destinationPropertyId'] == farm) ||
+            s['status'] == 'DRAFT' && leaving;
+        if (driving || !wanted) {
           continue;
         }
         final id = s['shipmentId'] as String;
         try {
-          animals[id] = (await _get('/v1/shipments/$id'))['animals'];
+          final detail = await _get('/v1/shipments/$id');
+          final inner = detail['data'];
+          animals[id] = (inner is Map ? inner : detail)['animals'];
         } catch (_) {
           // Fica a lista baixada antes, se houver.
         }
@@ -169,21 +211,9 @@ class TripReader {
     Map<String, Object?> animals,
   ) => [
     for (final s in list)
-      Trip(
-        id: s['shipmentId'] as String,
-        status: (s['status'] as String?) ?? 'DRAFT',
-        animalCount: (s['animalCount'] as num?)?.toInt() ?? 0,
-        missingCount:
-            ((s['animalCount'] as num?)?.toInt() ?? 0) -
-            ((s['receivedCount'] as num?)?.toInt() ?? 0),
-        originName: s['originName'] as String?,
-        originPropertyId: s['originPropertyId'] as String?,
-        purpose: s['purpose'] as String?,
-        destinationName: s['destinationName'] as String?,
-        destinationPropertyId: s['destinationPropertyId'] as String?,
-        dispatchedAt: DateTime.tryParse('${s['dispatchedAt']}'),
-        animals: _animals(animals[s['shipmentId']]),
-      ),
+      if (Trip.fromJson(s, animals: _animals(animals[s['shipmentId']]))
+          case final trip when !trip.isDiscarded)
+        trip,
   ];
 
   /// Cada animal conta uma vez, mesmo que a resposta o repita (um por chip).

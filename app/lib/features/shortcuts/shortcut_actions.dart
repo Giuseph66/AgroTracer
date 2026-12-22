@@ -9,6 +9,7 @@ import '../notice/notice_screen.dart';
 import '../pass/brucellosis_screen.dart';
 import '../pass/pass_screen.dart';
 import '../shipment/loading_screen.dart';
+import '../trough/trough_screen.dart';
 
 const _fieldTeam = {'OPER', 'PROD', 'TECN'};
 const _withVet = {'OPER', 'PROD', 'TECN', 'VETE'};
@@ -72,6 +73,13 @@ final shortcutCatalog = <UiAction>[
     icon: TaIcons.truck,
     access: loadingAccess,
     screen: (_, _) => const LoadingScreen(),
+  ),
+  UiAction(
+    id: 'trough',
+    label: 'Ler o cocho',
+    icon: TaIcons.trough,
+    access: troughAccess,
+    screen: (_, _) => const TroughScreen(),
   ),
 ];
 

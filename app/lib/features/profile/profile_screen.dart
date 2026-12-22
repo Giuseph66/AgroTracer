@@ -143,19 +143,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             spacing: TaSpace.sm,
                             children: [
                               if (phone != null)
-                                _Known(
+                                KnownFact(
                                   icon: Icons.phone,
                                   label: 'Telefone',
                                   value: formatPhone(phone),
                                 ),
                               if (email != null)
-                                _Known(
+                                KnownFact(
                                   icon: Icons.mail_outline,
                                   label: 'E-mail',
                                   value: email,
                                 )
                               else
-                                const _Known(
+                                const KnownFact(
                                   icon: Icons.dialpad,
                                   label: 'Para entrar',
                                   value: 'Entra com código',
@@ -322,8 +322,13 @@ class _Identity extends StatelessWidget {
 }
 
 /// Uma coisa que o aparelho sabe da pessoa.
-class _Known extends StatelessWidget {
-  const _Known({required this.icon, required this.label, required this.value});
+class KnownFact extends StatelessWidget {
+  const KnownFact({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
 
   final IconData icon;
   final String label;

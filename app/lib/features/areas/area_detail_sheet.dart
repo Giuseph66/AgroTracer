@@ -223,7 +223,7 @@ class _AreaDetailSheetState extends State<AreaDetailSheet> {
           return TaCard(
             child: Row(
               children: [
-                Icon(Icons.grass, color: TaColors.inkSoft),
+                Icon(TaIcons.fence, color: TaColors.inkSoft),
                 const SizedBox(width: TaSpace.sm),
                 Expanded(
                   child: Text(

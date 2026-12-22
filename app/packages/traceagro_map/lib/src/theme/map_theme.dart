@@ -22,6 +22,7 @@ class MapTheme {
     this.inkSoft = const Color(0xFF5C6154),
     this.paperInk = const Color(0xFFF4F1E6),
     this.line = const Color(0xFFDDD6C6),
+    this.animalIcon = Icons.pets,
   });
 
   final Color pasture;
@@ -37,6 +38,9 @@ class MapTheme {
   final Color inkSoft;
   final Color paperInk;
   final Color line;
+
+  /// Figura de animal; o app passa a dele.
+  final IconData animalIcon;
 
   /// Cor de contorno da área conforme a situação sanitária. É o que faz o mapa
   /// responder à pergunta "onde tem problema?" sem precisar abrir nada.

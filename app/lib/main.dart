@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'core/auth/auth_session.dart';
 import 'core/services.dart';
 import 'core/theme/tokens.dart';
 import 'core/ui_profile/letter_size.dart';
@@ -12,6 +13,8 @@ import 'core/ui_profile/ui_profile_scope.dart';
 import 'core/ui_profile/ui_style_host.dart';
 import 'core/widgets/guided.dart';
 import 'core/widgets/suspended_banner.dart';
+import 'core/widgets/ta_icons.dart';
+import 'features/auth/driver_entry.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/new_password_screen.dart';
 import 'features/animals/animals_screen.dart';
@@ -88,48 +91,95 @@ class _SoberanoAppState extends State<SoberanoApp> {
   }
 }
 
-class AuthGate extends StatelessWidget {
+class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final auth = Services.of(context).auth;
-    return ListenableBuilder(
-      listenable: auth,
-      builder: (context, _) {
-        if (!auth.initialized) {
-          return Scaffold(
-            backgroundColor: TaColors.pasture,
-            body: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Image(
-                    image: AssetImage('assets/branding/mark.png'),
-                    width: 96,
-                    height: 96,
-                  ),
-                  SizedBox(height: TaSpace.lg),
-                  SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.4,
-                      color: TaColors.tagYellow,
-                    ),
-                  ),
-                ],
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  AppServices? _services;
+  bool _inside = false;
+
+  /// Entrou agora pela porta do motorista: vai direto para a viagem.
+  bool _straight = false;
+  bool _crossing = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final services = Services.of(context);
+    if (identical(services, _services)) return;
+    _services?.auth.removeListener(_follow);
+    _services = services..auth.addListener(_follow);
+    _inside = services.auth.isAuthenticated;
+  }
+
+  @override
+  void dispose() {
+    _services?.auth.removeListener(_follow);
+    super.dispose();
+  }
+
+  void _follow() {
+    final services = _services!;
+    final inside = services.auth.isAuthenticated;
+    setState(() {
+      if (inside == _inside) return;
+      _inside = inside;
+      // O código de quem trabalha na fazenda também entra por aqui, e segue
+      // para o Início de sempre.
+      _straight = inside && services.driverDoor && services.auth.onlyDrives;
+      _crossing = _straight && !MediaQuery.disableAnimationsOf(context);
+      services.driverDoor = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      _page(_services!.auth),
+      if (_crossing)
+        TruckCrossing(onDone: () => setState(() => _crossing = false)),
+    ],
+  );
+
+  Widget _page(AuthSession auth) {
+    if (!auth.initialized) {
+      return Scaffold(
+        backgroundColor: TaColors.pasture,
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image(
+                image: AssetImage('assets/branding/mark.png'),
+                width: 96,
+                height: 96,
               ),
-            ),
-          );
-        }
-        if (!auth.isAuthenticated) {
-          return const LoginScreen();
-        }
-        if (auth.mustChangePassword) return const NewPasswordScreen();
-        final actorId = auth.identity.actorId;
-        return _FirstUseGate(key: ValueKey(actorId), actorId: actorId);
-      },
+              SizedBox(height: TaSpace.lg),
+              SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.4,
+                  color: TaColors.tagYellow,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (!auth.isAuthenticated) return const LoginScreen();
+    if (auth.mustChangePassword) return const NewPasswordScreen();
+    final actorId = auth.identity.actorId;
+    return _FirstUseGate(
+      key: ValueKey(actorId),
+      actorId: actorId,
+      skip: _straight,
     );
   }
 }
@@ -137,9 +187,12 @@ class AuthGate extends StatelessWidget {
 /// Na primeira entrada de cada pessoa, mostra como o app funciona antes do
 /// Início; depois disso só reabre por Ajustes.
 class _FirstUseGate extends StatefulWidget {
-  const _FirstUseGate({super.key, required this.actorId});
+  const _FirstUseGate({super.key, required this.actorId, required this.skip});
 
   final String actorId;
+
+  /// O motorista entra para ver a viagem; aprender fica em Ajustes.
+  final bool skip;
 
   @override
   State<_FirstUseGate> createState() => _FirstUseGateState();
@@ -151,6 +204,11 @@ class _FirstUseGateState extends State<_FirstUseGate> {
   @override
   void initState() {
     super.initState();
+    if (widget.skip) {
+      _done = true;
+      OnboardingScreen.markDone(widget.actorId);
+      return;
+    }
     OnboardingScreen.isDone(widget.actorId).then((done) {
       if (mounted) setState(() => _done = done);
     });
@@ -301,8 +359,8 @@ class _AppShellState extends State<AppShell> {
                 if (!driving)
                   _navItem(
                     ShellTab.animals,
-                    Icons.badge_outlined,
-                    Icons.badge,
+                    TaIcons.cow,
+                    TaIcons.cow,
                     'Animais',
                   ),
                 if (canRead) SizedBox(width: fab), // vão do FAB

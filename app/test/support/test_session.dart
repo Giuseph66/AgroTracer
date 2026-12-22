@@ -31,6 +31,7 @@ const rolePermissions = <String, List<String>>{
 Future<AuthSession> signedInSession(
   List<String> roles, {
   List<String>? permissions,
+  Map<String, String>? areas,
   String actorId = 'actor-1',
 }) async {
   final session = AuthSession(
@@ -47,6 +48,7 @@ Future<AuthSession> signedInSession(
             'propertyName': 'Fazenda Teste',
             'name': 'João',
             'roles': roles,
+            'areas': ?areas,
             'permissions':
                 permissions ??
                 {for (final r in roles) ...?rolePermissions[r]}.toList(),

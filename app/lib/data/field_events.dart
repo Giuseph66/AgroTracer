@@ -100,6 +100,34 @@ FieldEvent paddockEvent(Animal animal, Paddock destination, String batchId) =>
           herd.applyLocalPaddock(animal.animalId, destination.id),
     );
 
+/// Nota do cocho: fato do pasto, sem animal. O que é opcional fica fora do
+/// payload: a API recusa nulo (ERR-COC-001).
+FieldEvent troughEvent(
+  Paddock paddock, {
+  required num score,
+  required String meaning,
+  required String moment,
+  num? adjustPct,
+  double? offeredKg,
+  DateTime? occurredAt,
+}) => FieldEvent(
+  EventDraft(
+    kind: EventKind.troughReading,
+    subjectId: paddock.id,
+    subjectType: 'PADDOCK',
+    subjectLabel: 'Cocho de ${paddock.name}',
+    occurredAt: occurredAt,
+    payload: {
+      'paddockId': paddock.id,
+      'score': score,
+      'meaning': meaning,
+      'adjustPct': ?adjustPct,
+      'moment': moment,
+      'offeredKg': ?offeredKg,
+    },
+  ),
+);
+
 /// [number] são os 15 algarismos, sem espaço (contrato da API, ERR-IDF-002).
 FieldEvent officialNumberEvent(Animal animal, String number) => _onAnimal(
   animal,

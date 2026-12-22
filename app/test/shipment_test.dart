@@ -193,6 +193,61 @@ void main() {
     expect(find.text('Embarque novo se monta no site.'), findsOneWidget);
   });
 
+  testWidgets('em preparo fica fora do histórico; descartado não aparece', (
+    tester,
+  ) async {
+    Map<String, Object?> row(String id, String status, {String? left}) => {
+      'shipmentId': id,
+      'status': status,
+      'purpose': null,
+      'animalCount': 2,
+      'originPropertyId': 'property-1',
+      'originName': 'Fazenda Teste',
+      'dispatchedAt': left,
+    };
+    await open(
+      tester,
+      MockClient(
+        (request) async => http.Response(
+          jsonEncode({
+            'data': request.url.path.endsWith('/shipments')
+                ? [
+                    row('velho', 'RECEIVED', left: '2026-07-01T12:00:00Z'),
+                    row('jogado', 'CANCELLED'),
+                    row('voltou', 'CANCELLED', left: '2026-07-01T12:00:00Z'),
+                    row('pasta', 'DRAFT'),
+                    row('indo', 'DISPATCHED', left: '2026-07-02T12:00:00Z'),
+                  ]
+                : {'animals': <Object>[]},
+          }),
+          200,
+        ),
+      ),
+      size: const Size(412, 4000),
+    );
+    double top(Finder finder) => tester.getTopLeft(finder).dy;
+    Finder card(String id) => find.byKey(ValueKey('trip-$id'));
+
+    expect(card('jogado'), findsNothing);
+    final order = [
+      find.text('NA ESTRADA'),
+      card('indo'),
+      find.text('EM PREPARO'),
+      card('pasta'),
+      find.text('JÁ PASSARAM'),
+      card('velho'),
+    ].map(top).toList();
+    expect(order, [...order]..sort());
+    expect(top(card('voltou')), greaterThan(top(card('velho'))));
+    expect(
+      find.descendant(of: card('pasta'), matching: find.text('Em preparo')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('load-pasta')), findsOneWidget);
+    expect(find.byKey(const ValueKey('load-velho')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('vazio de verdade', (tester) async {
     await open(tester, api(empty: true));
     expect(find.text('Nenhum embarque.'), findsOneWidget);

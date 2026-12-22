@@ -25,6 +25,7 @@ const loadingAccess = UiAccess(
   permissions: {'field.operate'},
   roles: _farmRoles,
   legacyRoles: _farmRoles,
+  area: 'SHIPMENTS',
 );
 
 /// Resposta a cada animal que se apresenta na porta do caminhão.
@@ -47,10 +48,24 @@ class _Result {
 
 /// Quem já subiu em um embarque, guardado no aparelho: sair no meio não zera.
 class _Progress {
-  _Progress([Set<String>? loaded, this.done = false]) : loaded = loaded ?? {};
+  _Progress([Set<String>? loaded, this.done = false, this.checked])
+    : loaded = loaded ?? {};
 
   final Set<String> loaded;
   bool done;
+
+  /// Quem estava na lista quando a carga foi conferida. Mudou a lista de um
+  /// embarque em preparo, a conferência não vale mais.
+  Set<String>? checked;
+
+  bool stillValid(Trip trip) {
+    final now = trip.animals?.map((a) => a.animalId).toSet();
+    final then = checked;
+    return !trip.isDraft ||
+        now == null ||
+        then == null ||
+        now.length == then.length && now.containsAll(then);
+  }
 
   static String key(String shipmentId) => 'traceagro.loading.v1.$shipmentId';
 
@@ -60,6 +75,7 @@ class _Progress {
       return _Progress(
         (saved['loaded'] as List).cast<String>().toSet(),
         saved['done'] == true,
+        (saved['checked'] as List?)?.cast<String>().toSet(),
       );
     } catch (_) {
       return _Progress();
@@ -67,7 +83,11 @@ class _Progress {
   }
 
   Future<void> write(String shipmentId) async {
-    final content = jsonEncode({'loaded': loaded.toList(), 'done': done});
+    final content = jsonEncode({
+      'loaded': loaded.toList(),
+      'done': done,
+      'checked': checked?.toList(),
+    });
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(key(shipmentId), content);
   }
@@ -103,9 +123,12 @@ String? missingNote(List<String> names) {
 /// Carregar o caminhão: cada animal que sobe é lido ou digitado, e a tela
 /// responde de longe. Funciona sem internet com o embarque guardado.
 class LoadingScreen extends StatefulWidget {
-  const LoadingScreen({super.key, this.client});
+  const LoadingScreen({super.key, this.client, this.shipmentId});
 
   final http.Client? client;
+
+  /// Caminhão já tocado na lista de embarques.
+  final String? shipmentId;
 
   @override
   State<LoadingScreen> createState() => _LoadingScreenState();
@@ -118,8 +141,11 @@ class _LoadingScreenState extends State<LoadingScreen>
   bool _loading = true;
   final _progress = <String, _Progress>{};
 
+  /// Conferidos antes e reabertos porque a lista mudou no site.
+  final _changed = <String>{};
+
   /// Embarque que a pessoa escolheu ou em que já leu alguém.
-  String? _chosenId;
+  late String? _chosenId = widget.shipmentId;
   _View _view = _View.count;
   _Result? _result;
   String _typed = '';
@@ -154,7 +180,11 @@ class _LoadingScreenState extends State<LoadingScreen>
     final prefs = await SharedPreferences.getInstance();
     void restore(TripList list) {
       for (final trip in list.trips) {
-        _progress[trip.id] ??= _Progress.read(prefs, trip.id);
+        final progress = _progress[trip.id] ??= _Progress.read(prefs, trip.id);
+        if (progress.done && !progress.stillValid(trip)) {
+          progress.done = false;
+          _changed.add(trip.id);
+        }
       }
     }
 
@@ -172,12 +202,14 @@ class _LoadingScreenState extends State<LoadingScreen>
     });
   }
 
-  /// Sai desta fazenda e está na estrada.
+  /// Sai desta fazenda. Em preparo vem antes: é o caminhão que está no curral;
+  /// o que já saiu ainda pode ser conferido.
   List<Trip> get _candidates {
     final farm = Services.of(context).herd.propertyId;
     return [
-      for (final t in _list?.trips ?? const <Trip>[])
-        if (t.status == 'DISPATCHED' && t.originPropertyId == farm) t,
+      for (final status in const ['DRAFT', 'DISPATCHED'])
+        for (final t in _list?.trips ?? const <Trip>[])
+          if (t.status == status && t.originPropertyId == farm) t,
     ];
   }
 
@@ -216,13 +248,16 @@ class _LoadingScreenState extends State<LoadingScreen>
     if (_reading) _read(code);
   }
 
-  _Result _about(_Verdict verdict, ShipmentAnimal a, {bool counted = false}) =>
-      _Result(
-        verdict,
-        _name(a),
-        chip: a.visualTagNumber == null,
-        animalId: counted ? a.animalId : null,
-      );
+  _Result _verdictOn(
+    _Verdict verdict,
+    ShipmentAnimal a, {
+    bool counted = false,
+  }) => _Result(
+    verdict,
+    _name(a),
+    chip: a.visualTagNumber == null,
+    animalId: counted ? a.animalId : null,
+  );
 
   /// [raw] é o chip lido ou o número do brinco (digitado ou de leitor curto).
   void _read(String raw) {
@@ -266,17 +301,17 @@ class _LoadingScreenState extends State<LoadingScreen>
         chip: tag == null,
       );
     } else if (waiting.isEmpty) {
-      result = _about(_Verdict.again, matches.first);
+      result = _verdictOn(_Verdict.again, matches.first);
     } else {
       // Número repetido no mesmo caminhão: primeiro o que pede cuidado.
       final animal = waiting.where(_inWithdrawal).firstOrNull ?? waiting.first;
       final held = _inWithdrawal(animal);
       if (held && trip.purpose == 'ABATE') {
-        result = _about(_Verdict.blocked, animal);
+        result = _verdictOn(_Verdict.blocked, animal);
       } else {
         progress.loaded.add(animal.animalId);
         unawaited(progress.write(trip.id));
-        result = _about(
+        result = _verdictOn(
           held ? _Verdict.warned : _Verdict.ok,
           animal,
           counted: true,
@@ -358,6 +393,13 @@ class _LoadingScreenState extends State<LoadingScreen>
               hint: 'Ligue a internet uma vez para baixar.',
               retry: true,
             )
+          : trip.animals!.isEmpty
+          ? _state(
+              'A lista deste caminhão está vazia',
+              TaIcons.truck,
+              hint: 'Quem vai no caminhão se escolhe no site.',
+              retry: true,
+            )
           : _progress[trip.id]!.done
           ? _alreadyDone(trip)
           : Focus(
@@ -405,7 +447,9 @@ class _LoadingScreenState extends State<LoadingScreen>
     final unknown =
         !list.known ||
         list.trips.any(
-          (t) => t.status == 'DISPATCHED' && t.originPropertyId == null,
+          (t) =>
+              (t.isDraft || t.status == 'DISPATCHED') &&
+              t.originPropertyId == null,
         );
     if (_loading) return _state('Procurando o caminhão', TaIcons.truck);
     if (unknown) {
@@ -427,8 +471,17 @@ class _LoadingScreenState extends State<LoadingScreen>
   }
 
   static String _destination(Trip trip) => trip.destinationName == null
-      ? 'Caminhão'
+      ? 'Caminhão sem destino'
       : 'Para ${trip.destinationName}';
+
+  static String _about(Trip trip) {
+    final count = trip.animals?.length ?? trip.animalCount;
+    return [
+      trip.isDraft ? 'Em preparo' : 'Já saiu',
+      count == 1 ? '1 animal' : '$count animais',
+      if (trip.vehiclePlate case final plate?) 'Placa $plate',
+    ].join(' · ');
+  }
 
   Widget _picker(List<Trip> trips) => GuidedPage(
     title: 'Carregar',
@@ -440,8 +493,8 @@ class _LoadingScreenState extends State<LoadingScreen>
           icon: TaIcons.truck,
           label: _destination(trip),
           detail: _progress[trip.id]!.done
-              ? 'Já conferido'
-              : '${trip.animals?.length ?? trip.animalCount} animais',
+              ? 'Já conferido · ${_about(trip)}'
+              : _about(trip),
           onTap: () => setState(() {
             _chosenId = trip.id;
             _view = _View.count;
@@ -469,6 +522,7 @@ class _LoadingScreenState extends State<LoadingScreen>
         onPressed: () {
           final progress = _progress[trip.id]!
             ..done = false
+            ..checked = null
             ..loaded.clear();
           unawaited(progress.write(trip.id));
           setState(() {
@@ -537,7 +591,10 @@ class _LoadingScreenState extends State<LoadingScreen>
         '${trip.animals!.length}. Passe o leitor ou digite o brinco.';
     return AutoSpeak(
       // Só ao abrir: depois de cada leitura quem fala é a resposta.
-      text: '${_destination(trip)}. Passe o leitor ou digite o brinco.',
+      text:
+          '${_destination(trip)}. '
+          '${_changed.contains(trip.id) ? 'A lista mudou no site. ' : ''}'
+          'Passe o leitor ou digite o brinco.',
       child: _page(
         speech,
         children: [
@@ -547,6 +604,12 @@ class _LoadingScreenState extends State<LoadingScreen>
             style: t.titleLarge,
           ),
           _counter(trip),
+          if (_changed.contains(trip.id))
+            Text(
+              'A lista mudou no site. Confira de novo.',
+              textAlign: TextAlign.center,
+              style: t.titleMedium!.copyWith(color: TaColors.clay),
+            ),
           NumberDisplay(value: _typed),
           const SizedBox(height: TaSpace.sm),
           NumberPad(
@@ -845,6 +908,7 @@ class _LoadingScreenState extends State<LoadingScreen>
     final loaded = _loadedCount(trip);
     final expected = trip.animals!.length;
     final missing = _missing(trip);
+    final aboard = _progress[trip.id]!.loaded;
     final farm = services.outbox.identity.propertyName;
     services.outbox.enqueue(
       kind: EventKind.shipmentCheckpoint,
@@ -862,9 +926,15 @@ class _LoadingScreenState extends State<LoadingScreen>
         ]),
         'loadedCount': loaded,
         'expectedCount': expected,
+        'animalIds': [
+          for (final a in trip.animals!)
+            if (aboard.contains(a.animalId)) a.animalId,
+        ],
       },
     );
-    final progress = _progress[trip.id]!..done = true;
+    final progress = _progress[trip.id]!
+      ..done = true
+      ..checked = trip.animals!.map((a) => a.animalId).toSet();
     unawaited(progress.write(trip.id));
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
@@ -872,6 +942,7 @@ class _LoadingScreenState extends State<LoadingScreen>
           title: missing.isEmpty ? 'Todos subiram' : 'Conferido',
           message:
               '$loaded de $expected no caminhão. '
+              '${trip.isDraft ? 'A saída se registra no site. ' : ''}'
               'Sobe sozinho quando tiver internet.',
           picture: Icon(TaIcons.truck, size: 96, color: TaColors.ink),
           againLabel: 'Outro caminhão',

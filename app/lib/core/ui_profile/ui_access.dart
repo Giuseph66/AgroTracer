@@ -12,6 +12,7 @@ class UiAccess {
     this.permissions = const {},
     this.roles = const {},
     this.legacyRoles = const {},
+    this.area,
   });
 
   /// Qualquer sessão aberta.
@@ -29,9 +30,13 @@ class UiAccess {
   /// [roles] aqui: OPER está em Vacinação por delegação, sem `health.apply`.
   final Set<String> legacyRoles;
 
+  /// Área em que a ação grava: papel próprio só com leitura nela não vê a ação.
+  final String? area;
+
   bool allows(AuthSession auth) {
     if (!auth.isAuthenticated) return false;
     if (roles.isNotEmpty && !auth.hasAnyRole(roles)) return false;
+    if (area != null && !auth.canWrite(area!)) return false;
     if (permissions.isEmpty) return true;
     if (auth.permissions.isEmpty) return auth.hasAnyRole(legacyRoles);
     return auth.canAny(permissions);

@@ -30,6 +30,19 @@ class ApiClient {
     return {'authorization': 'Bearer $token', 'x-property-id': ?farm};
   }
 
+  /// Leitura avulsa de um objeto: devolve o que vem em `data`. Rota que esta API
+  /// ainda não tem sai como [ApiStatusException] 404.
+  Future<Map<String, Object?>> readObject(String path) async {
+    final res = await _client
+        .get(Uri.parse('$baseUrl$path'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _checkUnauthorized(res);
+    if (res.statusCode != 200) throw ApiStatusException(res.statusCode);
+    final data = (jsonDecode(res.body) as Map)['data'];
+    if (data is! Map) throw const FormatException('resposta sem objeto');
+    return data.cast<String, Object?>();
+  }
+
   Future<List<Animal>> animals(String propertyId) async {
     final res = await _client
         .get(
@@ -326,6 +339,16 @@ class ApiClient {
   }
 
   void close() => _client.close();
+}
+
+/// O servidor respondeu, mas não com o que foi pedido: não é falta de internet.
+class ApiStatusException implements Exception {
+  const ApiStatusException(this.status);
+
+  final int status;
+
+  @override
+  String toString() => 'HTTP $status';
 }
 
 class SessionExpiredException implements Exception {

@@ -16,11 +16,11 @@ import 'support/test_session.dart';
 /// É a referência do teste: se o catálogo de ações mudar, isto tem que mudar
 /// junto, de propósito.
 const _allowedByRole = <String, Set<String>>{
-  'OPER': {'read', 'weighing', 'animals', 'alerts', 'birth', 'paddocks', 'shipments', 'pending', 'shortcuts'},
+  'OPER': {'read', 'weighing', 'animals', 'alerts', 'birth', 'paddocks', 'shipments', 'pending', 'shortcuts', 'trough'},
   // D5: PROD tem field.operate, mas o Doc 7 não lhe dá "C" de pesagem.
-  'PROD': {'read', 'animals', 'alerts', 'vaccination', 'birth', 'paddocks', 'shipments', 'pending', 'death', 'shortcuts'},
-  'TECN': {'read', 'weighing', 'animals', 'alerts', 'vaccination', 'birth', 'paddocks', 'shipments', 'pending', 'shortcuts'},
-  'VETE': {'animals', 'alerts', 'vaccination', 'pending', 'death', 'shortcuts'},
+  'PROD': {'read', 'animals', 'alerts', 'vaccination', 'birth', 'paddocks', 'shipments', 'pending', 'death', 'shortcuts', 'trough'},
+  'TECN': {'read', 'weighing', 'animals', 'alerts', 'vaccination', 'birth', 'paddocks', 'shipments', 'pending', 'shortcuts', 'trough'},
+  'VETE': {'animals', 'alerts', 'vaccination', 'pending', 'death', 'shortcuts', 'trough'},
   'CERT': {'animals', 'alerts', 'pending'},
   // Motorista: a viagem é o Início dele (`driverTripAction`); rebanho e avisos
   // a API recusa.
@@ -79,7 +79,7 @@ void main() {
       final oper = await signedInSession(['OPER'], permissions: const []);
       expect(
         _ids(homeActionsFor(homeActionCatalog, UiProfile.operator, oper)),
-        {'read', 'weighing', 'animals', 'birth', 'paddocks', 'shipments', 'pending', 'shortcuts'},
+        {'read', 'weighing', 'animals', 'birth', 'paddocks', 'shipments', 'pending', 'shortcuts', 'trough'},
       );
       // Delegação de vacina não se presume: só quem já tem health.apply por
       // padrão no catálogo passa.
@@ -96,6 +96,15 @@ void main() {
           isEmpty,
         );
       }
+    });
+
+    test('papel próprio só com leitura do cocho não ganha a leitura', () async {
+      final auth = await signedInSession(['OPER'], areas: {'TROUGH': 'READ'});
+      final visible = _ids(
+        homeActionsFor(homeActionCatalog, UiProfile.operator, auth),
+      );
+      expect(visible, isNot(contains('trough')));
+      expect(visible, contains('weighing'));
     });
 
     test('no máximo dois destaques amarelos por perfil', () {

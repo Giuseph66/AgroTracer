@@ -183,6 +183,8 @@ void main() {
     for (final code in [
       'ERR-MOV-007',
       'ERR-MOV-008',
+      'ERR-MOV-009',
+      'ERR-MOV-010',
       'ERR-GTA-001',
       'ERR-REP-001',
       'ERR-SAN-004',

@@ -3,12 +3,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:traceagro_app/core/services.dart';
 import 'package:traceagro_app/core/sync/sync_service.dart';
+import 'package:traceagro_app/core/tracking/position_source.dart';
+import 'package:traceagro_app/core/tracking/trip_tracker.dart';
 import 'package:traceagro_app/core/ui_profile/ui_style.dart';
 import 'package:traceagro_app/domain/models.dart';
+import 'package:traceagro_app/features/driver/trip_tracking.dart';
 import 'package:traceagro_app/features/home/home_actions.dart';
 import 'package:traceagro_app/main.dart';
 
 import 'support/fake_api.dart';
+import 'support/fake_positions.dart';
 import 'support/test_session.dart';
 
 Map<String, Object?> _trip() => {
@@ -17,6 +21,34 @@ Map<String, Object?> _trip() => {
   'animalCount': 12,
   'originName': 'Fazenda Boa Vista',
   'destinationName': 'Frigorífico Central',
+  'vehiclePlate': 'ABC1D23',
+  'gtaNumber': 'GO-998877',
+};
+
+/// `GET /v1/driver/me`, como a API nova devolve.
+Map<String, Object?> _me({bool tracking = true}) => {
+  'driver': {
+    'name': 'João da Silva',
+    'phone': '64999998888',
+    'licenseCategory': 'E',
+    'licenseValidUntil': '2099-03-10',
+    'carrierName': 'Boi na Estrada',
+  },
+  'organizationName': 'Fazenda Boa Vista',
+  'tracking': {'enabled': tracking, 'intervalSeconds': 30},
+  'trips': [
+    _trip(),
+    {
+      ..._trip(),
+      'shipmentId': 'ship-0',
+      'status': 'RECEIVED',
+      'destinationName': 'Leilão do Vale',
+      'animalCount': 1,
+      'dispatchedAt': '2026-07-01T12:00:00Z',
+      'receivedAt': '2026-07-02T12:00:00Z',
+    },
+  ],
+  'stats': {'trips': 34, 'open': 1},
 };
 
 /// O que a API recusa para quem só dirige.
@@ -36,9 +68,16 @@ Future<AppServices> _open(
   WidgetTester tester,
   FakeApi api, {
   UiStyle style = UiStyle.guided,
+  RecordingVoice? voice,
+  FakePositions? positions,
 }) async {
-  phone(tester);
-  final services = await appServices(api, style: style);
+  phone(tester, const Size(412, 2200));
+  final services = await appServices(
+    api,
+    style: style,
+    voice: voice,
+    positions: positions,
+  );
   addTearDown(services.dispose);
   await tester.pumpWidget(appWith(services, const AppShell()));
   await tester.pumpAndSettle();
@@ -180,6 +219,257 @@ void main() {
       services.sync.stop();
     },
   );
+
+  group('rastreio', () {
+    FakeApi road({bool tracking = true}) => FakeApi(['TRAN'])
+      ..shipments = [_trip()]
+      ..objects['/driver/me'] = _me(tracking: tracking);
+
+    TripPoint here() =>
+        TripPoint(lat: -17.88, lon: -51.72, recordedAt: DateTime.now().toUtc());
+
+    testWidgets('diz o que manda e para quem antes de pedir, e liga', (
+      tester,
+    ) async {
+      final api = road();
+      final gps = FakePositions();
+      final voice = RecordingVoice();
+      final services = await _open(tester, api, positions: gps, voice: voice);
+      expect(_key('tracking-off'), findsOneWidget);
+      expect(gps.asked, 0);
+
+      await tap(tester, _key('tracking-turn-on'));
+      expect(gps.asked, 0, reason: 'primeiro explica');
+      expect(find.textContaining('para Fazenda Boa Vista'), findsOneWidget);
+      await tap(tester, _key('tracking-no'));
+      expect(gps.asked, 0);
+      expect(gps.watching, isFalse);
+
+      await tap(tester, _key('tracking-turn-on'));
+      await tap(tester, _key('tracking-yes'));
+      expect(gps.asked, 1);
+      expect(gps.watching, isTrue);
+      expect(_key('tracking-on'), findsOneWidget);
+      expect(voice.spoken.last, startsWith('Rastreio ligado'));
+
+      gps.emit(here());
+      await tester.pumpAndSettle();
+      expect(api.positions['ship-1'], hasLength(1));
+      expect(find.textContaining('Mandou às'), findsOneWidget);
+
+      await tap(tester, _key('tracking-turn-off'));
+      expect(gps.watching, isFalse);
+      expect(_key('tracking-off'), findsOneWidget);
+      expect(voice.spoken.last, startsWith('Rastreio desligado'));
+      services.sync.stop();
+    });
+
+    testWidgets('sem internet diz que está guardando, sem falar de novo', (
+      tester,
+    ) async {
+      final api = road();
+      final gps = FakePositions();
+      final voice = RecordingVoice();
+      final services = await _open(tester, api, positions: gps, voice: voice);
+      await services.tracker.turnOn('ship-1');
+      await tester.pumpAndSettle();
+      final said = voice.spoken.length;
+      api.offline = true;
+      gps.emit(here());
+      await tester.pumpAndSettle();
+      expect(_key('tracking-saving'), findsOneWidget);
+      expect(_key('tracking-turn-off'), findsOneWidget);
+      expect(voice.spoken, hasLength(said));
+      await services.tracker.turnOff();
+      services.sync.stop();
+    });
+
+    for (final (block, words, button) in [
+      (TrackingBlock.gpsOff, 'O GPS está desligado', 'tracking-settings'),
+      (TrackingBlock.denied, 'O celular não deixou', 'tracking-retry'),
+      (
+        TrackingBlock.deniedForever,
+        'O celular não deixou',
+        'tracking-settings',
+      ),
+      (TrackingBlock.unsupported, 'Não achei a posição', null),
+    ]) {
+      testWidgets('${block.name}: diz o que fazer, com voz', (tester) async {
+        final gps = FakePositions()..block = block;
+        final voice = RecordingVoice();
+        final services = await _open(
+          tester,
+          road(),
+          positions: gps,
+          voice: voice,
+        );
+        await tap(tester, _key('tracking-turn-on'));
+        await tap(tester, _key('tracking-yes'));
+        expect(find.text(words), findsOneWidget);
+        expect(voice.spoken.last, startsWith(words));
+        expect(gps.watching, isFalse);
+        if (button != null) await tap(tester, _key(button));
+        expect(gps.opened, button == 'tracking-settings' ? [block] : isEmpty);
+
+        expect(_key('tracking-turn-off'), findsOneWidget);
+
+        // Resolveu e voltou para o app: liga sozinho.
+        gps.block = null;
+        for (final state in const [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+        }
+        await tester.pumpAndSettle();
+        expect(_key('tracking-on'), findsOneWidget);
+        await services.tracker.turnOff();
+        services.sync.stop();
+      });
+    }
+
+    testWidgets('chegou: a viagem some da lista e o rastreio para', (
+      tester,
+    ) async {
+      final api = road();
+      final gps = FakePositions();
+      final services = await _open(tester, api, positions: gps);
+      await services.tracker.turnOn('ship-1');
+      api.shipments = [
+        {..._trip(), 'status': 'RECEIVED'},
+      ];
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pumpAndSettle();
+      expect(gps.watching, isFalse);
+      expect(find.text('Nenhuma viagem agora.'), findsOneWidget);
+      services.sync.stop();
+    });
+
+    testWidgets('sair da conta para na hora', (tester) async {
+      final gps = FakePositions();
+      final services = await _open(tester, road(), positions: gps);
+      await services.tracker.turnOn('ship-1');
+      expect(gps.watching, isTrue);
+      await services.auth.logout();
+      expect(gps.watching, isFalse);
+      services.sync.stop();
+    });
+
+    testWidgets('reabriu o app com ele ligado: volta sozinho', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        TripTracker.onKey('actor-1'): 'ship-1',
+      });
+      final gps = FakePositions();
+      final services = await _open(tester, road(), positions: gps);
+      expect(gps.watching, isTrue);
+      expect(gps.asked, 0);
+      expect(_key('tracking-on'), findsOneWidget);
+      await services.tracker.turnOff();
+      services.sync.stop();
+    });
+
+    testWidgets('a fazenda não usa: diz isso e não oferece', (tester) async {
+      final services = await _open(tester, road(tracking: false));
+      expect(find.text('Sem rastreio'), findsOneWidget);
+      expect(_key('tracking-turn-on'), findsNothing);
+      services.sync.stop();
+    });
+
+    testWidgets('API antiga: a viagem continua, sem rastreio nem dados', (
+      tester,
+    ) async {
+      final services = await _open(
+        tester,
+        FakeApi(['TRAN'])..shipments = [_trip()],
+      );
+      expect(find.text('12 animais'), findsOneWidget);
+      expect(find.byType(TrackingPanel), findsNothing);
+      expect(_key('driver-data'), findsNothing);
+      services.sync.stop();
+    });
+  });
+
+  testWidgets('placa, guia, meus dados e minhas viagens, também sem internet', (
+    tester,
+  ) async {
+    final api = FakeApi(['TRAN'])
+      ..shipments = [_trip()]
+      ..objects['/driver/me'] = _me();
+    final services = await _open(tester, api);
+    expect(find.text('ABC1D23'), findsOneWidget);
+    expect(find.text('GO-998877'), findsOneWidget);
+
+    // A tela renasce sem internet: vale a cópia.
+    api.offline = true;
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(appWith(services, const AppShell()));
+    await tester.pumpAndSettle();
+    await tap(tester, _key('driver-data'));
+    expect(find.text('Sem internet. É a última cópia.'), findsOneWidget);
+    expect(find.text('(64) 99999-8888'), findsOneWidget);
+    expect(find.text('Categoria E'), findsOneWidget);
+    expect(find.text('10/03/2099'), findsOneWidget);
+    expect(find.text('Boi na Estrada'), findsOneWidget);
+    await tap(tester, _key('guided-appbar-back'));
+
+    await tap(tester, _key('driver-trips'));
+    expect(find.text('As últimas 2 de 34 viagens.'), findsOneWidget);
+    expect(_key('past-trip-ship-0'), findsOneWidget);
+    expect(find.text('Para Leilão do Vale'), findsOneWidget);
+    expect(find.text('Chegou'), findsOneWidget);
+    expect(find.text('Saiu 01/07 · Chegou 02/07'), findsOneWidget);
+    services.sync.stop();
+  });
+
+  testWidgets('CNH vencida avisa; o que falta aparece como não informado', (
+    tester,
+  ) async {
+    final api = FakeApi(['TRAN'])
+      ..objects['/driver/me'] = {
+        ..._me(),
+        'driver': {
+          'name': 'João',
+          'phone': null,
+          'licenseCategory': null,
+          'licenseValidUntil': '2020-01-01',
+          'carrierName': null,
+        },
+        'trips': <Object>[],
+        'stats': {'trips': 0, 'open': 0},
+      };
+    final services = await _open(tester, api);
+    await tap(tester, _key('driver-data'));
+    expect(find.text('CNH vencida'), findsOneWidget);
+    expect(find.text('Não informado'), findsOneWidget);
+    expect(find.text('Não informada'), findsNWidgets(2));
+    await tap(tester, _key('guided-appbar-back'));
+    await tap(tester, _key('driver-trips'));
+    expect(find.text('Você ainda não fez viagem.'), findsOneWidget);
+    services.sync.stop();
+  });
+
+  testWidgets('sem cópia e sem internet não diz que não tem viagem', (
+    tester,
+  ) async {
+    phone(tester);
+    final api = FakeApi(['TRAN']);
+    final services = await appServices(api);
+    addTearDown(services.dispose);
+    api.offline = true;
+    await tester.pumpWidget(appWith(services, const AppShell()));
+    await tester.pumpAndSettle();
+    await tap(tester, _key('driver-trips'));
+    expect(
+      find.text('Sem internet. Ainda não peguei suas viagens.'),
+      findsOneWidget,
+    );
+    expect(find.text('Você ainda não fez viagem.'), findsNothing);
+    services.sync.stop();
+  });
 
   test(
     'quem dirige e também trabalha na fazenda não é "só motorista"',

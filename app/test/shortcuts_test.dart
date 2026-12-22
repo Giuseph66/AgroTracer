@@ -22,14 +22,15 @@ const _all = {
   'notice',
   'several',
   'loading',
+  'trough',
 };
 
 const _byRole = <String, Set<String>>{
   // Vacina é por delegação (health.apply), que OPER não tem por padrão.
-  'OPER': {'brucellosis', 'notice', 'several', 'loading'},
+  'OPER': {'brucellosis', 'notice', 'several', 'loading', 'trough'},
   'PROD': _all,
   'TECN': _all,
-  'VETE': {'brucellosis', 'notice'},
+  'VETE': {'brucellosis', 'notice', 'trough'},
   'CERT': {},
   'TRAN': {},
   'FRIG': {},
@@ -110,7 +111,7 @@ void main() {
     final auth = await signedInSession(['PROD']);
     final ui = UiPreferences(auth);
     await ui.init();
-    expect(visibleShortcuts(auth, ui), hasLength(5));
+    expect(visibleShortcuts(auth, ui), hasLength(6));
     await ui.setShortcut('notice', false);
     await ui.setShortcut('loading', false);
     await ui.setShortcut('loading', true);
@@ -165,7 +166,8 @@ void main() {
       expect(_key('shortcut-toggle-loading'), findsNothing);
       await tap(tester, _key('shortcut-toggle-notice'));
       await tap(tester, _key('shortcut-toggle-brucellosis'));
-      expect(services.ui.shortcutsOff, {'notice', 'brucellosis'});
+      await tap(tester, _key('shortcut-toggle-trough'));
+      expect(services.ui.shortcutsOff, {'notice', 'brucellosis', 'trough'});
       await _goHome(tester, style);
       expect(_entry, findsNothing);
 
