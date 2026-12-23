@@ -7,6 +7,9 @@ class FakePositions implements PositionSource {
   TrackingBlock? block;
   Duration? interval;
 
+  /// Vezes em que se pediu a posição ao aparelho.
+  int requests = 0;
+
   /// Vezes em que a permissão foi pedida à pessoa.
   int asked = 0;
 
@@ -30,6 +33,7 @@ class FakePositions implements PositionSource {
   @override
   Stream<TripPoint> watch(Duration interval) {
     this.interval = interval;
+    requests++;
     // O `cancel` devolve um futuro da zona do teste: o padrão é da zona raiz e
     // o relógio falso não o alcança.
     return (_points = StreamController(

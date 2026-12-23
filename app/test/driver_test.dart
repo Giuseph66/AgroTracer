@@ -249,11 +249,13 @@ void main() {
       await tap(tester, _key('tracking-yes'));
       expect(gps.asked, 1);
       expect(gps.watching, isTrue);
-      expect(_key('tracking-on'), findsOneWidget);
+      expect(_key('tracking-searching'), findsOneWidget);
+      expect(find.textContaining('A fazenda vê'), findsNothing);
       expect(voice.spoken.last, startsWith('Rastreio ligado'));
 
       gps.emit(here());
       await tester.pumpAndSettle();
+      expect(_key('tracking-on'), findsOneWidget);
       expect(api.positions['ship-1'], hasLength(1));
       expect(find.textContaining('Mandou às'), findsOneWidget);
 
@@ -326,7 +328,7 @@ void main() {
           tester.binding.handleAppLifecycleStateChanged(state);
         }
         await tester.pumpAndSettle();
-        expect(_key('tracking-on'), findsOneWidget);
+        expect(_key('tracking-searching'), findsOneWidget);
         await services.tracker.turnOff();
         services.sync.stop();
       });
@@ -367,7 +369,7 @@ void main() {
       final services = await _open(tester, road(), positions: gps);
       expect(gps.watching, isTrue);
       expect(gps.asked, 0);
-      expect(_key('tracking-on'), findsOneWidget);
+      expect(_key('tracking-searching'), findsOneWidget);
       await services.tracker.turnOff();
       services.sync.stop();
     });

@@ -15,6 +15,10 @@ import '../shipment/shipment_data.dart';
 enum TrackingState {
   off('Rastreio desligado', 'A fazenda não vê onde você está.'),
   on('Rastreio ligado', 'A fazenda vê onde você está.'),
+  searching(
+    'Rastreio ligado',
+    'Procurando o GPS. Deixe o celular perto do vidro.',
+  ),
   saving(
     'Sem internet',
     'O caminho fica guardado. Vai sozinho quando a internet voltar.',
@@ -62,6 +66,7 @@ enum TrackingState {
       case null:
     }
     if (tracker.activeShipmentId != shipmentId) return off;
+    if (tracker.searching) return searching;
     return tracker.failing && tracker.waiting > 0 ? saving : on;
   }
 }
@@ -111,6 +116,11 @@ class _TrackingPanelState extends State<TrackingPanel> {
             Icons.my_location,
             TaColors.sage,
             TaColors.sageBg,
+          ),
+          TrackingState.searching => (
+            Icons.location_searching,
+            TaColors.sky,
+            TaColors.skyBg,
           ),
           TrackingState.saving => (
             Icons.cloud_off_outlined,

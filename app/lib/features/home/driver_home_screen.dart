@@ -103,9 +103,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     );
     final before = _tracking;
     _tracking = state;
-    // Ficar sem internet é normal na estrada: aparece, mas não fala.
+    // Ficar sem internet ou sem GPS é normal na estrada: aparece, mas não fala.
     bool quiet(TrackingState? s) =>
-        s == TrackingState.on || s == TrackingState.saving;
+        s == TrackingState.on ||
+        s == TrackingState.searching ||
+        s == TrackingState.saving;
     if (before == null || state == before || quiet(before) && quiet(state)) {
       return;
     }

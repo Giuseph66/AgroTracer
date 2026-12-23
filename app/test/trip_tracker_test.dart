@@ -128,6 +128,29 @@ void main() {
     phone.tracker.dispose();
   });
 
+  _on('GPS mudo não passa por rastreio funcionando, e refaz o pedido', (time) {
+    final phone = _Phone(time)..turnOn();
+    expect(phone.tracker.searching, isTrue);
+    phone.drive(1);
+    expect(phone.tracker.searching, isFalse);
+    // Parado, o GPS continua falando: não é silêncio.
+    phone.drive(20, moving: false);
+    expect(phone.tracker.searching, isFalse);
+    var told = 0;
+    phone.tracker.addListener(() => told++);
+    time.elapse(const Duration(minutes: 6));
+    expect(phone.tracker.searching, isTrue);
+    expect(told, greaterThan(0), reason: 'a tela precisa saber');
+    final before = phone.gps.requests;
+    phone.run(phone.tracker.resume);
+    expect(phone.gps.requests, before + 1);
+    phone.drive(1);
+    expect(phone.tracker.searching, isFalse);
+    phone.run(phone.tracker.resume);
+    expect(phone.gps.requests, before + 1, reason: 'funcionando não se mexe');
+    phone.tracker.dispose();
+  });
+
   _on('sem rede guarda no aparelho e manda depois, em lotes de até 100', (
     time,
   ) {

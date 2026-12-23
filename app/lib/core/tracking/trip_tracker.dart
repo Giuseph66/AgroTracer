@@ -50,6 +50,8 @@ class TripTracker extends ChangeNotifier {
 
   /// Parado, ainda dá sinal de vida: o site chama de "ao vivo" até 5 minutos.
   static const heartbeat = Duration(seconds: 210);
+  static const _silence = Duration(minutes: 5);
+  static const _retryAfter = Duration(minutes: 1);
   static const _minMove = 50.0;
   static const _maxWait = Duration(minutes: 2);
 
@@ -106,6 +108,17 @@ class TripTracker extends ChangeNotifier {
 
   StreamSubscription<TripPoint>? _watching;
   Duration? _watchedInterval;
+  DateTime? _watchedAt;
+  DateTime? _heardAt;
+  bool _saidSearching = false;
+
+  /// Ligado, mas o GPS não diz nada: parado ele também dá sinal, então silêncio
+  /// é falta de posição, e a fazenda não está vendo o caminhão.
+  bool get searching {
+    final heard = _heardAt;
+    return _on && (heard == null || _clock().difference(heard) > _silence);
+  }
+
   Timer? _timer;
   TripPoint? _last;
 
@@ -187,7 +200,13 @@ class TripTracker extends ChangeNotifier {
     await _open(actor, shipmentId);
     if (!_isOpen(actor, shipmentId) || !_allowed) return;
     if (block == null) {
-      if (_watching != null && _watchedInterval != _interval) {
+      // Pedido ao GPS que ficou mudo: só com o app na tela dá para refazer.
+      final since = _watchedAt;
+      final mute =
+          searching &&
+          since != null &&
+          _clock().difference(since) > _retryAfter;
+      if (_watching != null && (_watchedInterval != _interval || mute)) {
         await _stopWatching();
         if (!_isOpen(actor, shipmentId) || !_allowed) return;
       }
@@ -247,6 +266,7 @@ class TripTracker extends ChangeNotifier {
     _failing = false;
     _nextTry = null;
     _lastSentAt = null;
+    _heardAt = null;
     final prefs = await SharedPreferences.getInstance();
     if (_actorId != actor || _shipmentId != shipmentId) return;
     _points = _unpack(prefs.getString(queueKey(actor, shipmentId)));
@@ -256,6 +276,7 @@ class TripTracker extends ChangeNotifier {
     _on = true;
     if (_watching == null) {
       _watchedInterval = _interval;
+      _watchedAt = _clock();
       _watching = source
           .watch(_interval)
           .listen(
@@ -269,6 +290,10 @@ class TripTracker extends ChangeNotifier {
     _timer ??= Timer.periodic(_interval, (_) {
       unawaited(_check());
       unawaited(_send());
+      if (searching != _saidSearching) {
+        _saidSearching = searching;
+        _notify();
+      }
     });
     _notify();
   }
@@ -285,6 +310,10 @@ class TripTracker extends ChangeNotifier {
 
   void _onPoint(TripPoint point) {
     if (!_on) return;
+    final found = searching;
+    _heardAt = _clock();
+    _saidSearching = false;
+    if (found) _notify();
     if (_block != null) {
       _setBlock(null, _shipmentId!);
       _notify();
@@ -541,6 +570,7 @@ class TripTracker extends ChangeNotifier {
     _failures = 0;
     _nextTry = null;
     _lastSentAt = null;
+    _heardAt = null;
   }
 
   Future<void> _halt() async {

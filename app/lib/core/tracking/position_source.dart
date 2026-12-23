@@ -137,6 +137,9 @@ class DevicePositionSource implements PositionSource {
     return AndroidSettings(
       accuracy: LocationAccuracy.high,
       intervalDuration: interval,
+      // Direto do GPS do Android: pelo Google Play Services o pedido pode
+      // morrer sem erro, e há celular que nem tem esse serviço.
+      forceLocationManager: true,
       foregroundNotificationConfig: ForegroundNotificationConfig(
         notificationTitle: 'Soberano: mandando a posição da viagem',
         notificationText: 'Para desligar, toque aqui.',
