@@ -30,9 +30,14 @@ class NumberPad extends StatefulWidget {
   final bool decimal;
 
   /// Pergunta com mais coisa na tela: deita o teclado também em celular comum.
+  /// O peso ([decimal]) sempre deita: em cima vão o brinco e o aviso.
   final bool compact;
 
   static const _flatBelow = 700.0;
+
+  /// Celular comum de 800 pontos: cabe a tecla grande, mas não o visor grande
+  /// junto.
+  static const _smallDisplayBelow = 760.0;
 
   /// Aparelho antigo, de tela curta: as peças em volta também encolhem.
   static bool isLowScreen(BuildContext context) =>
@@ -97,7 +102,8 @@ class _NumberPadState extends State<NumberPad> {
     // Na tela larga o teclado tem a coluna só para ele: teclas maiores.
     final wide = isWideScreen(context);
     final flat =
-        height < NumberPad._flatBelow || (compact && !wide && height < 850);
+        height < NumberPad._flatBelow ||
+        ((compact || decimal) && !wide && height < 850);
     final key = flat
         ? 58.0
         : (height >= 850 || (wide && height >= 750) ? 76.0 : 60.0);
@@ -202,7 +208,8 @@ class NumberDisplay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final flat = NumberPad.isLowScreen(context);
+    final small =
+        NumberPad.usableHeight(context) < NumberPad._smallDisplayBelow;
     return Semantics(
       label: value.isEmpty ? 'Nada digitado' : '$value ${unit ?? ''}'.trim(),
       excludeSemantics: true,
@@ -230,7 +237,7 @@ class NumberDisplay extends StatelessWidget {
                 value.isEmpty ? '–' : value,
                 textScaler: TextScaler.noScaling,
                 style: t.displayLarge!.copyWith(
-                  fontSize: flat ? 44 : 60,
+                  fontSize: small ? 44 : 60,
                   height: 1.1,
                 ),
               ),
@@ -248,6 +255,33 @@ class NumberDisplay extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Visor e teclado juntos: quem digita vê o número que digitou.
+class NumberEntry extends StatelessWidget {
+  const NumberEntry({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.unit,
+    this.maxLength = 6,
+  });
+
+  final String value;
+  final ValueChanged<String> onChanged;
+  final String? unit;
+  final int maxLength;
+
+  @override
+  Widget build(BuildContext context) => GuidedSplit(
+    lead: [
+      NumberDisplay(value: value, unit: unit),
+      const SizedBox(height: TaSpace.sm),
+    ],
+    body: [
+      NumberPad(value: value, maxLength: maxLength, onChanged: onChanged),
+    ],
+  );
 }
 
 /// O número e, ao lado, a saída para quem não o tem. Lado a lado para o teclado

@@ -84,7 +84,7 @@ void _done(
   ),
 );
 
-/// Contar o pasto: digita quantos viu e diz se bateu.
+/// Contar o pasto: digita quantos viu e o aparelho diz se bateu.
 class CountScreen extends StatefulWidget {
   const CountScreen({super.key});
 
@@ -93,16 +93,24 @@ class CountScreen extends StatefulWidget {
 }
 
 class _CountScreenState extends State<CountScreen> {
-  static const _results = [
-    ('OK', 'Bateu', Icons.check_circle_outline),
-    ('MISSING', 'Faltou', Icons.remove_circle_outline),
-    ('EXTRA', 'Sobrou', Icons.add_circle_outline),
-  ];
-
   String? _paddockId;
   String _counted = '';
-  String? _result;
   bool _saved = false;
+
+  /// A conta é do aparelho: quem conta não escolhe um resultado que o número
+  /// desmente (a API recusaria).
+  static (String wire, String label, IconData icon) _compare(
+    int counted,
+    int expected,
+  ) => switch (counted - expected) {
+    0 => ('OK', 'Bateu', Icons.check_circle_outline),
+    < 0 => (
+      'MISSING',
+      'Faltou ${expected - counted}',
+      Icons.remove_circle_outline,
+    ),
+    _ => ('EXTRA', 'Sobrou ${counted - expected}', Icons.add_circle_outline),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -111,8 +119,12 @@ class _CountScreenState extends State<CountScreen> {
       listenable: services.herd,
       builder: (context, _) {
         final paddock = _paddockOf(services, _paddockId);
-        final expected = paddock?.animalCount;
+        final expected = paddock?.animalCount ?? 0;
         final should = 'O cadastro diz $expected neste pasto.';
+        final (wire, label, icon) = _compare(
+          int.tryParse(_counted) ?? 0,
+          expected,
+        );
         return GuidedSteps(
           title: 'Contar o pasto',
           finishLabel: 'Mandar contagem',
@@ -128,19 +140,18 @@ class _CountScreenState extends State<CountScreen> {
               question: 'Quantos você viu?',
               canAdvance: _counted.isNotEmpty,
               blockedReason: 'Digite quantos viu.',
-              builder: (_) => NumberPad(
+              builder: (_) => NumberEntry(
                 value: _counted,
                 maxLength: 5,
                 onChanged: (v) => setState(() => _counted = v),
               ),
             ),
             GuidedStep(
-              question: 'Bateu?',
+              question: 'Está certo?',
               hint: should,
-              speech: 'Você viu $_counted. $should Bateu, faltou ou sobrou?',
-              canAdvance: _result != null,
-              blockedReason: 'Toque em Bateu, Faltou ou Sobrou.',
+              speech: 'Você viu $_counted. $should $label. Está certo?',
               builder: (context) => Column(
+                key: ValueKey('count-$wire'),
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
@@ -148,18 +159,17 @@ class _CountScreenState extends State<CountScreen> {
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),
-                  const SizedBox(height: TaSpace.md),
-                  GuidedList(
-                    children: [
-                      for (final (wire, label, icon) in _results)
-                        GuidedChoice(
-                          key: ValueKey('count-$wire'),
-                          label: label,
-                          leading: Icon(icon, size: 40, color: TaColors.ink),
-                          selected: _result == wire,
-                          onTap: () => setState(() => _result = wire),
-                        ),
-                    ],
+                  const SizedBox(height: TaSpace.lg),
+                  Icon(
+                    icon,
+                    size: 112,
+                    color: wire == 'OK' ? TaColors.sage : TaColors.clay,
+                  ),
+                  const SizedBox(height: TaSpace.sm),
+                  Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.displayLarge,
                   ),
                 ],
               ),
@@ -174,8 +184,9 @@ class _CountScreenState extends State<CountScreen> {
     final services = Services.of(context);
     final paddock = _paddockOf(services, _paddockId);
     final counted = int.tryParse(_counted);
-    if (_saved || paddock == null || counted == null || _result == null) return;
+    if (_saved || paddock == null || counted == null) return;
     _saved = true;
+    final (wire, label, _) = _compare(counted, paddock.animalCount);
     services.outbox.enqueue(
       kind: EventKind.paddockCount,
       subjectId: paddock.id,
@@ -185,13 +196,13 @@ class _CountScreenState extends State<CountScreen> {
         'paddockId': paddock.id,
         'counted': counted,
         'expected': paddock.animalCount,
-        'result': _result,
+        'result': wire,
       },
     );
     _done(
       context,
       title: 'Contagem anotada',
-      message: '${paddock.name}: $counted. Sobe quando tiver internet.',
+      message: '${paddock.name}: $counted. $label. Sobe quando tiver internet.',
       icon: TaIcons.cow,
       again: 'Contar outro pasto',
       next: (_) => const CountScreen(),
@@ -371,8 +382,9 @@ class _RainScreenState extends State<RainScreen> {
           blockedReason: value == null
               ? 'Digite o número do pluviômetro.'
               : 'Vai até 500.',
-          builder: (_) => NumberPad(
+          builder: (_) => NumberEntry(
             value: _mm,
+            unit: 'mm',
             maxLength: 3,
             onChanged: (v) => setState(() => _mm = v),
           ),
@@ -507,8 +519,9 @@ class _SupplyScreenState extends State<SupplyScreen> {
               blockedReason: sacks == null
                   ? 'Digite quantos sacos.'
                   : 'Vai de 1 a 500.',
-              builder: (_) => NumberPad(
+              builder: (_) => NumberEntry(
                 value: _sacks,
+                unit: _sacks == '1' ? 'saco' : 'sacos',
                 maxLength: 3,
                 onChanged: (v) => setState(() => _sacks = v),
               ),

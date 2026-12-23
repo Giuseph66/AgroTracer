@@ -285,7 +285,11 @@ class GuidedPicture extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 150),
               child: Padding(
-                padding: const EdgeInsets.all(TaSpace.md),
+                // Lado estreito: "Corrimento" cabe sem quebrar no meio.
+                padding: const EdgeInsets.symmetric(
+                  horizontal: TaSpace.sm,
+                  vertical: TaSpace.md,
+                ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -1001,6 +1005,12 @@ class GuidedDoneScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    // Com brinco e aviso em cima, o "certo" encolhe: o "Pronto!" e o "Guardado
+    // no aparelho" têm de aparecer sem rolar.
+    final seal =
+        picture != null && (alarm || NumberPad.isLowScreen(context))
+        ? 88.0
+        : 168.0;
     return AutoSpeak(
       text: '$title. $message',
       child: Scaffold(
@@ -1024,8 +1034,8 @@ class GuidedDoneScreen extends StatelessWidget {
                                   const SizedBox(height: TaSpace.md),
                                 ],
                                 Container(
-                                  width: 168,
-                                  height: 168,
+                                  width: seal,
+                                  height: seal,
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
                                     color: TaColors.sageBg,
@@ -1036,7 +1046,7 @@ class GuidedDoneScreen extends StatelessWidget {
                                   ),
                                   child: Icon(
                                     Icons.check,
-                                    size: 112,
+                                    size: seal * 2 / 3,
                                     color: TaColors.sage,
                                   ),
                                 ),

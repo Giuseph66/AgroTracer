@@ -165,7 +165,13 @@ void main() {
     await tap(tester, find.byKey(const ValueKey('task-not-yet')));
     expect(services.mail.waiting('actor-1'), 0);
     await tap(tester, find.byKey(const ValueKey('task-done')));
-    await tap(tester, find.byKey(const ValueKey('task-confirm')));
+    // Lado a lado: empilhados, o "Sim" ficava cortado no pé da tela.
+    final yes = find.byKey(const ValueKey('task-confirm'));
+    expect(
+      tester.getTopLeft(yes).dy,
+      tester.getTopLeft(find.byKey(const ValueKey('task-not-yet'))).dy,
+    );
+    await tap(tester, yes);
     expect(find.text('Tarefa feita'), findsOneWidget);
     expect(services.mail.waiting('actor-1'), 1);
 

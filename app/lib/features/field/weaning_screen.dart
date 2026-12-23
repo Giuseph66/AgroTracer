@@ -303,7 +303,7 @@ class _WeighState extends State<_Weigh> {
         child: Text(ok ? 'Guardar peso' : 'Peso vai de 15 a 1500 kg'),
       ),
       children: [
-        NumberDisplay(value: _typed),
+        NumberDisplay(value: _typed, unit: 'kg'),
         const SizedBox(height: TaSpace.sm),
         NumberPad(
           value: _typed,

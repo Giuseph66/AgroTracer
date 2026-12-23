@@ -211,24 +211,30 @@ class _TasksScreenState extends State<TasksScreen> {
                   style: t.titleLarge,
                 ),
                 const SizedBox(height: TaSpace.sm),
-                OutlinedButton.icon(
-                  key: const ValueKey('task-not-yet'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 72),
-                  ),
-                  onPressed: _marking
-                      ? null
-                      : () => setState(() => _asking = null),
-                  icon: const Icon(Icons.close),
-                  label: const Text('Ainda não'),
-                ),
-                const SizedBox(height: TaSpace.md),
-                FilledButton.icon(
-                  key: const ValueKey('task-confirm'),
-                  style: FilledButton.styleFrom(minimumSize: const Size(0, 96)),
-                  onPressed: _marking ? null : () => _done(task),
-                  icon: const Icon(Icons.check, size: 32),
-                  label: const Text('Sim, já fiz', textAlign: TextAlign.center),
+                // Lado a lado: empilhados, o "Sim" saía da tela.
+                Row(
+                  children: [
+                    Expanded(
+                      child: GuidedFootButton(
+                        key: const ValueKey('task-not-yet'),
+                        onPressed: _marking
+                            ? null
+                            : () => setState(() => _asking = null),
+                        icon: Icons.close,
+                        label: 'Ainda não',
+                      ),
+                    ),
+                    const SizedBox(width: TaSpace.md),
+                    Expanded(
+                      child: GuidedFootButton(
+                        key: const ValueKey('task-confirm'),
+                        primary: true,
+                        onPressed: _marking ? null : () => _done(task),
+                        icon: Icons.check,
+                        label: 'Sim, já fiz',
+                      ),
+                    ),
+                  ],
                 ),
               ] else
                 FilledButton.icon(

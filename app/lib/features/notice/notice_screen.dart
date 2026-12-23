@@ -192,6 +192,17 @@ class _NoticeScreenState extends State<NoticeScreen> {
       blockedReason: 'Toque no pasto ou em Não sei.',
       builder: (_) => GuidedList(
         children: [
+          // Primeiro: no fim de uma lista comprida ninguém o acha.
+          GuidedChoice(
+            key: const ValueKey('notice-unknown-paddock'),
+            label: 'Não sei',
+            leading: Icon(Icons.question_mark, size: 40, color: TaColors.ink),
+            selected: _unknownPaddock,
+            onTap: () => setState(() {
+              _unknownPaddock = true;
+              _paddockId = null;
+            }),
+          ),
           for (final paddock in paddocks)
             GuidedChoice(
               key: ValueKey('notice-paddock-${paddock.id}'),
@@ -203,16 +214,6 @@ class _NoticeScreenState extends State<NoticeScreen> {
                 _unknownPaddock = false;
               }),
             ),
-          GuidedChoice(
-            key: const ValueKey('notice-unknown-paddock'),
-            label: 'Não sei',
-            leading: Icon(Icons.question_mark, size: 40, color: TaColors.ink),
-            selected: _unknownPaddock,
-            onTap: () => setState(() {
-              _unknownPaddock = true;
-              _paddockId = null;
-            }),
-          ),
         ],
       ),
     );

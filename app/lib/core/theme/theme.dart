@@ -215,9 +215,11 @@ ThemeData buildTaTheme([UiStyle style = UiStyle.standard]) {
               iconSize: TaMetrics.icon,
             ),
           ),
+    // Sem o véu do Material ao rolar: ele puxa o verde para o marrom.
     appBarTheme: standard
-        ? null
+        ? const AppBarTheme(scrolledUnderElevation: 0)
         : AppBarTheme(
+            scrolledUnderElevation: 0,
             backgroundColor: TaColors.pasture,
             foregroundColor: TaColors.paperInk,
             toolbarHeight: tap,

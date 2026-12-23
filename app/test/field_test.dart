@@ -12,6 +12,7 @@ import 'package:traceagro_app/core/sync/field_mail.dart';
 import 'package:traceagro_app/core/ui_profile/ui_style.dart';
 import 'package:traceagro_app/core/voice/voice.dart';
 import 'package:traceagro_app/domain/models.dart';
+import 'package:traceagro_app/core/widgets/number_pad.dart';
 import 'package:traceagro_app/features/field/call_screen.dart';
 import 'package:traceagro_app/features/field/field_screens.dart';
 import 'package:traceagro_app/features/field/my_day_screen.dart';
@@ -249,28 +250,39 @@ void main() {
     expect(notice.envelope.payload, {'kind': 'OTHER'});
   });
 
-  testWidgets('contar o pasto: nada vem marcado e vai o que se viu', (
-    tester,
-  ) async {
-    final services = await _services(_Server());
-    await _show(tester, services, const CountScreen());
-    await tap(tester, _key('field-paddock-p1'));
-    await _next(tester);
-    await _digits(tester, '38');
-    await _next(tester);
-    expect(tester.widget<FilledButton>(_key('guided-next')).onPressed, isNull);
-    await tap(tester, _key('count-MISSING'));
-    await _next(tester);
-    final entry = services.outbox.entries.single;
-    expect(entry.envelope.eventType, 'PADDOCK_COUNT');
-    expect(entry.envelope.subjectType, 'PADDOCK');
-    expect(entry.envelope.payload, {
-      'paddockId': 'p1',
-      'counted': 38,
-      'expected': 40,
-      'result': 'MISSING',
+  // Regressão: dava para marcar "Bateu" com número diferente do cadastro, e a
+  // API recusava depois.
+  for (final (seen, wire, label) in const [
+    ('38', 'MISSING', 'Faltou 2'),
+    ('40', 'OK', 'Bateu'),
+    ('41', 'EXTRA', 'Sobrou 1'),
+  ]) {
+    testWidgets('contar o pasto: $seen de 40 é "$label"', (tester) async {
+      final services = await _services(_Server());
+      await _show(tester, services, const CountScreen());
+      await tap(tester, _key('field-paddock-p1'));
+      await _next(tester);
+      expect(
+        tester.widget<FilledButton>(_key('guided-next')).onPressed,
+        isNull,
+      );
+      await _digits(tester, seen);
+      // Regressão: o número digitado não aparecia em lugar nenhum.
+      expect(find.widgetWithText(NumberDisplay, seen), findsOneWidget);
+      await _next(tester);
+      expect(find.text(label), findsOneWidget);
+      await _next(tester);
+      final entry = services.outbox.entries.single;
+      expect(entry.envelope.eventType, 'PADDOCK_COUNT');
+      expect(entry.envelope.subjectType, 'PADDOCK');
+      expect(entry.envelope.payload, {
+        'paddockId': 'p1',
+        'counted': int.parse(seen),
+        'expected': 40,
+        'result': wire,
+      });
     });
-  });
+  }
 
   testWidgets('ronda: o que está ruim vira aviso do campo', (tester) async {
     final services = await _services(_Server());
@@ -315,6 +327,7 @@ void main() {
     final services = await _services(_Server());
     await _show(tester, services, const RainScreen());
     await _digits(tester, '12');
+    expect(find.widgetWithText(NumberDisplay, '12'), findsOneWidget);
     await _next(tester);
     await tap(tester, _key('rain-day-1'));
     await _next(tester);

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:traceagro_app/core/services.dart';
 import 'package:traceagro_app/core/ui_profile/ui_style.dart';
+import 'package:traceagro_app/core/widgets/number_pad.dart';
 import 'package:traceagro_app/domain/models.dart';
 import 'package:traceagro_app/features/weighing/weighing_screen.dart';
 
@@ -50,6 +51,36 @@ bool _enabled(WidgetTester tester) =>
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
   tearDown(UiStyle.standard.apply);
+
+  // Regressão (S20 FE): sem nada digitado, o visor do peso ficava cortado em
+  // cima porque a tela rolava para o teclado caber.
+  testWidgets('visor e teclado cabem em 360x800 com as barras do aparelho', (
+    tester,
+  ) async {
+    tester.view.viewPadding = const FakeViewPadding(top: 35, bottom: 45);
+    tester.view.padding = const FakeViewPadding(top: 35, bottom: 45);
+    await _open(
+      tester,
+      size: const Size(360, 800),
+      // A letra dos testes é bem mais larga que a do app: sem isto o texto
+      // quebra em linhas que o aparelho não tem.
+      textScaler: const TextScaler.linear(.7),
+    );
+    await _type(tester, '4201');
+    await _tap(tester, _row);
+    final scroll = tester
+        .state<ScrollableState>(
+          find
+              .ancestor(
+                of: find.byType(NumberPad),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position;
+    expect(scroll.pixels, 0);
+    expect(scroll.maxScrollExtent, 0);
+  });
 
   testWidgets('grava o peso digitado e volta para achar o próximo', (
     tester,

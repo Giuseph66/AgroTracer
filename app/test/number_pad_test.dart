@@ -113,4 +113,38 @@ void main() {
       expect(find.byKey(const ValueKey('birth-change-mother')), findsOneWidget);
     });
   }
+
+  // Regressão (S20 FE): com brinco e aviso de carência em cima, o "Pronto!" e o
+  // "Guardado no aparelho" ficavam abaixo da dobra.
+  testWidgets('pronto com alerta aparece inteiro em 360x800', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewPadding = const FakeViewPadding(top: 35, bottom: 45);
+    tester.view.padding = const FakeViewPadding(top: 35, bottom: 45);
+    addTearDown(tester.view.reset);
+    final services = await signedInServices(['OPER']);
+    addTearDown(services.dispose);
+    await tester.pumpWidget(
+      appWith(
+        services,
+        GuidedDoneScreen(
+          title: 'Pronto!',
+          message: 'Peso guardado.',
+          picture: const SizedBox(height: 250),
+          alarm: true,
+          againLabel: 'Pesar outro',
+          againIcon: Icons.scale,
+          onAgain: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final foot = tester
+        .getTopLeft(find.byKey(const ValueKey('guided-done-home')))
+        .dy;
+    expect(
+      tester.getBottomLeft(find.text('Guardado no aparelho')).dy,
+      lessThan(foot),
+    );
+  });
 }
