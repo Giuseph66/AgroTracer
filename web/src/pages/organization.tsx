@@ -5,7 +5,7 @@ import { Copy, Download, KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
-import { ApiError, upload, download, get, send } from '../lib/api';
+import { ApiError, upload, download, get, send, API_BASE } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { date, dateTime, NONE, plural, today } from '../lib/format';
 import { STATE_LABEL, type LimitKey, type Limits, type Resource, type State } from '../lib/plan';
@@ -336,7 +336,7 @@ function Integrations({ canCreate }: { canCreate: boolean }) {
         <p>Uma chave deixa outro sistema seu ler os dados daqui. Com ela nada se grava.</p>
         <div>
           <p className="soft small">Quem cuida do outro sistema usa assim, trocando SUA_CHAVE:</p>
-          <code className="mono small org-code">curl -H "Authorization: Bearer SUA_CHAVE" {window.location.origin}/v1/animals</code>
+          <code className="mono small org-code">curl -H "Authorization: Bearer SUA_CHAVE" {API_BASE || window.location.origin}/v1/animals</code>
         </div>
         {canCreate && (
           <div><Button variant="primary" icon={KeyRound} onClick={() => setCreating(true)}>Criar chave</Button></div>

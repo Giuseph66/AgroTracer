@@ -6,6 +6,9 @@ const PROPERTY_KEY = 'soberano.property';
 const SUPPORT_KEY = 'soberano.support';
 const SUPPORT_PROPERTY_KEY = 'soberano.support.property';
 
+/** Endereço da API: vazio quando o site sai do mesmo servidor que ela. */
+export const API_BASE = (import.meta.env?.VITE_API_URL ?? '').replace(/\/+$/, '');
+
 export class ApiError extends Error {
   constructor(readonly status: number, message: string, readonly code?: string) {
     super(message);
@@ -72,7 +75,7 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
 
   let response: Response;
   try {
-    response = await fetch(`/v1${path}`, { ...init, headers });
+    response = await fetch(`${API_BASE}/v1${path}`, { ...init, headers });
   } catch {
     throw new ApiError(0, 'Sem conexão com o servidor. Confira a internet e tente de novo.');
   }
