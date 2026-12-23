@@ -3,7 +3,8 @@ import { useState } from 'react';
 
 import { ApiError, send, session } from '../lib/api';
 import { Entrance } from '../ui/entrance';
-import { Hive } from '../ui/hive';
+import { Herd } from '../ui/herd';
+import { Sunrise } from '../ui/sunrise';
 import { Button, Field, messageOf, Notice, PasswordInput } from '../ui/kit';
 
 /** Ombros do brinco: do pescoço do furo até a largura da placa. */
@@ -60,7 +61,8 @@ export function LoginPage({ onDone }: { onDone: () => void }) {
 
   return (
     <Entrance className="login">
-      <Hive />
+      <Sunrise />
+      <Herd />
       <header className="login-brand">
         <img src="/logos/soberano-simbolo.svg" width={1116} height={1284} alt="" />
         <h1><img src="/logos/soberano-nome.svg" width={2590} height={270} alt="Soberano" /></h1>
