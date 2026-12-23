@@ -137,7 +137,7 @@ function SendDialog({ previous, type, onClose }: { previous?: StoredDocument; ty
     >
       <div className="form">
         {(invalid || store.error) && <Notice tone="warn">{invalid || messageOf(store.error)}</Notice>}
-        {previous && <p className="soft small">O arquivo anterior continua guardado.</p>}
+        {previous && <p className="soft small">A versão nova fica presa ao mesmo que a anterior. O arquivo anterior continua guardado.</p>}
         <NewDocumentFields draft={draft} onChange={(value) => { setDraft(value); setInvalid(''); }} />
       </div>
     </Dialog>
