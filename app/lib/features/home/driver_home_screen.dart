@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/services.dart';
 import '../../core/sync/outbox.dart';
@@ -43,6 +44,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   /// Como estava o rastreio da viagem aberta: a voz só fala quando muda.
   TrackingState? _tracking;
 
+  /// Viagens para as quais a pessoa já respondeu "continuar na de antes".
+  Set<String> _kept = {};
+  String? _asked;
+
   /// O que a tela diz ao abrir. Só refaz quando a viagem muda: o vaivém do
   /// sinal na estrada não pode reler a tela inteira.
   String _said = '';
@@ -58,6 +63,12 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     _offline = services.sync.connectivity == ConnectivityState.offline;
     _suspended = services.auth.suspended;
     services.sync.addListener(_follow);
+    unawaited(
+      SharedPreferences.getInstance().then((prefs) {
+        final kept = prefs.getStringList(_keptKey);
+        if (kept != null && mounted) setState(() => _kept = kept.toSet());
+      }),
+    );
     services.auth.addListener(_follow);
     services.tracker
       ..addListener(_followTracking)
@@ -95,6 +106,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   void _followTracking() {
     final trip = _open.firstOrNull;
     if (trip == null || !mounted) return;
+    _askAloud();
     final tracker = _services!.tracker;
     final state = TrackingState.of(
       tracker,
@@ -113,6 +125,41 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     if (_services!.voice.auto) {
       unawaited(_services!.voice.speak(state.speech));
     }
+  }
+
+  String get _keptKey =>
+      'traceagro.track.kept.v1.${_services!.auth.identity.actorId}';
+
+  /// A posição vai por uma viagem e há outra aberta que a pessoa ainda não
+  /// recusou: não dá para seguir calado na antiga.
+  (Trip, Trip)? get _switch {
+    final active = _services!.tracker.activeShipmentId;
+    final open = _open;
+    final old = open.where((t) => t.id == active).firstOrNull;
+    final next = open
+        .where((t) => t.id != active && !_kept.contains(t.id))
+        .firstOrNull;
+    return old == null || next == null ? null : (old, next);
+  }
+
+  Future<void> _keep(String shipmentId) async {
+    setState(() => _kept = {..._kept, shipmentId});
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_keptKey, _kept.toList());
+  }
+
+  static String _question(Trip old, Trip next) =>
+      'Chegou outra viagem. A posição está indo pela viagem para '
+      '${old.destinationName ?? 'o destino de antes'}. Trocar para a viagem '
+      'para ${next.destinationName ?? 'o destino novo'}?';
+
+  /// Fala a pergunta uma vez por viagem que chega.
+  void _askAloud() {
+    final ask = _switch;
+    if (ask == null || _asked == ask.$2.id) return;
+    _asked = ask.$2.id;
+    final voice = _services!.voice;
+    if (voice.auto) unawaited(voice.speak(_question(ask.$1, ask.$2)));
   }
 
   List<Trip> get _open => [
@@ -287,6 +334,17 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                           ),
                           const SizedBox(height: TaSpace.sm),
                         ],
+                        if (_switch case (final old, final next)) ...[
+                          _SwitchTrip(
+                            question: _question(old, next),
+                            onSwitch: () {
+                              unawaited(_keep(old.id));
+                              unawaited(services.tracker.turnOn(next.id));
+                            },
+                            onKeep: () => unawaited(_keep(next.id)),
+                          ),
+                          const SizedBox(height: TaSpace.md),
+                        ],
                         for (final trip in open) ...[
                           _OpenTrip(
                             key: ValueKey('driver-trip-${trip.id}'),
@@ -380,6 +438,56 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     animalCountWords(trip.animalCount),
     '',
   ].join('. ').trim();
+}
+
+class _SwitchTrip extends StatelessWidget {
+  const _SwitchTrip({
+    required this.question,
+    required this.onSwitch,
+    required this.onKeep,
+  });
+
+  final String question;
+  final VoidCallback onSwitch;
+  final VoidCallback onKeep;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return TaCard(
+      key: const ValueKey('driver-switch-trip'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(TaIcons.truck, size: 56, color: TaColors.clay),
+              const SizedBox(width: TaSpace.md),
+              Expanded(child: Text('Trocar de viagem?', style: t.titleLarge)),
+              ListenButton(question, onDark: false),
+            ],
+          ),
+          const SizedBox(height: TaSpace.sm),
+          Text(question, style: t.titleMedium),
+          const SizedBox(height: TaSpace.md),
+          FilledButton.icon(
+            key: const ValueKey('switch-yes'),
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 80)),
+            onPressed: onSwitch,
+            icon: const Icon(Icons.swap_horiz),
+            label: const Text('Trocar para a nova'),
+          ),
+          const SizedBox(height: TaSpace.sm),
+          OutlinedButton(
+            key: const ValueKey('switch-no'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 64)),
+            onPressed: onKeep,
+            child: const Text('Continuar na de antes'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _OpenTrip extends StatelessWidget {

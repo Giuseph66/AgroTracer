@@ -195,6 +195,33 @@ void main() {
     services.sync.stop();
   });
 
+  testWidgets('viagem nova com outra rastreada: pergunta se quer trocar', (
+    tester,
+  ) async {
+    final api = FakeApi(['TRAN'])..shipments = [_trip()];
+    final services = await _open(tester, api);
+    await services.tracker.turnOn('ship-1');
+    await tester.pumpAndSettle();
+    expect(_key('driver-switch-trip'), findsNothing);
+
+    api.shipments = [
+      _trip(),
+      {..._trip(), 'shipmentId': 'ship-2', 'destinationName': 'Leilão Novo'},
+    ];
+    await tester.pump(const Duration(seconds: 31));
+    await tester.pumpAndSettle();
+    expect(_key('driver-switch-trip'), findsOneWidget);
+    expect(find.textContaining('Frigorífico Central? Trocar'), findsNothing);
+    expect(find.textContaining('para Leilão Novo?'), findsOneWidget);
+
+    await tap(tester, _key('switch-yes'));
+    expect(services.tracker.activeShipmentId, 'ship-2');
+    // Não pergunta de volta pela que acabou de deixar.
+    expect(_key('driver-switch-trip'), findsNothing);
+    await services.tracker.turnOff();
+    services.sync.stop();
+  });
+
   testWidgets('sem viagem: diz isso, com figura', (tester) async {
     final services = await _open(tester, FakeApi(['TRAN']));
     expect(find.text('Nenhuma viagem agora.'), findsOneWidget);
