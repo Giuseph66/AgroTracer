@@ -13,7 +13,18 @@ import { appSecret } from '../auth/secret';
 import { assertRoom, hasPhone, lockOrganization } from '../plans/limits';
 import { PG_POOL } from '../database/database.module';
 
-export type DeviceInfo = { installationId?: string; model?: string };
+export type DeviceInfo = {
+  installationId?: string;
+  /** Número do telefone em si: continua o mesmo quando o app é reinstalado. */
+  hardwareId?: string;
+  model?: string;
+  ip?: string;
+};
+
+/** Uma recusa anotada por aparelho neste intervalo: a fila e o rastreio insistem. */
+const REFUSED_EVERY_MINUTES = 10;
+
+type Blocked = { id: string; organizationId: string; note: string | null };
 
 /** Quanto tempo o código de entrada vale depois de gerado no site. */
 export const PAIRING_TTL_MINUTES = 60 * 24;
@@ -59,14 +70,43 @@ export class DeviceIdentityService {
       return id;
     } catch (error) {
       await client.query('ROLLBACK');
+      // Fora da transação desfeita, senão o histórico iria embora com ela.
+      if (error instanceof BlockedDevice) await this.refused(error.device, userId, info.ip);
       throw error;
     } finally {
       client.release();
     }
   }
 
+  /** Este telefone está bloqueado? Sem organização, procura em qualquer uma. */
+  private async blocked(db: Pool | PoolClient, info: DeviceInfo, organizationId?: string) {
+    if (!info.installationId && !info.hardwareId) return undefined;
+    const { rows } = await db.query<Blocked>(
+      `SELECT id, organization_id AS "organizationId", block_note AS note
+         FROM core.device
+        WHERE status <> 'ACTIVE' AND ($3::uuid IS NULL OR organization_id = $3)
+          AND (installation_id = $1 OR hardware_id = $2)
+        ORDER BY revoked_at DESC NULLS LAST LIMIT 1`,
+      [info.installationId ?? null, info.hardwareId ?? null, organizationId ?? null]);
+    return rows[0];
+  }
+
+  /** Histórico de quem tentou usar um telefone bloqueado. */
+  private async refused(device: Blocked, userId: string | null, ip?: string) {
+    await this.pool.query(
+      `INSERT INTO core.audit_log
+         (id, actor_id, organization_id, action, target_type, target_id, ip, origin, device_id)
+       SELECT $1, $2, $3, 'DEVICE_REFUSED', 'DEVICE', $4::uuid::text, $5::inet, 'APP', $4::uuid
+        WHERE NOT EXISTS (SELECT 1 FROM core.audit_log
+               WHERE device_id = $4::uuid AND action = 'DEVICE_REFUSED'
+                 AND at > now() - make_interval(mins => $6))`,
+      [uuidv7(), userId, device.organizationId, device.id, ip ?? null, REFUSED_EVERY_MINUTES]);
+  }
+
   /** Só com a organização travada. */
   private async enroll(client: PoolClient, organizationId: string, userId: string, info: DeviceInfo) {
+    const blocked = await this.blocked(client, info, organizationId);
+    if (blocked) throw new BlockedDevice(blocked);
     // Aparelho conhecido sempre entra; quem já tem vaga troca de aparelho.
     const { rowCount } = await client.query(
       'SELECT 1 FROM core.device WHERE organization_id = $1 AND installation_id = $2',
@@ -75,36 +115,33 @@ export class DeviceIdentityService {
     const { rows } = await client.query(
       `INSERT INTO core.device
          (id, organization_id, model, label, kind, installation_id,
-          assigned_user_id, last_seen_at)
-       VALUES ($1, $2, $3, $3, 'MOBILE', $4, $5, now())
+          assigned_user_id, last_seen_at, hardware_id)
+       VALUES ($1, $2, $3, $3, 'MOBILE', $4, $5, now(), $6)
        ON CONFLICT (organization_id, installation_id)
          WHERE installation_id IS NOT NULL
          DO UPDATE SET assigned_user_id = EXCLUDED.assigned_user_id,
                        last_seen_at = now(),
-                       model = COALESCE(EXCLUDED.model, core.device.model)
-       RETURNING id, status`,
-      [uuidv7(), organizationId, info.model ?? 'Celular', info.installationId, userId],
+                       model = COALESCE(EXCLUDED.model, core.device.model),
+                       hardware_id = COALESCE(EXCLUDED.hardware_id, core.device.hardware_id)
+       RETURNING id`,
+      [uuidv7(), organizationId, info.model ?? 'Celular', info.installationId, userId,
+        info.hardwareId ?? null],
     );
-    if (rows[0].status !== 'ACTIVE') {
-      throw new ForbiddenException({
-        code: 'ERR-DEV-001',
-        message: 'este aparelho foi bloqueado pela fazenda',
-      });
-    }
     return rows[0].id as string;
   }
 
   /** Aparelho bloqueado no site perde a sessão na próxima chamada (R25). */
-  async assertUsable(deviceId: string): Promise<void> {
+  async assertUsable(deviceId: string, userId: string | null = null): Promise<void> {
     const { rows } = await this.pool.query(
-      `SELECT status, (last_seen_at IS NULL OR
+      `SELECT status, organization_id AS "organizationId", block_note AS note, (last_seen_at IS NULL OR
               last_seen_at < now() - interval '1 minute') AS stale
          FROM core.device WHERE id = $1`,
       [deviceId],
     );
     if (!rows[0]) return;
     if (rows[0].status !== 'ACTIVE') {
-      throw new UnauthorizedException('aparelho bloqueado');
+      await this.refused({ id: deviceId, ...rows[0] }, userId);
+      throw new UnauthorizedException(refusal(rows[0].note));
     }
     if (rows[0].stale) {
       await this.pool.query(
@@ -140,11 +177,14 @@ export class DeviceIdentityService {
     // Conta antes de consultar: uma rajada em paralelo não fura o limite.
     const attempt = this.countAttempt(ip);
     const client = await this.pool.connect();
+    let tried: string | null = null;
     try {
       await client.query('BEGIN');
       // A organização antes do código, na mesma ordem de quem suspende alguém.
       const { rows: [owner] } = await client.query(
-        'SELECT organization_id AS id FROM core.pairing_code WHERE code_hash = $1', [hashCode(code)]);
+        `SELECT organization_id AS id, user_id AS "userId" FROM core.pairing_code WHERE code_hash = $1`,
+        [hashCode(code)]);
+      tried = owner?.userId ?? null;
       if (owner) await lockOrganization(client, owner.id);
       const { rows } = await client.query(
         `SELECT c.id, c.user_id AS "userId", c.organization_id AS "organizationId",
@@ -161,6 +201,9 @@ export class DeviceIdentityService {
       );
       const found = rows[0];
       if (!found) {
+        // Antes de reclamar do código: telefone bloqueado precisa saber disso.
+        const blocked = await this.blocked(client, info, owner?.id);
+        if (blocked) throw new BlockedDevice(blocked);
         throw new UnauthorizedException({
           code: 'ERR-AUTH-CODE',
           message: 'código não confere ou já venceu',
@@ -180,6 +223,7 @@ export class DeviceIdentityService {
       return { userId: found.userId as string, deviceId };
     } catch (error) {
       await client.query('ROLLBACK');
+      if (error instanceof BlockedDevice) await this.refused(error.device, tried, ip);
       // Recusa do plano não é tentativa errada: o código estava certo.
       const refused = (error as { response?: { code?: string } }).response?.code;
       if (refused?.startsWith('ERR-PLAN-')) this.attempts = this.attempts.filter((item) => item !== attempt);
@@ -220,6 +264,18 @@ export class DeviceIdentityService {
     const attempt = { ip, at: Date.now() };
     this.attempts.push(attempt);
     return attempt;
+  }
+}
+
+const refusal = (note: string | null) => ({
+  code: 'ERR-DEV-001',
+  message: 'este celular foi bloqueado pela fazenda',
+  contact: note ?? undefined,
+});
+
+class BlockedDevice extends ForbiddenException {
+  constructor(readonly device: Blocked) {
+    super(refusal(device.note));
   }
 }
 

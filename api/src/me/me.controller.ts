@@ -60,7 +60,7 @@ class PreferencesDto {
 }
 
 class TermsDto {
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'versão do termo desconhecida' })
+  @Matches(/^\d{4}-\d{2}-\d{2}(\.\d{1,2})?$/, { message: 'versão do termo desconhecida' })
   version: string;
 
   /** Hora do toque em "Li e entendi", que pode ter sido sem internet. */

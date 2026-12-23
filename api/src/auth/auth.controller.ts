@@ -24,6 +24,11 @@ class DeviceInfoDto {
   @IsUUID()
   installationId?: string;
 
+  /** Número do telefone (ANDROID_ID), para o bloqueio resistir à reinstalação. */
+  @IsOptional()
+  @Matches(/^[\w-]{8,64}$/)
+  hardwareId?: string;
+
   @IsOptional()
   @IsString()
   @MaxLength(80)

@@ -91,7 +91,7 @@ export class AuthService {
     if (principal.twoStep) await this.checkSecondStep(principal.actorId, device.twoStepCode);
     this.passwordFailures.delete(key);
     const deviceId = await this.devices.deviceFor(
-      principal.organizationId, principal.actorId, device,
+      principal.organizationId, principal.actorId, { ...device, ip: ip || undefined },
     );
     // Sessão do site não é aparelho: bloquear um celular não pode derrubá-la.
     return this.session(principal, device.web ? null : deviceId ?? null);
@@ -427,7 +427,7 @@ export class AuthService {
     const principal = await this.findPrincipal(oidc ? { subject } : { id: actorId! });
     if (!principal) throw new UnauthorizedException('usuário não cadastrado');
     const deviceId = stringValue(claims.device_id);
-    if (deviceId) await this.devices.assertUsable(deviceId);
+    if (deviceId) await this.devices.assertUsable(deviceId, principal.actorId);
     // Trocar a senha derruba quem entrou com ela, no site ou no celular. Quem
     // entrou por código segue: a fila do curral não pode parar por isso.
     if (claims.by_code !== true && principal.sessionsValidFrom && Number(claims.iat) * 1000 < principal.sessionsValidFrom) {
