@@ -27,7 +27,7 @@ Resultados de teste na data de referência:
 | `api npm test` (canonicalização, gateway, assinatura, fuso da fazenda, segredo de duas etapas) | 33/33 |
 | `api npm run test:e2e` (ingestão, autenticação, RBAC, administração e fluxo de campo contra Postgres real) | 206/206 |
 | `web npm test` + `npm run typecheck` | 25/25, limpo |
-| `app flutter test` (canonical, outbox, sessão, perfis de interface, estilos visuais, Início por perfil, widgets, tarefas guiadas, teclado, treino, entrada por código, tablet, fila com registro travado, produtor que vacina, motorista, troca de fazenda, cliente suspenso, duas etapas, meu perfil, tamanhos de tela) | 958/958 |
+| `app flutter test` (canonical, outbox, sessão, perfis de interface, estilos visuais, Início por perfil, widgets, tarefas guiadas, teclado, treino, entrada por código, tablet, fila com registro travado, produtor que vacina, motorista, troca de fazenda, cliente suspenso, duas etapas, meu perfil, tamanhos de tela) | 959/959 |
 | `flutter analyze` | sem erro nem aviso; restam só `info` de API do Flutter marcada para troca |
 | App e site no navegador, contra a API de laboratório | código gerado no site → entrada → treino → pesagem → peso no site. App fechado e reaberto **sem sinal**, pesagem, volta do sinal: o registro chega uma vez, com a hora original. Nascimento, morte, vacina, mudar pasto, receber gado, registrar brinco lido e trocar brinco conferidos no banco; 360×640 a 1280×800 e letra bem grande |
 | Contas, clientes e suporte no navegador, contra a API de laboratório | plataforma cadastra cliente → dono troca a senha provisória → plataforma entra como suporte, muda um cadastro e sai → dono vê quem entrou e o que mudou. Menu e gaveta de 390×844 a 1920×1080, com letra normal e máxima; Ajustes, Pessoas, Organização, Frota e a visão do motorista em 1366×768 e 390×844 |
@@ -223,7 +223,8 @@ divergência de um byte rejeita todo evento do campo com ERR-EVT-HASH.
 
 Ver `README.md` (raiz). Resumo: compose (banco 5433) → `api: npm run build &&
 cp .env.example .env && npm run dev` → `app: flutter run`. Web de teste:
-`flutter build web --release` + servidor estático em 8347.
+`flutter build web --release --no-web-resources-cdn` (sem a opção, o app baixa o
+motor de desenho do Google ao abrir) + servidor estático em 8347.
 
 ## 4. Identidade de laboratório (fixture — substituir no login real)
 
