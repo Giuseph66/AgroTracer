@@ -2,7 +2,7 @@ import './journey.css';
 
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowLeft, CircleAlert, CircleCheck, CircleParking, Flag, MapPin, Package, Play, Signpost, TriangleAlert, WifiOff,
+  ArrowLeft, CircleAlert, CircleCheck, CircleParking, FileText, Flag, MapPin, Package, Play, Signpost, TriangleAlert, WifiOff,
   type LucideIcon,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -21,7 +21,7 @@ import { Trip, TripActions } from './trip';
 import { TripMap, type MapFocus } from './trip-map';
 
 const ICONS: Record<string, LucideIcon> = {
-  LOADED: Package, DEPARTED: Flag, PASSED: Signpost, STOPPED: CircleParking, RESUMED: Play,
+  GTA: FileText, DOCUMENT: FileText, LOADED: Package, DEPARTED: Flag, PASSED: Signpost, STOPPED: CircleParking, RESUMED: Play,
   PROBLEM: TriangleAlert, NEAR: MapPin, NO_SIGNAL: WifiOff, ARRIVED: CircleCheck, CANCELLED: CircleAlert,
 };
 

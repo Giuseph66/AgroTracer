@@ -117,6 +117,8 @@ export function itemTitle(item: Item): string {
     case 'ARRIVED': return `Chegou em ${item.place}`;
     case 'CANCELLED': return 'Viagem cancelada';
     case 'LOADED': return 'Caminhão carregado';
+    case 'GTA': return `Guia (GTA) informada: ${item.place}`;
+    case 'DOCUMENT': return 'Documento anexado';
     case 'PASSED': return item.source === 'AUTO' ? `Passou por ${item.place}` : `Passou por aqui: ${item.place}`;
     case 'NEAR': return item.source === 'AUTO' ? `Está chegando em ${item.place}` : `Está chegando: ${item.place}`;
     case 'RESUMED': return 'Voltou a andar';

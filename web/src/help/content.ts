@@ -612,9 +612,9 @@ export const QUESTIONS: Question[] = [
     ask: 'Onde está o caminhão agora?',
     words: 'rastrear rastreio caminhao ta onde localizacao mapa ao vivo gps chegou motorista cade viagem',
     answer: 'Em Viagens, no mapa. O celular do motorista manda o caminho enquanto a viagem está aberta.',
-    steps: ['Abra Viagens.', 'No caminhão que quer, toque em Abrir viagem.', 'Veja se diz Ao vivo ou há quanto tempo foi o Último sinal.', 'Sem internet na estrada, o caminho chega depois.'],
+    steps: ['Abra Viagens.', 'No caminhão que quer, toque em Abrir viagem.', 'Veja se diz Andando, Parado ou há quanto tempo está Sem sinal.', 'Sem internet na estrada, o caminho chega depois.'],
     go: '/viagens',
-    show: [{ on: ['guia:viagens-mapa', '.page-head h1'], title: 'O caminho no mapa', text: 'Ao vivo é agora. Último sinal diz quando foi visto. Sem viagem aberta, não há mapa.' }],
+    show: [{ on: ['guia:viagens-mapa', '.page-head h1'], title: 'O caminho no mapa', text: 'Ao vivo é agora. Sem sinal diz há quanto tempo não chega posição. Sem viagem aberta, não há mapa.' }],
     related: ['motorista-codigo', 'motorista-rastreio', 'embarque-chegou'],
   },
   {
