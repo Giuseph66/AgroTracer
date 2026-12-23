@@ -6,6 +6,7 @@ import '../../core/sync/outbox.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/adaptive.dart';
 import '../../core/widgets/animal_finder.dart';
+import '../../core/widgets/brete_alerts.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/ear_tag.dart';
 import '../../core/widgets/guided.dart';
@@ -13,6 +14,7 @@ import '../../core/widgets/number_pad.dart';
 import '../../core/widgets/ta_icons.dart';
 import '../../data/field_events.dart';
 import '../../domain/models.dart';
+import '../vaccination/vaccination_screen.dart' show dateInWords;
 
 /// Faixa plausível que a API aceita (`events.service.ts`, Doc 5 §4.3).
 const _minKg = 15.0;
@@ -139,6 +141,8 @@ class _WeighAnimalState extends State<_WeighAnimal> {
     _saved = true;
     final kg = _kg!;
     final suspect = _suspect(animal);
+    // Antes de gravar: o efeito local troca o último peso pelo de agora.
+    final before = animal.lastWeightKg;
 
     final entry = recordFieldEvents(services, [
       weighingEvent(animal, kg),
@@ -152,14 +156,20 @@ class _WeighAnimalState extends State<_WeighAnimal> {
       MaterialPageRoute<void>(
         builder: (doneContext) => GuidedDoneScreen(
           title: 'Pronto!',
+          alarm: animal.inWithdrawal,
           message: [
             'Brinco ${animal.visualTagNumber}: ${formatKg(kg)} kg.',
+            if (animal.inWithdrawal) _withdrawalPhrase(animal),
+            if (weightTrend(kg, before) case final trend?) '$trend.',
             if (suspect) 'Muito diferente da última vez.',
             count == 1 ? '1 pesado agora.' : '$count pesados agora.',
           ].join(' '),
-          picture: EarTag(
-            number: animal.visualTagNumber,
-            size: EarTagSize.large,
+          picture: Column(
+            children: [
+              if (animal.inWithdrawal) WithdrawalAlert(animal, large: true),
+              EarTag(number: animal.visualTagNumber, size: EarTagSize.large),
+              WeightTrend(kg: kg, lastKg: before),
+            ],
           ),
           againLabel: 'Pesar outro',
           againIcon: TaIcons.scale,
@@ -188,15 +198,23 @@ class _WeighAnimalState extends State<_WeighAnimal> {
             GuidedStep(
               question: 'Quanto pesou?',
               // Fixo: com o número digitado, a voz falaria a cada tecla.
-              speech:
-                  'Brinco $spokenTag. Quanto pesou? '
-                  'Digite o número da balança.',
+              speech: [
+                'Brinco $spokenTag',
+                if (animal.inWithdrawal) _withdrawalPhrase(animal),
+                'Quanto pesou? Digite o número da balança.',
+              ].join('. '),
               canAdvance: problem == null,
               blockedReason: problem,
-              builder: (context) => WeightEntry(
-                animal: animal,
-                value: _typed,
-                onChanged: (value) => setState(() => _typed = value),
+              builder: (context) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (animal.inWithdrawal) WithdrawalAlert(animal),
+                  WeightEntry(
+                    animal: animal,
+                    value: _typed,
+                    onChanged: (value) => setState(() => _typed = value),
+                  ),
+                ],
               ),
             ),
             GuidedStep(
@@ -205,6 +223,7 @@ class _WeighAnimalState extends State<_WeighAnimal> {
                 'Brinco $spokenTag',
                 if (kg != null)
                   '${formatKg(kg).replaceAll(',', ' vírgula ')} quilos',
+                if (animal.inWithdrawal) _withdrawalPhrase(animal),
                 if (_suspect(animal)) 'Atenção: muito diferente da última vez',
               ].join('. '),
               canAdvance: problem == null,
@@ -223,6 +242,7 @@ class _WeighAnimalState extends State<_WeighAnimal> {
     final suspect = _suspect(animal);
     return GuidedSplit(
       lead: [
+        if (animal.inWithdrawal) WithdrawalAlert(animal),
         if (suspect) ...[
           _Alert(
             (kg! > animal.lastWeightKg)
@@ -386,9 +406,8 @@ class _Alert extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium!.copyWith(color: TaColors.clay),
+              style: Theme.of(context).textTheme.titleMedium!
+                  .copyWith(color: TaColors.clay),
             ),
           ),
         ],
@@ -400,6 +419,9 @@ class _Alert extends StatelessWidget {
 String formatKg(double kg) =>
     (kg == kg.roundToDouble() ? kg.toStringAsFixed(0) : kg.toStringAsFixed(1))
         .replaceAll('.', ',');
+
+String _withdrawalPhrase(Animal animal) =>
+    'Em carência até ${dateInWords(animal.withdrawalUntil!.toLocal())}.';
 
 String _whyNotHere(Animal animal) {
   final why = switch (animal.status) {

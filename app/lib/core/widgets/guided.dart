@@ -979,6 +979,7 @@ class GuidedDoneScreen extends StatelessWidget {
     required this.onAgain,
     this.picture,
     this.waitsToSend = true,
+    this.alarm = false,
   });
 
   final String title;
@@ -987,6 +988,9 @@ class GuidedDoneScreen extends StatelessWidget {
   /// Falso para o que o servidor já aceitou (senha, nome, telefone): não há
   /// registro guardado no aparelho esperando envio.
   final bool waitsToSend;
+
+  /// Tela avermelhada: o que foi gravado tem um alerta (carência).
+  final bool alarm;
 
   /// O que foi gravado, em figura (o brinco do animal, o produto).
   final Widget? picture;
@@ -1000,6 +1004,7 @@ class GuidedDoneScreen extends StatelessWidget {
     return AutoSpeak(
       text: '$title. $message',
       child: Scaffold(
+        backgroundColor: alarm ? TaColors.clayBg : null,
         body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(TaSpace.md),
@@ -1107,9 +1112,9 @@ class GuidedDoneScreen extends StatelessWidget {
                       Expanded(
                         child: GuidedFootButton(
                           key: const ValueKey('guided-done-home'),
-                          onPressed: () => Navigator.of(
-                            context,
-                          ).popUntil((route) => route.isFirst),
+                          onPressed: () =>
+                              Navigator.of(context)
+                                  .popUntil((route) => route.isFirst),
                           icon: Icons.home_outlined,
                           label: 'Início',
                         ),

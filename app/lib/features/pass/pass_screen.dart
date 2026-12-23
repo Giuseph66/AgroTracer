@@ -13,6 +13,7 @@ import '../../core/ui_profile/ui_access.dart';
 import '../../core/ui_profile/ui_profile_scope.dart';
 import '../../core/widgets/adaptive.dart';
 import '../../core/widgets/animal_finder.dart';
+import '../../core/widgets/brete_alerts.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/ear_tag.dart';
 import '../../core/widgets/equal_height_grid.dart';
@@ -142,9 +143,10 @@ class _PassScreenState extends State<PassScreen> {
   String get _doseText =>
       _dose.endsWith(',') ? _dose.substring(0, _dose.length - 1) : _dose;
 
-  Paddock? get _destination => Services.of(
-    context,
-  ).herd.paddocks.where((p) => p.id == _paddockId).firstOrNull;
+  Paddock? get _destination =>
+      Services.of(context).herd.paddocks
+          .where((p) => p.id == _paddockId)
+          .firstOrNull;
 
   @override
   Widget build(BuildContext context) {
@@ -728,6 +730,13 @@ class _PassAnimalState extends State<_PassAnimal> {
     ];
   }
 
+  /// A carência, primeira da lista, aparece em vermelho cheio.
+  List<Widget> _alertBoxes(List<String> alerts) => [
+    if (_animal.inWithdrawal) WithdrawalAlert(_animal),
+    for (final alert in alerts.skip(_animal.inWithdrawal ? 1 : 0))
+      _Alert(alert),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final tag = _animal.visualTagNumber;
@@ -754,7 +763,7 @@ class _PassAnimalState extends State<_PassAnimal> {
             builder: (_) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final alert in alerts) _Alert(alert),
+                ..._alertBoxes(alerts),
                 // Sem a frase no rodapé, o número errado se explica aqui.
                 if (_footer(context, weightProblem(kg)) == null &&
                     _weight.isNotEmpty &&
@@ -848,7 +857,7 @@ class _PassAnimalState extends State<_PassAnimal> {
             ),
             const SizedBox(height: TaSpace.md),
             if (_failed != null) _Alert(_failed!),
-            for (final alert in alerts) _Alert(alert),
+            ..._alertBoxes(alerts),
             if (suspect)
               _Alert(
                 kg! > _animal.lastWeightKg
@@ -857,6 +866,8 @@ class _PassAnimalState extends State<_PassAnimal> {
               ),
           ],
           body: [
+            if (_weighs && kg != null)
+              WeightTrend(kg: kg, lastKg: _animal.lastWeightKg),
             if (recording.isNotEmpty || number != null)
               TaCard(
                 child: Column(
@@ -1208,9 +1219,8 @@ class _Alert extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium!.copyWith(color: TaColors.clay),
+              style: Theme.of(context).textTheme.titleMedium!
+                  .copyWith(color: TaColors.clay),
             ),
           ),
         ],
