@@ -20,7 +20,7 @@ O que apareceu ao percorrer o site tela por tela. Tamanho: **P** pequeno, **M** 
 - [ ] **Administrador do sistema com planos:** o que cada cliente pode ver e quanto pode usar. Vale por cima dos papéis da fazenda. (G)
 - [ ] **Fazenda nova só com autorização do administrador do sistema.** (P)
 - [ ] **Avisos com tela própria**, filtro por tipo e dia, ligar ou chamar no WhatsApp quem avisou. (G)
-- [ ] **Avisos e viagens em tempo real**, sem recarregar a página. (G)
+- [x] **Avisos e viagens em tempo real**, sem recarregar a página. _(23/12/2026)_ (G)
 - [ ] **Site trava ao selecionar texto.** (P)
 
 ## Para dar atenção depois

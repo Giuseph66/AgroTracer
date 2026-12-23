@@ -277,6 +277,22 @@ Cada número é o do dia do abate (última pesagem até ali, lote e destino de
 então). Rendimento só usa quem tem os dois pesos. Condenação é opcional no
 registro da carcaça (Doc 5 §4.9).
 
+### Tempo real (site)
+
+**DECISÃO:** fluxo HTTP (`GET /v1/live`, formato SSE lido por `fetch`), não WebSocket. Só há o sentido
+servidor→site, o token vai no cabeçalho como nas outras rotas (nunca no endereço), o guarda de acesso é o mesmo e
+não entra dependência nova.
+
+- O aviso nasce em gatilho do Postgres (`core.live`, migração 029, canal `soberano_live`): só sai depois do COMMIT,
+  vale para qualquer caminho de gravação e para mais de um processo da API.
+- Vai só assunto e id. A API filtra por organização, fazendas e áreas da pessoa (`live.rules.ts`); quem só dirige
+  recebe só das próprias viagens. Sessão encerrada, pessoa suspensa ou vínculo alterado: o canal confere de novo na hora
+  (e a cada 30 s, para prazos que vencem sozinhos).
+- O site reconecta com espera crescente, busca tudo ao voltar, consulta a cada 30 s enquanto o canal está fora e
+  solta o canal com a aba escondida há 30 s.
+- O aplicativo do celular não usa este canal; continua buscando ao abrir e ao enviar.
+- Proxy na frente da API precisa deixar a resposta passar sem juntar (`x-accel-buffering: no` já vai).
+
 
 ## 3. Como rodar
 
