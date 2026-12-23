@@ -32,7 +32,7 @@ class WithdrawalAlert extends StatelessWidget {
         ? 'até ${DateFormat('dd/MM').format(day)}'
         : 'até ${dateInWords(day)}';
     final icon = Icon(
-      Icons.no_food_outlined,
+      Icons.timer_outlined,
       size: large
           ? 88
           : strip

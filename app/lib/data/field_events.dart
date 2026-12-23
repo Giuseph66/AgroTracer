@@ -160,6 +160,14 @@ String _bare(String value) => value.replaceAll(' ', '');
 Iterable<OutboxEntry> _standing(Outbox outbox, EventKind kind) =>
     outbox.entries.where((e) => e.kind == kind && !e.needsAttention);
 
+/// Os 15 algarismos em grupos, para conferir com o brinco na mão.
+String groupOfficial(String digits) => [
+  if (digits.isNotEmpty)
+    digits.substring(0, digits.length < 3 ? digits.length : 3),
+  for (var i = 3; i < digits.length; i += 4)
+    digits.substring(i, i + 4 < digits.length ? i + 4 : digits.length),
+].join(' ');
+
 /// Número oficial do animal, contando o que ainda está na fila: a atualização
 /// vinda do servidor não conhece o que não subiu. Só os algarismos.
 String? officialNumberOf(Animal animal, Outbox outbox) {

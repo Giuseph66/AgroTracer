@@ -93,6 +93,8 @@ void main() {
     expect(_key('animal-row-a'), findsOneWidget);
     expect(_key('animal-row-b'), findsOneWidget);
     expect(_key('animal-row-c'), findsNothing);
+    expect(find.text('076 0000 0012 3456'), findsOneWidget);
+    expect(find.text('076 9999 9912 3456'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tap(tester, _key('animal-row-b'));
     expect(find.text('Quanto pesou?'), findsOneWidget);
@@ -145,6 +147,7 @@ void main() {
     await tap(tester, _key('animal-row-animal-12'));
     await _type(tester, '90');
     await tap(tester, _key('animal-row-animal-90'));
+    expect(find.text('Touro 90'), findsOneWidget);
     await tap(tester, _key('guided-next'));
     await tap(tester, _key('guided-next'));
     final event = services.outbox.entries.single;

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 
-import '../../data/field_events.dart' show officialNumberOf;
+import '../../data/field_events.dart' show groupOfficial, officialNumberOf;
 import '../../domain/models.dart';
 import '../hardware/rfid_hardware_capture.dart';
 import '../services.dart';
@@ -146,6 +147,20 @@ class _AnimalFinderState extends State<AnimalFinder>
     ];
   }
 
+  /// No meio dos 6 algarismos do oficial, lembra que falta: senão a pessoa
+  /// para no "nenhum animal". Curto, para o teclado não sair do lugar.
+  String _notFound() {
+    final maybeOfficial =
+        _typed.length >= 4 &&
+        _typed.length < _officialDigits &&
+        Services.of(
+          context,
+        ).herd.animals.any((a) => a.officialAnimalId?.isNotEmpty ?? false);
+    return maybeOfficial
+        ? 'Não achei $_typed. Oficial: 6 números.'
+        : 'Nenhum animal com o número $_typed.';
+  }
+
   /// Brinco reaproveitado: vale quem está na fazenda, não quem saiu.
   static Animal? _sameTag(List<Animal> animals) =>
       animals.where((a) => a.isOnFarm).firstOrNull ?? animals.firstOrNull;
@@ -156,7 +171,10 @@ class _AnimalFinderState extends State<AnimalFinder>
   Widget _row(Animal animal, {bool official = false}) => AnimalRow(
     animal: animal,
     dense: true,
-    detail: official ? 'Oficial, final $_typed' : null,
+    // O número inteiro: o final é igual em todos os achados.
+    official: official
+        ? groupOfficial(officialNumberOf(animal, Services.of(context).outbox)!)
+        : null,
     onTap: () => widget.onFound(animal),
   );
 
@@ -264,11 +282,7 @@ class _AnimalFinderState extends State<AnimalFinder>
                         ],
                       )
                     else if (!hint && matches.isEmpty)
-                      _Warning(
-                        refused == null
-                            ? 'Nenhum animal com o número $_typed.'
-                            : _whyNot(refused),
-                      )
+                      _Warning(refused == null ? _notFound() : _whyNot(refused))
                     else if (!hint)
                       Text(
                         '${matches.length} animais. Digite mais.',
@@ -311,15 +325,15 @@ class AnimalRow extends StatelessWidget {
     this.onTap,
     this.trailing,
     this.dense = false,
-    this.detail,
+    this.official,
   });
 
   final Animal animal;
   final VoidCallback? onTap;
   final Widget? trailing;
 
-  /// Terceira linha: o que fez este animal aparecer na busca.
-  final String? detail;
+  /// Número oficial já agrupado: mostrado quando foi por ele que se achou.
+  final String? official;
 
   /// Menos folga em volta, para dividir a tela com o teclado.
   final bool dense;
@@ -338,7 +352,7 @@ class AnimalRow extends StatelessWidget {
         'Brinco ${animal.visualTagNumber}',
         sex,
         weight,
-        ?detail,
+        if (official != null) 'número oficial $official',
       ].join(', '),
       excludeSemantics: true,
       onTap: onTap,
@@ -374,7 +388,17 @@ class AnimalRow extends StatelessWidget {
                         ],
                       ),
                       Text(weight, style: t.bodyLarge),
-                      if (detail != null) Text(detail!, style: t.bodyMedium),
+                      if (official != null)
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            official!,
+                            style: GoogleFonts.splineSansMono(
+                              textStyle: t.bodyLarge,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),

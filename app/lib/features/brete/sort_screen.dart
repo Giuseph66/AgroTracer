@@ -22,6 +22,9 @@ import '../areas/move_screen.dart';
 import '../vaccination/vaccination_screen.dart' show dateInWords, spokenTag;
 import '../weighing/weighing_screen.dart' show formatKg;
 
+/// Acima disso os brincos viram "e mais N".
+const _maxTags = 60;
+
 enum SortBy {
   weight('Peso', TaIcons.weightKg),
   sex('Sexo', TaIcons.female),
@@ -398,6 +401,13 @@ class _Arrow extends StatelessWidget {
                             textAlign: TextAlign.center,
                             style: t.headlineSmall,
                           ),
+                          // Pode ser antigo: quem aparta precisa ver qual foi.
+                          if (rule.by == SortBy.weight && side != null)
+                            Text(
+                              'Último peso: ${formatKg(animal.lastWeightKg)} kg',
+                              textAlign: TextAlign.center,
+                              style: t.titleMedium,
+                            ),
                           const SizedBox(height: TaSpace.md),
                           EarTag(
                             number: animal.visualTagNumber,
@@ -509,10 +519,35 @@ class _MoveSideState extends State<_MoveSide> {
           question: 'Está certo?',
           speech: '$_count para ${_paddock?.name ?? ''}',
           builder: (context) => TaCard(
-            child: Text(
-              '$_count para ${_paddock?.name ?? ''}',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineMedium,
+            child: Column(
+              spacing: TaSpace.md,
+              children: [
+                Text(
+                  '$_count para ${_paddock?.name ?? ''}',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
+                // Quem foi lido por engano tem de aparecer antes de gravar.
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: TaSpace.sm,
+                  runSpacing: TaSpace.sm,
+                  children: [
+                    for (final a in _moving.take(_maxTags))
+                      MediaQuery.withNoTextScaling(
+                        child: EarTag(
+                          number: a.visualTagNumber,
+                          size: EarTagSize.small,
+                        ),
+                      ),
+                  ],
+                ),
+                if (_moving.length > _maxTags)
+                  Text(
+                    'e mais ${_moving.length - _maxTags}',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+              ],
             ),
           ),
         ),

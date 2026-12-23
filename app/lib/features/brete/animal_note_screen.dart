@@ -10,11 +10,10 @@ import '../../core/widgets/common.dart';
 import '../../core/widgets/ear_tag.dart';
 import '../../core/widgets/equal_height_grid.dart';
 import '../../core/widgets/guided.dart';
-import '../../core/widgets/ta_icons.dart';
 import '../../data/field_events.dart';
 import '../../domain/models.dart';
 import '../vaccination/vaccination_screen.dart' show spokenTag;
-import 'body_drawing.dart';
+import 'cow_drawing.dart';
 
 /// O que se anota num animal com um toque na figura. Cada um grava o mesmo
 /// fato que o site grava.
@@ -179,6 +178,20 @@ class _NoteState extends State<_Note> {
     );
   }
 
+  /// Sobre o cartão marcado a figura usa a tinta e o amarelo do cartão.
+  Widget _figure({
+    int score = 3,
+    bool? calf,
+    bool selected = false,
+    double size = 80,
+  }) => CowDrawing(
+    score: score,
+    calf: calf,
+    size: size,
+    color: selected ? TaColors.stamp : TaColors.ink,
+    back: selected ? TaColors.tagYellow : TaColors.paper,
+  );
+
   Widget _choices(BuildContext context) => switch (widget.note) {
     AnimalNote.bodyScore => EqualHeightGrid(
       columnsFor: (width) => GuidedBigButton.columnsFor(context, width),
@@ -186,10 +199,7 @@ class _NoteState extends State<_Note> {
         for (final entry in bodyScoreWords.entries)
           GuidedPicture(
             key: ValueKey('note-score-${entry.key}'),
-            picture: BodyDrawing(
-              entry.key,
-              color: _score == entry.key ? TaColors.stamp : null,
-            ),
+            picture: _figure(score: entry.key, selected: _score == entry.key),
             label: entry.value,
             detail: 'Nota ${entry.key}',
             selected: _score == entry.key,
@@ -203,9 +213,9 @@ class _NoteState extends State<_Note> {
         for (final entry in _pregnancyWords.entries)
           GuidedPicture(
             key: ValueKey('note-pregnancy-${entry.key}'),
-            picture: _PregnancyFigure(
-              pregnant: entry.key == 'PREGNANT',
-              color: _result == entry.key ? TaColors.stamp : TaColors.ink,
+            picture: _figure(
+              calf: entry.key == 'PREGNANT',
+              selected: _result == entry.key,
             ),
             label: entry.value,
             selected: _result == entry.key,
@@ -228,14 +238,17 @@ class _NoteState extends State<_Note> {
               'Nenhum macho neste aparelho. Anote a cobertura no site.',
             ),
           )
-        else
+        else ...[
+          const Text('Touro de fora: anote no site.'),
+          const SizedBox(height: TaSpace.sm),
           AnimalFinder(
+            // Chave nova limpa o número e deixa o touro escolhido à vista.
+            key: ValueKey('note-bull-${_bull?.animalId}'),
             where: (a) => a.sex == 'M',
-            note: _bull == null
-                ? 'Passe o leitor no touro ou digite o número'
-                : 'Touro ${_bull!.visualTagNumber}',
+            note: _bull == null ? null : 'Touro ${_bull!.visualTagNumber}',
             onFound: (bull) => setState(() => _bull = bull),
           ),
+        ],
       ],
     );
   }
@@ -247,11 +260,10 @@ class _NoteState extends State<_Note> {
         EarTag(number: widget.animal.visualTagNumber, size: EarTagSize.large),
         const SizedBox(height: TaSpace.lg),
         switch (widget.note) {
-          AnimalNote.bodyScore => BodyDrawing(_score ?? 3, size: 160),
-          AnimalNote.pregnancy => _PregnancyFigure(
-            pregnant: _result == 'PREGNANT',
-            color: TaColors.ink,
-            size: 128,
+          AnimalNote.bodyScore => _figure(score: _score ?? 3, size: 140),
+          AnimalNote.pregnancy => _figure(
+            calf: _result == 'PREGNANT',
+            size: 140,
           ),
           AnimalNote.breeding => EarTag(number: _bull?.visualTagNumber ?? ''),
         },
@@ -260,31 +272,4 @@ class _NoteState extends State<_Note> {
       ],
     );
   }
-}
-
-/// Vaca com o bezerro dentro, ou vaca e o círculo vazio.
-class _PregnancyFigure extends StatelessWidget {
-  const _PregnancyFigure({
-    required this.pregnant,
-    required this.color,
-    this.size = 72,
-  });
-
-  final bool pregnant;
-  final Color color;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.end,
-    children: [
-      Icon(TaIcons.cow, size: size, color: color),
-      Icon(
-        pregnant ? TaIcons.calf : Icons.circle_outlined,
-        size: size * .55,
-        color: color,
-      ),
-    ],
-  );
 }
