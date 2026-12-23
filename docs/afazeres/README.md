@@ -25,7 +25,6 @@ tem o resto. (P) é pequeno, (M) médio, (G) grande.
 ### Esperando uma decisão sua ([10](10-rodada-23-12.md), [9](9-nota-fiscal.md), [8](8-viagens.md))
 
 - Pôr o aplicativo e as animações no GitHub.
-- Emitir nota de verdade: certificado do cliente e SEFAZ, ou serviço contratado.
 - Recusar ou não XML de nota de teste no embarque.
 - Desenhar o caminho sobre a estrada: servidor próprio (posição não sai) ou
   serviço pago (posição sai para terceiro).

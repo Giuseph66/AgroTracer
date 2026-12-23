@@ -79,3 +79,4 @@ O aplicativo desta lista ainda está fora do GitHub, no ramo `obra/apk`.
 
 - Escritório sem internet fica como está: sem internet, usa-se o aplicativo.
 - O motorista entra com o código da fazenda e o celular dele é o rastreador.
+- Nota fiscal: só preenchimento e rascunho; emissão de verdade fica fora por enquanto.

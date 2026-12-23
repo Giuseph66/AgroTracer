@@ -3,9 +3,10 @@
 A aba existe: lista das notas guardadas, ligadas ao embarque, e rascunho com o
 DANFE ao lado, marcado "sem validade fiscal". O sistema **não emite**.
 
-- [ ] **Decidir a emissão de verdade.** Precisa de certificado digital do cliente e
-  credenciamento na SEFAZ, ou de um serviço de emissão contratado. O produtor já
-  é obrigado a emitir desde 05/01/2026. (G, depende de decisão)
+**Decidido em 23/12/2026:** por enquanto não haverá emissão de verdade. A tela
+existe para preencher os campos. Se mudar, pede certificado digital do cliente e
+credenciamento na SEFAZ, ou um serviço de emissão contratado.
+
 - [ ] **Decidir o que fazer com nota de homologação.** Um XML de teste, ou sem
   protocolo da SEFAZ, ainda conta como nota do embarque; a lista só marca "XML sem
   autorização". Recusar é o mais seguro, mas barra quem anexa antes de a SEFAZ
