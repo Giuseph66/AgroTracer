@@ -11,6 +11,7 @@ import '../../core/widgets/adaptive.dart';
 import '../../core/widgets/equal_height_grid.dart';
 import '../../core/widgets/guided.dart';
 import '../farm/farm_picker_screen.dart';
+import 'announcement_card.dart';
 import 'home_actions.dart';
 
 /// Quantas figuras cabem no Início do Passo a passo sem rolar um telefone
@@ -117,6 +118,7 @@ class GuidedHomeScreen extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: TaSpace.md),
+                        const AnnouncementCard(),
                       ],
                       body: [
                         if (first.isEmpty)

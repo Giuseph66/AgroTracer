@@ -54,6 +54,10 @@ class FakeApi {
   /// Viagens que `/shipments` devolve.
   List<Map<String, Object?>> shipments = [];
 
+  /// O que `/announcements` devolve e o que já foi fechado.
+  List<Map<String, Object?>> announcements = [];
+  final dismissed = <String>[];
+
   /// Avisos do campo em aberto que `/notices` devolve.
   List<Map<String, Object?>> notices = [];
 
@@ -128,6 +132,20 @@ class FakeApi {
         }),
         200,
       );
+    }
+    if (path == '/v1/announcements') {
+      return _json({
+        'data': [
+          for (final one in announcements)
+            if (!dismissed.contains(one['id'])) one,
+        ],
+      });
+    }
+    if (path.startsWith('/v1/announcements/')) {
+      dismissed.add(path.split('/')[3]);
+      return _json({
+        'data': {'dismissed': true},
+      });
     }
     if (path.endsWith('/auth/config')) return _json({'mode': 'dev'});
     if (suspended) {

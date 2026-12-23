@@ -9,6 +9,7 @@ import '../data/herd_repository.dart';
 import '../features/field/call_screen.dart' show contactsPrefix;
 import '../features/notice/notice_talk_screen.dart' show talkPrefix;
 import '../features/tasks/task_board.dart';
+import 'announcements.dart';
 import 'auth/auth_session.dart';
 import 'sync/field_mail.dart';
 import 'sync/outbox.dart';
@@ -92,6 +93,14 @@ class AppServices {
 
   final Outbox outbox;
   final FieldMail mail = FieldMail();
+
+  /// Comunicado da plataforma, para o Início.
+  late final announcements = Announcements(
+    api: () => api,
+    actorId: () => auth.identity.actorId,
+    enabled: () =>
+        auth.isAuthenticated && !auth.suspended && !auth.mustChangePassword,
+  );
 
   /// Posição de agora, só quando a pessoa toca para mandar.
   final Future<Here> Function() locate;
@@ -276,6 +285,7 @@ class AppServices {
     outbox.dispose();
     tasks.dispose();
     mail.dispose();
+    announcements.dispose();
     ui.dispose();
     voice.dispose();
     auth.dispose();

@@ -43,6 +43,29 @@ class ApiClient {
     return data.cast<String, Object?>();
   }
 
+  /// Comunicados que a pessoa ainda não fechou, em nenhum aparelho.
+  Future<List<Map<String, Object?>>> announcements() async {
+    final res = await _client
+        .get(Uri.parse('$baseUrl/v1/announcements'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _checkUnauthorized(res);
+    if (res.statusCode != 200) throw ApiStatusException(res.statusCode);
+    final data = (jsonDecode(res.body) as Map)['data'] as List;
+    return data.cast<Map<String, Object?>>();
+  }
+
+  /// Falso pede outra tentativa; comunicado que sumiu conta como fechado.
+  Future<bool> dismissAnnouncement(String id) async {
+    final res = await _client
+        .post(
+          Uri.parse('$baseUrl/v1/announcements/$id/dismiss'),
+          headers: _headers,
+        )
+        .timeout(const Duration(seconds: 10));
+    _checkUnauthorized(res);
+    return res.statusCode == 200 || res.statusCode == 404;
+  }
+
   /// Aceite do termo. Não é fato do rebanho: vai direto, fora da fila.
   /// Versão do termo que a pessoa já aceitou em qualquer aparelho.
   Future<String?> acceptedTerms() async {

@@ -21,6 +21,7 @@ import '../farm/farm_picker_screen.dart';
 import '../settings/settings_screen.dart';
 import '../shipment/shipment_screen.dart';
 import '../sync/sync_screen.dart';
+import 'announcement_card.dart';
 import 'home_actions.dart';
 
 /// Início. Contexto da propriedade, o que está pendente e as ações de campo —
@@ -66,6 +67,7 @@ class HomeScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        const AnnouncementCard(),
                         SectionLabel(config.actionsTitle),
                         const SizedBox(height: TaSpace.sm),
                         if (actions.isEmpty)

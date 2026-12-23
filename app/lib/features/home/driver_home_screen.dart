@@ -19,6 +19,7 @@ import '../driver/trip_tracking.dart';
 import '../../core/widgets/ta_icons.dart';
 import '../shipment/checkpoint_screen.dart';
 import '../shipment/shipment_data.dart';
+import 'announcement_card.dart';
 import 'home_actions.dart';
 
 /// Início de quem só dirige: a viagem aberta, de onde, para onde, quantos, e
@@ -304,6 +305,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                           ],
                         ),
                         const SizedBox(height: TaSpace.md),
+                        const AnnouncementCard(),
                         if (open.isEmpty)
                           Padding(
                             padding: const EdgeInsets.symmetric(
