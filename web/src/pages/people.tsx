@@ -28,6 +28,8 @@ export type Member = DriverPerson & {
   twoStep: boolean;
   /** Celulares ligados e liberados. */
   deviceCount: number;
+  /** Ocupa uma vaga de celular do plano, mesmo sem nenhum ligado hoje. */
+  holdsPhone: boolean;
   /** Vazio = trabalha em todas. */
   propertyIds: string[];
 };
@@ -598,6 +600,7 @@ export function PersonDialog({ person, self, roles, onClose, onSaved, onFleet }:
             </select>
           </Field>
         )}
+        {person?.holdsPhone && !platform && <ReleasePhone person={person} />}
         {person?.twoStep && !self && <ResetTwoStep person={person} />}
         {person && !self && (
           <>
@@ -612,6 +615,38 @@ export function PersonDialog({ person, self, roles, onClose, onSaved, onFleet }:
         )}
       </div>
     </Dialog>
+  );
+}
+
+/** Devolve a vaga de celular do plano sem suspender a pessoa. */
+function ReleasePhone({ person }: { person: Member }) {
+  const client = useQueryClient();
+  const [sure, setSure] = useState(false);
+  const release = useMutation({
+    mutationFn: () => send('POST', `/admin/users/${person.id}/release-phone`),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['people'] });
+      void client.invalidateQueries({ queryKey: ['devices'] });
+    },
+  });
+  if (release.isSuccess) return <Notice tone="ok">Vaga liberada. {person.name} continua com o acesso.</Notice>;
+  return (
+    <div className="field">
+      <span>Celular no plano: ocupa uma vaga</span>
+      <small>
+        Liberar desliga os celulares de {person.name} e devolve a vaga. A pessoa não é suspensa: entra de novo com um código, se couber no plano.
+        O que ainda não foi enviado fica guardado no celular até ela voltar.
+      </small>
+      {release.error && <Notice tone="warn">{messageOf(release.error)}</Notice>}
+      {sure ? (
+        <div className="row">
+          <Button variant="danger" busy={release.isPending} onClick={() => release.mutate()}>Sim, liberar a vaga</Button>
+          <Button onClick={() => setSure(false)}>Deixar como está</Button>
+        </div>
+      ) : (
+        <div><Button onClick={() => setSure(true)}>Liberar a vaga de celular</Button></div>
+      )}
+    </div>
   );
 }
 

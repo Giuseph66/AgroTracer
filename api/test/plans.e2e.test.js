@@ -327,6 +327,37 @@ test('fazenda autorizada não aparece sozinha para quem não foi marcado', async
   assert.deepEqual(ok(await call('/properties', { token: worker.token })).map((item) => item.id), [client.farm]);
 });
 
+test('desligar o celular devolve a vaga sem suspender ninguém', async () => {
+  const client = await newClient('vaga', (await newPlan('Um celular', {}, { phones: 1 })).id);
+  const first = await person(client, 'Primeiro', ['OPER']);
+  const second = await person(client, 'Segundo', ['OPER']);
+  const code = (who) => call(`/admin/users/${who.id}/pairing-code`, { token: client.token, method: 'POST' });
+  const held = await phone(client, first.id);
+  refused(await code(second), 409, 'ERR-PLAN-PHONES');
+
+  const devices = () => call('/devices', { token: client.token }).then((response) => ok(response));
+  const device = (await devices()).find((item) => item.userId === first.id);
+  const released = ok(await call(`/devices/${device.id}/release`, { token: client.token, method: 'POST' }), 201);
+  assert.equal(released.seatFreed, true);
+  assert.ok((await devices()).find((item) => item.id === device.id).releasedAt);
+  refused(await call('/properties', { token: held.token }), 401, 'ERR-DEV-002');
+  refused(await call(`/devices/${device.id}/release`, { token: client.token, method: 'POST' }), 404);
+
+  // A pessoa não foi suspensa e a vaga serve a outra.
+  const people = () => call('/admin/users', { token: client.token }).then((response) => ok(response));
+  const seen = (await people()).find((item) => item.id === first.id);
+  assert.deepEqual([seen.status, seen.deviceCount, seen.holdsPhone], ['ACTIVE', 0, false]);
+  await phone(client, second.id);
+  refused(await code(first), 409, 'ERR-PLAN-PHONES');
+
+  // Pela pessoa: solta o que ela usa, e o código já usado deixa de segurar a vaga.
+  ok(await call(`/admin/users/${second.id}/release-phone`, { token: client.token, method: 'POST' }), 201);
+  assert.equal((await people()).find((item) => item.id === second.id).holdsPhone, false);
+  await phone(client, first.id);
+  const actions = ok(await call('/audit?source=admin', { token: client.token })).map((entry) => entry.action);
+  assert.ok(actions.includes('DEVICE_RELEASED') && actions.includes('PHONE_RELEASED'), actions.join());
+});
+
 test('limites de pessoa e celular: trocar aparelho é livre; duas reativações não passam', async () => {
   const client = await newClient('limite', (await newPlan('Pequeno', {}, { people: 3, phones: 1 })).id);
   const worker = await person(client, 'Peão', ['OPER']);

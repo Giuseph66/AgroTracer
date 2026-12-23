@@ -396,6 +396,8 @@ export type Device = {
   lastSeenAt: string | null;
   userName: string | null;
   userId: string | null;
+  /** Desligado da conta: não conta no plano e precisa entrar de novo. */
+  releasedAt: string | null;
   /** Versão do aplicativo no último registro enviado; nula antes do primeiro. */
   appVersion: string | null;
 };

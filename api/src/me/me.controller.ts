@@ -128,6 +128,7 @@ export class MeController {
         `SELECT id, COALESCE(label, model) AS name, last_seen_at AS "lastSeenAt"
            FROM core.device
           WHERE organization_id = $1 AND assigned_user_id = $2 AND kind = 'MOBILE' AND status = 'ACTIVE'
+            AND released_at IS NULL
           ORDER BY last_seen_at DESC NULLS LAST`, mine),
       this.pool.query(
         `SELECT event_type AS type, count(*)::int AS count

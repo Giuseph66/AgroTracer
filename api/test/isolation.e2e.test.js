@@ -211,6 +211,23 @@ test('o app aberto não esconde quem digita no telefone bloqueado', async () => 
   assert.deepEqual(rows.map((row) => row.how), ['session', 'entry']);
 });
 
+test('celular e vaga de outra organização não se desligam', async () => {
+  const phone = { installationId: randomUUID() };
+  await login('carla@vet.example', 'campo-carla', phone);
+  const { rows: [device] } = await db.query(
+    'SELECT id, assigned_user_id AS owner FROM core.device WHERE installation_id = $1', [phone.installationId]);
+  // Mesmo quem administra a outra conta não alcança.
+  await db.query(
+    `INSERT INTO core.user_role_binding (user_id, organization_id, role_code, valid_from)
+     VALUES ($1, $2, 'ADMO', now())`, [other.user, other.org]);
+  const release = await call(`/devices/${device.id}/release`, { token: b.accessToken, method: 'POST' });
+  assert.equal(release.status, 404, JSON.stringify(release.body));
+  const person = await call(`/admin/users/${device.owner}/release-phone`, { token: b.accessToken, method: 'POST' });
+  assert.equal(person.status, 404, JSON.stringify(person.body));
+  const { rows: [after] } = await db.query('SELECT released_at FROM core.device WHERE id = $1', [device.id]);
+  assert.equal(after.released_at, null);
+});
+
 test('finalidade de embarque é lista fechada (R18)', async () => {
   // Texto livre passaria pela trava sanitária do abate.
   for (const purpose of ['SLAUGHTER', 'abate', undefined]) {

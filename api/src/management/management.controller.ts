@@ -252,7 +252,7 @@ export class ManagementController {
              WHERE c.resolution_status = 'OPEN' AND d.organization_id = $1
                AND ${conflictInFarms('$2', '$3')}) AS conflicts,
            (SELECT count(*)::int FROM core.device d
-             WHERE organization_id = $1 AND kind = 'MOBILE' AND status = 'ACTIVE'
+             WHERE organization_id = $1 AND kind = 'MOBILE' AND status = 'ACTIVE' AND released_at IS NULL
                AND ${deviceInFarms('$2', '$3')}) AS devices,
            (SELECT count(*)::int FROM core.blockchain_anchor a
               JOIN core.event e ON e.id = a.subject_id

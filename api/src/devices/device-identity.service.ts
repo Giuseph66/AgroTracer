@@ -117,7 +117,8 @@ export class DeviceIdentityService {
     if (blocked) throw new BlockedDevice(blocked);
     // Aparelho conhecido sempre entra; quem já tem vaga troca de aparelho.
     const { rowCount } = await client.query(
-      'SELECT 1 FROM core.device WHERE organization_id = $1 AND installation_id = $2',
+      // Desligado da conta conta como novo: precisa caber outra vez.
+      'SELECT 1 FROM core.device WHERE organization_id = $1 AND installation_id = $2 AND released_at IS NULL',
       [organizationId, info.installationId]);
     if (!rowCount && !(await hasPhone(client, userId))) await assertRoom(client, organizationId, 'phones');
     const { rows } = await client.query(
@@ -128,7 +129,7 @@ export class DeviceIdentityService {
        ON CONFLICT (organization_id, installation_id)
          WHERE installation_id IS NOT NULL
          DO UPDATE SET assigned_user_id = EXCLUDED.assigned_user_id,
-                       last_seen_at = now(),
+                       last_seen_at = now(), released_at = NULL,
                        model = COALESCE(EXCLUDED.model, core.device.model),
                        hardware_id = COALESCE(EXCLUDED.hardware_id, core.device.hardware_id)
        RETURNING id`,
@@ -141,7 +142,7 @@ export class DeviceIdentityService {
   /** Aparelho bloqueado no site perde a sessão na próxima chamada (R25). */
   async assertUsable(deviceId: string, userId: string | null = null): Promise<void> {
     const { rows } = await this.pool.query(
-      `SELECT status, organization_id AS "organizationId", block_note AS note, (last_seen_at IS NULL OR
+      `SELECT status, released_at AS "releasedAt", organization_id AS "organizationId", block_note AS note, (last_seen_at IS NULL OR
               last_seen_at < now() - interval '1 minute') AS stale
          FROM core.device WHERE id = $1`,
       [deviceId],
@@ -150,6 +151,11 @@ export class DeviceIdentityService {
     if (rows[0].status !== 'ACTIVE') {
       await this.refused({ id: deviceId, ...rows[0] }, userId, 'session');
       throw new UnauthorizedException(refusal(rows[0].note));
+    }
+    if (rows[0].releasedAt) {
+      throw new UnauthorizedException({
+        code: 'ERR-DEV-002', message: 'este celular foi desligado da conta; entre de novo',
+      });
     }
     if (rows[0].stale) {
       await this.pool.query(

@@ -37,6 +37,8 @@ const ACTIONS: Record<string, string> = {
   USER_ACCESS_UPDATED: 'Mudança de acesso',
   PAIRING_CODE_CREATED: 'Código de entrada',
   DEVICE_UPDATED: 'Mudança em aparelho',
+  DEVICE_RELEASED: 'Aparelho desligado da conta',
+  PHONE_RELEASED: 'Vaga de celular liberada',
   PROPERTY_CREATED: 'Cadastro de propriedade',
   PLAN_CREATED: 'Plano criado',
   PLAN_UPDATED: 'Mudança em plano',

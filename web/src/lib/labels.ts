@@ -342,6 +342,8 @@ export const AUDIT: Record<string, string> = {
   ROLE_ARCHIVED: 'excluiu o papel',
   PAIRING_CODE_CREATED: 'gerou código de entrada para',
   DEVICE_UPDATED: 'alterou o aparelho',
+  DEVICE_RELEASED: 'desligou da conta o aparelho',
+  PHONE_RELEASED: 'liberou a vaga de celular de',
   DEVICE_REFUSED: 'tentou entrar no aparelho bloqueado',
   PROPERTY_CREATED: 'cadastrou a propriedade',
   PLAN_CREATED: 'criou o plano',
