@@ -12,6 +12,23 @@ const _rolePriority = <(Set<String>, UiProfile)>[
   ({'TRAN', 'FRIG'}, UiProfile.field),
 ];
 
+/// Modos que servem aos papéis de quem está na sessão. Gestão e Técnico contam
+/// de avisos e de sanidade que o operador não acompanha: para ele seriam só um
+/// Início pior. Continua sendo apresentação; quem dá permissão é o papel.
+/// O site usa a mesma regra em `uiModesFor` (`web/src/lib/roles.ts`).
+Set<UiProfile> allowedUiProfiles(Iterable<String> roles) {
+  final held = roles.toSet();
+  bool any(Set<String> wanted) => wanted.any(held.contains);
+  return {
+    UiProfile.field,
+    UiProfile.operator,
+    if (any(const {'VETE', 'TECN', 'PROD', 'ADMO', 'ADMP'}))
+      UiProfile.technical,
+    if (any(const {'ADMO', 'ADMP', 'PROD', 'AUDI', 'CERT'}))
+      UiProfile.management,
+  };
+}
+
 /// Perfil recomendado para quem ainda não escolheu um. Só organiza a tela:
 /// não lê nem altera permissões.
 UiProfile defaultUiProfileFor(Iterable<String> roles) {

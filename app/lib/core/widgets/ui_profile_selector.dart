@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/tokens.dart';
+import '../ui_profile/ui_preferences.dart';
 import '../ui_profile/ui_profile.dart';
 import '../ui_profile/ui_profile_scope.dart';
 import 'common.dart';
@@ -17,9 +20,28 @@ class UiProfileSelector extends StatelessWidget {
     final prefs = UiProfileScope.of(context);
     final t = Theme.of(context).textTheme;
 
+    final locked = prefs.locked;
+    if (locked != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SectionLabel('Modo da interface'),
+          const SizedBox(height: TaSpace.sm),
+          _ModeCard(
+            icon: locked.icon,
+            title: locked.label,
+            description: locked.description,
+            detail: 'Escolhido por quem administra a fazenda.',
+            selected: true,
+          ),
+        ],
+      );
+    }
+
     void choose(UiProfile? profile) {
       HapticFeedback.selectionClick();
       prefs.setPreference(profile);
+      if (profile == null) unawaited(_offerFirstStyle(context, prefs));
     }
 
     final cards = <Widget>[
@@ -34,13 +56,14 @@ class UiProfileSelector extends StatelessWidget {
         onTap: () => choose(null),
       ),
       for (final profile in UiProfile.values)
-        _ModeCard(
-          icon: profile.icon,
-          title: profile.label,
-          description: profile.description,
-          selected: prefs.preference == profile,
-          onTap: () => choose(profile),
-        ),
+        if (prefs.allowed.contains(profile))
+          _ModeCard(
+            icon: profile.icon,
+            title: profile.label,
+            description: profile.description,
+            selected: prefs.preference == profile,
+            onTap: () => choose(profile),
+          ),
     ];
 
     return Column(
@@ -73,13 +96,44 @@ class UiProfileSelector extends StatelessWidget {
   }
 }
 
+/// Automático escolhe o modo, não o estilo da tela. Quem mudou os dois e volta
+/// ao Automático espera a tela de antes: pergunta em vez de deixar igual.
+Future<void> _offerFirstStyle(BuildContext context, UiPreferences prefs) async {
+  const first = UiPreferences.defaultStyle;
+  if (prefs.style == first) return;
+  final back = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('Voltar ao estilo ${first.label}?'),
+      content: Text(
+        'O modo já está no automático. A tela continua no estilo '
+        '${prefs.style.label}, que você escolheu à parte.',
+      ),
+      actionsOverflowButtonSpacing: TaSpace.sm,
+      actions: [
+        OutlinedButton(
+          key: const ValueKey('style-keep'),
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Deixar assim'),
+        ),
+        FilledButton(
+          key: const ValueKey('style-first'),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Voltar'),
+        ),
+      ],
+    ),
+  );
+  if (back ?? false) await prefs.setStyle(first);
+}
+
 class _ModeCard extends StatelessWidget {
   const _ModeCard({
     required this.icon,
     required this.title,
     required this.description,
     required this.selected,
-    required this.onTap,
+    this.onTap,
     this.detail,
   });
 
@@ -88,7 +142,7 @@ class _ModeCard extends StatelessWidget {
   final String description;
   final String? detail;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -98,9 +152,9 @@ class _ModeCard extends StatelessWidget {
     // Seleção não depende só de cor: borda mais grossa, ícone de marcado e a
     // palavra "Em uso" dizem a mesma coisa.
     return Semantics(
-      button: true,
+      button: onTap != null,
       selected: selected,
-      label: '$title. $description',
+      label: [title, description, ?detail].join('. '),
       // Excluir a semântica dos filhos (rótulo único, legível) também tira o
       // toque do InkWell; sem repassá-lo, o leitor de tela não ativa o cartão.
       onTap: onTap,
@@ -170,10 +224,7 @@ class _ModeCard extends StatelessWidget {
                       ],
                     )
                   else
-                    Icon(
-                      Icons.radio_button_unchecked,
-                      color: TaColors.inkSoft,
-                    ),
+                    Icon(Icons.radio_button_unchecked, color: TaColors.inkSoft),
                 ],
               ),
             ),

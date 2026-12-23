@@ -69,13 +69,13 @@ void main() {
       await prefs.init();
       await auth.login('oper@x', 'senha');
 
-      await prefs.setPreference(UiProfile.management);
+      await prefs.setPreference(UiProfile.field);
 
-      expect(prefs.effective, UiProfile.management);
+      expect(prefs.effective, UiProfile.field);
       final stored = await SharedPreferences.getInstance();
       expect(
         stored.getString('traceagro.ui.profile.actor-oper'),
-        'management',
+        'field',
       );
     });
 
@@ -104,7 +104,7 @@ void main() {
       await prefs.init();
 
       await auth.login('oper@x', 'senha');
-      await prefs.setPreference(UiProfile.technical);
+      await prefs.setPreference(UiProfile.field);
       await auth.logout();
 
       await auth.login('vet@x', 'senha');
@@ -112,11 +112,11 @@ void main() {
       expect(prefs.isAutomatic, isTrue,
           reason: 'a escolha do operador não pode vazar para a veterinária');
       expect(prefs.effective, UiProfile.technical);
-      await prefs.setPreference(UiProfile.field);
+      await prefs.setPreference(UiProfile.operator);
       await auth.logout();
 
       await auth.login('oper@x', 'senha');
-      expect(prefs.preference, UiProfile.technical);
+      expect(prefs.preference, UiProfile.field);
     });
 
     test('voltar para Automático apaga a escolha gravada', () async {
@@ -124,7 +124,7 @@ void main() {
       final prefs = UiPreferences(auth);
       await prefs.init();
       await auth.login('oper@x', 'senha');
-      await prefs.setPreference(UiProfile.management);
+      await prefs.setPreference(UiProfile.field);
 
       await prefs.setPreference(null);
 
@@ -138,7 +138,7 @@ void main() {
       final prefs = UiPreferences(auth);
       await prefs.init();
 
-      await prefs.setPreference(UiProfile.management);
+      await prefs.setPreference(UiProfile.field);
 
       expect(prefs.actorId, isNull);
       expect(prefs.preference, isNull);
@@ -152,7 +152,7 @@ void main() {
     test('preferência gravada antes de abrir o armazenamento é aplicada',
         () async {
       SharedPreferences.setMockInitialValues({
-        'traceagro.ui.profile.actor-oper': 'technical',
+        'traceagro.ui.profile.actor-oper': 'field',
       });
       final auth = _auth();
       final prefs = UiPreferences(auth);
@@ -160,7 +160,7 @@ void main() {
       await auth.login('oper@x', 'senha');
       await prefs.init();
 
-      expect(prefs.effective, UiProfile.technical);
+      expect(prefs.effective, UiProfile.field);
     });
 
     test('valor desconhecido gravado volta ao Automático', () async {
@@ -184,7 +184,7 @@ void main() {
       final roles = [...auth.roles];
       final permissions = [...auth.permissions];
 
-      await prefs.setPreference(UiProfile.management);
+      await prefs.setPreference(UiProfile.field);
 
       expect(auth.roles, roles);
       expect(auth.permissions, permissions);
@@ -193,7 +193,7 @@ void main() {
   });
 
   group('seletor em Ajustes', () {
-    testWidgets('mostra Automático, os quatro modos e o aviso de permissões',
+    testWidgets('mostra Automático, só os modos do papel e o aviso de permissões',
         (tester) async {
       final auth = _auth();
       final prefs = UiPreferences(auth);
@@ -203,9 +203,14 @@ void main() {
       await tester.pumpWidget(_selectorApp(prefs));
 
       expect(find.text('Automático'), findsOneWidget);
+      // Gestão e Técnico não são do operador.
       for (final profile in UiProfile.values) {
-        expect(find.text(profile.label), findsOneWidget);
+        expect(
+          find.text(profile.label),
+          prefs.allowed.contains(profile) ? findsOneWidget : findsNothing,
+        );
       }
+      expect(prefs.allowed, {UiProfile.field, UiProfile.operator});
       expect(find.text('Agora: Operador'), findsOneWidget);
       expect(find.textContaining('Suas permissões continuam as mesmas'),
           findsOneWidget);
@@ -220,20 +225,20 @@ void main() {
 
       expect(find.byKey(const ValueKey('probe-operator')), findsOneWidget);
 
-      await tester.tap(find.text('Gestão'));
+      await tester.tap(find.text('Campo'));
       await tester.pump();
 
-      expect(prefs.effective, UiProfile.management);
+      expect(prefs.effective, UiProfile.field);
       // Um widget qualquer que lê o escopo reconstrói com o novo perfil.
-      expect(find.byKey(const ValueKey('probe-management')), findsOneWidget);
+      expect(find.byKey(const ValueKey('probe-field')), findsOneWidget);
       expect(
-        tester.getSemantics(find.bySemanticsLabel(RegExp('^Gestão'))),
+        tester.getSemantics(find.bySemanticsLabel(RegExp('^Campo'))),
         matchesSemantics(
           isButton: true,
           hasTapAction: true,
           isSelected: true,
           hasSelectedState: true,
-          label: 'Gestão. ${UiProfile.management.description}',
+          label: 'Campo. ${UiProfile.field.description}',
         ),
       );
     });

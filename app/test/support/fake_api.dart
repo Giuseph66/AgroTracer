@@ -29,6 +29,9 @@ class FakeApi {
   /// Perfil da pessoa, como o banco guarda.
   String name = 'João';
   String? phone;
+
+  /// Modo que o administrador fixou no site.
+  String? uiMode;
   String? email;
   bool hasPassword = false;
   String password = 'senha-de-agora';
@@ -87,6 +90,7 @@ class FakeApi {
     'propertyIds': null,
     'name': name,
     'phone': phone,
+    'uiMode': uiMode,
     'email': email,
     'roles': roles,
     'permissions': {for (final r in roles) ...?rolePermissions[r]}.toList(),

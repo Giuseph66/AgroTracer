@@ -215,9 +215,10 @@ void main() {
 
     testWidgets('trocar o perfil muda o Início na hora', (tester) async {
       tallView(tester);
-      final services = await signedInServices(['OPER']);
+      final services = await signedInServices(['OPER', 'AUDI']);
       addTearDown(services.dispose);
       await tester.pumpWidget(appWith(services, const Scaffold(body: HomeScreen())));
+      await services.ui.setPreference(UiProfile.operator);
       await tester.pump();
       expect(find.text('Pesar'), findsOneWidget);
 
@@ -321,8 +322,9 @@ void main() {
   group('shell', () {
     testWidgets('Operador vê "Pendências" e "Ler brinco"; Gestão, termos atuais',
         (tester) async {
-      final services = await signedInServices(['OPER']);
+      final services = await signedInServices(['OPER', 'AUDI']);
       addTearDown(services.dispose);
+      await services.ui.setPreference(UiProfile.operator);
       await tester.pumpWidget(appWith(services, const AppShell()));
       await tester.pump();
 

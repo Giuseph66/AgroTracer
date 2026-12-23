@@ -154,6 +154,7 @@ class SyncService extends ChangeNotifier {
         _connectivity = ConnectivityState.online;
         _lastError = null;
         session?.setSuspended(false);
+        session?.followPrincipal(res);
       } else if (res.statusCode == 403 && session != null) {
         // Respondeu: não é falta de internet.
         _connectivity = ConnectivityState.online;

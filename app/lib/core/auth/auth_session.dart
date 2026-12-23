@@ -98,6 +98,10 @@ class AuthSession extends ChangeNotifier {
   /// O que um papel próprio tirou, por área (`READ` ou `NONE`). API antiga não
   /// manda; sem a área vale o que o papel de base dá.
   Map<String, String> areas = const {};
+
+  /// Modo da interface que quem administra fixou para a pessoa; nulo = ela
+  /// escolhe. Só organiza a tela.
+  String? uiMode;
   bool initialized = false;
   bool busy = false;
   String? error;
@@ -255,6 +259,23 @@ class AuthSession extends ChangeNotifier {
     if (response.statusCode == 403 &&
         _codeOf(response.body) == 'ERR-ORG-SUSPENDED') {
       setSuspended(true);
+    }
+  }
+
+  /// O administrador mudou o modo com o aplicativo aberto: vale sem sair e
+  /// entrar. API antiga não manda o campo, e aí nada muda.
+  void followPrincipal(http.Response response) {
+    try {
+      final data = (jsonDecode(response.body) as Map)['data'];
+      if (data is! Map || !data.containsKey('uiMode')) return;
+      if (accessToken == null || data['actorId'] != identity.actorId) return;
+      final mode = data['uiMode'] as String?;
+      if (mode == uiMode) return;
+      uiMode = mode;
+      unawaited(_persist());
+      notifyListeners();
+    } catch (_) {
+      // Resposta que não se entende não mexe na tela.
     }
   }
 
@@ -566,6 +587,7 @@ class AuthSession extends ChangeNotifier {
     roles = const [];
     permissions = const [];
     areas = const {};
+    uiMode = null;
     farms = const [];
     suspended = false;
     mustChangePassword = false;
@@ -594,6 +616,7 @@ class AuthSession extends ChangeNotifier {
         'roles': roles,
         'permissions': permissions,
         'areas': areas,
+        'uiMode': uiMode,
         'suspended': suspended,
         'mustChangePassword': mustChangePassword,
       }),
@@ -606,6 +629,7 @@ class AuthSession extends ChangeNotifier {
     phone = raw['phone'] as String?;
     roles = _stringList(raw['roles']);
     permissions = _stringList(raw['permissions']);
+    uiMode = raw['uiMode'] as String?;
     areas = {
       if (raw['areas'] case final Map saved)
         for (final e in saved.entries) '${e.key}': '${e.value}',

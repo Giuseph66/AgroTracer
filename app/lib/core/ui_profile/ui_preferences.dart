@@ -41,6 +41,7 @@ class UiPreferences extends ChangeNotifier {
   SharedPreferences? _prefs;
   String? _actorId;
   List<String> _roles = const [];
+  String? _mode;
   UiProfile? _preference;
   UiStyle? _stylePreference;
   UiStyle? _lastStyle;
@@ -68,15 +69,26 @@ class UiPreferences extends ChangeNotifier {
   /// Usuário cuja preferência está carregada; nulo sem sessão.
   String? get actorId => _actorId;
 
-  /// Escolha manual; nulo = Automático.
-  UiProfile? get preference => _preference;
-  bool get isAutomatic => _preference == null;
+  /// Modos que a pessoa pode usar com os papéis que tem.
+  Set<UiProfile> get allowed => allowedUiProfiles(_roles);
+
+  UiProfile? _allowed(UiProfile? profile) =>
+      allowed.contains(profile) ? profile : null;
+
+  /// Fixado por quem administra; nulo = a pessoa escolhe.
+  UiProfile? get locked => _allowed(UiProfile.fromStorage(_mode));
+
+  /// Escolha manual; nulo = Automático. Escolha que o papel de hoje não
+  /// comporta fica guardada, mas não vale.
+  UiProfile? get preference => _allowed(_preference);
+  bool get isAutomatic => preference == null;
 
   /// O que o modo Automático escolheria para os papéis atuais.
   UiProfile get automatic => defaultUiProfileFor(_roles);
 
-  /// Perfil em uso: a escolha manual vence; sem ela, decide pelos papéis.
-  UiProfile get effective => _preference ?? automatic;
+  /// Perfil em uso: o que o administrador fixou, a escolha da pessoa ou, sem
+  /// nenhum dos dois, o dos papéis.
+  UiProfile get effective => locked ?? preference ?? automatic;
 
   /// Estilo escolhido por quem está na sessão; nulo = nunca escolheu.
   UiStyle? get stylePreference => _stylePreference;
@@ -141,6 +153,7 @@ class UiPreferences extends ChangeNotifier {
   Future<void> setPreference(UiProfile? profile) async {
     final actor = _actorId;
     if (actor == null || profile == _preference) return;
+    if (profile != null && !allowed.contains(profile)) return;
     _preference = profile;
     notifyListeners();
     final prefs = _prefs ??= await SharedPreferences.getInstance();
@@ -155,10 +168,12 @@ class UiPreferences extends ChangeNotifier {
     final authenticated = _auth.isAuthenticated;
     final actor = authenticated ? _auth.identity.actorId : null;
     final roles = authenticated ? _auth.roles : const <String>[];
+    final mode = authenticated ? _auth.uiMode : null;
     final actorChanged = actor != _actorId;
     // AuthSession avisa também em mudanças de "ocupado"/erro; só reconstrói a
     // árvore quando quem usa ou os papéis mudaram de fato.
-    if (!actorChanged && listEquals(roles, _roles)) return;
+    if (!actorChanged && listEquals(roles, _roles) && mode == _mode) return;
+    _mode = mode;
     _actorId = actor;
     _roles = roles;
     if (actorChanged) {
