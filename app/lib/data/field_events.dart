@@ -111,6 +111,30 @@ FieldEvent pregnancyEvent(Animal animal, String result) =>
 FieldEvent breedingEvent(Animal cow, Animal bull) =>
     _onAnimal(cow, EventKind.breeding, {'sireAnimalId': bull.animalId});
 
+/// Só em fêmea. [at] nulo é agora; o sinal é opcional e fica fora do payload.
+FieldEvent heatEvent(Animal cow, {String? sign, DateTime? at}) => FieldEvent(
+  EventDraft(
+    kind: EventKind.heatObserved,
+    subjectId: cow.animalId,
+    animalId: cow.animalId,
+    subjectLabel: 'Brinco ${cow.visualTagNumber}',
+    occurredAt: at,
+    payload: {'sign': ?sign},
+  ),
+);
+
+/// Só a data: pasto novo e peso vão em [paddockEvent] e [weighingEvent].
+FieldEvent weaningEvent(Animal calf) =>
+    _onAnimal(calf, EventKind.weaning, const {});
+
+/// Já desmamado: o servidor sabe, ou o desmame está na fila do aparelho.
+bool hasWeaned(Animal animal, Outbox outbox) =>
+    animal.weanedAt != null ||
+    _standing(
+      outbox,
+      EventKind.weaning,
+    ).any((e) => e.envelope.animalId == animal.animalId);
+
 /// Nota do cocho: fato do pasto, sem animal. O que é opcional fica fora do
 /// payload: a API recusa nulo (ERR-COC-001).
 FieldEvent troughEvent(

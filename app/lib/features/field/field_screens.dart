@@ -440,3 +440,114 @@ class _RainScreenState extends State<RainScreen> {
     );
   }
 }
+
+/// O que foi posto no cocho, em sacos. A nota de como o cocho estava é outra
+/// coisa: a leitura de cocho.
+class SupplyScreen extends StatefulWidget {
+  const SupplyScreen({super.key});
+
+  @override
+  State<SupplyScreen> createState() => _SupplyScreenState();
+}
+
+const _products = [
+  ('SALT', 'Sal', Icons.grain),
+  ('FEED', 'Ração', TaIcons.grass),
+  ('OTHER', 'Outro', TaIcons.trough),
+];
+
+class _SupplyScreenState extends State<SupplyScreen> {
+  String? _paddockId;
+  String? _product;
+  String _sacks = '';
+  bool _saved = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final services = Services.of(context);
+    final sacks = int.tryParse(_sacks);
+    final valid = sacks != null && sacks >= 1 && sacks <= 500;
+    final name = _products.where((p) => p.$1 == _product).firstOrNull?.$2;
+    final amount = sacks == 1 ? '1 saco' : '$_sacks sacos';
+    return ListenableBuilder(
+      listenable: services.herd,
+      builder: (context, _) {
+        final paddock = _paddockOf(services, _paddockId);
+        return GuidedSteps(
+          title: 'Sal ou ração',
+          finishLabel: 'Anotar no cocho',
+          finishIcon: Icons.check,
+          onFinish: _save,
+          steps: [
+            _paddockStep(
+              services,
+              chosen: _paddockId,
+              onChoose: (id) => setState(() => _paddockId = id),
+            ),
+            GuidedStep(
+              question: 'O que você pôs?',
+              canAdvance: _product != null,
+              blockedReason: 'Toque em Sal, Ração ou Outro.',
+              builder: (_) => GuidedList(
+                children: [
+                  for (final (wire, label, icon) in _products)
+                    GuidedChoice(
+                      key: ValueKey('supply-$wire'),
+                      label: label,
+                      leading: Icon(icon, size: 40, color: TaColors.ink),
+                      selected: _product == wire,
+                      onTap: () => setState(() => _product = wire),
+                    ),
+                ],
+              ),
+            ),
+            GuidedStep(
+              question: 'Quantos sacos?',
+              canAdvance: valid,
+              blockedReason: sacks == null
+                  ? 'Digite quantos sacos.'
+                  : 'Vai de 1 a 500.',
+              builder: (_) => NumberPad(
+                value: _sacks,
+                maxLength: 3,
+                onChanged: (v) => setState(() => _sacks = v),
+              ),
+            ),
+            GuidedStep(
+              question: 'Está certo?',
+              speech: '${paddock?.name}. $name. $amount.',
+              builder: (context) => Text(
+                '${paddock?.name}\n$name\n$amount',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.displayMedium,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _save() {
+    final services = Services.of(context);
+    final paddock = _paddockOf(services, _paddockId);
+    final sacks = int.tryParse(_sacks);
+    if (_saved || paddock == null || _product == null || sacks == null) return;
+    _saved = true;
+    services.outbox.enqueue(
+      kind: EventKind.supplyPlaced,
+      subjectId: paddock.id,
+      subjectType: 'PADDOCK',
+      subjectLabel: paddock.name,
+      payload: {'paddockId': paddock.id, 'product': _product, 'sacks': sacks},
+    );
+    _done(
+      context,
+      title: 'Cocho anotado',
+      message: '${paddock.name}. Sobe quando tiver internet.',
+      icon: TaIcons.trough,
+      again: 'Outro cocho',
+      next: (_) => const SupplyScreen(),
+    );
+  }
+}

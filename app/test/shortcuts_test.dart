@@ -33,6 +33,9 @@ const _all = {
   'rain',
   'my-day',
   'call',
+  'heat',
+  'weaning',
+  'supply',
 };
 
 const _byRole = <String, Set<String>>{
@@ -52,6 +55,9 @@ const _byRole = <String, Set<String>>{
     'rain',
     'my-day',
     'call',
+    'heat',
+    'weaning',
+    'supply',
   },
   'PROD': {
     'tasks',
@@ -69,6 +75,9 @@ const _byRole = <String, Set<String>>{
     'rain',
     'my-day',
     'call',
+    'heat',
+    'weaning',
+    'supply',
   },
   'TECN': _all,
   'VETE': {
@@ -84,6 +93,9 @@ const _byRole = <String, Set<String>>{
     'rain',
     'my-day',
     'call',
+    'heat',
+    'weaning',
+    'supply',
   },
   'CERT': {},
   'TRAN': {},
@@ -246,6 +258,9 @@ void main() {
         'rain',
         'my-day',
         'call',
+        'heat',
+        'weaning',
+        'supply',
       ]) {
         await tap(tester, _key('shortcut-toggle-$id'));
       }

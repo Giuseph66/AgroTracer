@@ -24,6 +24,7 @@ class AnimalFinder extends StatefulWidget {
     required this.onFound,
     this.onUnknownRfid,
     this.where,
+    this.whyNot,
     this.note,
     this.warning,
     this.skipKey,
@@ -40,6 +41,9 @@ class AnimalFinder extends StatefulWidget {
   /// Restringe quem pode ser escolhido (ex.: só fêmeas). O padrão é todo
   /// animal que está na fazenda.
   final bool Function(Animal animal)? where;
+
+  /// Motivo da recusa por [where], dito no lugar do genérico.
+  final String? Function(Animal animal)? whyNot;
 
   /// O que já foi escolhido ("3 animais"): aparece onde a pessoa acabou de
   /// tocar, sem empurrar o teclado.
@@ -130,7 +134,7 @@ class _AnimalFinderState extends State<AnimalFinder>
       LifecycleStatus.dead => '$tag morreu.',
       LifecycleStatus.slaughtered => '$tag foi abatido.',
       _ when !animal.isOnFarm => '$tag saiu da fazenda.',
-      _ => '$tag não serve para esta tarefa.',
+      _ => widget.whyNot?.call(animal) ?? '$tag não serve para esta tarefa.',
     };
   }
 

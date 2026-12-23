@@ -5,11 +5,14 @@ import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/widgets/animal_finder.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/ear_tag.dart';
 import '../../core/widgets/equal_height_grid.dart';
 import '../../core/widgets/guided.dart';
+import '../../core/widgets/number_pad.dart';
+import '../../core/widgets/ta_icons.dart';
 import '../../data/field_events.dart';
 import '../../domain/models.dart';
 import '../vaccination/vaccination_screen.dart' show spokenTag;
@@ -20,7 +23,8 @@ import 'cow_drawing.dart';
 enum AnimalNote {
   bodyScore('Nota do corpo', 'Magro ou gordo?', 'Gravar nota'),
   pregnancy('Toque', 'Prenha ou vazia?', 'Gravar toque'),
-  breeding('Cobertura', 'Qual touro?', 'Gravar cobertura');
+  breeding('Cobertura', 'Qual touro?', 'Gravar cobertura'),
+  heat('Cio', 'O que você viu?', 'Gravar cio');
 
   const AnimalNote(this.title, this.question, this.finish);
 
@@ -41,6 +45,14 @@ const bodyScoreWords = {
 };
 
 const _pregnancyWords = {'PREGNANT': 'Prenha', 'OPEN': 'Vazia'};
+
+/// O que se viu no cio (Doc 5 §4.11.1).
+const heatSignWords = {
+  'STANDING': 'Deixa montar',
+  'MOUNTING': 'Monta nas outras',
+  'MUCUS': 'Corrimento claro',
+  'RESTLESS': 'Inquieta, berrando',
+};
 
 /// Fila do brete: qual animal, toca na figura, confere, próximo.
 class AnimalNoteScreen extends StatefulWidget {
@@ -98,13 +110,37 @@ class _NoteState extends State<_Note> {
   int? _score;
   String? _result;
   Animal? _bull;
+  String? _sign;
+
+  /// Cio: nulo sem resposta; [_hour] só quando não foi agora.
+  bool? _now;
+  String _hour = '';
   bool _saved = false;
 
   bool get _chosen => switch (widget.note) {
     AnimalNote.bodyScore => _score != null,
     AnimalNote.pregnancy => _result != null,
     AnimalNote.breeding => _bull != null,
+    AnimalNote.heat => _now == true || _seenAt != null,
   };
+
+  /// A hora digitada é a de hoje; se ainda não chegou, é a de ontem.
+  DateTime? get _seenAt {
+    final hour = int.tryParse(_hour);
+    if (_now != false || hour == null || hour > 23) return null;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day, hour);
+    return today.isAfter(now)
+        ? DateTime(now.year, now.month, now.day - 1, hour)
+        : today;
+  }
+
+  String get _when {
+    final at = _seenAt;
+    if (at == null) return 'Agora';
+    final day = DateUtils.isSameDay(at, DateTime.now()) ? 'Hoje' : 'Ontem';
+    return '$day, ${at.hour} ${at.hour == 1 ? 'hora' : 'horas'}';
+  }
 
   /// O que foi escolhido, em palavras.
   String get _answer => switch (widget.note) {
@@ -113,6 +149,7 @@ class _NoteState extends State<_Note> {
     AnimalNote.pregnancy => _pregnancyWords[_result] ?? '',
     AnimalNote.breeding =>
       _bull == null ? '' : 'Touro ${_bull!.visualTagNumber}',
+    AnimalNote.heat => [_when, ?heatSignWords[_sign]].join('. '),
   };
 
   void _save() {
@@ -126,6 +163,7 @@ class _NoteState extends State<_Note> {
         AnimalNote.bodyScore => bodyScoreEvent(animal, _score!),
         AnimalNote.pregnancy => pregnancyEvent(animal, _result!),
         AnimalNote.breeding => breedingEvent(animal, _bull!),
+        AnimalNote.heat => heatEvent(animal, sign: _sign, at: _seenAt),
       },
     ]);
     HapticFeedback.mediumImpact();
@@ -162,12 +200,23 @@ class _NoteState extends State<_Note> {
         GuidedStep(
           question: note.question,
           speech: '$spoken. ${note.question}',
-          canAdvance: _chosen,
+          hint: note == AnimalNote.heat ? 'Se quiser. Pode passar.' : null,
+          // O sinal do cio é opcional.
+          canAdvance: note == AnimalNote.heat || _chosen,
           blockedReason: note == AnimalNote.breeding
               ? 'Escolha o touro.'
               : 'Toque numa figura.',
           builder: _choices,
         ),
+        if (note == AnimalNote.heat)
+          GuidedStep(
+            question: 'Quando você viu?',
+            canAdvance: _chosen,
+            blockedReason: _now == null
+                ? 'Toque em Agora ou Mais cedo.'
+                : 'Digite a hora, de 0 a 23.',
+            builder: _whenStep,
+          ),
         GuidedStep(
           question: 'Está certo?',
           speech: '$spoken. $_answer',
@@ -224,7 +273,84 @@ class _NoteState extends State<_Note> {
       ],
     ),
     AnimalNote.breeding => _bullStep(context),
+    AnimalNote.heat => EqualHeightGrid(
+      columnsFor: (width) => GuidedBigButton.columnsFor(context, width),
+      children: [
+        for (final entry in heatSignWords.entries)
+          GuidedPicture(
+            key: ValueKey('note-heat-${entry.key}'),
+            picture: _heatFigure(entry.key, selected: _sign == entry.key),
+            label: entry.value,
+            selected: _sign == entry.key,
+            // Tocar de novo desmarca: o sinal pode ficar sem resposta.
+            onTap: () =>
+                setState(() => _sign = _sign == entry.key ? null : entry.key),
+          ),
+      ],
+    ),
   };
+
+  /// Duas vacas para a monta: a cheia é a que está sendo anotada.
+  Widget _heatFigure(String sign, {bool selected = false, double size = 80}) {
+    final ink = selected ? TaColors.stamp : TaColors.ink;
+    if (sign == 'MUCUS' || sign == 'RESTLESS') {
+      return Icon(
+        sign == 'MUCUS' ? TaIcons.water : Icons.campaign,
+        size: size,
+        color: ink,
+      );
+    }
+    Widget cow(bool noted) => CowDrawing(
+      size: size * 0.7,
+      color: noted ? ink : ink.withValues(alpha: 0.35),
+      back: selected ? TaColors.tagYellow : TaColors.paper,
+    );
+    return SizedBox(
+      width: size * 1.25,
+      height: size,
+      child: Stack(
+        children: [
+          Positioned(left: 0, bottom: 0, child: cow(sign == 'STANDING')),
+          Positioned(right: 0, top: 0, child: cow(sign == 'MOUNTING')),
+        ],
+      ),
+    );
+  }
+
+  Widget _whenStep(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      GuidedList(
+        children: [
+          for (final (now, label) in const [
+            (true, 'Agora'),
+            (false, 'Mais cedo'),
+          ])
+            GuidedChoice(
+              key: ValueKey(now ? 'heat-now' : 'heat-earlier'),
+              label: label,
+              selected: _now == now,
+              onTap: () => setState(() => _now = now),
+            ),
+        ],
+      ),
+      if (_now == false) ...[
+        const SizedBox(height: TaSpace.md),
+        Text(
+          _seenAt == null ? 'Que horas?' : _when,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
+        const SizedBox(height: TaSpace.sm),
+        NumberPad(
+          value: _hour,
+          maxLength: 2,
+          compact: true,
+          onChanged: (v) => setState(() => _hour = v),
+        ),
+      ],
+    ],
+  );
 
   Widget _bullStep(BuildContext context) {
     final herd = Services.of(context).herd;
@@ -266,6 +392,8 @@ class _NoteState extends State<_Note> {
             size: 140,
           ),
           AnimalNote.breeding => EarTag(number: _bull?.visualTagNumber ?? ''),
+          AnimalNote.heat =>
+            _sign == null ? const SizedBox() : _heatFigure(_sign!, size: 140),
         },
         const SizedBox(height: TaSpace.md),
         Text(_answer, textAlign: TextAlign.center, style: t.headlineMedium),

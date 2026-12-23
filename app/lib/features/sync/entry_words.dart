@@ -33,14 +33,18 @@ IconData kindIcon(EventKind kind) => switch (kind) {
   EventKind.offspringLink ||
   EventKind.breeding ||
   EventKind.insemination ||
-  EventKind.pregnancyCheck => TaIcons.calf,
+  EventKind.pregnancyCheck ||
+  EventKind.weaning => TaIcons.calf,
+  EventKind.heatObserved => Icons.local_fire_department_outlined,
   EventKind.paddockChange => TaIcons.fence,
   EventKind.shipmentDispatched ||
   EventKind.shipmentReceived ||
   EventKind.gtaRegistered => TaIcons.truck,
   EventKind.death => TaIcons.skull,
   EventKind.fieldNotice => Icons.campaign_outlined,
-  EventKind.troughReading || EventKind.dietChange => TaIcons.trough,
+  EventKind.troughReading ||
+  EventKind.dietChange ||
+  EventKind.supplyPlaced => TaIcons.trough,
   EventKind.paddockCount => TaIcons.cow,
   EventKind.paddockRound => TaIcons.fence,
   EventKind.rainReading => Icons.water_drop,

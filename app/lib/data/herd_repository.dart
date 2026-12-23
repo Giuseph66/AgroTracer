@@ -456,6 +456,7 @@ Map<String, Object?> _animalToCache(Animal a) => {
   'damId': a.damId,
   'birthDate': a.birthDate?.toIso8601String().substring(0, 10),
   'brucellosisVaccinatedAt': a.brucellosisVaccinatedAt?.toIso8601String(),
+  'weanedAt': a.weanedAt?.toIso8601String(),
 };
 
 Animal _animalFromCache(Map<String, Object?> j) => Animal(
@@ -483,6 +484,9 @@ Animal _animalFromCache(Map<String, Object?> j) => Animal(
   brucellosisVaccinatedAt: j['brucellosisVaccinatedAt'] == null
       ? null
       : DateTime.parse(j['brucellosisVaccinatedAt'] as String),
+  weanedAt: j['weanedAt'] == null
+      ? null
+      : DateTime.parse(j['weanedAt'] as String),
 );
 
 Map<String, Object?> _productToCache(VetProduct p) => {

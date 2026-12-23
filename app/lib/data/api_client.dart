@@ -451,6 +451,10 @@ Animal _animalFromJson(Map<String, Object?> j) {
       final String at => DateTime.tryParse(at),
       _ => null,
     },
+    weanedAt: switch (j['weanedAt']) {
+      final String at => DateTime.tryParse(at),
+      _ => null,
+    },
   );
 }
 
@@ -487,6 +491,8 @@ String? _detailFor(String type, Map<String, Object?> payload) {
       return 'RFID ${payload['rfidCode'] ?? ''}'.trim();
     case 'FIELD_NOTICE':
       return payload['kind'] as String?;
+    case 'HEAT_OBSERVED':
+      return payload['sign'] as String?;
     case 'LOT_CHANGE':
       return '${payload['fromLot'] ?? '—'} → ${payload['toLot'] ?? '—'}';
     default:

@@ -70,6 +70,9 @@ enum EventKind {
   paddockCount('Contagem do pasto'),
   paddockRound('Ronda do pasto'),
   rainReading('Chuva'),
+  heatObserved('Cio'),
+  weaning('Desmame'),
+  supplyPlaced('Sal ou ração'),
   corrected('Correção');
 
   const EventKind(this.label);
@@ -114,6 +117,9 @@ enum EventKind {
     EventKind.paddockCount => 'PADDOCK_COUNT',
     EventKind.paddockRound => 'PADDOCK_ROUND',
     EventKind.rainReading => 'RAIN_READING',
+    EventKind.heatObserved => 'HEAT_OBSERVED',
+    EventKind.weaning => 'WEANING',
+    EventKind.supplyPlaced => 'SUPPLY_PLACED',
     EventKind.corrected => 'CORRECTED',
   };
 
@@ -253,6 +259,7 @@ class Animal {
     this.damId,
     this.birthDate,
     this.brucellosisVaccinatedAt,
+    this.weanedAt,
   });
 
   final String animalId;
@@ -280,6 +287,9 @@ class Animal {
 
   /// Última dose de produto com alvo BRUCELLOSIS, como o servidor conhece.
   final DateTime? brucellosisVaccinatedAt;
+
+  /// Desmame anotado, como o servidor conhece.
+  final DateTime? weanedAt;
 
   /// Qualquer um dos dois chips é o mesmo animal (R3).
   bool hasChip(String code) {
@@ -329,6 +339,7 @@ class Animal {
     damId: damId,
     birthDate: birthDate,
     brucellosisVaccinatedAt: brucellosisVaccinatedAt,
+    weanedAt: weanedAt,
   );
 }
 

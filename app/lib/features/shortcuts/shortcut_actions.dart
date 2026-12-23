@@ -10,6 +10,7 @@ import '../brete/sort_screen.dart';
 import '../field/call_screen.dart';
 import '../field/field_screens.dart';
 import '../field/my_day_screen.dart';
+import '../field/weaning_screen.dart';
 import '../notice/notice_screen.dart';
 import '../pass/brucellosis_screen.dart';
 import '../pass/pass_screen.dart';
@@ -149,6 +150,27 @@ final shortcutCatalog = <UiAction>[
     icon: TaIcons.calf,
     access: pregnancyAccess,
     screen: (_, _) => const AnimalNoteScreen(AnimalNote.pregnancy),
+  ),
+  UiAction(
+    id: 'heat',
+    label: 'Vaca no cio',
+    icon: Icons.local_fire_department_outlined,
+    access: breedingAccess,
+    screen: (_, _) => const AnimalNoteScreen(AnimalNote.heat),
+  ),
+  UiAction(
+    id: 'weaning',
+    label: 'Desmamar',
+    icon: TaIcons.calf,
+    access: bodyScoreAccess,
+    screen: (_, _) => const WeaningScreen(),
+  ),
+  UiAction(
+    id: 'supply',
+    label: 'Sal ou ração',
+    icon: TaIcons.trough,
+    access: paddockRoutineAccess,
+    screen: (_, _) => const SupplyScreen(),
   ),
   UiAction(
     id: 'count',

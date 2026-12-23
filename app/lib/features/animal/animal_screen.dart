@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../brete/animal_note_screen.dart' show heatSignWords;
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/adaptive.dart';
@@ -281,6 +282,8 @@ class _AnimalScreenState extends State<AnimalScreen> {
                 entry.envelope.payload['productRef'] as String?,
               EventKind.fieldNotice =>
                 entry.envelope.payload['kind'] as String?,
+              EventKind.heatObserved =>
+                entry.envelope.payload['sign'] as String?,
               _ => null,
             },
           ),
@@ -323,13 +326,14 @@ class _AnimalScreenState extends State<AnimalScreen> {
     );
   }
 
-  /// Só peso, vacina e aviso têm detalhe que se entende no curral; a vacina
+  /// Só peso, vacina, aviso e cio têm detalhe que se entende no curral; a vacina
   /// pelo nome, nunca pelo código do catálogo.
   String? _detailOf(AppServices services, TraceEvent event) {
     final first = event.detail?.split(' · ').first;
     return switch (event.kind) {
       EventKind.weighing => first,
       EventKind.fieldNotice => NoticeKind.fromWire(first)?.label,
+      EventKind.heatObserved => heatSignWords[first],
       EventKind.vaccination =>
         services.herd.vetProducts
             .where((p) => p.code == first)
@@ -564,6 +568,9 @@ class _HistoryRow extends StatelessWidget {
   EventKind.paddockCount => (TaIcons.cow, 'Contagem do pasto'),
   EventKind.paddockRound => (TaIcons.fence, 'Ronda do pasto'),
   EventKind.rainReading => (Icons.water_drop, 'Chuva'),
+  EventKind.heatObserved => (Icons.local_fire_department_outlined, 'Cio'),
+  EventKind.weaning => (TaIcons.calf, 'Desmame'),
+  EventKind.supplyPlaced => (TaIcons.trough, 'Sal ou ração'),
   EventKind.corrected => (Icons.event_note_outlined, 'Anotação'),
 };
 
