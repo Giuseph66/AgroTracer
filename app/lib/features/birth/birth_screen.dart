@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/adaptive.dart';
 import '../../core/ui_profile/ui_profile_scope.dart';
+import '../../core/voice/voice.dart';
 import '../../core/widgets/animal_finder.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/ear_tag.dart';
 import '../../core/widgets/equal_height_grid.dart';
 import '../../core/widgets/guided.dart';
+import '../../core/widgets/guided_date.dart';
 import '../../core/widgets/number_pad.dart';
 import '../../core/widgets/ta_icons.dart';
 import '../../domain/models.dart';
@@ -266,14 +269,16 @@ class _BirthScreenState extends State<BirthScreen> {
     final motherText = mother == null
         ? 'Mãe não informada.'
         : 'Mãe: brinco ${spokenTag(mother.visualTagNumber)}.';
-    final speech =
-        '$calf, nasceu $_day. $motherText '
-        '${_noTag ? 'Ainda sem brinco.' : 'Brinco ${spokenTag(_tag)}.'} '
-        '${!_mayWeigh
-            ? ''
-            : kg == null
-            ? 'Sem peso.'
-            : '$weightText quilos.'}';
+    final tagText = _noTag ? 'Ainda sem brinco.' : 'Brinco ${spokenTag(_tag)}.';
+    final kgText = kg == null ? 'Sem peso.' : '$weightText quilos.';
+    // Na ordem em que está escrito, para o destaque descer junto com a voz.
+    final speech = [
+      '$calf.',
+      tagText,
+      if (_mayWeigh) kgText,
+      motherText,
+      'Nasceu $_day.',
+    ].join(' ');
 
     return GuidedStep(
       question: 'Está certo?',
@@ -293,21 +298,33 @@ class _BirthScreenState extends State<BirthScreen> {
               child: Column(
                 children: [
                   Icon(TaIcons.calf, size: 80, color: TaColors.ink),
-                  Text(calf, style: t.headlineMedium),
-                  Text(
-                    _noTag ? 'Sem brinco' : 'Brinco $_tag',
-                    style: t.titleLarge,
+                  ReadAloud(
+                    text: calf,
+                    child: Text(calf, style: t.headlineMedium),
                   ),
-                  if (_mayWeigh)
-                    Text(
-                      kg == null ? 'Sem peso' : '$weightText kg',
+                  ReadAloud(
+                    text: tagText,
+                    child: Text(
+                      _noTag ? 'Sem brinco' : 'Brinco $_tag',
                       style: t.titleLarge,
                     ),
-                  Text(
-                    mother == null
-                        ? 'Mãe não informada'
-                        : 'Mãe ${mother.visualTagNumber}',
-                    style: t.titleLarge,
+                  ),
+                  if (_mayWeigh)
+                    ReadAloud(
+                      text: kgText,
+                      child: Text(
+                        kg == null ? 'Sem peso' : '$weightText kg',
+                        style: t.titleLarge,
+                      ),
+                    ),
+                  ReadAloud(
+                    text: motherText,
+                    child: Text(
+                      mother == null
+                          ? 'Mãe não informada'
+                          : 'Mãe ${mother.visualTagNumber}',
+                      style: t.titleLarge,
+                    ),
                   ),
                 ],
               ),
@@ -318,32 +335,20 @@ class _BirthScreenState extends State<BirthScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Icon(Icons.event, size: 48, color: TaColors.ink),
-                      const SizedBox(width: TaSpace.md),
-                      Expanded(
-                        child: Text('Nasceu $_day', style: t.titleLarge),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: TaSpace.sm),
-                  Wrap(
-                    spacing: TaSpace.sm,
-                    runSpacing: TaSpace.sm,
-                    children: [
-                      _dayButton('birth-today', 'Hoje', 0),
-                      _dayButton('birth-yesterday', 'Ontem', -1),
-                      OutlinedButton(
-                        key: const ValueKey('birth-other-day'),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 88),
+                  ReadAloud(
+                    text: 'Nasceu $_day',
+                    child: Row(
+                      children: [
+                        Icon(Icons.event, size: 48, color: TaColors.ink),
+                        const SizedBox(width: TaSpace.md),
+                        Expanded(
+                          child: Text('Nasceu $_day', style: t.titleLarge),
                         ),
-                        onPressed: _pickDate,
-                        child: const Text('Outro dia'),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
+                  const SizedBox(height: TaSpace.md),
+                  _dayChoices(),
                 ],
               ),
             ),
@@ -363,22 +368,51 @@ class _BirthScreenState extends State<BirthScreen> {
     );
   }
 
-  Widget _dayButton(String key, String label, int offset) => OutlinedButton(
-    key: ValueKey(key),
-    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 88)),
-    onPressed: () =>
-        setState(() => _birthDate = DateTime.now().add(Duration(days: offset))),
-    child: Text(label),
-  );
+  /// Fica marcado o dia que vai ser gravado.
+  Widget _dayChoices() {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final yesterday = DateUtils.addDaysToDate(today, -1);
+    final day = DateUtils.dateOnly(_birthDate);
+    final other = day != today && day != yesterday;
+    return EqualHeightGrid(
+      columnsFor: (width) =>
+          width / MediaQuery.textScalerOf(context).scale(1) >= 270 ? 3 : 1,
+      spacing: TaSpace.sm,
+      children: [
+        _DayChoice(
+          key: const ValueKey('birth-today'),
+          label: 'Hoje',
+          selected: day == today,
+          onTap: () => setState(() => _birthDate = DateTime.now()),
+        ),
+        _DayChoice(
+          key: const ValueKey('birth-yesterday'),
+          label: 'Ontem',
+          selected: day == yesterday,
+          onTap: () => setState(
+            () => _birthDate = DateTime.now().subtract(const Duration(days: 1)),
+          ),
+        ),
+        _DayChoice(
+          key: const ValueKey('birth-other-day'),
+          label: other ? DateFormat('dd/MM/yy').format(day) : 'Outro dia',
+          icon: Icons.calendar_month,
+          selected: other,
+          onTap: _pickDate,
+        ),
+      ],
+    );
+  }
 
   Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      firstDate: DateTime(2000),
-      lastDate: DateTime.now(),
-      initialDate: _birthDate,
+    final picked = await pickGuidedDate(
+      context,
+      title: 'Nascimento',
+      question: 'Que dia nasceu?',
+      initial: _birthDate,
+      first: DateTime(2000),
     );
-    if (picked != null) setState(() => _birthDate = picked);
+    if (picked != null && mounted) setState(() => _birthDate = picked);
   }
 
   void _save(AppServices services) {
@@ -469,6 +503,59 @@ class _BirthScreenState extends State<BirthScreen> {
           onAgain: () => Navigator.of(doneContext).pushReplacement(
             MaterialPageRoute(builder: (_) => const BirthScreen()),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Resposta curta que fica marcada: amarela, com visto e borda grossa.
+class _DayChoice extends StatelessWidget {
+  const _DayChoice({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  /// Aparece enquanto não está marcada; marcada, o lugar é do visto.
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? TaColors.stamp : TaColors.ink;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, 88),
+          padding: const EdgeInsets.all(TaSpace.xs),
+          backgroundColor: selected ? TaColors.tagYellow : null,
+          foregroundColor: fg,
+          side: BorderSide(
+            color: selected ? TaColors.stamp : TaColors.edge,
+            width: selected ? 4 : 2,
+          ),
+        ),
+        onPressed: onTap,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (selected)
+              const Icon(Icons.check_circle, size: 28)
+            else if (icon != null)
+              Icon(icon, size: 28),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1)),
+          ],
         ),
       ),
     );

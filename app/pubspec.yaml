@@ -48,6 +48,9 @@ dependencies:
   # Lê as perguntas em voz alta para quem não lê (Doc 20 §17). Usa o motor de
   # voz do próprio aparelho; sem ele o app segue mudo, sem travar.
   flutter_tts: ^4.2.5
+  workmanager: ^0.10.10
+  flutter_localizations:
+    sdk: flutter
 
 dev_dependencies:
   flutter_test:
@@ -98,7 +101,6 @@ flutter:
     - assets/branding/mark.png
     - assets/branding/simbolo.png
     - assets/branding/nome.png
-    - assets/branding/rebanho.png
 
   fonts:
     - family: SoberanoIcons

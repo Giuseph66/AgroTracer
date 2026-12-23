@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/auth/auth_session.dart';
@@ -11,6 +12,7 @@ import 'core/ui_profile/ui_action.dart';
 import 'core/ui_profile/ui_profile_config.dart';
 import 'core/ui_profile/ui_profile_scope.dart';
 import 'core/ui_profile/ui_style_host.dart';
+import 'core/widgets/send_status_bar.dart';
 import 'core/widgets/guided.dart';
 import 'core/widgets/suspended_banner.dart';
 import 'core/widgets/ta_icons.dart';
@@ -25,7 +27,6 @@ import 'features/home/home_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/read/read_screen.dart';
 import 'features/settings/settings_screen.dart';
-import 'core/widgets/send_status_bar.dart';
 import 'features/sync/sync_screen.dart';
 
 Future<void> main() async {
@@ -78,6 +79,11 @@ class _SoberanoAppState extends State<SoberanoApp> {
           builder: (context, theme) => MaterialApp(
             title: 'Soberano',
             debugShowCheckedModeBanner: false,
+            // O que é do próprio sistema (copiar e colar, avisos do leitor de
+            // tela) também fala português, em qualquer idioma do aparelho.
+            locale: const Locale('pt', 'BR'),
+            supportedLocales: const [Locale('pt', 'BR')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
             theme: theme,
             // A troca de estilo é instantânea: cor e tamanho mudam juntos, sem
             // meio-termo animado entre duas paletas.
