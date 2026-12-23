@@ -101,3 +101,6 @@ app/packages/*/build/
 # Deploy: segredos do servidor e env gerado da rede Fabric.
 deploy/.env
 deploy/fabric.env
+
+# Usuários e senhas de teste: ficam só na máquina.
+deploy/lembrar/ACESSOS.md
