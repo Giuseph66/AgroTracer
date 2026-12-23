@@ -95,8 +95,8 @@ export const TOURS: Tour[] = [
   {
     id: 'viagens', path: '/viagens', name: 'Viagens', stops: [
       { on: ['guia:viagens-mapa'], title: 'Onde está o caminhão', text: 'O celular do motorista mostra o caminho. Olhe a hora do último sinal.' },
-      { on: ['guia:viagens-lista', '.page .card'], title: 'As viagens abertas', text: 'Toque em Ver no mapa para ver só aquela viagem.' },
-      { on: ['guia:viagens-avisar'], title: 'Avisar no caminho', text: 'Passou, parou, seguiu, teve problema ou está chegando.' },
+      { on: ['guia:viagens-lista', '.page .card'], title: 'As viagens abertas', text: 'Toque em Abrir viagem para ver o caminho e tudo que aconteceu.' },
+      { on: ['guia:viagens-avisar'], title: 'Avisar no caminho', text: 'Parou ou teve problema, e por quê. O resto o caminho já mostra.' },
     ],
   },
   {

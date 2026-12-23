@@ -49,6 +49,7 @@ const PartnersPage = page(() => import('./pages/partners'), 'PartnersPage');
 const FleetPage = page(() => import('./pages/fleet'), 'FleetPage');
 const GtaPage = page(() => import('./pages/gta'), 'GtaPage');
 const RoutesPage = page(() => import('./pages/routes'), 'RoutesPage');
+const JourneyPage = page(() => import('./pages/shipments/journey-page'), 'JourneyPage');
 const ExamsPage = page(() => import('./pages/exams'), 'ExamsPage');
 const CalendarPage = page(() => import('./pages/calendar'), 'CalendarPage');
 const ReproductionPage = page(() => import('./pages/reproduction'), 'ReproductionPage');
@@ -245,6 +246,7 @@ function Shell() {
               <Route path="/ajustes/:tab?" element={<SettingsPage pages={pages} />} />
               <Route path="/ajuda" element={<HelpPage />} />
               {has('/rebanho') && <Route path="/rebanho/:animalId" element={<PageArea value="HERD"><AnimalPage /></PageArea>} />}
+              {has('/viagens') && <Route path="/viagens/:shipmentId" element={<PageArea value="SHIPMENTS"><JourneyPage /></PageArea>} />}
               {has('/clientes') && <Route path="/clientes/:id" element={<ClientPage />} />}
               <Route path="*" element={(
                 <Empty title="Página não encontrada" action={<Link className="btn primary" to="/">Voltar ao começo</Link>}>

@@ -135,6 +135,18 @@ export const CHECKPOINTS: Record<string, string> = {
   LOADED: 'Caminhão carregado',
 };
 
+/** Por que parou ou o que deu errado: os mesmos códigos e palavras do aplicativo. */
+export const CHECKPOINT_REASONS: Record<string, Record<string, string>> = {
+  STOPPED: {
+    SLEEP: 'Dormir', MEAL: 'Comer', FUEL: 'Abastecer', CATTLE: 'Ver o gado', INSPECTION: 'Fiscalização',
+    BREAKDOWN: 'Defeito no caminhão', REST: 'Descansar', OTHER: 'Outro motivo',
+  },
+  PROBLEM: { BREAKDOWN: 'Caminhão quebrou', ANIMAL_DOWN: 'Animal caiu ou se machucou', ROAD_CLOSED: 'Estrada fechada', OTHER: 'Outro problema' },
+};
+
+export const reasonText = (kind: unknown, reason: unknown) =>
+  CHECKPOINT_REASONS[String(kind)]?.[String(reason)] ?? '';
+
 export const NOTICE_KINDS: Record<string, string> = {
   SICK: 'Animal doente',
   FOUND_DEAD: 'Achei morto',

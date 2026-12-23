@@ -1,0 +1,83 @@
+/* A viagem aberta: o que é agora em cima, mapa grande de um lado, história do outro. */
+.trip-now { display: grid; gap: 12px; padding: 16px 20px; }
+.trip-signal { display: flex; gap: 10px; margin: 0; font-size: calc(18px * var(--fs)); }
+.trip-signal i { flex: none; width: 13px; height: 13px; margin-top: .35em; border-radius: 50%; background: var(--ink-soft); }
+.trip-signal.live i { background: var(--sage); animation: trip-blink 1.6s ease-in-out infinite; }
+.trip-signal.stop i { background: var(--sky); }
+.trip-signal.old i { background: var(--tag-deep); }
+@keyframes trip-blink { 50% { opacity: .25; } }
+.trip-now dl { display: flex; flex-wrap: wrap; gap: 12px 36px; margin: 0; }
+.trip-now dt { color: var(--ink-soft); font-size: calc(13px * var(--fs)); }
+.trip-now dd { margin: 0; font: 400 calc(24px * var(--fs)) / 1.2 var(--display); }
+
+.trip-desk { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); align-items: start; }
+.trip-stage { position: sticky; top: 76px; display: grid; gap: 10px; min-width: 0; }
+.trip-stage p { margin: 0; }
+.trip-desk > .card ol { max-height: max(420px, calc(100vh - 330px)); overflow-y: auto; }
+
+/* isolation mantém os níveis do Leaflet abaixo da barra do topo e das janelas. */
+.trip-map { isolation: isolate; display: grid; gap: 8px; min-width: 0; scroll-margin-top: 84px; }
+.trip-canvas { height: clamp(380px, calc(100vh - 290px), 780px); border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--paper-dim); }
+.trip-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Tela toda por posição fixa: funciona também no iPhone. */
+.trip-map.full { position: fixed; inset: 0; z-index: 1000; grid-template-rows: minmax(0, 1fr) auto; padding: 8px; background: var(--paper); }
+.trip-map.full .trip-canvas { height: 100%; }
+/* A coluna grudada prende o mapa atrás do resto da página: na tela toda ela solta. */
+.trip-stage:has(> .full) { position: static; }
+
+/* O desenho do mapa é claro nos dois temas. */
+.trip-casing { stroke: #fff; stroke-width: 9px; fill: none; }
+.trip-line { stroke: color-mix(in srgb, var(--sky) 75%, var(--stamp)); stroke-width: 5px; fill: none; }
+.trip-gap { stroke: var(--stamp); stroke-width: 3px; stroke-dasharray: 3 10; fill: none; }
+.trip-dot { stroke: var(--stamp); stroke-width: 2px; fill-opacity: 1; }
+.trip-dot.origin { fill: var(--sage); }
+.trip-dot.destination { fill: var(--clay); }
+.trip-dot.passed { fill: #fff; }
+.trip-tag { font-weight: 700; }
+.trip-stop span {
+  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; border: 2px solid var(--stamp);
+  background: var(--tag); color: var(--stamp); font: 800 15px/1 var(--body);
+}
+.trip-stop.problem span { background: var(--clay); color: #fff; }
+
+/* O caminhão: a ponta aponta para onde vai; amarelo ao vivo, apagado com sinal velho. */
+.trip-truck span {
+  position: absolute; inset: 3px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--paper); color: var(--ink); border: 3px solid var(--ink-soft); box-shadow: 0 3px 10px rgb(18 32 21 / 40%);
+}
+.trip-truck.is-live span, .trip-truck.is-stop span { background: var(--tag); color: var(--stamp); border-color: var(--stamp); }
+.trip-truck i { position: absolute; inset: -11px; rotate: var(--heading); transition: rotate 500ms ease-out; }
+.trip-truck i::before {
+  content: ''; position: absolute; top: 0; left: 50%; translate: -50% 0;
+  border: 9px solid transparent; border-top: 0; border-bottom: 13px solid var(--stamp);
+}
+.trip-truck.no-heading i { display: none; }
+.trip-truck.is-live::before { content: ''; position: absolute; inset: 3px; border: 3px solid var(--sage); border-radius: 50%; animation: trip-ring 1.8s ease-out infinite; }
+@keyframes trip-ring { from { transform: scale(1); opacity: .9; } to { transform: scale(2); opacity: 0; } }
+
+.trip-story { list-style: none; margin: 0 0 8px; padding: 0; }
+.trip-story li { position: relative; }
+.trip-story li:not(:last-child)::before { content: ''; position: absolute; left: 22px; top: 40px; bottom: -6px; border-left: 2px solid var(--line); }
+.trip-story li > * { display: flex; gap: 12px; width: 100%; padding: 8px 6px; background: none; border: 0; border-radius: var(--radius-s); color: inherit; font: inherit; text-align: left; }
+.trip-story button { cursor: pointer; }
+.trip-story button:hover { background: var(--row-hover); }
+.trip-story li.picked > * { background: var(--tag-bg); }
+.trip-mark { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--paper-dim); color: var(--ink); }
+.trip-story li.problem .trip-mark { background: var(--clay-bg); color: var(--clay-ink); }
+.trip-text { display: grid; gap: 1px; min-width: 0; }
+.trip-text > span { color: var(--ink-soft); font-size: calc(14px * var(--fs)); }
+.trip-text em { margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: var(--paper-dim); font-style: normal; font-size: calc(13px * var(--fs)); }
+.trip-text .trip-source { font-size: calc(12px * var(--fs)); }
+.trip-text .trip-source.said { color: var(--sage-ink); font-weight: 700; }
+
+@media (max-width: 960px) {
+  .trip-desk { grid-template-columns: minmax(0, 1fr); }
+  .trip-stage { position: static; }
+  .trip-canvas { height: clamp(320px, 62vh, 560px); }
+  .trip-desk > .card ol { max-height: none; }
+}
+@media (max-width: 520px) {
+  .trip-now { padding: 14px; }
+  .trip-now dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .trip-now dd { font-size: calc(20px * var(--fs)); }
+}

@@ -6,7 +6,7 @@ import { useAuth } from '../../lib/auth';
 import { loadedCount } from '../../lib/describe';
 import { onlyDrives } from '../../lib/driver';
 import { date, dateTime, kg, NONE, number, plural } from '../../lib/format';
-import { CHECKPOINTS, label, PURPOSES } from '../../lib/labels';
+import { CHECKPOINT_REASONS, CHECKPOINTS, label, PURPOSES, reasonText } from '../../lib/labels';
 import { useShipments } from '../../lib/queries';
 import { useRecord } from '../../lib/record';
 import type { ShipmentDetail } from '../../lib/types';
@@ -59,12 +59,15 @@ export function TripActions({ shipment }: { shipment: ShipmentDetail }) {
   );
 }
 
-export function Trip({ shipment: data }: { shipment: ShipmentDetail }) {
+/** `story`: falso na tela da viagem, que tem a história completa ao lado do mapa. */
+export function Trip({ shipment: data, story = true }: { shipment: ShipmentDetail; story?: boolean }) {
   const { user, canRecord, sees } = useAuth();
   const toast = useToast();
   const found = useRecord(() => toast('Entrada registrada. O animal está nesta fazenda.'));
   // O peso total só vem na lista.
-  const weight = useShipments().data?.find((row) => row.shipmentId === data.shipmentId)?.totalWeightKg;
+  // A tela da viagem já traz o peso, mesmo de outra fazenda.
+  const own = useShipments().data?.find((row) => row.shipmentId === data.shipmentId)?.totalWeightKg;
+  const weight = (data as { totalWeightKg?: string | number | null }).totalWeightKg ?? own;
   const isOrigin = data.originPropertyId === user.propertyId;
   const isDestination = data.destinationPropertyId === user.propertyId;
   const toPartner = !!data.destinationPartnerId;
@@ -136,12 +139,12 @@ export function Trip({ shipment: data }: { shipment: ShipmentDetail }) {
         </Card>
       </div>
       <div className="stack">
-        {travelled && (
+        {travelled && story && (
           <Card>
             <Timeline shipment={data} />
             {!drives && (
               <div className="row">
-                {data.status === 'DISPATCHED' && <Link className="btn small" to="/viagens"><MapPin size={18} aria-hidden />Ver no mapa</Link>}
+                <Link className="btn small" to={`/viagens/${data.shipmentId}`}><MapPin size={18} aria-hidden />Abrir a viagem no mapa</Link>
                 {sees('REPORTS') && <Link className="btn small" to={`/provas?viagem=${data.shipmentId}`}><ShieldCheck size={18} aria-hidden />Ver as provas</Link>}
               </div>
             )}
@@ -151,6 +154,8 @@ export function Trip({ shipment: data }: { shipment: ShipmentDetail }) {
         {isOrigin && !drives && data.status !== 'CANCELLED' && !user.support && <PrintCard shipment={data} />}
         {/* A lista de documentos é da fazenda: a API não entrega a quem só dirige. */}
         {!drives && <AttachedDocuments subjectType="SHIPMENT" subjectId={data.shipmentId} />}
+        {/* Na tela da viagem as provas ficam aqui: a história está ao lado do mapa. */}
+        {!story && !drives && sees('REPORTS') && <Link className="btn small" to={`/provas?viagem=${data.shipmentId}`}><ShieldCheck size={18} aria-hidden />Ver as provas</Link>}
       </div>
     </div>
   );
@@ -162,6 +167,7 @@ function Timeline({ shipment }: { shipment: ShipmentDetail }) {
   const show = (point: ShipmentDetail['checkpoints'][number]) => (
     <li key={point.id} className={point.kind === 'PROBLEM' ? 'ship-problem' : ''}>
       <strong className="break">{label(CHECKPOINTS, point.kind)}: {point.place}</strong>
+      {reasonOf(point) && <span>{reasonOf(point)}</span>}
       {loadedCount(point) && <span>{loadedCount(point)}</span>}
       {point.note && <span className="break">{point.note}</span>}
       <span>{dateTime(point.occurredAt)}</span>
@@ -186,6 +192,11 @@ function Timeline({ shipment }: { shipment: ShipmentDetail }) {
   );
 }
 
+const reasonOf = (point: object) => {
+  const { kind, reason } = point as { kind?: string; reason?: string | null };
+  return reasonText(kind, reason);
+};
+
 type Position = { lat: number; lon: number };
 
 export function CheckpointForm({ shipment, onClose }: {
@@ -195,6 +206,7 @@ export function CheckpointForm({ shipment, onClose }: {
   const toast = useToast();
   const title = onlyDrives(useAuth().user.roles) ? 'Avisar da viagem' : 'Registrar aviso';
   const [kind, setKind] = useState('');
+  const [reason, setReason] = useState('');
   const [place, setPlace] = useState('');
   const [note, setNote] = useState('');
   const [position, setPosition] = useState<Position | null>(null);
@@ -224,7 +236,7 @@ export function CheckpointForm({ shipment, onClose }: {
 
   const submit = () => {
     if (record.isPending) return;
-    const missing = !kind ? 'Escolha o que aconteceu.' : !place.trim() ? 'Escreva onde foi.' : '';
+    const missing = !kind ? 'Escolha o que aconteceu.' : !reason ? 'Escolha o motivo.' : !place.trim() ? 'Escreva onde foi.' : '';
     setProblem(missing);
     if (missing) return;
     record.mutate({
@@ -234,6 +246,7 @@ export function CheckpointForm({ shipment, onClose }: {
         shipmentId: shipment.shipmentId,
         kind,
         place: place.trim(),
+        reason,
         ...(note.trim() && { note: note.trim() }),
         ...position,
       },
@@ -250,9 +263,13 @@ export function CheckpointForm({ shipment, onClose }: {
       <div className="form">
         {(problem || record.error) && <Notice tone="warn">{problem || messageOf(record.error)}</Notice>}
         <p className="soft break">{route(shipment)}</p>
-        <Choice label="O que aconteceu" value={kind} options={Object.entries(CHECKPOINTS)
-          // O carregamento é conferido no celular, animal por animal.
-          .filter(([value]) => value !== 'LOADED').map(([value, text]) => ({ value, label: text }))} onChange={setKind} />
+        {/* Passar, voltar a andar e chegar o mapa já conta sozinho. */}
+        <Choice label="O que aconteceu" value={kind} options={Object.keys(CHECKPOINT_REASONS)
+          .map((value) => ({ value, label: CHECKPOINTS[value]! }))} onChange={(value) => { setKind(value); setReason(''); }} />
+        {kind && (
+          <Choice label="Por quê" value={reason} options={Object.entries(CHECKPOINT_REASONS[kind]!)
+            .map(([value, text]) => ({ value, label: text }))} onChange={setReason} />
+        )}
         <Field label="Onde"><input value={place} maxLength={120} placeholder="Posto, trevo ou cidade" onChange={(event) => setPlace(event.target.value)} /></Field>
         <Field label="Observação (opcional)"><textarea value={note} maxLength={300} rows={2} onChange={(event) => setNote(event.target.value)} /></Field>
         <div className="row ship-title">

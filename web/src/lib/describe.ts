@@ -1,6 +1,6 @@
 import { date, kg, NONE, number } from './format.ts';
 import {
-  BREEDS, CHECKPOINTS, DEATH_CAUSES, DOCUMENT_CLASSES, EXAM_RESULTS, EXAM_TYPES, label, NOTICE_KINDS, PREGNANCY_RESULTS, PURPOSES,
+  BREEDS, CHECKPOINTS, DEATH_CAUSES, DOCUMENT_CLASSES, EXAM_RESULTS, EXAM_TYPES, label, NOTICE_KINDS, PREGNANCY_RESULTS, PURPOSES, reasonText,
   TAG_REASONS,
 } from './labels.ts';
 
@@ -69,6 +69,7 @@ export function describe(type: string, payload: Record<string, unknown> | null |
     case 'SHIPMENT_CHECKPOINT':
       return [
         [label(CHECKPOINTS, text(payload.kind)), text(payload.place)].filter(Boolean).join(': '),
+        reasonText(payload.kind, payload.reason),
         loadedCount(payload),
         text(payload.note),
       ].filter(Boolean).join(', ');
