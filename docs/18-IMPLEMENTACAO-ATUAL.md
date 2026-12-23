@@ -224,10 +224,25 @@ uma por cadeia (`soberano-bovinos`, `-suinos`, `-aves`, `-peixes`, `-ovinos`,
 `-caprinos`, `-bubalinos`, `-abelhas`). Todas as molduras são hexágonos
 regulares. O login usa o "S" com o nome (`soberano-simbolo`, `soberano-nome`),
 nas cores originais, sobre um sol nascendo na fazenda, com o rebanho em silhueta
-e a corrente de hexágonos no chão. O escudo do touro fica no carregamento, no menu, no
-favicon e nos ícones do app (os PNG do app são renderizados a partir de
-`soberano-boi.svg`, porque o app não tem leitor de SVG). As demais logos ainda
-não aparecem em tela.
+e a corrente de hexágonos no chão. O escudo do touro fica no carregamento e no
+menu. O ícone do app é o "S" dourado sobre verde com colmeia, e a abertura do
+sistema usa o mesmo verde. Os PNG do app são renderizados dos SVG, porque o app
+não tem leitor de SVG.
+
+**Abertura do app** (`features/opening/opening_gate.dart`). A marca aparece, uma
+luz percorre o hexágono e cada bloco vira uma das seis cadeias (bovinos,
+caprinos, ovinos, suínos, aves e peixes). Para quem já está dentro como
+motorista, o boiadeiro passa pela marca e faz a rota. Toca uma vez por partida,
+um toque pula e, com "reduzir movimento", não toca. Enquanto isso o app lê o que
+está guardado no aparelho (em paralelo) e prepara as figuras da entrada.
+
+**Entrada no app.** A marca fica no alto, à esquerda, e o brinco ocupa a altura
+que sobra; as saídas ficam no pé, sobre o rebanho. As telas trocam deslizando
+para o lado. No código do motorista o caminhão chega, dá ré ao voltar e segue
+até o fim da placa quando o código é aceito; depois vem a rota.
+
+**Voz.** O app nasce calado: só fala quando se toca em "Ouvir". Quem quiser a
+leitura automática de cada tela liga o "Som" em Ajustes.
 
 **Fundo do login.** No site, `ui/sunrise.tsx` desenha a cena na placa de vídeo e
 segue a posição da marca; `ui/herd.tsx` põe os bichos e a corrente, sempre fora
