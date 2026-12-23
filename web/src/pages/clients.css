@@ -1,3 +1,9 @@
 .client-back { margin-bottom: 10px; }
 .client-password { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .client-password code { font-family: var(--mono); font-size: calc(22px * var(--fs)); font-weight: 600; letter-spacing: 0.04em; overflow-wrap: anywhere; }
+.client-missing { min-width: 11em; }
+.client-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px 24px; margin: 0; padding: 0; list-style: none; }
+.client-steps li { display: flex; align-items: center; gap: 8px; color: var(--clay); }
+.client-steps li[data-done] { color: var(--sage); }
+.client-steps li span { color: var(--ink); }
+.client-steps li span:last-child { margin-left: auto; color: var(--ink-soft); }

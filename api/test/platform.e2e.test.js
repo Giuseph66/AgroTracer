@@ -452,3 +452,16 @@ test('dono sem senha recebe uma provisória, à vista dos dois lados', async () 
   assert.equal(entry.bySupport, true);
   assert.ok(!JSON.stringify(entry).includes(temporaryPassword));
 });
+
+test('implantação: a lista diz o que falta em cada cliente, só em contagem', async () => {
+  const fresh = await newClient('implantar');
+  const list = ok(await call('/platform/clients', { token: platform.token }));
+  const row = list.find((client) => client.id === fresh.id);
+  assert.deepEqual(row.setup.filter((step) => !step.done).map((step) => step.key),
+    ['farm', 'people', 'herd', 'phone', 'weighing']);
+  ok(await call('/admin/users', { token: fresh.token, body: { name: 'Peão novo', roles: ['OPER'] } }), 201);
+  await newFarm(db, fresh.id, { name: 'Fazenda da implantação', stateRegistration: `I${stamp}` });
+  const after = ok(await call(`/platform/clients/${fresh.id}`, { token: platform.token }));
+  assert.deepEqual(after.setup.filter((step) => !step.done).map((step) => step.key), ['herd', 'phone', 'weighing']);
+  assert.equal((await call('/platform/clients', { token: fresh.token })).status, 403);
+});

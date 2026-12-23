@@ -21,6 +21,7 @@ import { loadPlan, RESOURCE_KEYS, RESOURCES, sessionPlan, stateOf } from '../pla
 import { assignPlan } from '../plans/platform-plan';
 import { insertProperty } from '../plans/properties';
 import { Phone } from '../database/phone';
+import { SetupFacts, setupOf } from './setup';
 
 type Scoped = { user: AuthPrincipal };
 
@@ -157,7 +158,15 @@ const CLIENTS = `
            WHERE p.organization_id = o.id
              AND s.lifecycle_status IN ('ACTIVE', 'QUARANTINED', 'IN_TRANSIT')) AS animals,
          (SELECT max(e.received_at) FROM core.event e
-           WHERE e.organization_id = o.id) AS "lastRecordAt"
+           WHERE e.organization_id = o.id) AS "lastRecordAt",
+         (SELECT count(*)::int FROM core.device d
+           WHERE d.organization_id = o.id AND d.kind = 'MOBILE' AND d.status = 'ACTIVE') AS phones,
+         EXISTS (SELECT 1 FROM core.event e
+           WHERE e.organization_id = o.id AND e.event_type = 'WEIGHING') AS weighed,
+         EXISTS (SELECT 1 FROM core.shipment s JOIN core.property p ON p.id = s.destination_property_id
+           WHERE p.organization_id = o.id AND s.received_at IS NOT NULL) AS received,
+         EXISTS (SELECT 1 FROM core.event e
+           WHERE e.organization_id = o.id AND e.event_type = 'SLAUGHTER') AS slaughtered
     FROM core.organization o
    WHERE o.org_type <> 'FOUNDATION'`;
 
@@ -363,7 +372,10 @@ export class PlatformController {
   }
 
   /** Plano e uso de cada cliente: contagem, nunca o conteúdo. */
-  private async withPlan<T extends { id: string }>(client: T) {
+  private async withPlan<T extends { id: string } & SetupFacts>({
+    phones, weighed, received, slaughtered, ...client
+  }: T) {
+    const setup = setupOf({ ...client, phones, weighed, received, slaughtered });
     const [plan, usage, extra] = await Promise.all([
       loadPlan(this.pool, client.id),
       usageOf(this.pool, client.id),
@@ -378,6 +390,7 @@ export class PlatformController {
       ...extra.rows[0],
       plan: { name: plan.name, expiresOn: plan.expiresOn, expired: plan.expired, limits: plan.limits },
       usage,
+      setup,
     };
   }
 

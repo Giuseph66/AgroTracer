@@ -13,6 +13,7 @@ import { useList } from '../lib/queries';
 import type { Client, ClientDetail } from '../lib/types';
 import { Badge, Button, Card, Choice, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
 import { ClientPlan } from '../ui/client-plan';
+import { ClientSetup } from '../ui/client-service';
 import { DataTable } from '../ui/table';
 import { useCatalog } from './plans';
 import { SupportSessions } from './support';
@@ -81,6 +82,8 @@ function warnings(client: Client): { key: string; text: string }[] {
   ].filter(Boolean) as { key: string; text: string }[];
 }
 
+const missing = (client: Client) => client.setup.filter((step) => !step.done);
+
 const planName = (client: Client) => client.plan.name ?? 'Sem plano: tudo liberado';
 
 const used = (client: Client, key: LimitKey) => {
@@ -102,7 +105,8 @@ function ClientList({ list }: { list: Client[] }) {
   const plans = useMemo(() => [...new Set(list.map(planName))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [list]);
   const chosen = useMemo(() => list.filter((client) => (!status || client.status === status)
     && (!plan || planName(client) === plan)
-    && (!warning || warnings(client).some((item) => item.key === warning))), [list, status, plan, warning]);
+    && (!warning || (warning === 'implantar' ? missing(client).length > 0
+      : warnings(client).some((item) => item.key === warning)))), [list, status, plan, warning]);
   const text = useCallback((client: Client) => words(
     client.tradeName, client.legalName, client.cnpj, client.cnpj?.replace(/\D/g, ''), client.municipality, client.uf,
     client.phone, client.email, client.status === 'ACTIVE' ? 'Ativo' : 'Suspenso', planName(client),
@@ -130,6 +134,7 @@ function ClientList({ list }: { list: Client[] }) {
             <option value="limite">Acima do limite</option>
             <option value="vence">Vencendo ou vencido</option>
             <option value="pedido">Pediu fazenda</option>
+            <option value="implantar">Falta implantar</option>
           </select>
         </Field>
       </div>
@@ -163,6 +168,15 @@ function ClientList({ list }: { list: Client[] }) {
                     <Status client={client} />
                     {warnings(client).map((item) => <Badge key={item.text} tone={item.key === 'pedido' ? 'tag' : 'warn'}>{item.text}</Badge>)}
                   </div>
+                ),
+              },
+              {
+                id: 'setup',
+                label: 'Implantação',
+                wide: true,
+                sort: (client) => missing(client).length,
+                render: (client) => missing(client).length === 0 ? 'Completa' : (
+                  <div className="client-missing">Falta: {missing(client).map((step) => step.label.toLowerCase()).join(', ')}</div>
                 ),
               },
               { id: 'plan', label: 'Plano', sort: planName, render: planName },
@@ -391,6 +405,7 @@ function Detail({ client }: { client: ClientDetail }) {
           </Notice>
         )}
         {!client.supportAllowed && <Notice>Este cliente fechou o acesso do suporte. Para entrar, peça que abram em Organização.</Notice>}
+        <ClientSetup client={client} />
         <ClientPlan client={client} />
         <div className="grid-2">
           <Card title="Dados">

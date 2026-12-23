@@ -543,6 +543,8 @@ export type Client = {
   lastRecordAt: string | null;
   planId: string | null;
   pendingFarms: number;
+  /** O que falta para o cliente usar de verdade; vem pronto da API. */
+  setup: { key: string; label: string; done: boolean }[];
   plan: { name: string | null; expiresOn: string | null; expired: boolean; limits: PlanLimits };
   usage: Record<LimitKey, number>;
 };
