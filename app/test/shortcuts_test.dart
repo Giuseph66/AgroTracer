@@ -23,14 +23,41 @@ const _all = {
   'several',
   'loading',
   'trough',
+  'body-score',
+  'breeding',
+  'pregnancy',
 };
 
 const _byRole = <String, Set<String>>{
   // Vacina é por delegação (health.apply), que OPER não tem por padrão.
-  'OPER': {'brucellosis', 'notice', 'several', 'loading', 'trough'},
-  'PROD': _all,
+  'OPER': {
+    'brucellosis',
+    'notice',
+    'several',
+    'loading',
+    'trough',
+    'body-score',
+    'breeding',
+  },
+  'PROD': {
+    'vaccine-official',
+    'brucellosis',
+    'notice',
+    'several',
+    'loading',
+    'trough',
+    'body-score',
+    'breeding',
+  },
   'TECN': _all,
-  'VETE': {'brucellosis', 'notice', 'trough'},
+  'VETE': {
+    'brucellosis',
+    'notice',
+    'trough',
+    'body-score',
+    'breeding',
+    'pregnancy',
+  },
   'CERT': {},
   'TRAN': {},
   'FRIG': {},
@@ -103,21 +130,21 @@ void main() {
       ['OPER'],
       permissions: ['field.operate', 'health.apply'],
     );
-    expect(allowedShortcuts(auth).map((a) => a.id).toSet(), _all);
+    expect(allowedShortcuts(auth).map((a) => a.id).toSet(), _byRole['PROD']);
   });
 
   test('sessão antiga sem permissões não presume vacinar', () async {
     final oper = await signedInSession(['OPER'], permissions: const []);
     expect(allowedShortcuts(oper).map((a) => a.id).toSet(), _byRole['OPER']);
     final prod = await signedInSession(['PROD'], permissions: const []);
-    expect(allowedShortcuts(prod).map((a) => a.id).toSet(), _all);
+    expect(allowedShortcuts(prod).map((a) => a.id).toSet(), _byRole['PROD']);
   });
 
   test('a escolha é de cada pessoa e sobrevive a reabrir', () async {
     final auth = await signedInSession(['PROD']);
     final ui = UiPreferences(auth);
     await ui.init();
-    expect(visibleShortcuts(auth, ui), hasLength(6));
+    expect(visibleShortcuts(auth, ui), hasLength(8));
     await ui.setShortcut('notice', false);
     await ui.setShortcut('loading', false);
     await ui.setShortcut('loading', true);
@@ -181,7 +208,10 @@ void main() {
       await tap(tester, _key('shortcut-toggle-notice'));
       await tap(tester, _key('shortcut-toggle-brucellosis'));
       await tap(tester, _key('shortcut-toggle-trough'));
-      expect(services.ui.shortcutsOff, {'notice', 'brucellosis', 'trough'});
+      for (final id in ['body-score', 'breeding', 'pregnancy']) {
+        await tap(tester, _key('shortcut-toggle-$id'));
+      }
+      expect(services.ui.shortcutsOff, _byRole['VETE']);
       await _goHome(tester, style);
       // No guiado a linha continua: é por ela que se chega a Ajustes.
       if (!style.isGuided) expect(_entry(style), findsNothing);

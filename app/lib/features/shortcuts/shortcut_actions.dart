@@ -5,6 +5,7 @@ import '../../core/ui_profile/ui_access.dart';
 import '../../core/ui_profile/ui_action.dart';
 import '../../core/ui_profile/ui_preferences.dart';
 import '../../core/widgets/ta_icons.dart';
+import '../brete/animal_note_screen.dart';
 import '../notice/notice_screen.dart';
 import '../pass/brucellosis_screen.dart';
 import '../pass/pass_screen.dart';
@@ -34,6 +35,31 @@ const severalServicesAccess = UiAccess(
   permissions: {'field.operate'},
   roles: _fieldTeam,
   legacyRoles: _fieldTeam,
+);
+
+/// Escore é manejo (Doc 7): os quatro que mexem no rebanho.
+const bodyScoreAccess = UiAccess(
+  permissions: {'field.operate', 'health.apply', 'health.private'},
+  roles: _withVet,
+  legacyRoles: _withVet,
+  area: 'HERD',
+);
+
+/// O toque é de quem entende: técnico ou veterinário, mais restrito que a API.
+const pregnancyAccess = UiAccess(
+  permissions: {'field.operate', 'health.apply', 'health.private'},
+  roles: {'TECN', 'VETE'},
+  legacyRoles: {'TECN', 'VETE'},
+  area: 'REPRODUCTION',
+  creates: 'REPRODUCTION',
+);
+
+const breedingAccess = UiAccess(
+  permissions: {'field.operate', 'health.apply', 'health.private'},
+  roles: _withVet,
+  legacyRoles: _withVet,
+  area: 'REPRODUCTION',
+  creates: 'REPRODUCTION',
 );
 
 /// Atalhos opcionais: caminhos mais curtos para serviços que já existem. Cada
@@ -82,6 +108,27 @@ final shortcutCatalog = <UiAction>[
     icon: TaIcons.trough,
     access: troughAccess,
     screen: (_, _) => const TroughScreen(),
+  ),
+  UiAction(
+    id: 'body-score',
+    label: 'Magro ou gordo',
+    icon: TaIcons.cow,
+    access: bodyScoreAccess,
+    screen: (_, _) => const AnimalNoteScreen(AnimalNote.bodyScore),
+  ),
+  UiAction(
+    id: 'breeding',
+    label: 'Anotar cobertura',
+    icon: Icons.favorite_outline,
+    access: breedingAccess,
+    screen: (_, _) => const AnimalNoteScreen(AnimalNote.breeding),
+  ),
+  UiAction(
+    id: 'pregnancy',
+    label: 'Prenha ou vazia',
+    icon: TaIcons.calf,
+    access: pregnancyAccess,
+    screen: (_, _) => const AnimalNoteScreen(AnimalNote.pregnancy),
   ),
 ];
 

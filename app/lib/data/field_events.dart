@@ -100,6 +100,17 @@ FieldEvent paddockEvent(Animal animal, Paddock destination, String batchId) =>
           herd.applyLocalPaddock(animal.animalId, destination.id),
     );
 
+/// Nota de 1 (muito magro) a 5 (muito gordo), como no site (ERR-MAN-001).
+FieldEvent bodyScoreEvent(Animal animal, int score) =>
+    _onAnimal(animal, EventKind.bodyScore, {'score': score});
+
+/// [result]: PREGNANT ou OPEN, só em fêmea (ERR-REP-001).
+FieldEvent pregnancyEvent(Animal animal, String result) =>
+    _onAnimal(animal, EventKind.pregnancyCheck, {'result': result});
+
+FieldEvent breedingEvent(Animal cow, Animal bull) =>
+    _onAnimal(cow, EventKind.breeding, {'sireAnimalId': bull.animalId});
+
 /// Nota do cocho: fato do pasto, sem animal. O que é opcional fica fora do
 /// payload: a API recusa nulo (ERR-COC-001).
 FieldEvent troughEvent(

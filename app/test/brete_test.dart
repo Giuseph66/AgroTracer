@@ -4,6 +4,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:traceagro_app/core/services.dart';
 import 'package:traceagro_app/core/ui_profile/ui_style.dart';
 import 'package:traceagro_app/core/widgets/brete_alerts.dart';
+import 'package:traceagro_app/domain/models.dart';
+import 'package:traceagro_app/features/brete/animal_note_screen.dart';
 import 'package:traceagro_app/features/weighing/weighing_screen.dart';
 
 import 'support/fake_api.dart' show phone, tap;
@@ -92,5 +94,60 @@ void main() {
     expect(tester.takeException(), isNull);
     await tap(tester, _key('animal-row-b'));
     expect(find.text('Quanto pesou?'), findsOneWidget);
+  });
+
+  testWidgets('nota do corpo: toca no desenho e grava a nota', (tester) async {
+    final services = await _open(
+      tester,
+      const AnimalNoteScreen(AnimalNote.bodyScore),
+      animals: [testAnimal('12')],
+    );
+    await _type(tester, '12');
+    await tap(tester, _key('animal-row-animal-12'));
+    await tap(tester, _key('note-score-2'));
+    await tap(tester, _key('guided-next'));
+    await tap(tester, _key('guided-next'));
+    final event = services.outbox.entries.single;
+    expect(event.kind, EventKind.bodyScore);
+    expect(event.envelope.payload, {'score': 2});
+    await tap(tester, _key('guided-done-again'));
+    expect(find.text('Qual animal?'), findsOneWidget);
+  });
+
+  testWidgets('toque: só em fêmea, grava prenha', (tester) async {
+    final services = await _open(
+      tester,
+      const AnimalNoteScreen(AnimalNote.pregnancy),
+      animals: [testAnimal('12'), testAnimal('13', sex: 'M')],
+    );
+    await _type(tester, '13');
+    expect(_key('animal-row-animal-13'), findsNothing);
+    await tap(tester, _key('pad-erase'));
+    await _type(tester, '2');
+    await tap(tester, _key('animal-row-animal-12'));
+    await tap(tester, _key('note-pregnancy-PREGNANT'));
+    await tap(tester, _key('guided-next'));
+    await tap(tester, _key('guided-next'));
+    final event = services.outbox.entries.single;
+    expect(event.kind, EventKind.pregnancyCheck);
+    expect(event.envelope.payload, {'result': 'PREGNANT'});
+  });
+
+  testWidgets('cobertura: vaca e touro do rebanho', (tester) async {
+    final services = await _open(
+      tester,
+      const AnimalNoteScreen(AnimalNote.breeding),
+      animals: [testAnimal('12'), testAnimal('90', sex: 'M')],
+    );
+    await _type(tester, '12');
+    await tap(tester, _key('animal-row-animal-12'));
+    await _type(tester, '90');
+    await tap(tester, _key('animal-row-animal-90'));
+    await tap(tester, _key('guided-next'));
+    await tap(tester, _key('guided-next'));
+    final event = services.outbox.entries.single;
+    expect(event.kind, EventKind.breeding);
+    expect(event.envelope.animalId, 'animal-12');
+    expect(event.envelope.payload, {'sireAnimalId': 'animal-90'});
   });
 }
