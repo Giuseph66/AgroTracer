@@ -29,6 +29,7 @@ const SECTIONS: { title: string; lines: string[] }[] = [
     title: 'A posição do motorista',
     lines: [
       'Só durante uma viagem, e só depois que o motorista permite no celular.',
+      'Na viagem ligada, a posição segue mesmo com o aplicativo fechado. Um aviso fica na tela do celular, com o botão "Parar de mandar".',
       'A fazenda pode desligar o rastreio nos ajustes.',
       'Um aviso de viagem pode levar junto o lugar onde foi feito.',
     ],
