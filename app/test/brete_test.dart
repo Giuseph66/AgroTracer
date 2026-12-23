@@ -6,6 +6,7 @@ import 'package:traceagro_app/core/ui_profile/ui_style.dart';
 import 'package:traceagro_app/core/widgets/brete_alerts.dart';
 import 'package:traceagro_app/domain/models.dart';
 import 'package:traceagro_app/features/brete/animal_note_screen.dart';
+import 'package:traceagro_app/features/pass/brucellosis_screen.dart';
 import 'package:traceagro_app/features/weighing/weighing_screen.dart';
 
 import 'support/fake_api.dart' show phone, tap;
@@ -149,5 +150,26 @@ void main() {
     expect(event.kind, EventKind.breeding);
     expect(event.envelope.animalId, 'animal-12');
     expect(event.envelope.payload, {'sireAnimalId': 'animal-90'});
+  });
+
+  testWidgets('brucelose: as sem brinco numa linha, com a quantidade', (
+    tester,
+  ) async {
+    final born = DateTime.now().subtract(const Duration(days: 150));
+    final birthDate = born.toIso8601String().substring(0, 10);
+    await _open(
+      tester,
+      const BrucellosisScreen(),
+      animals: [
+        {...testAnimal('12'), 'birthDate': birthDate},
+        {...testAnimal('—', id: 'a'), 'birthDate': birthDate},
+        {...testAnimal('—', id: 'b'), 'birthDate': birthDate},
+        {...testAnimal('—', id: 'c'), 'ageMonths': null},
+      ],
+    );
+    expect(find.text('Sem brinco: 2'), findsOneWidget);
+    expect(_key('bruc-due-a'), findsNothing);
+    expect(find.text('Sem data de nascimento (1)'), findsOneWidget);
+    expect(find.text('Sem brinco: 1'), findsOneWidget);
   });
 }

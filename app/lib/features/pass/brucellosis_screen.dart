@@ -20,6 +20,10 @@ const _maxTags = 60;
 
 const _whoApplies = 'Quem aplica é veterinário ou vacinador cadastrado.';
 
+/// Como o app recebe o animal sem brinco visual (`ApiClient`).
+bool _hasTag(Animal animal) =>
+    animal.visualTagNumber.isNotEmpty && animal.visualTagNumber != '—';
+
 /// Bezerra a vacinar: quanto ela tem e quantos dias restam (0 = último dia).
 class _Due {
   const _Due(this.animal, this.months, this.daysLeft);
@@ -147,6 +151,15 @@ class BrucellosisScreen extends StatelessWidget {
         noAnimals == null && due.isEmpty && heifers.outdated == 0;
 
     final count = due.length == 1 ? '1 bezerra' : '${due.length} bezerras';
+    // Sem brinco não há o que ler: viram uma linha, com a quantidade.
+    final tagged = [
+      for (final d in due)
+        if (_hasTag(d.animal)) d,
+    ];
+    final untagged = [
+      for (final d in due)
+        if (!_hasTag(d.animal)) d,
+    ];
     return GuidedPage(
       title: 'Brucelose',
       question: 'Quem vacinar?',
@@ -156,8 +169,8 @@ class BrucellosisScreen extends StatelessWidget {
         if (noAnimals == null) ...[?outdated, ?noProduct],
         if (nothingDue) 'Nenhuma bezerra para vacinar agora',
         if (due.isNotEmpty)
-          '$count para vacinar. A mais urgente: brinco '
-              '${spokenTag(due.first.animal.visualTagNumber)}, '
+          '$count para vacinar. A mais urgente: '
+              '${_hasTag(due.first.animal) ? 'brinco ${spokenTag(due.first.animal.visualTagNumber)}' : 'sem brinco'}, '
               '${due.first.deadline}',
         _whoApplies,
       ].join('. '),
@@ -189,7 +202,14 @@ class BrucellosisScreen extends StatelessWidget {
               'Nenhuma bezerra para vacinar agora.',
             ),
           if (due.isNotEmpty)
-            GuidedList(children: [for (final item in due) _DueCard(item)]),
+            GuidedList(
+              children: [
+                for (final item in tagged) _DueCard(item),
+                // A lista vem da mais urgente: a primeira dá o prazo da linha.
+                if (untagged.isNotEmpty)
+                  _UntaggedDue(untagged.length, untagged.first),
+              ],
+            ),
           if (heifers.tooOld.isNotEmpty)
             _Group(
               key: const ValueKey('bruc-too-old'),
@@ -312,6 +332,41 @@ class _DueCard extends StatelessWidget {
   }
 }
 
+/// As sem brinco a vacinar, numa linha só.
+class _UntaggedDue extends StatelessWidget {
+  const _UntaggedDue(this.count, this.first);
+
+  final int count;
+  final _Due first;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final urgent = first.daysLeft <= _urgentDays;
+    return TaCard(
+      key: const ValueKey('bruc-due-untagged'),
+      child: Column(
+        children: [
+          Text(
+            'Sem brinco: $count',
+            textAlign: TextAlign.center,
+            style: t.headlineMedium,
+          ),
+          if (urgent)
+            Icon(Icons.timer_outlined, size: 40, color: TaColors.clay),
+          Text(
+            count == 1 ? first.deadline : 'A mais urgente. ${first.deadline}',
+            textAlign: TextAlign.center,
+            style: t.titleLarge!.copyWith(
+              color: urgent ? TaColors.clay : TaColors.ink,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Grupo que só se mostra: brincos pequenos e o que fazer.
 class _Group extends StatelessWidget {
   const _Group({
@@ -328,7 +383,9 @@ class _Group extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final shown = animals.take(_maxTags).toList();
+    final tagged = animals.where(_hasTag).toList();
+    final shown = tagged.take(_maxTags).toList();
+    final untagged = animals.length - tagged.length;
     return Padding(
       padding: const EdgeInsets.only(top: TaSpace.lg),
       child: Column(
@@ -352,11 +409,9 @@ class _Group extends StatelessWidget {
                 ),
             ],
           ),
-          if (shown.length < animals.length)
-            Text(
-              'e mais ${animals.length - shown.length}',
-              style: t.titleLarge,
-            ),
+          if (shown.length < tagged.length)
+            Text('e mais ${tagged.length - shown.length}', style: t.titleLarge),
+          if (untagged > 0) Text('Sem brinco: $untagged', style: t.titleLarge),
         ],
       ),
     );
