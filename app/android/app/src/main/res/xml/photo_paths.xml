@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A câmera só alcança a pasta do original; a fila fica fora. -->
+<paths>
+    <cache-path name="capture" path="capture/" />
+</paths>

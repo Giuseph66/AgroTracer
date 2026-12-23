@@ -235,6 +235,7 @@ void main() {
       await _show(tester, services, NoticeScreen(key: ValueKey(touch)));
       await tap(tester, _key('notice-kind-OTHER'));
       await _next(tester);
+      await _next(tester); // a foto é opcional
       if (touch) await tap(tester, _key('notice-place'));
       await _next(tester);
       expect(services.mail.of('actor-1'), hasLength(touch ? 1 : 0));

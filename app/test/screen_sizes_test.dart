@@ -433,6 +433,8 @@ final Map<String, _Screen> _screens = {
     await _tap(tester, _key('guided-next'));
     await _reach(tester, _key('notice-paddock-p2'));
     await _tap(tester, _key('notice-paddock-p2'));
+    await _tap(tester, _key('guided-next'));
+    await _reach(tester, _key('notice-photo'));
     await _reach(tester, _key('guided-next'));
   }),
   'receber gado': _screen((_) => ShipmentScreen(client: _shipments), (

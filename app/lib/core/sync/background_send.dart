@@ -131,7 +131,9 @@ class BackgroundSend {
   /// lado está vivo, é ele que envia.
   Future<void> _answer(SendPort reply) async {
     reply.send(null);
-    reply.send(_finished(await services.sync.sendNow()));
+    final outcome = await services.sync.sendNow();
+    await services.sync.sendPhotos();
+    reply.send(_finished(outcome));
   }
 
   void dispose() {
@@ -204,6 +206,7 @@ Future<bool> sendWithAppClosed({http.Client? client}) async {
   );
   final outcome = await sync.sendNow();
   await outbox.saveVerdicts();
+  await sync.sendPhotos();
   // Sessão vencida: insistir não adianta; a pessoa entra e a fila sobe.
   // O que ainda ficou na fila de recados pede outra tentativa.
   return ended || (_finished(outcome) && mail.waiting(actorId) == 0);

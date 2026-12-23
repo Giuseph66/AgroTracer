@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/field/device_links.dart';
 import '../../core/services.dart';
+import '../../core/sync/field_mail.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/ui_profile/ui_access.dart';
 import '../../core/widgets/adaptive.dart';
@@ -53,8 +55,15 @@ class _NoticeScreenState extends State<NoticeScreen> {
   bool _locating = false;
   final _note = TextEditingController();
 
+  /// A foto tirada e ainda não entregue à fila: desistiu, o arquivo sai.
+  String? _photo;
+  Uint8List? _picture;
+  bool _shooting = false;
+  String? _photoProblem;
+
   @override
   void dispose() {
+    _dropPhoto();
     _note.dispose();
     super.dispose();
   }
@@ -102,6 +111,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
           _whatStep(),
           if (kind?.about == NoticeAbout.animal) _animalStep(),
           if (kind?.about == NoticeAbout.paddock) _paddockStep(services),
+          if (canTakePhoto) _photoStep(),
           _confirmStep(services),
         ],
       ),
@@ -208,6 +218,95 @@ class _NoticeScreenState extends State<NoticeScreen> {
     );
   }
 
+  void _dropPhoto() {
+    if (_photo case final path?) FieldMail.deletePhoto(path);
+    _photo = null;
+    _picture = null;
+  }
+
+  Future<void> _shoot() async {
+    if (_shooting) return;
+    setState(() {
+      _shooting = true;
+      _photoProblem = null;
+    });
+    final shot = await Services.of(context).takePhoto();
+    final path = shot.path;
+    if (!mounted) {
+      if (path != null) FieldMail.deletePhoto(path);
+      return;
+    }
+    setState(() {
+      _shooting = false;
+      _photoProblem = shot.problem;
+      if (path == null) return;
+      try {
+        final bytes = File(path).readAsBytesSync();
+        _dropPhoto();
+        _photo = path;
+        _picture = bytes;
+      } on FileSystemException {
+        _photoProblem = 'A foto não deu certo. Tente de novo.';
+      }
+    });
+  }
+
+  Widget _preview(Uint8List picture, double height) => ClipRRect(
+    borderRadius: const BorderRadius.all(TaRadius.rMd),
+    child: Image.memory(
+      picture,
+      key: const ValueKey('notice-photo-preview'),
+      height: height,
+      fit: BoxFit.contain,
+      semanticLabel: 'Foto que vai no aviso',
+      errorBuilder: (_, _, _) => const Icon(Icons.photo, size: 96),
+    ),
+  );
+
+  /// Ninguém é obrigado: dá para seguir sem tocar em nada.
+  GuidedStep _photoStep() {
+    final picture = _picture;
+    return GuidedStep(
+      question: 'Quer tirar uma foto?',
+      hint: 'Se não quiser, é só seguir.',
+      canAdvance: !_shooting,
+      builder: (context) {
+        final t = Theme.of(context).textTheme;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (picture != null) ...[
+              _preview(picture, 220),
+              const SizedBox(height: TaSpace.md),
+            ],
+            FilledButton.icon(
+              key: const ValueKey('notice-photo'),
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 96)),
+              onPressed: _shooting ? null : _shoot,
+              icon: const Icon(Icons.photo_camera, size: 36),
+              label: Text(
+                picture == null ? 'Tirar foto' : 'Tirar outra foto',
+                textAlign: TextAlign.center,
+              ),
+            ),
+            if (picture != null) ...[
+              const SizedBox(height: TaSpace.md),
+              OutlinedButton.icon(
+                key: const ValueKey('notice-photo-remove'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 72)),
+                onPressed: () => setState(_dropPhoto),
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Tirar a foto do aviso'),
+              ),
+            ],
+            if (_photoProblem case final problem?)
+              Text(problem, textAlign: TextAlign.center, style: t.titleMedium),
+          ],
+        );
+      },
+    );
+  }
+
   Future<void> _locate() async {
     setState(() => _locating = true);
     final here = await Services.of(context).locate();
@@ -275,6 +374,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
       speech: [
         'Aviso: ${kind?.label ?? ''}',
         if (spoken.isNotEmpty) spoken,
+        if (_photo != null) 'Com foto',
         warning,
       ].join('. ').replaceAll('..', '.'),
       builder: (context) {
@@ -293,6 +393,15 @@ class _NoticeScreenState extends State<NoticeScreen> {
               Center(child: _tag(_animal!))
             else if (where.isNotEmpty)
               Text(where, textAlign: TextAlign.center, style: t.headlineMedium),
+            if (_picture case final picture?) ...[
+              const SizedBox(height: TaSpace.sm),
+              _preview(picture, 160),
+              Text(
+                'A foto vai junto do aviso.',
+                textAlign: TextAlign.center,
+                style: t.titleMedium,
+              ),
+            ],
             const SizedBox(height: TaSpace.md),
             Container(
               padding: const EdgeInsets.all(TaSpace.md),
@@ -386,6 +495,22 @@ class _NoticeScreenState extends State<NoticeScreen> {
           },
         ),
       );
+    }
+
+    // Como o lugar, a foto vai fora do evento e só depois do aviso. Daqui em
+    // diante o arquivo é da fila.
+    if (_photo case final path?) {
+      unawaited(
+        services.mail
+            .add(
+              actorId: services.outbox.identity.actorId,
+              noticeId: entry.eventId,
+              path: 'photo',
+              body: {'file': path},
+            )
+            .then((_) => services.sync.sync()),
+      );
+      _photo = null;
     }
 
     final dead =

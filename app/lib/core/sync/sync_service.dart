@@ -180,6 +180,7 @@ class SyncService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _retryTimer?.cancel();
     _client.close();
     super.dispose();
@@ -205,11 +206,16 @@ class SyncService extends ChangeNotifier {
   /// Envia o que está pendente. Seguro chamar a qualquer momento: nunca há dois
   /// envios simultâneos (quem chama durante um espera por ele), e reenviar é
   /// inofensivo por idempotência (R23).
-  Future<void> sync() => _running ??= _sync()
-      .then((_) => _sendMail())
-      .whenComplete(() => _running = null);
+  Future<void> sync() =>
+      _running ??= _sync().then((_) => _sendMail()).whenComplete(() {
+        _running = null;
+        unawaited(sendPhotos());
+      });
 
-  Future<void> _sendMail() async {
+  /// As fotos dos avisos vão por fora: uma demorada não segura uma pesagem.
+  Future<void> sendPhotos() => _sendMail(photos: true);
+
+  Future<void> _sendMail({bool photos = false}) async {
     final box = mail;
     final actorId = outbox.identity.actorId;
     if (box == null || _suspended || box.waiting(actorId) == 0) return;
@@ -218,13 +224,16 @@ class SyncService extends ChangeNotifier {
       baseUrl: baseUrl,
       headers: _headers,
       actorId: actorId,
+      photos: photos,
       // O aviso que o servidor ainda não aceitou não tem onde receber.
       waits: (noticeId) => outbox.entries.any(
         (e) => e.eventId == noticeId && (e.isPending || e.needsAttention),
       ),
     );
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
+
+  bool _disposed = false;
 
   Future<void> _sync() async {
     if (_suspended) {

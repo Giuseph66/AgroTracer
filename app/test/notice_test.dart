@@ -91,6 +91,7 @@ void main() {
     expect(tester.widget<FilledButton>(_key('guided-next')).onPressed, isNull);
     await _pickAnimal(tester, '4127');
     await _next(tester);
+    await _next(tester);
     expect(find.textContaining('Não dá baixa no animal'), findsOneWidget);
     // Escrever é opção: sem tocar, não há campo nem teclado.
     expect(find.byType(TextField), findsNothing);
@@ -114,6 +115,7 @@ void main() {
     await tap(tester, _key('notice-kind-MISSING'));
     await _next(tester);
     await tap(tester, _key('notice-unknown-animal'));
+    await _next(tester);
     await _next(tester);
     await tap(tester, _key('notice-write'));
     await tester.enterText(_key('notice-note'), '  perto da porteira  ');
@@ -142,6 +144,7 @@ void main() {
     await tap(tester, _key('notice-paddock-p1'));
     await _next(tester);
     await _next(tester);
+    await _next(tester);
 
     final e = services.outbox.entries.single.envelope;
     expect(e.payload, {'kind': 'NO_WATER', 'paddockId': 'p1'});
@@ -158,12 +161,15 @@ void main() {
     await tap(tester, _key('notice-unknown-paddock'));
     await _next(tester);
     await _next(tester);
+    await _next(tester);
     expect(services.outbox.entries.single.envelope.payload, {
       'kind': 'BROKEN_FENCE',
     });
 
     await tap(tester, find.text('Outro aviso'));
     await tap(tester, _key('notice-kind-OTHER'));
+    await _next(tester);
+    expect(find.text('Quer tirar uma foto?'), findsOneWidget);
     await _next(tester);
     expect(find.text('Está certo?'), findsOneWidget);
     await _next(tester);
@@ -179,6 +185,7 @@ void main() {
     await _pickAnimal(tester, '4127');
     await _next(tester);
     await _next(tester);
+    await _next(tester);
     await tap(tester, find.text('Registrar morte'));
     expect(find.byType(DeathScreen), findsOneWidget);
     // Só o aviso foi gravado: a morte é outro registro, confirmado lá.
@@ -192,6 +199,7 @@ void main() {
     await tap(tester, _key('notice-unknown-animal'));
     await _next(tester);
     await _next(tester);
+    await _next(tester);
     expect(find.text('Registrar morte'), findsNothing);
   });
 
@@ -203,6 +211,7 @@ void main() {
   testWidgets('aviso sem animal sobrevive a reabrir o app', (tester) async {
     final services = await _open(tester);
     await tap(tester, _key('notice-kind-OTHER'));
+    await _next(tester);
     await _next(tester);
     await _next(tester);
     final sent = services.outbox.entries.single;
@@ -230,6 +239,8 @@ void main() {
       await _next(tester);
       expect(tester.takeException(), isNull);
       await tap(tester, _key('notice-unknown-paddock'));
+      await _next(tester);
+      expect(tester.takeException(), isNull);
       await _next(tester);
       await tap(tester, _key('notice-write'));
       expect(tester.takeException(), isNull);

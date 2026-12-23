@@ -139,6 +139,7 @@ class _NoticeTalkScreenState extends State<NoticeTalkScreen> {
     final sentIds = {for (final one in talk) one['id']};
     final queued = services.mail.of(actorId, widget.noticeId);
     final replies = queued.where((i) => i.isReply && !sentIds.contains(i.id));
+    final photo = queued.where((i) => i.isPhoto).firstOrNull;
     final place = (detail?['place'] as Map?)?.cast<String, Object?>();
     final gap = detail != null
         ? null
@@ -189,6 +190,21 @@ class _NoticeTalkScreenState extends State<NoticeTalkScreen> {
           Text('"$note"', style: t.titleLarge),
           const SizedBox(height: TaSpace.sm),
         ],
+        if (photo != null)
+          bubble(
+            photo.refused == null
+                ? 'A foto ainda vai subir.'
+                : 'A foto não foi aceita.',
+            'Sua foto',
+            action: photo.refused == null
+                ? null
+                : TextButton(
+                    onPressed: () => services.mail.discard(photo.id),
+                    child: const Text('Apagar a foto'),
+                  ),
+          )
+        else if (detail?['hasPhoto'] == true)
+          Text('Este aviso tem foto. Veja no site.', style: t.bodyLarge),
         if (place != null)
           Padding(
             padding: const EdgeInsets.only(bottom: TaSpace.md),

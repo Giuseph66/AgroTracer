@@ -186,11 +186,13 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 },
         ),
       for (final item in services.mail.of(services.outbox.identity.actorId))
-        if (item.isReply && item.refused != null)
+        if ((item.isReply || item.isPhoto) && item.refused != null)
           _Alert(
             icon: Icons.report_problem_outlined,
             color: TaColors.clay,
-            sentence: 'Uma resposta sua não foi aceita.',
+            sentence: item.isPhoto
+                ? 'Uma foto sua não foi aceita.'
+                : 'Uma resposta sua não foi aceita.',
             action: 'Abrir conversa',
             onTap: () => _talk(item.noticeId, 'Aviso do campo', null),
           ),

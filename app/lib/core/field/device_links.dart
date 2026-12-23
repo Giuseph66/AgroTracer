@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -35,6 +36,33 @@ Future<Here> deviceLocate() async {
     );
   } catch (_) {
     return _no('Não consegui o lugar agora.');
+  }
+}
+
+/// O caminho da foto já reduzida, ou o que a pessoa precisa saber. Os dois
+/// nulos: ela voltou da câmera sem tirar.
+typedef Shot = ({String? path, String? problem});
+
+/// Só o Android tem a câmera ligada ao aplicativo.
+bool get canTakePhoto =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+const _camera = MethodChannel('soberano/camera');
+
+/// Abre a câmera do próprio celular. A foto volta menor e sem os dados de onde
+/// foi tirada; não precisa de permissão.
+Future<Shot> deviceTakePhoto() async {
+  try {
+    return (path: await _camera.invokeMethod<String>('take'), problem: null);
+  } on PlatformException catch (e) {
+    return (
+      path: null,
+      problem: e.code == 'no-camera'
+          ? 'Não consegui abrir a câmera.'
+          : 'A foto não deu certo. Tente de novo.',
+    );
+  } on MissingPluginException {
+    return (path: null, problem: 'Não consegui abrir a câmera.');
   }
 }
 

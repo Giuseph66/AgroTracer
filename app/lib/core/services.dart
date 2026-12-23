@@ -51,6 +51,7 @@ class AppServices {
     PositionSource positions = const DevicePositionSource(),
     this.locate = deviceLocate,
     this.openUri = deviceOpen,
+    this.takePhoto = deviceTakePhoto,
   }) : outbox = Outbox(),
        voice = voice ?? Voice(),
        auth = session ?? AuthSession(baseUrl: apiBaseUrl) {
@@ -104,6 +105,9 @@ class AppServices {
 
   /// Posição de agora, só quando a pessoa toca para mandar.
   final Future<Here> Function() locate;
+
+  /// A câmera do celular, também só no toque.
+  final Future<Shot> Function() takePhoto;
 
   /// Abre o telefone ou o WhatsApp do aparelho; falso se não deu.
   final Future<bool> Function(Uri uri) openUri;

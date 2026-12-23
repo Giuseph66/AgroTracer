@@ -14,10 +14,12 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var noticeAnswer: MethodChannel.Result? = null
+    private var camera: NoticeCamera? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         TripChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        camera = NoticeCamera(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "soberano/notices")
             .setMethodCallHandler { call, result ->
                 if (call.method == "ask") askForNotices(result) else result.notImplemented()
@@ -77,6 +79,11 @@ class MainActivity : FlutterActivity() {
             return
         }
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (camera?.onResult(requestCode, resultCode) == true) return
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     /** "Voltar" no Início guarda o app em vez de fechar: a pessoa volta onde estava. */

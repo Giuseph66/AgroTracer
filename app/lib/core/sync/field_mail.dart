@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -9,6 +10,9 @@ import 'package:uuid/uuid.dart';
 /// Recado que não é fato do rebanho: a resposta da conversa e o lugar de um
 /// aviso, e a marca de tarefa feita. Não entra na fila de eventos nem gasta a
 /// sequência do aparelho.
+/// Recado sobre um aviso que não é fato do rebanho: a resposta da conversa, o
+/// lugar e a foto. Não entra na fila de eventos nem gasta a sequência do
+/// aparelho.
 class MailItem {
   MailItem({
     required this.id,
@@ -45,6 +49,7 @@ class MailItem {
   final String resource;
 
   /// `replies`, `place` ou `done`, o fim do endereço.
+  /// `replies`, `place` ou `photo`, o fim do endereço.
   final String path;
 
   /// Como a pessoa conhece a coisa, para dizer qual foi recusada. Não vai ao
@@ -58,6 +63,11 @@ class MailItem {
 
   bool get isReply => resource == 'notices' && path == 'replies';
   bool get isTaskDone => resource == 'tasks';
+  bool get isReply => path == 'replies';
+  bool get isPhoto => path == 'photo';
+
+  /// A foto fica em arquivo; a fila guarda só o caminho.
+  File get photo => File(body['file'] as String);
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -82,6 +92,7 @@ class FieldMail extends ChangeNotifier {
   final bool readOnly;
   final List<MailItem> _items = [];
   Future<void>? _sending;
+  Future<void>? _sendingPhotos;
 
   Future<void> restore() async {
     try {
@@ -136,7 +147,12 @@ class FieldMail extends ChangeNotifier {
     return _changed();
   }
 
+  /// Tira da fila. O arquivo da foto vai junto, mesmo no envio com o app
+  /// fechado: é por ele faltar que o aplicativo sabe que já foi.
   Future<void> discard(String id) {
+    for (final item in _items) {
+      if (item.id == id && item.isPhoto) deletePhoto(item.photo.path);
+    }
     _items.removeWhere((item) => item.id == id);
     return _changed();
   }
@@ -151,21 +167,31 @@ class FieldMail extends ChangeNotifier {
     );
   }
 
+  static void deletePhoto(String path) {
+    try {
+      File(path).deleteSync();
+    } on FileSystemException {
+      // Já não existe.
+    }
+  }
+
   /// [waits] diz se o aviso ainda não subiu: o recado dele vai depois. Um envio
-  /// por vez; quem chama durante um espera por ele.
+  /// por vez; quem chama durante um espera por ele. As fotos ([photos]) têm a
+  /// sua vez à parte: demoram, e não podem segurar o resto.
   Future<void> flush({
     required http.Client client,
     required String baseUrl,
     required Map<String, String> headers,
     required String actorId,
     required bool Function(String noticeId) waits,
-  }) => _sending ??= _flush(
-    client,
-    baseUrl,
-    headers,
-    actorId,
-    waits,
-  ).whenComplete(() => _sending = null);
+    bool photos = false,
+  }) {
+    Future<void> run() =>
+        _flush(client, baseUrl, headers, actorId, waits, photos);
+    return photos
+        ? _sendingPhotos ??= run().whenComplete(() => _sendingPhotos = null)
+        : _sending ??= run().whenComplete(() => _sending = null);
+  }
 
   Future<void> _flush(
     http.Client client,
@@ -173,12 +199,14 @@ class FieldMail extends ChangeNotifier {
     Map<String, String> headers,
     String actorId,
     bool Function(String) waits,
+    bool photos,
   ) async {
     final tried = <String>{};
     while (true) {
       final item = of(actorId)
           .where(
             (i) =>
+                i.isPhoto == photos &&
                 i.refused == null &&
                 !tried.contains(i.id) &&
                 !waits(i.noticeId),
@@ -186,6 +214,11 @@ class FieldMail extends ChangeNotifier {
           .firstOrNull;
       if (item == null) return;
       tried.add(item.id);
+      // Sem o arquivo, o envio com o aplicativo fechado já levou a foto.
+      if (item.isPhoto && !item.photo.existsSync()) {
+        await discard(item.id);
+        continue;
+      }
       final http.Response res;
       try {
         res = await client
@@ -195,14 +228,31 @@ class FieldMail extends ChangeNotifier {
               ),
               headers: {'content-type': 'application/json', ...headers},
               body: jsonEncode(item.body),
+              Uri.parse('$baseUrl/v1/notices/${item.noticeId}/${item.path}'),
+              headers: {
+                'content-type': item.isPhoto
+                    ? 'application/octet-stream'
+                    : 'application/json',
+                ...headers,
+              },
+              body: item.isPhoto
+                  ? item.photo.readAsBytesSync()
+                  : jsonEncode(item.body),
             )
-            .timeout(const Duration(seconds: 15));
+            .timeout(Duration(seconds: item.isPhoto ? 90 : 15));
       } catch (_) {
         return;
       }
       if (res.statusCode == 200 || res.statusCode == 201) {
         await discard(item.id);
-      } else if (const {400, 403, 404, 409}.contains(res.statusCode) &&
+      } else if (const {
+            400,
+            403,
+            404,
+            409,
+            413,
+            415,
+          }.contains(res.statusCode) &&
           !res.body.contains('ERR-ORG-SUSPENDED')) {
         item.refused = res.statusCode;
         await _changed();
