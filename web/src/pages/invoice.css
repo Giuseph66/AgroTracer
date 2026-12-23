@@ -1,0 +1,112 @@
+.nf-back { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; margin: -10px 0 4px; font-weight: 600; color: var(--ink-soft); }
+.nf-links { display: flex; flex-direction: column; }
+.nf-nowrap { white-space: nowrap; }
+.nf-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
+.nf-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); }
+.nf-grid > * { min-width: 0; }
+.nf-grid input { width: 100%; min-width: 0; }
+.nf-full { grid-column: 1 / -1; }
+.nf-form .picker { max-width: none; width: 100%; font-weight: 500; }
+.nf-form .picker-wrap > * { min-width: 0; }
+.nf-wrong { color: var(--clay); font-weight: 600; }
+.nf-item { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-s); }
+.nf-item .row > :first-child { flex: 1; }
+.nf-sum { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 16px 0 6px; }
+.nf-sum dt { font-size: calc(13px * var(--fs)); color: var(--ink-soft); }
+.nf-sum dd { margin: 0; font: 400 24px/1.2 var(--display); }
+
+/* Duas metades no computador; abaixo de 1100px viram três abas. */
+/* a segunda linha fica com a sobra: o formulário comprido não empurra a prévia para baixo */
+.nf-work { display: grid; gap: 12px 18px; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: auto 1fr; align-items: start; }
+.nf-work > * { min-width: 0; }
+.nf-preview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; position: sticky; top: 76px; max-height: calc(100vh - 92px); grid-template-rows: auto minmax(0, 1fr); }
+.nf-preview-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.nf-sheet { overflow: auto; border-radius: var(--radius-s); border: 1px solid var(--line); }
+.nf-xml { display: none; overflow: auto; margin: 0; padding: 14px; font-size: 12px; line-height: 1.5; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-s); white-space: pre-wrap; overflow-wrap: anywhere; }
+.nf-tabs { grid-column: 2; }
+.nf-tabs [data-for='form'] { display: none; }
+.nf-form { grid-column: 1; grid-row: 1 / span 2; }
+.nf-preview { grid-column: 2; grid-row: 2; }
+.nf-work[data-tab='xml'] .nf-sheet { display: none; }
+.nf-work[data-tab='xml'] .nf-xml { display: block; }
+.nf-work:not([data-tab='xml']) .nf-tabs [data-for='danfe'] { color: var(--ink); border-color: var(--tag-deep); }
+.nf-work.nf-solo { grid-template-columns: minmax(0, 1fr); }
+.nf-work.nf-solo :is(.nf-tabs, .nf-preview) { display: none; }
+.nf-work.nf-solo .nf-form { grid-row: auto; }
+
+@media (max-width: 1100px) {
+  .nf-work, .nf-work.nf-solo { grid-template-columns: minmax(0, 1fr); }
+  .nf-wide-only { display: none; }
+  .nf-tabs, .nf-work.nf-solo .nf-tabs { display: flex; grid-column: 1; grid-row: 1; }
+  .nf-tabs button { flex: 1; }
+  .nf-tabs [data-for='form'] { display: block; }
+  .nf-work[data-tab='form'] .nf-tabs [data-for='danfe'] { color: var(--ink-soft); border-color: transparent; }
+  .nf-form, .nf-work.nf-solo .nf-form { grid-column: 1; grid-row: 2; }
+  .nf-preview, .nf-work.nf-solo .nf-preview { display: grid; grid-column: 1; grid-row: 2; position: static; max-height: none; }
+  .nf-work[data-tab='form'] .nf-preview { display: none; }
+  .nf-work:not([data-tab='form']) .nf-form { display: none; }
+}
+
+/* ------------------------------------------------------------- a folha */
+.danfe { position: relative; container-type: inline-size; overflow: hidden; padding: 10px; background: var(--paper); color: var(--ink); font-size: 11px; line-height: 1.35; overflow-wrap: anywhere; }
+.danfe > * { position: relative; }
+.danfe .dn-mark {
+  position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; pointer-events: none;
+  rotate: -32deg; color: var(--clay); opacity: .16; font: 400 9cqw/1 var(--display); text-align: center; white-space: nowrap;
+}
+.dn-strip { margin: 0; padding: 5px 8px; border: 2px solid var(--clay); color: var(--clay); font-weight: 800; text-align: center; }
+.dn-head { display: grid; grid-template-columns: 4fr 3fr 4fr; margin-top: 6px; border: solid var(--ink); border-width: 1px 0 0 1px; }
+.dn-head > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 6px 8px; border: solid var(--ink); border-width: 0 1px 1px 0; }
+.dn-head strong { font-size: 13px; }
+.dn-title { align-items: center; text-align: center; }
+.dn-title > strong { font: 400 18px/1.1 var(--display); }
+.dn-title > b { color: var(--clay); }
+.dn-key .mono { font-weight: 600; }
+.danfe small { display: block; font-size: 8.5px; font-weight: 700; text-transform: uppercase; color: var(--ink-soft); }
+.dn-section { margin-top: 6px; }
+.dn-section h3 { margin: 0 0 2px; font-size: 9.5px; font-weight: 800; text-transform: uppercase; }
+.dn-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); border: solid var(--ink); border-width: 1px 0 0 1px; }
+.dn-box { min-width: 0; min-height: 30px; padding: 2px 5px 3px; border: solid var(--ink); border-width: 0 1px 1px 0; }
+.dn-1 { grid-column: span 1; } .dn-2 { grid-column: span 2; } .dn-3 { grid-column: span 3; }
+.dn-4 { grid-column: span 4; } .dn-6 { grid-column: span 6; } .dn-12 { grid-column: span 12; }
+.dn-box .dn-num { display: block; text-align: right; }
+.dn-notes { display: block; white-space: pre-wrap; min-height: 34px; }
+.dn-items { width: 100%; border-collapse: collapse; font-size: 10px; }
+.dn-items th, .dn-items td { padding: 3px 4px; border: 1px solid var(--ink); text-align: left; vertical-align: top; }
+.dn-items th { font-size: 8px; text-transform: uppercase; }
+.dn-items .dn-num { text-align: right; }
+.dn-items .dn-wide { width: 28%; }
+.dn-repeat th { border-width: 0 0 1px; text-align: center; color: var(--clay); font-weight: 800; }
+.dn-none td { text-align: center; color: var(--ink-soft); }
+
+/* Folha estreita (celular): os quadros descem em vez de encolher a letra, e a sobra da linha é dividida. */
+@container (max-width: 500px) {
+  .dn-head { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .dn-key { grid-column: 1 / -1; }
+  .dn-grid { display: flex; flex-wrap: wrap; }
+  .dn-box { flex: 1 1 45%; }
+  .dn-4, .dn-6, .dn-12 { flex-basis: 100%; }
+  .dn-items, .dn-items thead, .dn-items tbody, .dn-items tr, .dn-items th { display: block; }
+  .dn-items thead tr:not(.dn-repeat) { display: none; }
+  .dn-items tbody tr { display: flex; flex-wrap: wrap; border: solid var(--ink); border-width: 1px 0 0 1px; margin-top: 4px; }
+  .dn-items td { display: block; flex: 1 1 30%; border-width: 0 1px 1px 0; }
+  .dn-items td::before { content: attr(data-label); display: block; font-size: 8px; font-weight: 700; text-transform: uppercase; color: var(--ink-soft); }
+  .dn-items .dn-wide { flex-basis: 60%; width: auto; }
+  .dn-items .dn-num { text-align: left; }
+  .dn-items tbody tr.dn-none { display: block; border-width: 1px; }
+  .dn-none td { border: 0; }
+  .dn-none td::before { content: none; }
+}
+
+/* ------------------------------------------------------------ impressão */
+.nf-print { display: none; }
+@page danfe { size: A4; margin: 8mm; }
+@media print {
+  body:has(> .nf-print) > #root { display: none !important; }
+  .nf-print { display: block; page: danfe; }
+  .nf-print .danfe { overflow: visible; padding: 0; background: none; font-size: 9pt; }
+  /* fixa: repete no meio de cada folha */
+  .nf-print .danfe .dn-mark { position: fixed; font-size: 30pt; opacity: .2; }
+  .nf-print .dn-section:not(:has(.dn-items)), .nf-print .dn-head, .nf-print .dn-items tr { break-inside: avoid; }
+  .nf-print * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
