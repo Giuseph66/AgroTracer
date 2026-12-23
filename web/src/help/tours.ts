@@ -145,9 +145,10 @@ export const TOURS: Tour[] = [
   },
   {
     id: 'papeis', path: '/papeis', name: 'Papéis e acessos', stops: [
-      { on: ['guia:papeis-lista', '.page .card'], title: 'Os papéis prontos', text: 'Cada um diz o que a pessoa pode fazer.' },
-      { on: ['guia:papeis-novo'], title: 'Um papel seu', text: 'Parta de um pronto e tire o que não deve aparecer.' },
-      { on: ['guia:papeis-areas'], title: 'O que ele faz', text: 'Toque aqui para ver o que o papel registra, o que só vê e o que não vê.' },
+      { on: ['guia:papeis-abas', '.page .tabs'], title: 'Três perguntas', text: 'O que a pessoa faz, quem mexe em cada assunto e quais papéis existem.' },
+      { on: ['guia:papeis-pessoas', '.page .card'], title: 'Toque num nome', text: 'Aparece o que a pessoa anota, o que só olha e o que não vê.' },
+      { on: ['guia:papeis-tirar', 'guia:papeis-acesso'], title: 'Tirar um acesso', text: 'Escolha o que ela não deve ver. Antes de salvar, confira o que muda.' },
+      { on: ['guia:papeis-novo'], title: 'Um papel do seu jeito', text: 'Parta de um pronto e tire o que não serve.' },
     ],
   },
   {
