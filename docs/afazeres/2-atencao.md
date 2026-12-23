@@ -29,10 +29,11 @@ Conferidos em dezembro de 2026. Confirme com o órgão do estado antes de agir.
 - [ ] **Limite de tentativas fica na memória da API.** Reiniciar zera a contagem, e com duas cópias da API cada uma conta a sua.
 - [ ] **Trocar a senha não desliga o celular que entrou por código.** Aparelho perdido se bloqueia em Aparelhos.
 - [ ] **A plataforma pode criar senha provisória para o dono da conta** que perdeu a dele. Fica registrado dos dois lados, mas é poder grande: só depois de confirmar por telefone que é a pessoa.
-- [ ] **Publicar banco e API juntos.** Entre a migração 013 e a API nova, cadastrar fazenda dá erro. A API nova sem a migração 014 recusa os avisos do campo.
+- [ ] **Publicar banco e API juntos.** Entre a migração 013 e a API nova, cadastrar fazenda dá erro. A API nova sem as migrações até a 021 não abre pasta de embarque, ajustes nem papéis.
 
 ## Decisões que valem confirmar
 
+- [ ] **Posição do motorista é dado pessoal (LGPD).** Só é colhida com viagem aberta e o motorista ligando. Falta pôr isso no termo que ele aceita e definir por quanto tempo o caminho fica guardado.
 - [ ] **Suporte não registra vacina, peso nem embarque.** Ele vê e arruma cadastro. Foi decidido assim para o histórico do gado ter só quem estava lá (Doc 7 §4).
 - [ ] **Quem comprou o animal vê a história inteira dele**, inclusive peso e vacina da fazenda anterior, sem os nomes de quem registrou. Quem vendeu deixa de ver o que o dono novo registra.
 - [ ] **Número de GTA vale para a plataforma toda.** Duas contas não usam a mesma guia. Se um cliente digitar errado o número de outro, o segundo é recusado.

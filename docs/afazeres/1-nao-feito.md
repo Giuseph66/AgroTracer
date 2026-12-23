@@ -2,12 +2,12 @@
 
 ## Depende de contrato, credencial ou decisão
 
-- [ ] **Nota fiscal eletrônica.** Deixada para depois. Precisa de certificado digital e credenciamento na SEFAZ.
+- [ ] **Emitir nota fiscal eletrônica.** Deixada para depois; o sistema guarda e lê a nota emitida fora. Precisa de certificado digital e credenciamento na SEFAZ.
 - [ ] **Emitir GTA pelo sistema.** Quem emite é o órgão do estado. Falta convênio e credencial. Hoje se guarda o número e o arquivo da guia já emitida.
 - [ ] **SISBOV e PNIB.** Falta certificadora e credencial. O número oficial é guardado, mas não conferido no órgão.
 - [ ] **WhatsApp automático.** O site abre a conversa com o texto pronto e a pessoa envia. Para o sistema mandar aviso sozinho é preciso conta do WhatsApp Business e modelo de mensagem aprovado pela Meta.
 - [ ] **Recuperar senha por e-mail.** Falta serviço de envio de e-mail. Hoje o administrador do cliente põe uma senha provisória; se for ele quem esqueceu, a plataforma cria uma.
-- [ ] **Rastreador no caminhão.** Falta contratar o serviço. Hoje a viagem mostra só o que alguém avisou.
+- [ ] **Rastreador no caminhão.** O celular do motorista já faz esse papel. Aparelho fixo no caminhão pede contratar o serviço.
 - [ ] **Blockchain com parceiros de verdade.** Falta parceiro, regra entre eles e certificados. Hoje a prova roda simulada ou em laboratório.
 - [ ] **Acesso próprio da certificadora e do responsável técnico de fora.** Falta definir o que cada um pode ver e assinar.
 - [ ] **Venda aceita pelos dois lados.** Depende de o comprador também usar o sistema.
@@ -30,4 +30,8 @@
 - [ ] **Lista da brucelose: juntar os sem brinco.** Hoje cada animal sem brinco vira uma linha "Brinco —". Trocar por uma linha só, com a quantidade.
 - [ ] **Baixar só o que mudou** ao sincronizar o celular. Hoje baixa a lista inteira da fazenda.
 - [ ] **Mesma pessoa em dois clientes.** Um e-mail pertence a um cliente só. Veterinário que atende várias fazendas precisa hoje de um e-mail por cliente.
-- [ ] **Permissão sob medida.** Os papéis são fixos. Falta deixar o produtor ligar e desligar uma ação para uma pessoa.
+- [x] **Permissão sob medida.** _(22/12/2026)_ A fazenda cria papéis próprios em Papéis e acessos, a partir dos prontos (Doc 7 §7).
+- [ ] **Juntar qualquer PDF na pasta do embarque.** Arquivo com formulário, assinatura digital, compressão mais nova ou mais de 60 páginas não entra no PDF único; a pasta avisa e a pessoa imprime à parte.
+- [ ] **Dossiê e totais dos relatórios respeitarem o papel próprio.** Quem pode baixar relatório vê nele também as áreas que o papel esconde nas telas.
+- [ ] **Cópia de segurança trazer os papéis próprios.**
+- [ ] **Rastreio continuar com o aplicativo fechado.** Tela apagada e outro aplicativo na frente não param; arrastar para fora da lista de aplicativos para.

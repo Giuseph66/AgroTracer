@@ -24,10 +24,10 @@ Resultados de teste na data de referência:
 
 | Suíte | Resultado |
 |-------|-----------|
-| `api npm test` (canonicalização, gateway, assinatura, fuso da fazenda, segredo de duas etapas) | 14/14 |
-| `api npm run test:e2e` (ingestão, autenticação, RBAC, administração e fluxo de campo contra Postgres real) | 123/123 |
-| `web npm test` + `npm run typecheck` | 10/10, limpo |
-| `app flutter test` (canonical, outbox, sessão, perfis de interface, estilos visuais, Início por perfil, widgets, tarefas guiadas, teclado, treino, entrada por código, tablet, fila com registro travado, produtor que vacina, motorista, troca de fazenda, cliente suspenso, duas etapas, meu perfil, tamanhos de tela) | 865/865 |
+| `api npm test` (canonicalização, gateway, assinatura, fuso da fazenda, segredo de duas etapas) | 33/33 |
+| `api npm run test:e2e` (ingestão, autenticação, RBAC, administração e fluxo de campo contra Postgres real) | 206/206 |
+| `web npm test` + `npm run typecheck` | 25/25, limpo |
+| `app flutter test` (canonical, outbox, sessão, perfis de interface, estilos visuais, Início por perfil, widgets, tarefas guiadas, teclado, treino, entrada por código, tablet, fila com registro travado, produtor que vacina, motorista, troca de fazenda, cliente suspenso, duas etapas, meu perfil, tamanhos de tela) | 958/958 |
 | `flutter analyze` | sem erro nem aviso; restam só `info` de API do Flutter marcada para troca |
 | App e site no navegador, contra a API de laboratório | código gerado no site → entrada → treino → pesagem → peso no site. App fechado e reaberto **sem sinal**, pesagem, volta do sinal: o registro chega uma vez, com a hora original. Nascimento, morte, vacina, mudar pasto, receber gado, registrar brinco lido e trocar brinco conferidos no banco; 360×640 a 1280×800 e letra bem grande |
 | Contas, clientes e suporte no navegador, contra a API de laboratório | plataforma cadastra cliente → dono troca a senha provisória → plataforma entra como suporte, muda um cadastro e sai → dono vê quem entrou e o que mudou. Menu e gaveta de 390×844 a 1920×1080, com letra normal e máxima; Ajustes, Pessoas, Organização, Frota e a visão do motorista em 1366×768 e 390×844 |
@@ -73,6 +73,13 @@ Resultados de teste na data de referência:
   - `014_field_shortcuts.sql` — avisos do campo e sua resolução, marca de
     vacina de brucelose no produto, conferência do carregamento na viagem
     (Doc 23).
+  - `015_folder_tracking_roles.sql` — pasta do embarque (`DRAFT`), posições da
+    viagem, papéis próprios, ajustes da organização, preferências da pessoa e
+    projeção da leitura de cocho.
+  - `016_folder.sql` — troca de animal da pasta só enquanto ela está em preparo
+    e dados da nota lidos do XML.
+  - `018_roles.sql` — limite por área do papel próprio na sessão.
+  - `021_insights.sql` — índices das contas dos indicadores.
   - `010_user_passwords.sql` — hash scrypt de senha individual por usuário para
     o login local; a senha nunca é armazenada em texto puro.
 
@@ -94,6 +101,13 @@ Estrutura em `api/src/`:
 | `shipments/shipments.controller.ts` | Lista/detalhe de expedições, conferência e GTA |
 | `auth/` | Login dev por e-mail + senha individual/OIDC, hash scrypt, validação JWT, sessão obrigatória em toda rota não pública, permissões `module.action` e RBAC centralizado |
 | `admin/` | Gestão organizacional de usuários: listar, criar com e-mail/senha, redefinir senha, trocar roles vigentes e ativar/suspender; toda mutação gera AuditLog |
+| `auth/access.ts` | Áreas do sistema e a área de cada rota (`ROUTES`) e de cada evento (`EVENT_AREA`). Rota nova sem entrada é recusada para quem tem papel próprio (Doc 7 §7) |
+| `shipments/` (pasta) | Rascunho de embarque com etapas, conferência, nota lida do XML e `folder.pdf`, que junta relação dos animais, GTA e nota |
+| `tracking/` | Posições da viagem mandadas pelo celular do motorista e viagens abertas para o mapa |
+| `trough/` | Leitura de cocho: hoje, histórico e sugestão de trato |
+| `settings/`, `me/` | Ajustes da organização e preferências da pessoa |
+| `insights/` | Contas da página Indicadores, cada bloco com a própria área |
+| `onboarding/` | Primeiros passos: o que já está pronto, lido dos dados reais |
 | `reports/reports.controller.ts` | `GET /v1/reports/animals.csv`, `GET /v1/reports/animals/:id.json` e `.pdf` — inventário e dossiê verificável |
 | `animals/animals.controller.ts` | `GET /v1/animals?propertyId=`, `GET /v1/animals/:id/timeline` — **não existe CRUD de animal**; escrita é evento |
 | `anchor/fabric.gateway.ts` | Porta de saída Fabric. `FABRIC_MODE=simulated` mantém stub; `FABRIC_MODE=real` usa `@hyperledger/fabric-gateway`, TLS, identidade X.509 e `commit status` válido antes de confirmar a âncora. |
@@ -165,6 +179,8 @@ Estrutura em `app/lib/`:
 | `features/areas/` | Consulta dos pastos e mudança de um, vários ou todos os animais de um pasto (`move_screen.dart`). Desenho de divisa é do site |
 | `core/widgets/adaptive.dart` | Duas colunas em tablet ou tela deitada (≥ 720 px) |
 | `features/shipment/` | Embarques a caminho, avisos da viagem e conferência da chegada, com quem faltou. `loading_screen.dart` confere quem subiu no caminhão, sem sinal se a lista já foi baixada. Montar embarque e GTA é do site |
+| `core/tracking/`, `features/driver/` | Entrada do motorista por código, viagem, dados dele e o celular como rastreador. Fila própria por viagem, fora do `Outbox` |
+| `features/trough/` | Leitura de cocho em figuras, com a escala da organização |
 | `features/sync/` | Central: card de conexão, conflitos ("precisam de você"), fila de envio com prova |
 | `features/settings/` | Som, letra, repetir o treino e sair; em "Mais opções", **Estilo da tela** e **Modo da interface**. Pessoas e acessos são do site |
 
@@ -187,7 +203,11 @@ Guia de escrita em `web/PAGES.md`. Estrutura em `web/src/`:
 | `pages/clients.tsx`, `pages/support.tsx` | Cadastro, suspensão, senha provisória do dono e acesso de suporte com motivo e prazo |
 | `pages/login.tsx`, `ui/entrance.tsx`, `ui/farm-map.tsx` | Entrada: o formulário é o brinco da marca, sobre a fazenda vista de cima. Olho na senha, aviso de maiúsculas, etapa própria para o código das duas etapas. Senha nova e acesso suspenso usam o mesmo fundo |
 | `pages/profile.tsx` | Meu perfil (`/perfil`, no retrato do topo e no pé do menu): dados, papéis, fazendas, os próprios registros (`GET /v1/events?mine=1`), senha, duas etapas e sair dos outros aparelhos |
-| `pages/settings.tsx` | Ajustes: tamanho e cor da letra e tema |
+| `pages/settings*.tsx` | Ajustes em abas, separados em "Só para você" e "Para toda a organização" (Doc 24 §5). Prazo de aviso se lê com `useTerm` |
+| `pages/shipments/` | Embarques em preparo, em viagem e encerrados; pasta com etapas |
+| `pages/routes.tsx` | Mapa das viagens com a posição do celular do motorista |
+| `pages/insights.tsx`, `pages/trough.tsx`, `pages/roles.tsx`, `pages/proofs.tsx` | Indicadores, Leitura de cocho, Papéis e acessos, Blockchain |
+| `help/` | Boas-vindas, primeiros passos, passeio pelas telas (alvos em `data-guia`) e ajudante que responde com o conteúdo do próprio site |
 | `pages/people.tsx` | Pessoas do cliente: papéis, fazendas em que trabalha, telefone, código do celular, texto pronto de WhatsApp |
 | `pages/organization.tsx` | Dados do cliente, quem do suporte já entrou, chaves de integração, cópia dos dados |
 | `lib/auth.tsx`, `lib/api.ts`, `lib/support.ts` | Sessão, cabeçalho de suporte e o que a tela não oferece durante o suporte |

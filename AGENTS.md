@@ -195,6 +195,9 @@ log. Coordenadas de propriedade são P3.
   que o suporte não pode fazer usa `refuseSupport`; mudança grava por `audit()`,
   que põe a marca.
 - `/v1/platform/*` devolve contagem de cliente, nunca o conteúdo.
+- Papel próprio só tira (Doc 7 §7). Rota nova ganha entrada em `ROUTES` e evento
+  novo em `EVENT_AREA` (`api/src/auth/access.ts`); página nova declara `area` no
+  menu. Prazo de aviso no site vem de `useTerm`, nunca de número no código.
 
 ### 3.8 Qualidade mínima por entrega
 

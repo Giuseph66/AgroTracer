@@ -71,6 +71,9 @@ fila (R27).
 - Celular fica em pé; tablet gira. Com 720 px ou mais de largura, as telas de
   campo usam duas colunas: pergunta e número de um lado, teclado ou ações do
   outro (`core/widgets/adaptive.dart`).
+- Motorista entra pelo caminhãozinho da tela de entrada, com o código feito em
+  Frota, e só tem a viagem, as passadas e os dados dele. O celular manda a posição
+  enquanto a viagem está aberta e ele deixar ligado (Doc 24 §2).
 - Embarque na estrada tem "Avisar da viagem": o que houve e onde, por figuras,
   sem precisar de internet.
 - Leiaute precisa caber de 360×640 a 1280×800 (tablet de 10" é o aparelho
@@ -95,7 +98,8 @@ mesmo aparelho fica guardado e só sobe quando ela entrar de novo
 - Na chegada, o app anota quem faltou. Animal a mais e morte na viagem se
   resolvem no site; animal que faltou volta por "Está aqui", na ficha.
 - Pendências são contadas por organização, não por propriedade.
-- Preferências do app (som, letra, estilo) ficam no aparelho, não na conta.
+- Preferências do app (som, letra, estilo) ficam no aparelho; as do site ficam na
+  conta.
 - Lote de manejo não tem cadastro: é o nome gravado em cada animal por
   `LOT_CHANGE`. Montar, trazer e renomear geram um evento por animal.
 - As fases do rebanho (até 8 meses bezerro, até 24 desmamado, até 36

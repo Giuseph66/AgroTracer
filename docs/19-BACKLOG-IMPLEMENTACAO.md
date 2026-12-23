@@ -286,6 +286,19 @@ decisões e lista do que ficou no Doc 22.
 
 ---
 
+## B18 — Pasta do embarque, rastreio, cocho, papéis, ajustes e ajuda
+
+**Estado: entregue em 2026-12-22.** Decisões no Doc 24; papéis no Doc 7 §7.
+
+- **Pedido**: itens 2 a 9 de [`afazeres/5-pedidos-ouvidos.md`](afazeres/5-pedidos-ouvidos.md),
+  mais perfil e ajustes refeitos, busca no menu, página de indicadores,
+  primeiros passos com ajudante e papéis próprios.
+- **Entregue**: tudo do pedido, no site, na API e no aplicativo.
+- **Falta**: busca da nota na SEFAZ, motorista num celular físico e o que está
+  em [`afazeres/`](afazeres/README.md).
+
+---
+
 ## Registro de decisões pendentes deste backlog
 
 | # | QUESTÃO EM ABERTO | Sugestão | Decide |

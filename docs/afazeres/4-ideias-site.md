@@ -9,7 +9,7 @@ Tamanho: **P** pequeno, **M** médio, **G** grande.
 - [x] **Avisos do campo.** _(22/12/2026)_ Fila com o que o aplicativo avisou (doente, sumido, cerca), com "resolvido". (M)
 - [ ] **Tarefas da equipe.** Quem faz, onde e até quando. (M)
 - [ ] **Folha para o frigorífico.** Lote com idade, carência, GTA e documentos num PDF só. (M)
-- [ ] **Nota junto da venda.** Anexa a nota emitida fora do sistema. (P)
+- [x] **Nota junto da venda.** _(22/12/2026)_ Fica na pasta do embarque. (P)
 - [ ] **Quando vender.** Data em que o lote chega no peso, pelo ganho já medido. (M)
 - [ ] **Compra, venda e custo.** Preço por animal ou lote, custo por arroba e resultado. (G)
 - [ ] **Estoque de vacina, remédio, sal e brinco.** Baixa com o uso e avisa o fim e a validade. (G)
