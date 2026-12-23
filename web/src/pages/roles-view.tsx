@@ -9,7 +9,7 @@ import { AREAS, seesPage, type Area, type Grant } from '../lib/areas';
 import { accessOf, grantsOf, roleText, type Access, type Reach } from '../lib/roles';
 import type { Role } from '../lib/types';
 import { Barn, Calf, Cow, Needle, Trough, Truck } from '../ui/field-icons';
-import type { Member } from './people';
+import { seesAllFarms, type Member } from './people';
 
 export const AREA_ICONS: Record<Area, LucideIcon> = {
   HERD: Cow, HEALTH: Needle, REPRODUCTION: Calf, TROUGH: Trough, SHIPMENTS: Truck, SLAUGHTER: Drumstick,
@@ -30,7 +30,9 @@ export type Crew = {
   people: Member[];
   offPlan: Area[];
   menu: (grants: Grant[], someFarms?: boolean) => typeof PAGES;
-  access: (grants: Grant[]) => Access;
+  access: (grants: Grant[], someFarms?: boolean) => Access;
+  /** Trabalha só nas fazendas marcadas. */
+  limited: (person: Member) => boolean;
   /** Quem tem este papel: quem entra e quem está suspenso. */
   holders: (role: Role) => { active: Member[]; suspended: Member[] };
 };
@@ -48,11 +50,12 @@ export function crewOf(roles: Role[], people: Member[], offPlan: Area[]): Crew {
     people,
     offPlan,
     menu,
-    access: (grants) => {
+    limited: (person) => person.propertyIds.length > 0 && !seesAllFarms(person.readyRoles, person.customRoleIds, roles),
+    access: (grants, someFarms) => {
       const shown = new Set(menu(grants).flatMap((page) => [page.area].flat()));
       // Arquivo aparece dentro da ficha do animal e da pasta do embarque.
       if (shown.has('HERD') || shown.has('SHIPMENTS')) shown.add('DOCUMENTS');
-      return accessOf(grants, roles.filter((role) => !role.custom), shown, offPlan);
+      return accessOf(grants, roles.filter((role) => !role.custom), shown, offPlan, someFarms);
     },
     holders: (role) => {
       const mine = people.filter((person) => (role.id ? person.customRoleIds.includes(role.id) : person.readyRoles.includes(role.code!)));

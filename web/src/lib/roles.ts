@@ -52,6 +52,8 @@ export type Deed = {
   phone?: string[];
   /** Os registros que isto grava; vazio é cadastro, que não vira registro. */
   events?: string[];
+  /** Mexe na conta inteira: a API recusa a quem tem fazendas marcadas. */
+  everyFarm?: boolean;
 };
 
 const FIELD = ['OPER', 'PROD', 'TECN'];
@@ -102,13 +104,13 @@ export const DEEDS: Deed[] = [
   { area: 'DOCUMENTS', text: 'Juntar arquivo e foto', roles: [...HERD, 'FRIG', 'ADMO'], events: ['DOCUMENT_ATTACHED'] },
 
   { area: 'REGISTRY', text: 'Cadastrar parceiro', roles: REGISTRY },
-  { area: 'REGISTRY', text: 'Cadastrar fazenda', roles: ['PROD', 'ADMO'] },
+  { area: 'REGISTRY', text: 'Cadastrar fazenda', roles: ['PROD', 'ADMO'], everyFarm: true },
   { area: 'REGISTRY', text: 'Anotar combinado com parceiro', roles: ['PROD', 'TECN', 'ADMO'] },
 
   { area: 'PEOPLE', text: 'Cadastrar pessoa e dar papel', roles: ['ADMO', 'ADMP'] },
   { area: 'PEOPLE', text: 'Bloquear celular', roles: ['ADMO', 'ADMP'] },
 
-  { area: 'ORGANIZATION', text: 'Mudar regras e dados da fazenda', roles: ['PROD', 'ADMO'] },
+  { area: 'ORGANIZATION', text: 'Mudar regras e dados da fazenda', roles: ['PROD', 'ADMO'], everyFarm: true },
 ];
 
 /** Pronto é achado pelo código; o da fazenda, pelo id. */
@@ -149,8 +151,10 @@ export type Access = Record<Area, { reach: Reach; deeds: Done[] }>;
  * Anota, só olha ou não vê, parte por parte. Só olhar pede uma tela onde olhar:
  * `shown` são as áreas do menu da pessoa.
  */
-export function accessOf(grants: Grant[], ready: Role[], shown: ReadonlySet<Area>, offPlan: readonly Area[] = []): Access {
-  const deeds = deedsOf(grants);
+export function accessOf(
+  grants: Grant[], ready: Role[], shown: ReadonlySet<Area>, offPlan: readonly Area[] = [], someFarms = false,
+): Access {
+  const deeds = deedsOf(grants).filter((deed) => !(someFarms && deed.everyFarm));
   return Object.fromEntries(AREAS.map(({ key }) => {
     const mine = deeds.filter((deed) => deed.area === key);
     const reach: Reach = offPlan.includes(key) ? 'OFF'

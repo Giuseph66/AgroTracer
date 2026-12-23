@@ -17,7 +17,7 @@ import { asOneRole, DEEDS, draftGrants, keyOf } from '../lib/roles';
 import { inSupport } from '../lib/support';
 import type { Role } from '../lib/types';
 import { Avatar, Badge, Button, Card, Dialog, Empty, Loaded, messageOf, Notice, PageHead, Tabs, useToast } from '../ui/kit';
-import { PersonDialog, seesAllFarms, type Member } from './people';
+import { PersonDialog, type Member } from './people';
 import { RoleEditor, type Start } from './roles-editor';
 import { AccessView, AREA_ICONS, crewOf, grantsOfPerson, MenuLine, roleIcon, roleSentence, type Crew } from './roles-view';
 import './roles.css';
@@ -177,12 +177,12 @@ function PersonSheet({ person, crew, manages, barred, onCut, onChange }: {
 }) {
   const properties = useProperties();
   const grants = grantsOfPerson(person, crew.roles);
-  const access = crew.access(grants);
+  const limited = crew.limited(person);
+  const access = crew.access(grants, limited);
   const locked = barred(person.roles);
   const one = asOneRole(grants);
-  const everyFarm = !person.propertyIds.length || seesAllFarms(person.readyRoles, person.customRoleIds, crew.roles);
   const names = person.propertyIds.map((id) => properties.data?.find((item) => item.id === id)?.name);
-  const farms = everyFarm ? 'Trabalha em todas as fazendas'
+  const farms = !limited ? 'Trabalha em todas as fazendas'
     : names.every(Boolean) ? `Só em ${names.join(' e ')}` : `Só em ${plural(names.length, 'fazenda', 'fazendas')}`;
   const driverOnly = person.roles.length > 0 && person.roles.every((role) => role === 'TRAN');
 
@@ -212,7 +212,7 @@ function PersonSheet({ person, crew, manages, barred, onCut, onChange }: {
       {driverOnly && <p className="soft small">Só vê as viagens em que é motorista.</p>}
       <AccessView access={access} />
       {isOnlyOperator(grants) && <p className="soft small">No site, o operador só tem as telas do curral. O resto é no celular.</p>}
-      <MenuLine crew={crew} grants={grants} someFarms={!everyFarm} />
+      <MenuLine crew={crew} grants={grants} someFarms={limited} />
     </article>
   );
 }
@@ -220,7 +220,7 @@ function PersonSheet({ person, crew, manages, barred, onCut, onChange }: {
 function SubjectTab({ crew, area }: { crew: Crew; area: Area }) {
   const [, setParams] = useSearchParams();
   const { rows, query, clear } = usePageSearch(crew.people.filter((person) => person.status === 'ACTIVE'), personText);
-  const who = rows.map((person) => ({ person, part: crew.access(grantsOfPerson(person, crew.roles))[area] }));
+  const who = rows.map((person) => ({ person, part: crew.access(grantsOfPerson(person, crew.roles), crew.limited(person))[area] }));
   const info = AREAS.find((item) => item.key === area)!;
   const deeds = DEEDS.filter((deed) => deed.area === area);
   const off = crew.offPlan.includes(area);

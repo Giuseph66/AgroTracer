@@ -86,9 +86,10 @@ export function RoleEditor({ start, crew, barred, onClose }: {
   const go = (next: number) => { setInvalid(''); setStep(next); };
 
   const baseNames = crew.ready.filter((item) => baseRoles.includes(item.code!)).map((item) => item.name);
-  const full = crew.access(draftGrants(baseRoles, {}));
+  const someFarms = !!person && crew.limited(person);
+  const full = crew.access(draftGrants(baseRoles, {}), someFarms);
   const grants = draftGrants(baseRoles, limits);
-  const mine = crew.access(grants);
+  const mine = crew.access(grants, someFarms);
   const reached = AREAS.filter(({ key }) => full[key].reach === 'WRITE' || full[key].reach === 'READ');
   const beyond = AREAS.filter(({ key }) => full[key].reach === 'NONE');
   const offPlan = AREAS.filter(({ key }) => full[key].reach === 'OFF');
@@ -113,7 +114,8 @@ export function RoleEditor({ start, crew, barred, onClose }: {
     const others = person ? [] : [...item.readyRoles, ...item.customRoleIds]
       .filter((key) => key !== role!.id)
       .map((key) => crew.roles.find((other) => (other.id ?? other.code) === key)?.name ?? key);
-    return { item, diff: changes(crew.access(before), crew.access(after)), others };
+    const some = crew.limited(item);
+    return { item, diff: changes(crew.access(before, some), crew.access(after, some)), others };
   });
 
   const warnings = [

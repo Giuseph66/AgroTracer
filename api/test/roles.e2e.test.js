@@ -364,7 +364,7 @@ test('a tela de papéis não promete o que a API não faz', async () => {
   const registrations = {
     'Desenhar pasto': (role) => [`/properties/${farm}/paddocks`, { ...body(role), points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }] }],
     'Cadastrar vacina e remédio': (role) => ['/catalog/vet-products', { ...body(role), kind: 'MEDICINE', withdrawalSlaughterDays: 0, withdrawalMilkDays: 0 }],
-    'Criar regra do calendário': (role) => ['/health/protocols', { ...body(role), productCode: 'NAO-EXISTE' }],
+    'Criar regra do calendário': (role) => ['/health/protocols', { ...body(role), productCode: 'NAO-EXISTE', propertyId: farm }],
     'Cadastrar caminhão e motorista': () => ['/registry/vehicles', { plate: 'XYZ1A23', kind: 'TRUCK' }],
     'Cadastrar parceiro': (role) => ['/registry/partners', { ...body(role), kind: 'FARM' }],
     'Cadastrar fazenda': (role) => ['/properties', { ...body(role), municipality: 'Jataí', uf: 'GO' }],
@@ -379,7 +379,8 @@ test('a tela de papéis não promete o que a API não faz', async () => {
     'todo cadastro da tabela precisa de uma rota conferida aqui');
 
   for (const code of codes) {
-    const someone = await person(`Tabela-${code}`, { roles: [code] });
+    // Todas as fazendas: aqui se confere o papel; as fazendas vêm logo abaixo.
+    const someone = await person(`Tabela-${code}`, { roles: [code], propertyIds: [] });
     assert.deepEqual(await types(someone.token), onSite(draftGrants([code], {})), `fatos do papel ${code}`);
     for (const deed of DEEDS.filter((item) => !item.events)) {
       const [path, sent, method] = registrations[deed.text](code);
@@ -390,8 +391,16 @@ test('a tela de papéis não promete o que a API não faz', async () => {
     }
   }
 
+  // Quem tem fazendas marcadas perde o que mexe na conta inteira; a tela tira as mesmas linhas.
+  const local = await person('Tabela-fazenda', { roles: ['PROD'], propertyIds: [farm] });
+  for (const deed of DEEDS.filter((item) => !item.events && item.roles.includes('PROD'))) {
+    const [path, sent, method] = registrations[deed.text]('PROD');
+    const response = await call(path, { token: local.token, property: farm, body: sent, method });
+    assert.equal(response.status === 403, !!deed.everyFarm, `só uma fazenda, "${deed.text}": ${response.status}`);
+  }
+
   const limits = { HEALTH: 'NONE', SHIPMENTS: 'READ' };
   const cut = await role('Tabela com corte', ['OPER', 'TECN'], limits);
-  const zeca = await person('Zeca', { customRoleIds: [cut.id] });
+  const zeca = await person('Zeca', { customRoleIds: [cut.id], propertyIds: [] });
   assert.deepEqual(await types(zeca.token), onSite(draftGrants(['OPER', 'TECN'], limits)), 'fatos do papel com corte');
 });

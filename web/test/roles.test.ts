@@ -88,3 +88,14 @@ test('cada exemplo pronto faz o que a frase dele promete', () => {
 test('nenhuma coisa de fazer repete o nome', () => {
   assert.equal(new Set(DEEDS.map((deed) => deed.text)).size, DEEDS.length);
 });
+
+test('quem tem fazendas marcadas não vê na tela o que mexe na conta inteira', () => {
+  const owner = [ready('PROD', { HERD: 'WRITE', REGISTRY: 'WRITE', ORGANIZATION: 'WRITE' })];
+  const shown = new Set<Area>(['ORGANIZATION', 'REGISTRY']);
+  const all = accessOf(plain('PROD'), owner, shown);
+  const some = accessOf(plain('PROD'), owner, shown, [], true);
+  assert.deepEqual([all.ORGANIZATION.reach, some.ORGANIZATION.reach], ['WRITE', 'READ']);
+  assert.ok(all.REGISTRY.deeds.some((deed) => deed.text === 'Cadastrar fazenda'));
+  assert.ok(!some.REGISTRY.deeds.some((deed) => deed.text === 'Cadastrar fazenda'));
+  assert.ok(some.REGISTRY.deeds.some((deed) => deed.text === 'Cadastrar parceiro'));
+});
