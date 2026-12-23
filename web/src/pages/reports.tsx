@@ -1,15 +1,16 @@
+import { useQuery } from '@tanstack/react-query';
 import { Download, Printer } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
-import { download } from '../lib/api';
+import { download, get } from '../lib/api';
 import { inHerd } from '../lib/animals';
 import { useAuth } from '../lib/auth';
 import { date, NONE, number, today } from '../lib/format';
 import { words } from '../lib/find';
 import { usePageSearch } from '../lib/page-search';
 import { PNIB_GROUPS, pnibGroup } from '../lib/pnib';
-import { useAnimals, useList } from '../lib/queries';
+import { useAnimals, useShipments } from '../lib/queries';
 import { inSupport } from '../lib/support';
 import type { Animal } from '../lib/types';
 import { Bars } from '../ui/charts';
@@ -86,6 +87,7 @@ type Table = {
   rows: string[][];
   summary: { label: string; value: string }[];
   note: string;
+  attached?: { title: string; items: string[] };
 };
 
 const REPORTS = [
@@ -95,6 +97,7 @@ const REPORTS = [
   { id: 'health', label: 'Vacinas, remédios e exames', dates: 'period', empty: 'Nenhum registro de sanidade no período. Escolha outras datas.' },
   { id: 'withdrawal', label: 'Animais em carência', dates: 'none', empty: 'Nenhum animal em carência hoje.' },
   { id: 'brucellosis', label: 'Comprovante da brucelose', dates: 'semester', empty: 'Nenhuma vacina contra brucelose registrada neste semestre. Veja se o produto está marcado como contra brucelose em Vacinas e remédios.' },
+  { id: 'packer', label: 'Folha para o frigorífico', dates: 'group', empty: 'Este embarque ainda não tem animais. Escolha os animais na pasta dele.' },
 ] as const;
 
 const daysAgo = (days: number) => new Date(Date.parse(today()) - days * 86_400_000).toISOString().slice(0, 10);
@@ -115,15 +118,24 @@ function Report({ property, sheets }: { property: string; sheets: boolean }) {
   // O relatório escolhido fica no endereço: o aviso e o calendário abrem direto nele.
   const id = REPORTS.find((item) => item.id === address.get('relatorio'))?.id ?? REPORTS[0].id;
   const setId = (next: string) => setAddress({ relatorio: next }, { replace: true });
+  const lot = address.get('lote') ?? '';
+  const shipment = address.get('embarque') ?? '';
+  const group: Record<string, string> = shipment ? { shipment } : lot ? { lot } : {};
   const [semester, setSemester] = useState(() => semesters()[0]!.value);
   const [from, setFrom] = useState(() => daysAgo(29));
   const [to, setTo] = useState(today);
   const [day, setDay] = useState(today);
   const chosen = REPORTS.find((item) => item.id === id)!;
   const params: Record<string, string> = chosen.dates === 'period' ? { from, to }
-    : chosen.dates === 'day' ? { date: day } : chosen.dates === 'semester' ? { semester } : {};
+    : chosen.dates === 'day' ? { date: day } : chosen.dates === 'semester' ? { semester } : chosen.dates === 'group' ? group : {};
+  // A folha espera a pessoa dizer de qual lote ou embarque é.
+  const waiting = chosen.dates === 'group' && !lot && !shipment;
   const search = new URLSearchParams(params).toString();
-  const query = useList<Table>(['reports', id, search], `/reports/tables/${id}?${search}`);
+  const query = useQuery({
+    queryKey: ['reports', id, search],
+    queryFn: async () => (await get<{ data: Table }>(`/reports/tables/${id}?${search}`)).data,
+    enabled: !waiting,
+  });
   const rows = query.data?.rows.length ?? 0;
 
   return (
@@ -157,14 +169,52 @@ function Report({ property, sheets }: { property: string; sheets: boolean }) {
         {chosen.dates === 'day' && (
           <Field label="Na data"><input type="date" value={day} max={today()} onChange={(event) => setDay(event.target.value)} /></Field>
         )}
+        {chosen.dates === 'group' && (
+          <GroupPicker
+            value={shipment ? `embarque:${shipment}` : lot ? `lote:${lot}` : ''}
+            onChange={(next) => {
+              const [kind, ...rest] = next.split(':');
+              setAddress({ relatorio: id, [kind!]: rest.join(':') }, { replace: true });
+            }}
+          />
+        )}
       </div>
-      <Loaded query={query}>{(table) => <Result table={table} property={property} empty={chosen.empty} />}</Loaded>
+      {waiting
+        ? <Empty title="Escolha o lote ou o embarque">A folha sai com idade, carência, GTA e documentos.</Empty>
+        : <Loaded query={query}>{(table) => <Result table={table} property={property} empty={chosen.empty} />}</Loaded>}
       {chosen.id === 'brucellosis' && (
         <p className="rep-note rep-screen soft small">
           <Link to="/rebanho?situacao=bezerra-sem-brucelose">Ver as bezerras sem vacina</Link>
         </p>
       )}
     </Card>
+  );
+}
+
+function GroupPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const { user, sees } = useAuth();
+  const animals = useAnimals().data ?? [];
+  const shipments = useShipments().data ?? [];
+  const lots = [...new Set(animals.filter(inHerd).flatMap((animal) => animal.herdLot?.trim() || []))]
+    .filter((name) => name !== 'Sem lote')
+    .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+  const trips = !sees('SHIPMENTS') ? [] : shipments.filter((item) =>
+    item.originPropertyId === user.propertyId && item.status !== 'CANCELLED' && item.animalCount > 0);
+  return (
+    <div className="field grow">
+      <span>Lote ou embarque</span>
+      <Picker
+        label="Lote ou embarque" value={value} onChange={onChange}
+        options={[
+          ...(value ? [] : [{ value: '', label: 'Escolha' }]),
+          ...lots.map((name) => ({ value: `lote:${name}`, label: `Lote ${name}` })),
+          ...trips.map((item) => ({
+            value: `embarque:${item.shipmentId}`,
+            label: `Embarque para ${item.destinationName ?? 'destino não escolhido'}, ${item.dispatchedAt ? date(item.dispatchedAt) : 'em preparo'}`,
+          })),
+        ]}
+      />
+    </div>
   );
 }
 
@@ -210,6 +260,12 @@ function Result({ table, property, empty }: { table: Table; property: string; em
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+      {table.attached && (
+        <div className="rep-note">
+          <h3>{table.attached.title}</h3>
+          <ul>{table.attached.items.map((item, index) => <li key={index}>{item}</li>)}</ul>
         </div>
       )}
       {table.note && <p className="rep-note soft small">{table.note}</p>}

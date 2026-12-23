@@ -1,7 +1,7 @@
 import './lots.css';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Boxes, Download, Plus, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Boxes, Download, FileText, Plus, ShieldCheck } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
@@ -198,6 +198,7 @@ function Content() {
         <PageHead title={`Lote ${openName}`} actions={opened && (
           <>
             {sees('REPORTS') && <Link className="btn" to={`/provas?lote=${encodeURIComponent(opened.name)}`}><ShieldCheck size={18} aria-hidden />Ver as provas</Link>}
+            {can('reports.export') && sees('REPORTS') && <Link className="btn" to={`/relatorios?relatorio=packer&lote=${encodeURIComponent(opened.name)}`}><FileText size={18} aria-hidden />Folha para o frigorífico</Link>}
             {lotButtons(opened.name)}
           </>
         )}>
