@@ -1,7 +1,8 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { createPublicKey, verify as verifySignature } from 'node:crypto';
 
-import { EVENT_AREA, hiddenEvents } from '../auth/access';
+import { EVENT_AREA } from '../auth/access';
+import { eventBlocked, hiddenFor, PlanView } from '../plans/plan';
 import { AuthPrincipal } from '../auth/auth.types';
 import { FARM_STAFF } from '../auth/require-role';
 import { payloadHash as computeHash } from './canonical';
@@ -102,6 +103,8 @@ type IngestContext = {
   serverSigned?: boolean;
   /** Fazendas de quem tem acesso marcado; ausente = todas. */
   farms?: string[];
+  /** Plano de quem manda do celular: o que estiver fora é aceito e contado. */
+  plan?: PlanView;
 };
 
 @Injectable()
@@ -119,6 +122,7 @@ export class EventsService {
     events: EventEnvelopeDto[],
     clockSkewMs?: number,
     farms?: string[],
+    plan?: PlanView,
   ): Promise<{ syncJobId: string; results: EventVerdict[] }> {
     const syncJobId = await this.repo.createSyncJob(
       deviceId,
@@ -133,7 +137,7 @@ export class EventsService {
 
     const results: EventVerdict[] = [];
     for (const e of ordered) {
-      results.push(await this.ingestOne(e, { syncJobId, clockSkewMs, farms }));
+      results.push(await this.ingestOne(e, { syncJobId, clockSkewMs, farms, plan }));
     }
 
     await this.repo.closeSyncJob(syncJobId, {
@@ -310,6 +314,10 @@ export class EventsService {
           clockSkewMs: ctx.clockSkewMs,
           timeSuspect,
         });
+        // Registro de campo nunca se perde por causa do plano: entra e fica contado.
+        const outside = ctx.plan && await eventBlocked(
+          client, ctx.plan, e.organizationId, e.eventType, e.payload, e.subjectId);
+        if (outside) await this.repo.markOutsidePlan(client, e, outside);
         await this.applyProjections(client, e);
         await this.repo.saveVerdict(client, e, {
           eventId: e.eventId,
@@ -999,7 +1007,7 @@ export class EventsService {
     const past = await this.assertVisible(animalId, user);
     const rows = await this.repo.timeline(animalId, user.organizationId, past);
     // A ficha é do rebanho; a vacina nela só aparece para quem vê a sanidade.
-    const hidden = hiddenEvents(user.grants);
+    const hidden = hiddenFor(user);
     return hidden.length ? rows.filter((row) => !hidden.includes((row as { eventType: string }).eventType)) : rows;
   }
 

@@ -8,6 +8,7 @@ import { Pool } from 'pg';
 import { v7 as uuidv7 } from 'uuid';
 
 import { rolesIn } from '../auth/access';
+import { areaHidden } from '../plans/plan';
 import { AuthPrincipal } from '../auth/auth.types';
 import { documentInFarms } from '../auth/farm-scope';
 import { FARM_STAFF, requireRole } from '../auth/require-role';
@@ -67,7 +68,7 @@ export class PartnerHistoryController {
     const user = request.user;
     requireRole(user, FARM_STAFF);
     await this.partner(partnerId, user);
-    const sees = (area: 'SHIPMENTS' | 'SLAUGHTER' | 'DOCUMENTS') => rolesIn(user.grants, area, 'READ').length > 0;
+    const sees = (area: 'SHIPMENTS' | 'SLAUGHTER' | 'DOCUMENTS') => rolesIn(user.grants, area, 'READ').length > 0 && !areaHidden(user.plan, area);
     const args = [user.organizationId, partnerId, user.propertyIds, user.timeZone];
     // Embarques desta organização com este parceiro, como destino ou transportador.
     const mine = `core.shipment s

@@ -9,6 +9,7 @@ import { AuthPrincipal } from '../auth/auth.types';
 import { farmZone } from '../auth/farm-zone';
 import { FARM_STAFF, onlyDrives, refuseSupport, requireRole } from '../auth/require-role';
 import { PG_POOL } from '../database/database.module';
+import { planHides, stateOf, tripTracked } from '../plans/plan';
 import { SettingsService } from '../settings/settings.service';
 import { ShipmentsService } from '../shipments/shipments.service';
 import { Item, journey, Said, seatOf } from './journey';
@@ -108,7 +109,9 @@ export class TrackingController {
     const trip = rows[0];
     if (!trip) throw notFound();
     const tripOpen = trip.status === 'DISPATCHED';
-    if (!(await this.settings.get(user.organizationId))['tracking.enabled']) {
+    // Vale o plano do dia da saída: a viagem que saiu rastreada segue até o fim.
+    if (!(await this.settings.get(user.organizationId))['tracking.enabled'] ||
+        !(await tripTracked(this.pool, user.organizationId, shipmentId))) {
       return { data: { saved: 0, tripOpen, enabled: false } };
     }
     // Chegou onde não havia sinal: o fim do caminho sobe depois, mas só o que é da viagem.
@@ -205,7 +208,7 @@ export class TrackingController {
            WHERE shipment_id = t.id ORDER BY recorded_at DESC LIMIT 10) p
         ORDER BY p."recordedAt"`,
       [watched]);
-    const enabled = (await this.settings.get(user.organizationId))['tracking.enabled'];
+    const enabled = await this.tracking(user, watched);
     return {
       data: {
         enabled,
@@ -244,10 +247,10 @@ export class TrackingController {
       this.shipments.list({ ...user, propertyId }, false, 'DISPATCHED')))).flat() as unknown as { shipmentId: string }[];
     // Entre duas fazendas da mesma pessoa a viagem vem duas vezes: uma basta.
     const open = [...new Map(found.map((trip) => [trip.shipmentId, trip])).values()];
-    const enabled = (await this.settings.get(user.organizationId))['tracking.enabled'];
+    const enabled = await this.tracking(user, open.map((trip) => trip.shipmentId));
     const trips = await Promise.all(open.map(async (trip) => {
       const access = await this.watching(user, trip.shipmentId);
-      const { rows } = access.watch
+      const { rows } = access.watch && !planHides(user.plan, 'TRACKING')
         ? await this.pool.query<Fix>(
           `SELECT * FROM (SELECT ${FIX} FROM core.shipment_position WHERE shipment_id = $1
              ORDER BY recorded_at DESC LIMIT 600) p ORDER BY "recordedAt"`, [trip.shipmentId])
@@ -282,7 +285,7 @@ export class TrackingController {
     if (!access.focus) throw notFound();
     const shipment = await this.shipments.detail(
       { ...user, propertyId: access.focus, timeZone: access.timeZone }, shipmentId) as unknown as Detail;
-    const { rows } = access.watch
+    const { rows } = access.watch && !planHides(user.plan, 'TRACKING')
       ? await this.pool.query<Fix>(
         `SELECT ${FIX} FROM core.shipment_position WHERE shipment_id = $1 ORDER BY recorded_at`, [shipmentId])
       : { rows: [] as Fix[] };
@@ -300,7 +303,7 @@ export class TrackingController {
         watch: access.watch,
         farmId: access.focus,
         driverAccess: access.watch ? access.driver : null,
-        enabled: (await this.settings.get(user.organizationId))['tracking.enabled'],
+        enabled: await this.tracking(user, [shipmentId]),
         ...told,
         items: [...told.items, ...papers].sort((a, b) => a.at.getTime() - b.at.getTime()),
         generatedAt: new Date(),
@@ -363,6 +366,16 @@ export class TrackingController {
     };
   }
 
+  /** Rastreio ligado para quem pergunta: a organização quer e o plano cobre (hoje ou a viagem). */
+  private async tracking(user: AuthPrincipal, shipmentIds: string[]): Promise<boolean> {
+    if (!(await this.settings.get(user.organizationId))['tracking.enabled']) return false;
+    if (stateOf(user.plan, 'TRACKING') === 'USE') return true;
+    for (const id of shipmentIds) {
+      if (await tripTracked(this.pool, user.organizationId, id)) return true;
+    }
+    return false;
+  }
+
   /** Tudo que o aplicativo do motorista mostra ao entrar. */
   @Get('driver/me')
   async me(@Req() request: Scoped) {
@@ -378,6 +391,14 @@ export class TrackingController {
     // Mesma consulta da tela de embarques, sempre pelo olhar de quem só dirige.
     const trips = await this.shipments.list({ ...user, roles: ['TRAN'] }, false);
     const settings = await this.settings.get(user.organizationId);
+    // `false` faz o celular apagar a fila: fica ligado enquanto houver viagem
+    // rastreada aberta, ou encerrada há pouco, com pontos ainda por subir.
+    const { rows: pending } = await this.pool.query<{ id: string }>(
+      `SELECT s.id FROM core.shipment s JOIN core.driver d ON d.id = s.driver_id
+        WHERE d.user_id = $1 AND d.organization_id = $2 AND s.dispatched_at IS NOT NULL
+          AND (s.status = 'DISPATCHED'
+               OR COALESCE(s.received_at, s.cancelled_at) > now() - make_interval(secs => $3))`,
+      [user.actorId, user.organizationId, LATE_MS / 1000]);
     return {
       data: {
         driver: rows[0] ?? {
@@ -386,7 +407,7 @@ export class TrackingController {
         },
         organizationName: user.organizationName,
         tracking: {
-          enabled: settings['tracking.enabled'],
+          enabled: await this.tracking(user, pending.map((trip) => trip.id)),
           intervalSeconds: settings['tracking.intervalSeconds'],
         },
         trips: trips.slice(0, 20),

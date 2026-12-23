@@ -1,5 +1,6 @@
 import {
   Controller, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Query, Req, StreamableFile,
+  ForbiddenException,
 } from '@nestjs/common';
 import { Pool } from 'pg';
 
@@ -9,6 +10,7 @@ import { farmZone } from '../auth/farm-zone';
 import { RequirePermission } from '../auth/permission.decorator';
 import { refuseSupport } from '../auth/require-role';
 import { PG_POOL } from '../database/database.module';
+import { planHides, planRefusal } from '../plans/plan';
 import { actorName } from '../events/events.repository';
 import { breedLabel, day, decimal, eventLabel, moment, sexLabel, statusLabel } from './labels';
 import { Column, csvFile, Period, TABLES } from './tables';
@@ -43,6 +45,9 @@ export class ReportsController {
   private build(report: string, query: Period, user: AuthPrincipal) {
     const make = Object.hasOwn(TABLES, report) ? TABLES[report] : undefined;
     if (!make) throw new NotFoundException('relatório não existe');
+    if (report === 'health' && planHides(user.plan, 'HEALTH')) {
+      throw new ForbiddenException(planRefusal('HEALTH', user.plan));
+    }
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: user.timeZone }).format(new Date());
     return make(this.pool, { user, today }, query);
   }

@@ -7,6 +7,7 @@ const { v7: uuidv7 } = require('uuid');
 const { payloadHash } = require('../dist/events/canonical.js');
 const { hashPassword } = require('../dist/auth/password.js');
 const { totpCode } = require('../dist/auth/totp.js');
+const { COMPLETE_PLAN, newFarm } = require('./helpers/farm.js');
 
 /** Plataforma → cliente → gente do cliente; suporte entra, com nome e limite. */
 const BASE = process.env.TRACEAGRO_API ?? 'http://localhost:3999';
@@ -49,7 +50,7 @@ async function newClient(name, extra = {}) {
   const email = `${name}-${stamp}@cliente.example`;
   const client = ok(await call('/platform/clients', {
     token: platform.token,
-    body: { legalName: `Cliente ${name} ${stamp}`, type: 'PRODUCER', admin: { name: `Dono ${name}`, email }, ...extra },
+    body: { legalName: `Cliente ${name} ${stamp}`, type: 'PRODUCER', admin: { name: `Dono ${name}`, email }, planId: COMPLETE_PLAN, ...extra },
   }), 201);
   return { id: client.id, email, password: client.admin.temporaryPassword, userId: client.admin.id,
     token: await login(email, client.admin.temporaryPassword) };
@@ -72,7 +73,7 @@ before(async () => {
   platform.token = await login(platform.email, platform.password);
   x = await newClient('x');
   y = await newClient('y');
-  farm = ok(await call('/properties', { token: x.token, body: { name: 'Fazenda X', municipality: 'Jataí', uf: 'GO', stateRegistration: `X${stamp}` } }), 201).id;
+  farm = await newFarm(db, x.id, { name: 'Fazenda X', stateRegistration: `X${stamp}` });
 });
 after(() => db.end());
 
@@ -92,7 +93,7 @@ test('cliente novo: o dono entra, cria fazenda, cadastra peão e o celular dele 
   assert.equal(session.status, 200);
   assert.equal(session.body.principal.propertyId, farm);
   // A mesma inscrição em outro cliente não trava nem denuncia o primeiro.
-  ok(await call('/properties', { token: y.token, body: { name: 'Fazenda Y', municipality: 'Jataí', uf: 'GO', stateRegistration: `X${stamp}` } }), 201);
+  await newFarm(db, y.id, { name: 'Fazenda Y', stateRegistration: `X${stamp}` });
 });
 
 test('um cliente não enxerga nem mexe no outro', async () => {
@@ -147,7 +148,7 @@ test('suporte: vê, arruma cadastro, assina com o próprio nome e não registra 
   const entry = audit.find((item) => item.action === 'USER_CREATED' && item.targetId === made.id);
   assert.deepEqual([entry.actorName, entry.bySupport, entry.detail.support], ['Ana da Plataforma', true, support]);
   assert.ok(audit.some((item) => item.action === 'SUPPORT_STARTED' && item.detail.reason === 'cliente pediu ajuda com pessoas'));
-  assert.equal(audit.find((item) => item.action === 'PROPERTY_CREATED').bySupport, false);
+  assert.equal(audit.find((item) => item.action === 'USER_CREATED' && item.targetId !== made.id).bySupport, false);
 
   assert.deepEqual(ok(await call('/events/web/types', { token: platform.token, support })), []);
   const denied = [
@@ -205,7 +206,7 @@ test('cliente suspenso não entra em lugar nenhum, e volta', async () => {
 });
 
 test('funcionário com fazenda marcada só alcança aquela', async () => {
-  const second = ok(await call('/properties', { token: x.token, body: { name: 'Retiro X', municipality: 'Jataí', uf: 'GO' } }), 201).id;
+  const second = await newFarm(db, x.id, { name: 'Retiro X' });
   const email = `limitado-${stamp}@cliente.example`;
   const person = ok(await call('/admin/users', { token: x.token, body: { name: 'Limitado', roles: ['PROD'], email, password: 'senha-limitada', propertyIds: [second] } }), 201);
   assert.deepEqual(person.propertyIds, [second]);
@@ -433,7 +434,7 @@ test('a plataforma vê contagem do cliente, não o conteúdo', async () => {
   assert.ok(detail.support.length >= 2);
   assert.ok(ok(await call('/platform/clients', { token: platform.token })).some((item) => item.id === LAB));
   assert.deepEqual(ok(await call('/animals', { token: platform.token })), []);
-  const repeated = await call('/platform/clients', { token: platform.token, body: { legalName: 'Outro', type: 'PRODUCER', admin: { name: 'Dono', email: x.email } } });
+  const repeated = await call('/platform/clients', { token: platform.token, body: { legalName: 'Outro', type: 'PRODUCER', admin: { name: 'Dono', email: x.email }, planId: COMPLETE_PLAN } });
   assert.equal(repeated.status, 409);
 });
 

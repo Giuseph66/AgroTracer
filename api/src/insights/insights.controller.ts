@@ -5,6 +5,7 @@ import { Area } from '../auth/access';
 import { AuthPrincipal } from '../auth/auth.types';
 import { FARM_STAFF, requireRole } from '../auth/require-role';
 import { PG_POOL } from '../database/database.module';
+import { areaHidden, planHides, planRefusal } from '../plans/plan';
 import { LEDGER } from '../reports/tables';
 import { SettingsService } from '../settings/settings.service';
 import { agenda } from './agenda';
@@ -30,7 +31,8 @@ const ALIVE = "('ACTIVE', 'QUARANTINED', 'IN_TRANSIT')";
 const number = (value: unknown) => (value === null || value === undefined ? null : Number(value));
 
 /** O papel próprio pode ter tirado a área da pessoa: o bloco dela não sai. */
-export const reads = (user: AuthPrincipal, area: Area): boolean => user.areas[area] !== 'NONE';
+export const reads = (user: AuthPrincipal, area: Area): boolean =>
+  user.areas[area] !== 'NONE' && !areaHidden(user.plan, area);
 
 @Controller('insights')
 export class InsightsController {
@@ -48,6 +50,10 @@ export class InsightsController {
     if (only === undefined && !reads(user, 'REPORTS')) {
       throw new ForbiddenException({ code: 'ERR-AUTH-AREA', message: 'seu papel não inclui esta parte' });
     }
+    // Sem relatórios no plano sobra o peso, que é do painel.
+    if (only !== 'weight' && planHides(user.plan, 'REPORTS')) {
+      throw new ForbiddenException(planRefusal('REPORTS', user.plan));
+    }
     const days = rawDays === undefined ? 180 : Number(rawDays);
     if (!PERIODS.includes(days)) throw new BadRequestException('período deve ser 90, 180 ou 365 dias');
 
@@ -58,7 +64,7 @@ export class InsightsController {
       weight: ['HERD', () => this.weight(scope)],
       vaccines: ['HEALTH', () => this.vaccines(scope)],
       reproduction: ['REPRODUCTION', () => this.reproduction(scope)],
-      paddocks: ['HERD', () => this.paddocks(scope)],
+      paddocks: ['HERD', async () => planHides(user.plan, 'PADDOCKS') ? null : this.paddocks(scope)],
       trough: ['TROUGH', () => this.trough(scope)],
       trips: ['SHIPMENTS', () => this.trips(scope)],
       people: ['HERD', () => this.people(scope)],

@@ -12,6 +12,7 @@ import { Area, rolesIn } from '../auth/access';
 import { AuthPrincipal } from '../auth/auth.types';
 import { conflictInFarms, deviceInFarms, documentInFarms } from '../auth/farm-scope';
 import { onlyDrives } from '../auth/require-role';
+import { planHides, Resource, stateOf } from '../plans/plan';
 import { Settings } from '../settings/settings.service';
 
 export type Tone = 'urgent' | 'warn' | 'info';
@@ -335,10 +336,29 @@ const AREA: Record<string, Area> = {
 };
 
 /** As regras que esta pessoa recebe. */
-export function rulesOf({ grants }: AuthPrincipal, settings: Settings): Rule[] {
+/**
+ * O que o plano cala. NOT_USE: aviso para fazer algo que o cliente não tem.
+ * HIDE: aviso sobre algo em andamento, que só some se a parte sumir. Carência e
+ * quarentena são situação do animal e avisam sempre.
+ */
+const BY_PLAN: Record<string, [Resource, 'HIDE' | 'NOT_USE']> = {
+  'late-vaccine': ['HEALTH', 'NOT_USE'], 'positive-exam': ['HEALTH', 'HIDE'], 'pending-exam': ['HEALTH', 'HIDE'],
+  'late-shipment': ['SHIPMENTS', 'HIDE'], 'missing-arrival': ['SHIPMENTS', 'HIDE'],
+  'no-gta': ['FLEET', 'HIDE'], 'gta-expiring': ['FLEET', 'HIDE'],
+  'driver-license': ['FLEET', 'NOT_USE'], 'vehicle-license': ['FLEET', 'NOT_USE'], rntrc: ['FLEET', 'NOT_USE'],
+  documents: ['DOCUMENTS', 'NOT_USE'], calving: ['REPRODUCTION', 'HIDE'],
+  'no-chip': ['CHIP', 'NOT_USE'], 'no-official': ['REPORTS', 'NOT_USE'],
+};
+
+const silenced = (plan: AuthPrincipal['plan'], key: string) => {
+  const [resource, when] = BY_PLAN[key] ?? [];
+  return !!resource && (when === 'HIDE' ? planHides(plan, resource) : stateOf(plan, resource) !== 'USE');
+};
+
+export function rulesOf({ grants, plan }: AuthPrincipal, settings: Settings): Rule[] {
   // Peão sem embarque que também dirige é avisado das viagens dele, e do resto como peão.
   const drives = onlyDrives({ roles: rolesIn(grants, 'SHIPMENTS', 'READ') });
-  return rulesFor(settings).flatMap((rule) => {
+  return rulesFor(settings).filter((rule) => !silenced(plan, rule.key)).flatMap((rule) => {
     if (drives && DRIVER_RULES.includes(rule.key)) {
       return [{ ...rule, sql: rule.sql.replace(SHIPMENTS, DRIVES), open: (ref: string) => `/viagens/${ref}` }];
     }

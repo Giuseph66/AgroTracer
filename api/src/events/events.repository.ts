@@ -3,7 +3,8 @@ import { Pool, PoolClient } from 'pg';
 
 import { AuthPrincipal } from '../auth/auth.types';
 import { conflictInFarms, sameContent } from '../auth/farm-scope';
-import { Area, hiddenEvents, writesAt } from '../auth/access';
+import { Area, writesAt } from '../auth/access';
+import { hiddenFor, PlanView } from '../plans/plan';
 import { PG_POOL } from '../database/database.module';
 import { EventEnvelopeDto, EventVerdict } from './event.dto';
 
@@ -290,6 +291,12 @@ export class EventsRepository {
     return rows[0];
   }
 
+  async markOutsidePlan(client: PoolClient, e: EventEnvelopeDto, resource: string): Promise<void> {
+    await client.query(
+      `INSERT INTO core.plan_outside (event_id, organization_id, resource) VALUES ($1, $2, $3)
+       ON CONFLICT DO NOTHING`, [e.eventId, e.organizationId, resource]);
+  }
+
   async insertEvent(
     client: PoolClient,
     e: EventEnvelopeDto,
@@ -457,7 +464,7 @@ export class EventsRepository {
           AND ($6::uuid IS NULL OR c.id = $6)
         ORDER BY c.created_at DESC
         LIMIT 2000`,
-      [user.organizationId, user.propertyIds, user.actorId, hiddenEvents(user.grants), status, id ?? null],
+      [user.organizationId, user.propertyIds, user.actorId, hiddenFor(user), status, id ?? null],
     );
     return rows;
   }

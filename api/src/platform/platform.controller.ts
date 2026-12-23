@@ -16,6 +16,10 @@ import { hashPassword } from '../auth/password';
 import { RequirePermission } from '../auth/permission.decorator';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
+import { lockOrganization, usageOf } from '../plans/limits';
+import { loadPlan, RESOURCE_KEYS, RESOURCES, sessionPlan, stateOf } from '../plans/plan';
+import { assignPlan } from '../plans/platform-plan';
+import { insertProperty } from '../plans/properties';
 import { Phone } from '../database/phone';
 
 type Scoped = { user: AuthPrincipal };
@@ -69,7 +73,28 @@ class FirstUserDto {
   phone?: string | null;
 }
 
+class FirstFarmDto {
+  @Trim() @IsString({ message: 'informe o nome da fazenda' })
+  @MinLength(2, { message: 'informe o nome da fazenda' })
+  @MaxLength(120, { message: 'nome longo demais' })
+  name: string;
+
+  @Trim() @IsString({ message: 'informe o município da fazenda' })
+  @MinLength(2, { message: 'informe o município da fazenda' })
+  @MaxLength(80, { message: 'município longo demais' })
+  municipality: string;
+
+  @Matches(/^[A-Z]{2}$/, { message: 'escolha a UF da fazenda' })
+  uf: string;
+}
+
 class CreateClientDto extends ClientFields {
+  @IsString({ message: 'escolha o plano' })
+  planId: string;
+
+  @IsOptional() @ValidateNested() @Type(() => FirstFarmDto)
+  property?: FirstFarmDto;
+
   @Trim() @IsString({ message: 'informe o nome do cliente' })
   @MinLength(2, { message: 'informe o nome do cliente' })
   @MaxLength(160, { message: 'nome longo demais' })
@@ -159,7 +184,7 @@ export class PlatformController {
   async clients() {
     const { rows } = await this.pool.query(
       `${CLIENTS} ORDER BY (o.status = 'ACTIVE') DESC, lower(COALESCE(o.trade_name, o.legal_name))`);
-    return { data: rows };
+    return { data: await Promise.all(rows.map((row) => this.withPlan(row))) };
   }
 
   @Get('clients/:id')
@@ -177,7 +202,8 @@ export class PlatformController {
       this.pool.query(
         `${SESSIONS} WHERE s.organization_id = $1 ORDER BY s.started_at DESC LIMIT 50`, [id]),
     ]);
-    return { data: { ...client, admins: admins.rows, support: support.rows } };
+    const [summary, detail] = await Promise.all([this.withPlan(client), this.planDetail(id)]);
+    return { data: { ...summary, ...detail, admins: admins.rows, support: support.rows } };
   }
 
   /** Cliente e primeira pessoa nascem juntos: conta sem dono não serve. */
@@ -203,6 +229,13 @@ export class PlatformController {
          SELECT $1, $2, unnest($3::text[]), now()`,
         [userId, id, FIRST_ROLES[body.type]]);
       await this.log(client, request.user, id, 'CLIENT_CREATED', { name: body.legalName });
+      await assignPlan(client, request.user, id, { planId: body.planId });
+      // A primeira fazenda nasce junto: quem cadastra é quem autoriza.
+      if (body.property) {
+        await lockOrganization(client, id);
+        await insertProperty(client, id, body.property);
+        await this.log(client, request.user, id, 'PROPERTY_CREATED', { name: body.property.name });
+      }
       // A senha sai uma vez só, para ser entregue à pessoa.
       return {
         data: {
@@ -327,6 +360,54 @@ export class PlatformController {
   async support() {
     const { rows } = await this.pool.query(`${SESSIONS} ORDER BY s.started_at DESC LIMIT 200`);
     return { data: rows };
+  }
+
+  /** Plano e uso de cada cliente: contagem, nunca o conteúdo. */
+  private async withPlan<T extends { id: string }>(client: T) {
+    const [plan, usage, extra] = await Promise.all([
+      loadPlan(this.pool, client.id),
+      usageOf(this.pool, client.id),
+      this.pool.query(
+        `SELECT (SELECT count(*)::int FROM core.property_request
+                  WHERE organization_id = $1 AND status = 'PENDING') AS "pendingFarms",
+                (SELECT plan_id FROM core.organization_plan
+                  WHERE organization_id = $1 AND valid_to IS NULL) AS "planId"`, [client.id]),
+    ]);
+    return {
+      ...client,
+      ...extra.rows[0],
+      plan: { name: plan.name, expiresOn: plan.expiresOn, expired: plan.expired, limits: plan.limits },
+      usage,
+    };
+  }
+
+  private async planDetail(id: string) {
+    const [plan, current, history, outside] = await Promise.all([
+      sessionPlan(this.pool, id),
+      this.pool.query(
+        `SELECT overrides, reason FROM core.organization_plan
+          WHERE organization_id = $1 AND valid_to IS NULL`, [id]),
+      this.pool.query(
+        `SELECT o.valid_from AS "from", o.valid_to AS "to", p.name AS plan, o.reason,
+                to_char(o.expires_on, 'YYYY-MM-DD') AS "expiresOn", u.name AS "by"
+           FROM core.organization_plan o
+           LEFT JOIN core.plan p ON p.id = o.plan_id
+           JOIN core.app_user u ON u.id = o.created_by
+          WHERE o.organization_id = $1 ORDER BY o.valid_from DESC LIMIT 100`, [id]),
+      this.pool.query(
+        `SELECT resource, count(*)::int AS count FROM core.plan_outside
+          WHERE organization_id = $1 AND received_at > now() - interval '30 days'
+          GROUP BY resource ORDER BY count DESC`, [id]),
+    ]);
+    return {
+      overrides: current.rows[0]?.overrides ?? {},
+      reason: current.rows[0]?.reason ?? null,
+      resources: RESOURCE_KEYS.map((key) => ({
+        key, label: RESOURCES[key].label, state: stateOf(plan, key), open: plan.open.includes(key),
+      })),
+      history: history.rows,
+      outside: outside.rows.map((row) => ({ ...row, label: RESOURCES[row.resource as keyof typeof RESOURCES]?.label })),
+    };
   }
 
   private async find(db: Pool | PoolClient, id: string) {

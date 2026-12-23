@@ -4,6 +4,8 @@ const { randomInt, randomUUID } = require('node:crypto');
 const { Pool } = require('pg');
 const { v7: uuidv7 } = require('uuid');
 
+const { newFarm } = require('./helpers/farm.js');
+
 /** Organização, propriedades, troca da própria senha e cópia dos dados. */
 const BASE = process.env.TRACEAGRO_API ?? 'http://localhost:3999';
 const ORG = '22222222-2222-4222-8222-222222222222';
@@ -57,13 +59,9 @@ async function person(org, roles, { password = true } = {}) {
 const session = async (org, roles) =>
   (await login((await person(org, roles)).email, 'campo-joao')).body.accessToken;
 
-const newFarm = async (token, extra = {}) => {
-  const response = await call('/properties', token, {
-    name: `Sítio ${stamp}-${randomInt(1e6)}`, municipality: 'Jataí', uf: 'GO', ...extra,
-  });
-  assert.equal(response.status, 201, response.text);
-  return response.body.data.id;
-};
+const farmFor = async (token, extra = {}) => newFarm(
+  db, (await call('/auth/me', token)).body.data.organizationId,
+  { name: `Sítio ${stamp}-${randomInt(1e6)}`, ...extra });
 const farmOf = async (token, id) =>
   (await call('/properties', token)).body.data.find((property) => property.id === id);
 const register = async (token, property, animalId, payload = {}) => {
@@ -130,11 +128,15 @@ test('organização: entrada ruim é 400 e papel sem permissão é 403', async (
 });
 
 test('propriedade: edita, guarda o ponto e não vaza para outra organização', async () => {
-  const id = await newFarm(sessions.admin);
+  const id = await farmFor(sessions.admin);
   const code = `COD-${stamp}`;
+  // Inscrição e código oficial só mudam com a plataforma (Doc 25).
+  const locked = await patch(`/properties/${id}`, sessions.admin, { officialPropertyCode: code });
+  assert.equal(locked.body.code, 'ERR-PLAN-FARM-APPROVAL', locked.text);
+  await db.query('UPDATE core.property SET state_registration = $2, official_property_code = $3 WHERE id = $1',
+    [id, `IE${stamp}`, code]);
   const response = await patch(`/properties/${id}`, sessions.admin, {
-    name: `Retiro ${stamp}`, stateRegistration: `IE${stamp}`, officialPropertyCode: code,
-    lat: -17.879123, lon: -51.714456,
+    name: `Retiro ${stamp}`, stateRegistration: `IE${stamp}`, lat: -17.879123, lon: -51.714456,
   });
   assert.equal(response.status, 200, response.text);
   const saved = await farmOf(sessions.admin, id);
@@ -146,6 +148,7 @@ test('propriedade: edita, guarda o ponto e não vaza para outra organização', 
   assert.equal(found.length, 1);
   assert.deepEqual(Object.keys(found[0]).sort(), ['id', 'municipality', 'name', 'own', 'uf']);
 
+  await db.query('UPDATE core.property SET state_registration = NULL WHERE id = $1', [id]);
   await patch(`/properties/${id}`, sessions.admin, { lat: null, lon: null, stateRegistration: '' });
   const cleared = await farmOf(sessions.admin, id);
   assert.deepEqual([cleared.lat, cleared.lon, cleared.stateRegistration], [null, null, null]);
@@ -162,22 +165,17 @@ test('propriedade: edita, guarda o ponto e não vaza para outra organização', 
     assert.equal(bad.status, 400, `${JSON.stringify(body)} ${bad.text}`);
   }
   assert.equal((await patch('/properties/nao-e-id', sessions.admin, { name: 'xx' })).status, 400);
-
-  const twin = await newFarm(sessions.admin, { stateRegistration: `DUP${stamp}` });
-  assert.ok(twin);
-  const duplicated = await patch(`/properties/${id}`, sessions.admin, { stateRegistration: `DUP${stamp}` });
-  assert.equal(duplicated.status, 409, duplicated.text);
 });
 
 test('propriedade: não desativa com gado dentro nem a última em uso', async () => {
-  const full = await newFarm(sessions.admin);
+  const full = await farmFor(sessions.admin);
   await register(sessions.admin, full, uuidv7());
   const busy = await patch(`/properties/${full}`, sessions.admin, { active: false });
   assert.equal(busy.status, 409, busy.text);
   assert.match(busy.body.message, /1 animal/);
   assert.equal((await farmOf(sessions.admin, full)).active, true);
 
-  const empty = await newFarm(sessions.admin);
+  const empty = await farmFor(sessions.admin);
   assert.equal((await patch(`/properties/${empty}`, sessions.admin, { active: false })).status, 200);
   assert.equal((await farmOf(sessions.admin, empty)).active, false);
   const found = (await call('/properties/search?q=Sítio', sessions.stranger)).body.data;
@@ -232,7 +230,7 @@ test('senha: trava depois de muitos erros; sem senha não há o que trocar', asy
 });
 
 test('cópia dos dados: tudo da organização, nada de segredo nem de outra', async () => {
-  const mine = await newFarm(sessions.admin);
+  const mine = await farmFor(sessions.admin);
   const animalId = uuidv7();
   await register(sessions.admin, mine, animalId, {
     birthDate: '2024-03-05',

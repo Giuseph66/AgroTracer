@@ -5,6 +5,7 @@ const { Pool } = require('pg');
 const { v7: uuidv7 } = require('uuid');
 
 const { hashPassword } = require('../dist/auth/password.js');
+const { COMPLETE_PLAN, newFarm } = require('./helpers/farm.js');
 
 /** Primeiros passos: saem dos dados reais, conforme o papel, e só da própria organização. */
 const BASE = process.env.TRACEAGRO_API ?? 'http://localhost:3999';
@@ -54,7 +55,7 @@ let farm;
 async function newClient(name) {
   const client = ok(await call('/platform/clients', {
     token: platform.token,
-    body: { legalName: `Passos ${name} ${stamp}`, type: 'PRODUCER', admin: { name: `Dono ${name}`, email: `passos-${name}-${stamp}@cliente.example` } },
+    body: { legalName: `Passos ${name} ${stamp}`, type: 'PRODUCER', admin: { name: `Dono ${name}`, email: `passos-${name}-${stamp}@cliente.example` }, planId: COMPLETE_PLAN },
   }), 201);
   return { id: client.id, token: await login(`passos-${name}-${stamp}@cliente.example`, client.admin.temporaryPassword) };
 }
@@ -65,7 +66,7 @@ async function person(roles, extra = {}) {
   }), 201);
   return { id: created.id, token: await login(email, 'senha-provisoria') };
 }
-const newFarm = async (token, name) => ok(await call('/properties', { token, body: { name, municipality: 'Jataí', uf: 'GO' } }), 201).id;
+const farmFor = async (token, name) => newFarm(db, ok(await call('/auth/me', { token })).organizationId, { name });
 const record = async (token, body) => assert.equal(
   ok(await call('/events/web', { token, body })).status, 'ACCEPTED');
 
@@ -92,7 +93,7 @@ test('conta nova começa do zero e cada passo fica pronto quando o dado aparece'
   assert.ok(Object.values(start).every((step) => !step.done), JSON.stringify(start));
   assert.deepEqual(Object.values(start).filter((step) => step.optional).map((step) => step.key), ['chips', 'trough', 'settings']);
 
-  farm = await newFarm(owner.token, 'Fazenda A');
+  farm = await farmFor(owner.token, 'Fazenda A');
   assert.equal((await steps(owner.token)).farm.done, false, 'fazenda sem o ponto da sede ainda não está pronta');
   ok(await call(`/properties/${farm}`, { token: owner.token, method: 'PATCH', body: { lat: -17.88, lon: -51.72 } }));
   ok(await call('/organization', { token: owner.token, method: 'PATCH', body: { municipality: 'Jataí', uf: 'GO', phone: '64999990000' } }));
@@ -125,7 +126,7 @@ test('embarque em preparo ou cancelado não é o primeiro embarque', async () =>
 });
 
 test('quem trabalha numa fazenda só vê os passos dela', async () => {
-  const second = await newFarm(owner.token, 'Fazenda A2');
+  const second = await farmFor(owner.token, 'Fazenda A2');
   const manager = await person(['PROD'], { propertyIds: [second] });
   const seen = await steps(manager.token);
   assert.equal(seen.farm.count, 1);

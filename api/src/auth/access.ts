@@ -127,6 +127,8 @@ const ROUTES: Record<string, Rule> = {
   'live': 'FREE',
   // Escolher a fazenda em foco: site e aplicativo não abrem sem isto.
   'GET properties': 'FREE',
+  // Senão herdaria o FREE da lista de fazendas.
+  'GET properties/requests': 'REGISTRY',
   'GET settings': 'FREE',
 
   'animals': 'HERD',

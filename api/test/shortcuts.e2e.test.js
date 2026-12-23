@@ -6,6 +6,7 @@ const { v7: uuidv7 } = require('uuid');
 
 const { payloadHash } = require('../dist/events/canonical.js');
 const { hashPassword } = require('../dist/auth/password.js');
+const { COMPLETE_PLAN, newFarm } = require('./helpers/farm.js');
 
 /** Atalhos do campo (Doc 23) e o alcance de quem tem fazenda marcada. */
 const BASE = process.env.TRACEAGRO_API ?? 'http://localhost:3999';
@@ -92,10 +93,10 @@ before(async () => {
      VALUES ($1, $2, 'ADMP', now())`, [platform.id, rows[0].id]);
   platform.token = (await login(platform.email, platform.password)).accessToken;
   const email = `dono-${stamp}@atalho.example`;
-  const client = ok(await call('/platform/clients', { token: platform.token, body: { legalName: `Atalho ${stamp}`, type: 'PRODUCER', admin: { name: 'Dono Atalho', email } } }), 201);
+  const client = ok(await call('/platform/clients', { token: platform.token, body: { legalName: `Atalho ${stamp}`, type: 'PRODUCER', admin: { name: 'Dono Atalho', email }, planId: COMPLETE_PLAN } }), 201);
   owner = { id: client.id, token: (await login(email, client.admin.temporaryPassword)).accessToken };
-  farm = ok(await call('/properties', { token: owner.token, body: { name: 'Sede', municipality: 'Jataí', uf: 'GO' } }), 201).id;
-  retiro = ok(await call('/properties', { token: owner.token, body: { name: 'Retiro', municipality: 'Jataí', uf: 'GO' } }), 201).id;
+  farm = await newFarm(db, owner.id, { name: 'Sede' });
+  retiro = await newFarm(db, owner.id, { name: 'Retiro' });
   const operator = await person('peao', ['OPER'], [farm]);
   peon = await phone(operator.email, operator.password);
   limited = await person('gerente', ['PROD'], [retiro]);

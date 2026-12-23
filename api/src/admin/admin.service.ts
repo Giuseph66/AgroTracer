@@ -15,6 +15,7 @@ import { refuseSupport } from '../auth/require-role';
 import { roleName } from '../auth/policy.service';
 import { audit } from '../database/audit';
 import { changes } from '../database/changes';
+import { assertRoom, hasPhone, lockOrganization } from '../plans/limits';
 import { PG_POOL } from '../database/database.module';
 import { DeviceIdentityService } from '../devices/device-identity.service';
 import { ensureDriver } from './driver-link';
@@ -111,6 +112,8 @@ export class AdminService {
     if (input.password !== undefined) refuseSupport(principal, 'criar a senha de alguém');
     return this.access.transaction(async (client) => {
       const id = uuidv7();
+      await lockOrganization(client, principal.organizationId);
+      await assertRoom(client, principal.organizationId, 'people');
       try {
         await client.query(
           `INSERT INTO core.app_user
@@ -192,6 +195,11 @@ export class AdminService {
       // Trocar a senha ou o e-mail de alguém é entrar no lugar dele: vale a
       // mesma barreira de conceder o papel.
       this.access.assertReaches(principal, held);
+      // Voltar a trabalhar ocupa vaga de pessoa e, se tinha celular, a dele.
+      if (input.status === 'ACTIVE' && target.status !== 'ACTIVE') {
+        await assertRoom(client, principal.organizationId, 'people');
+        if (await hasPhone(client, userId)) await assertRoom(client, principal.organizationId, 'phones');
+      }
 
       if (input.name !== undefined || input.email !== undefined ||
           input.password !== undefined || input.status !== undefined ||
@@ -357,6 +365,10 @@ export class AdminService {
     if (target.twoStep) {
       throw new BadRequestException(
         'esta pessoa usa verificação em duas etapas; ela entra com e-mail, senha e o código do aplicativo');
+    }
+    // Recusa já aqui, antes de a pessoa sair digitando o código no curral.
+    if (!(await hasPhone(this.pool, userId))) {
+      await assertRoom(this.pool, principal.organizationId, 'phones');
     }
     const code = await this.devices.createCode(
       principal.organizationId, userId, principal.actorId,

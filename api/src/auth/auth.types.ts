@@ -1,3 +1,4 @@
+import type { PlanView } from '../plans/plan';
 import type { Area, Grant, Level } from './access';
 
 /** Administrador da plataforma dentro da conta de um cliente. */
@@ -44,6 +45,8 @@ export type AuthPrincipal = {
   twoStep: boolean;
   /** `actorId` continua sendo o administrador; só a organização muda. */
   support: SupportContext | null;
+  /** Teto do plano do cliente (Doc 25). Não entra em `grants` nem em `areas`. */
+  plan: PlanView;
 };
 
 export type AuthConfig = {

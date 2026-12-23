@@ -14,7 +14,6 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import { keepFarmsApart } from '../admin/farm-reach';
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -35,16 +34,18 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { Pool } from 'pg';
-import { v7 as uuidv7 } from 'uuid';
 
 import { ApiKeyReadable } from '../auth/api-key';
-import { hiddenEvents, rolesIn } from '../auth/access';
+import { rolesIn } from '../auth/access';
+import { hiddenFor, planHides } from '../plans/plan';
 import { AuthPrincipal } from '../auth/auth.types';
 import { conflictInFarms, deviceInFarms, sameContent } from '../auth/farm-scope';
 import { FARM_STAFF, requireAllFarms, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
 import { eventName, matchesAll, pageSizeOf, searchWords } from '../database/search';
+import { assertRoom, lockOrganization } from '../plans/limits';
+import { insertProperty, needsApproval } from '../plans/properties';
 import { EventType } from '../events/event.dto';
 
 type Scoped = { user: AuthPrincipal };
@@ -220,17 +221,19 @@ export class ManagementController {
              (now() AT TIME ZONE $3)::date, interval '1 day') day
            LEFT JOIN core.event e
              ON e.organization_id = $1 AND e.property_id = $2
+            AND NOT (e.event_type = ANY($4::text[]))
             AND (e.occurred_at AT TIME ZONE $3)::date = day::date
           GROUP BY day ORDER BY day`,
-        [organizationId, propertyId, request.user.timeZone],
+        [organizationId, propertyId, request.user.timeZone, hiddenFor(request.user)],
       ),
       this.pool.query(
         `SELECT event_type AS type, count(*)::int AS count
            FROM core.event
           WHERE organization_id = $1 AND property_id = $2
             AND occurred_at > now() - interval '30 days'
+            AND NOT (event_type = ANY($3::text[]))
           GROUP BY event_type ORDER BY count DESC`,
-        [organizationId, propertyId],
+        [organizationId, propertyId, hiddenFor(request.user)],
       ),
       this.pool.query(
         `SELECT p.id, p.name, count(s.animal_id)::int AS count
@@ -261,10 +264,11 @@ export class ManagementController {
     return {
       data: {
         herd: herd.rows[0],
-        shipments: shipments.rows[0],
+        // Nulo, e não zero: a tela esconde o bloco do que o plano não mostra.
+        shipments: planHides(request.user.plan, 'SHIPMENTS') ? null : shipments.rows[0],
         activity: activity.rows,
         eventTypes: types.rows,
-        paddocks: paddocks.rows,
+        paddocks: planHides(request.user.plan, 'PADDOCKS') ? [] : paddocks.rows,
         ...open.rows[0],
       },
     };
@@ -331,7 +335,7 @@ export class ManagementController {
         request.user.organizationId, request.user.propertyId, type || null,
         from || null, to || null, searchWords(q), (page - 1) * pageSize,
         request.user.timeZone, mine === '1' ? request.user.actorId : null,
-        hiddenEvents(request.user.grants),
+        hiddenFor(request.user),
       ],
     );
     return {
@@ -391,37 +395,26 @@ export class ManagementController {
     return { data: rows };
   }
 
+  /** Fazenda nova passa pelo administrador do sistema (Doc 25): direto, só em suporte. */
   @Post('properties')
   async createProperty(@Body() body: CreatePropertyDto, @Req() request: Scoped) {
     requireRole(request.user, ['PROD', 'ADMO']);
     requireAllFarms(request.user);
-    const id = uuidv7();
+    if (!request.user.support) {
+      throw new ConflictException({
+        code: 'ERR-PLAN-FARM-APPROVAL',
+        message: 'fazenda nova precisa de autorização; faça o pedido em Propriedades',
+      });
+    }
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      await keepFarmsApart(client, request.user.organizationId, request.user.actorId);
-      const { rows } = await client.query(
-        `INSERT INTO core.property
-           (id, organization_id, name, municipality, uf, state_registration,
-            official_property_code)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
-         ON CONFLICT (organization_id, state_registration, uf) DO NOTHING
-         RETURNING id, name, municipality, uf`,
-        [
-          id, request.user.organizationId, body.name.trim(), body.municipality.trim(),
-          body.uf, body.stateRegistration?.trim() || null,
-          body.officialPropertyCode?.trim() || null,
-        ],
-      );
-      if (!rows[0]) {
-        throw new BadRequestException({
-          code: 'ERR-PRO-001',
-          message: 'já existe propriedade com esta inscrição estadual',
-        });
-      }
-      await audit(client, request.user, 'PROPERTY_CREATED', 'PROPERTY', id, { name: body.name });
+      await lockOrganization(client, request.user.organizationId);
+      await assertRoom(client, request.user.organizationId, 'farms');
+      const created = await insertProperty(client, request.user.organizationId, body, request.user.actorId);
+      await audit(client, request.user, 'PROPERTY_CREATED', 'PROPERTY', created.id, { name: body.name });
       await client.query('COMMIT');
-      return { data: rows[0] };
+      return { data: created };
     } catch (error) {
       await client.query('ROLLBACK');
       throw error;
@@ -448,16 +441,28 @@ export class ManagementController {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      await lockOrganization(client, request.user.organizationId);
       // Trava as fazendas da organização: duas desativações ao mesmo tempo
       // não podem deixá-la sem nenhuma.
       const { rows: mine } = await client.query(
-        `SELECT id, name, active FROM core.property
-          WHERE organization_id = $1 ORDER BY id FOR UPDATE`,
+        `SELECT id, name, active, uf, state_registration AS "stateRegistration",
+                official_property_code AS "officialPropertyCode"
+           FROM core.property WHERE organization_id = $1 ORDER BY id FOR UPDATE`,
         [request.user.organizationId],
       );
       const target = mine.find((row) => row.id === id.toLowerCase());
       if (!target || (request.user.propertyIds && !request.user.propertyIds.includes(target.id))) {
         throw new NotFoundException('fazenda não encontrada');
+      }
+      // Trocar o que identifica a fazenda, ou reativar, faria uma parada virar outra.
+      if (!request.user.support && needsApproval(target, body)) {
+        throw new ConflictException({
+          code: 'ERR-PLAN-FARM-APPROVAL',
+          message: 'essa mudança precisa de autorização; faça o pedido em Propriedades',
+        });
+      }
+      if (body.active === true && !target.active) {
+        await assertRoom(client, request.user.organizationId, 'farms');
       }
       if (body.active === false && target.active) {
         if (!mine.some((row) => row.active && row.id !== target.id)) {
@@ -544,7 +549,7 @@ export class ManagementController {
             -- o que a pessoa não vê também não encerra
             AND NOT COALESCE(c.detail->>'eventType' = ANY($5::text[]), false)
           FOR UPDATE OF c`,
-        [ids, user.organizationId, user.propertyIds, user.actorId, hiddenEvents(user.grants)],
+        [ids, user.organizationId, user.propertyIds, user.actorId, hiddenFor(user)],
       );
       if (rows.length !== ids.length) throw new NotFoundException('pendência não encontrada ou já resolvida');
       if (rows.length > 1) {

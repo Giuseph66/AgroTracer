@@ -10,6 +10,7 @@ import { createHmac, createPublicKey, timingSafeEqual, verify } from 'node:crypt
 import { Pool } from 'pg';
 
 import { audit } from '../database/audit';
+import { NO_PLAN, planRefusal, sessionPlan, stateOf } from '../plans/plan';
 import { PG_POOL } from '../database/database.module';
 import { DeviceIdentityService, DeviceInfo, organizationSuspended } from '../devices/device-identity.service';
 import { PolicyService, roleName } from './policy.service';
@@ -334,6 +335,7 @@ export class AuthService {
       propertyIds: null,
       deviceId: null,
       ...this.policy.access([{ role: 'ADMO', limits: {} }], ['Suporte']),
+      plan: await sessionPlan(this.pool, row.organizationId),
       support: {
         id: row.id,
         organizationName: row.organizationName,
@@ -359,6 +361,8 @@ export class AuthService {
       [hashApiKey(key)]);
     const row = rows[0];
     if (!row) throw new UnauthorizedException('chave de integração inválida ou cancelada');
+    const plan = await sessionPlan(this.pool, row.organizationId);
+    if (stateOf(plan, 'API') === 'HIDE') throw new ForbiddenException(planRefusal('API', plan));
     return {
       actorId: row.actorId,
       organizationId: row.organizationId,
@@ -378,6 +382,7 @@ export class AuthService {
       mustChangePassword: false,
       twoStep: false,
       support: null,
+      plan,
     };
   }
 
@@ -508,6 +513,8 @@ export class AuthService {
       mustChangePassword: row.mustChangePassword && !!row.passwordHash,
       twoStep: row.twoStep,
       support: null,
+      // A plataforma não tem plano.
+      plan: row.organizationType === 'FOUNDATION' ? NO_PLAN : await sessionPlan(this.pool, row.organizationId),
       sessionsValidFrom: row.sessionsValidFrom ? new Date(row.sessionsValidFrom).getTime() : null,
     };
   }

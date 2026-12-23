@@ -8,6 +8,7 @@ import {
 import { PATH_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
 
+import { planRefusal, routeBlocked } from '../plans/plan';
 import { AREAS, rolesIn, routeRule } from './access';
 import { API_KEY_PREFIX, API_KEY_READABLE } from './api-key';
 import { AuthService } from './auth.service';
@@ -62,7 +63,12 @@ export class AuthGuard implements CanActivate {
     if (propertyId && propertyId !== request.user.propertyId) {
       request.user = await this.auth.withProperty(request.user, propertyId);
     }
-    request.user = this.inArea(request.user, request.method, context);
+    const path = [context.getClass(), context.getHandler()]
+      .map((target) => Reflect.getMetadata(PATH_METADATA, target) as string).join('/');
+    request.user = this.inArea(request.user, request.method, path);
+    // Segundo passo: o plano do cliente, por método e modelo exatos.
+    const blocked = routeBlocked(request.user.plan, request.method, path);
+    if (blocked) throw new ForbiddenException(planRefusal(blocked, request.user.plan));
     const permission = this.reflector.getAllAndOverride<string>(
       REQUIRED_PERMISSION_KEY,
       [context.getHandler(), context.getClass()],
@@ -81,9 +87,7 @@ export class AuthGuard implements CanActivate {
    * papel de cada rota continuam valendo, e quem tem dois papéis fica com a
    * união. Código próprio: o aplicativo entende ERR-AUTH-403 como fazenda perdida.
    */
-  private inArea(user: AuthPrincipal, method: string, context: ExecutionContext): AuthPrincipal {
-    const path = [context.getClass(), context.getHandler()]
-      .map((target) => Reflect.getMetadata(PATH_METADATA, target) as string).join('/');
+  private inArea(user: AuthPrincipal, method: string, path: string): AuthPrincipal {
     // Rota esquecida no mapa: passa só o papel sem nenhum corte.
     const rule = routeRule(method, path) ?? { all: AREAS };
     if (rule === 'FREE') return user;

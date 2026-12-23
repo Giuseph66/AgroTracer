@@ -2,6 +2,7 @@
 import { Area, EVENT_AREA, rolesIn } from '../auth/access';
 import { AuthPrincipal } from '../auth/auth.types';
 import { FARM_STAFF, onlyDrives } from '../auth/require-role';
+import { areaHidden, planHides } from '../plans/plan';
 
 /** Como sai do banco (`core.live`, migração 029). */
 export type Change = {
@@ -25,10 +26,13 @@ const areaOf = (kind: string | undefined): Area | 'FREE' =>
 
 export function canKnow(user: AuthPrincipal, change: Change): boolean {
   if (change.o !== user.organizationId) return false;
+  // O plano mudou: toda a conta refaz a sessão.
+  if (change.t === 'plano') return true;
+  if ((change.t === 'viagem' || change.t === 'posicao') && planHides(user.plan, 'SHIPMENTS')) return false;
   const mine = !!change.u?.includes(user.actorId);
   if (change.t === 'meu') return mine;
   const reads = (area: Area | 'FREE', allowed: string[]) =>
-    rolesIn(user.grants, area, 'READ').some((role) => allowed.includes(role));
+    !(area !== 'FREE' && areaHidden(user.plan, area)) && rolesIn(user.grants, area, 'READ').some((role) => allowed.includes(role));
   const drives = onlyDrives({ roles: rolesIn(user.grants, 'SHIPMENTS', 'READ') });
   // Quem só dirige sabe das próprias viagens, e de mais nada.
   if (onlyDrives(user) || (drives && (change.t === 'viagem' || change.t === 'posicao'))) {

@@ -10,6 +10,7 @@ import { Pool, PoolClient } from 'pg';
 import { v7 as uuidv7 } from 'uuid';
 
 import { appSecret } from '../auth/secret';
+import { assertRoom, hasPhone, lockOrganization } from '../plans/limits';
 import { PG_POOL } from '../database/database.module';
 
 export type DeviceInfo = { installationId?: string; model?: string };
@@ -39,9 +40,38 @@ export class DeviceIdentityService {
     organizationId: string,
     userId: string,
     info: DeviceInfo,
-    client: Pool | PoolClient = this.pool,
+    held?: PoolClient,
   ): Promise<string | undefined> {
     if (!info.installationId) return undefined;
+    if (held) return this.enroll(held, organizationId, userId, info);
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await lockOrganization(client, organizationId);
+      const id = await this.enroll(client, organizationId, userId, info);
+      // Entrada com senha. A do código já fica registrada no próprio código usado.
+      await client.query(
+        `INSERT INTO core.audit_log
+           (id, actor_id, organization_id, action, target_type, target_id, detail, origin, device_id)
+         VALUES ($1, $2, $3, 'DEVICE_ENTERED', 'DEVICE', $4::uuid::text, '{"how":"password"}', 'APP', $4::uuid)`,
+        [uuidv7(), userId, organizationId, id]);
+      await client.query('COMMIT');
+      return id;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /** Só com a organização travada. */
+  private async enroll(client: PoolClient, organizationId: string, userId: string, info: DeviceInfo) {
+    // Aparelho conhecido sempre entra; quem já tem vaga troca de aparelho.
+    const { rowCount } = await client.query(
+      'SELECT 1 FROM core.device WHERE organization_id = $1 AND installation_id = $2',
+      [organizationId, info.installationId]);
+    if (!rowCount && !(await hasPhone(client, userId))) await assertRoom(client, organizationId, 'phones');
     const { rows } = await client.query(
       `INSERT INTO core.device
          (id, organization_id, model, label, kind, installation_id,
@@ -61,15 +91,7 @@ export class DeviceIdentityService {
         message: 'este aparelho foi bloqueado pela fazenda',
       });
     }
-    // Entrada com senha. A do código já fica registrada no próprio código usado.
-    if (client === this.pool) {
-      await client.query(
-        `INSERT INTO core.audit_log
-           (id, actor_id, organization_id, action, target_type, target_id, detail, origin, device_id)
-         VALUES ($1, $2, $3, 'DEVICE_ENTERED', 'DEVICE', $4::uuid::text, '{"how":"password"}', 'APP', $4::uuid)`,
-        [uuidv7(), userId, organizationId, rows[0].id]);
-    }
-    return rows[0].id;
+    return rows[0].id as string;
   }
 
   /** Aparelho bloqueado no site perde a sessão na próxima chamada (R25). */
@@ -120,6 +142,10 @@ export class DeviceIdentityService {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      // A organização antes do código, na mesma ordem de quem suspende alguém.
+      const { rows: [owner] } = await client.query(
+        'SELECT organization_id AS id FROM core.pairing_code WHERE code_hash = $1', [hashCode(code)]);
+      if (owner) await lockOrganization(client, owner.id);
       const { rows } = await client.query(
         `SELECT c.id, c.user_id AS "userId", c.organization_id AS "organizationId",
                 o.status AS "organizationStatus"
@@ -154,6 +180,9 @@ export class DeviceIdentityService {
       return { userId: found.userId as string, deviceId };
     } catch (error) {
       await client.query('ROLLBACK');
+      // Recusa do plano não é tentativa errada: o código estava certo.
+      const refused = (error as { response?: { code?: string } }).response?.code;
+      if (refused?.startsWith('ERR-PLAN-')) this.attempts = this.attempts.filter((item) => item !== attempt);
       throw error;
     } finally {
       client.release();

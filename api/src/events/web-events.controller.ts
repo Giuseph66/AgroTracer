@@ -18,7 +18,14 @@ import {
 } from 'class-validator';
 import { v7 as uuidv7 } from 'uuid';
 
+import { Inject } from '@nestjs/common';
+import { Pool } from 'pg';
+
 import { EVENT_AREA, rolesIn } from '../auth/access';
+import { PG_POOL } from '../database/database.module';
+import {
+  alwaysCloses, eventBlocked, eventResources, planHides, planRefusal, SOMETIMES_CLOSING, stateOf,
+} from '../plans/plan';
 import { AuthPrincipal } from '../auth/auth.types';
 import { permissionsFor } from '../auth/policy.service';
 import { DeviceIdentityService } from '../devices/device-identity.service';
@@ -120,6 +127,7 @@ export class WebEventsController {
   constructor(
     private readonly events: EventsService,
     private readonly devices: DeviceIdentityService,
+    @Inject(PG_POOL) private readonly pool: Pool,
   ) {}
 
   /** O que esta pessoa pode registrar: o site só desenha esses botões. */
@@ -127,7 +135,7 @@ export class WebEventsController {
   types(@Req() request: { user: AuthPrincipal }) {
     return {
       data: Object.keys(WEB_EVENTS).filter((type) =>
-        allowed(request.user, type as EventType)),
+        allowed(request.user, type as EventType) && offered(request.user, type as EventType)),
     };
   }
 
@@ -157,6 +165,10 @@ export class WebEventsController {
     // Repetição responde o veredicto original sem gastar sequência (R23).
     const seen = await this.events.verdict(eventId);
     if (seen) return seen;
+    // Depois do veredicto: repetir o que já entrou continua respondendo.
+    const blocked = await eventBlocked(
+      this.pool, user.plan, user.organizationId, body.eventType, body.payload, body.subjectId ?? body.animalId);
+    if (blocked) throw new ForbiddenException(planRefusal(blocked, user.plan));
 
     const { deviceId, sequence } =
       await this.devices.reserveWebSequence(user.organizationId);
@@ -182,6 +194,15 @@ export class WebEventsController {
       correctionOf: body.correctionOf,
     }, { serverSigned: true, farms: user.propertyIds ?? undefined });
   }
+}
+
+/** O botão do registro ainda faz sentido neste plano? Fechar continua valendo. */
+function offered(user: AuthPrincipal, type: EventType): boolean {
+  if (alwaysCloses(type)) return true;
+  const used = eventResources(type, {});
+  return SOMETIMES_CLOSING.includes(type)
+    ? used.every((resource) => !planHides(user.plan, resource))
+    : used.every((resource) => stateOf(user.plan, resource) === 'USE');
 }
 
 /** Sujeito gravado no envelope e ancorado: sem animal, depende do fato. */

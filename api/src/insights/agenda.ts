@@ -3,6 +3,7 @@ import { Pool } from 'pg';
 import { Area } from '../auth/access';
 import { AuthPrincipal } from '../auth/auth.types';
 import { documentInFarms } from '../auth/farm-scope';
+import { planHides, Resource, stateOf } from '../plans/plan';
 import { CALENDAR } from './calendar.sql';
 import { females } from './females';
 import { reads } from './insights.controller';
@@ -89,10 +90,23 @@ const SOURCES: Source[] = [
   },
 ];
 
+/** O que o plano cala: plano de fazer some com "só consulta"; o que está em andamento, só escondido. */
+const BY_PLAN: Partial<Record<Kind, [Resource, 'HIDE' | 'NOT_USE']>> = {
+  draft: ['SHIPMENTS', 'NOT_USE'], arriving: ['SHIPMENTS', 'HIDE'], delivering: ['SHIPMENTS', 'HIDE'],
+  gta: ['FLEET', 'HIDE'], document: ['DOCUMENTS', 'NOT_USE'], driver: ['FLEET', 'NOT_USE'],
+  vehicle: ['FLEET', 'NOT_USE'], rntrc: ['FLEET', 'NOT_USE'], vaccine: ['HEALTH', 'NOT_USE'],
+};
+
+const silenced = (user: AuthPrincipal, kind: Kind) => {
+  const [resource, when] = BY_PLAN[kind] ?? [];
+  return !!resource && (when === 'HIDE' ? planHides(user.plan, resource) : stateOf(user.plan, resource) !== 'USE');
+};
+
 export async function agenda(pool: Pool, user: AuthPrincipal): Promise<{ until: string; days: number; items: AgendaItem[] }> {
   // Frigorífico só acompanha o que é de embarque.
   const farm = user.roles.some((role) => !['FRIG', 'TRAN', 'PUBL'].includes(role));
-  const sources = SOURCES.filter((source) => (farm || !source.farmOnly) && reads(user, source.area));
+  const sources = SOURCES.filter((source) =>
+    (farm || !source.farmOnly) && reads(user, source.area) && !silenced(user, source.kind));
   const [{ rows }, calvings] = await Promise.all([
     pool.query<{ day: string; kind: Kind; name: string | null; count: number | null; today: string }>(
       `WITH me AS (SELECT $1::uuid, $2::uuid, $3::text, $4::uuid[], $5::uuid)

@@ -2,7 +2,7 @@ import { Controller, Get, Inject, Query, Req } from '@nestjs/common';
 import { Pool } from 'pg';
 
 import { AuthPrincipal } from '../auth/auth.types';
-import { hiddenEvents } from '../auth/access';
+import { hiddenFor } from '../plans/plan';
 import { requireAllFarms, requireRole } from '../auth/require-role';
 import { PG_POOL } from '../database/database.module';
 import { matchesAll, pageSizeOf, searchWords } from '../database/search';
@@ -122,7 +122,7 @@ export class AuditController {
         ORDER BY b.at DESC, b.id DESC
         LIMIT ${pageSize} OFFSET $13`,
       [
-        user.organizationId, hiddenEvents(user.grants),
+        user.organizationId, hiddenFor(user),
         ['admin', 'field', 'entry', 'refused'].includes(query.source ?? '') ? query.source : null,
         /^[A-Z_]{3,60}$/.test(query.action ?? '') ? query.action : null,
         ['site', 'app'].includes(query.origin ?? '') ? query.origin : null,
@@ -154,7 +154,7 @@ export class AuditController {
        SELECT ARRAY(SELECT DISTINCT action FROM book WHERE action IS NOT NULL) AS actions,
               (SELECT COALESCE(json_agg(json_build_object('id', u.id, 'name', u.name) ORDER BY lower(u.name)), '[]')
                  FROM core.app_user u WHERE u.id IN (SELECT actor_id FROM book)) AS people`,
-      [user.organizationId, hiddenEvents(user.grants)]);
+      [user.organizationId, hiddenFor(user)]);
     return { data: found };
   }
 

@@ -21,6 +21,7 @@ export class EventsController {
     const farms = await this.events.recordingProperties(request.user);
     return this.events.ingestOne(scopeEvent(dto, request.user, farms), {
       farms: request.user.propertyIds ?? undefined,
+      plan: request.user.plan,
     });
   }
 
@@ -38,6 +39,7 @@ export class EventsController {
       dto.events.map((event) => scopeEvent(event, user, farms)),
       dto.clockSkewMs,
       user.propertyIds ?? undefined,
+      user.plan,
     );
     return { batchId: dto.batchId, syncJobId, results };
   }

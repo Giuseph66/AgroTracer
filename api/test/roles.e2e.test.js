@@ -6,6 +6,7 @@ const { v7: uuidv7 } = require('uuid');
 
 const { payloadHash } = require('../dist/events/canonical.js');
 const { hashPassword } = require('../dist/auth/password.js');
+const { COMPLETE_PLAN, newFarm } = require('./helpers/farm.js');
 
 /** Papéis próprios (Doc 7 §7): partem de papéis prontos e só tiram. */
 const BASE = process.env.TRACEAGRO_API ?? 'http://localhost:3999';
@@ -81,7 +82,7 @@ async function phone(email) {
 async function client(name) {
   const email = `dono-${name}-${stamp}@papel.example`;
   const made = ok(await call('/platform/clients', { token: platform.token, body: {
-    legalName: `Papéis ${name} ${stamp}`, type: 'PRODUCER', admin: { name: `Dono ${name}`, email } } }), 201);
+    legalName: `Papéis ${name} ${stamp}`, type: 'PRODUCER', admin: { name: `Dono ${name}`, email }, planId: COMPLETE_PLAN } }), 201);
   return { id: made.id, actorId: made.admin.id, token: (await login(email, made.admin.temporaryPassword)).accessToken };
 }
 
@@ -99,8 +100,8 @@ before(async () => {
   owner = await client('um');
   other = await client('dois');
   const place = { municipality: 'Jataí', uf: 'GO' };
-  farm = ok(await call('/properties', { token: owner.token, body: { name: 'Sede', ...place } }), 201).id;
-  retiro = ok(await call('/properties', { token: owner.token, body: { name: 'Retiro', ...place } }), 201).id;
+  farm = await newFarm(db, owner.id, { name: 'Sede', ...place });
+  retiro = await newFarm(db, owner.id, { name: 'Retiro', ...place });
   cow = uuidv7();
   const verdict = ok(await web(owner.token, 'REGISTER_ANIMAL', {
     animalId: cow, payload: { speciesCode: 'BOVINE', sex: 'F', birthType: 'PURCHASED' } }));

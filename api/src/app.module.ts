@@ -29,6 +29,7 @@ import { OnboardingModule } from './onboarding/onboarding.module';
 import { TroughModule } from './trough/trough.module';
 import { MeModule } from './me/me.module';
 import { InsightsModule } from './insights/insights.module';
+import { PlansModule } from './plans/plans.module';
 import { LiveModule } from './live/live.module';
 
 @Module({
@@ -63,6 +64,7 @@ import { LiveModule } from './live/live.module';
     MeModule,
     InsightsModule,
     LiveModule,
+    PlansModule,
   ],
 })
 export class AppModule {}

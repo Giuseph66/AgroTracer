@@ -1,13 +1,25 @@
-const { test, before } = require('node:test');
+const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+const { Pool } = require('pg');
 const { v7: uuidv7 } = require('uuid');
 
 const { payloadHash } = require('../dist/events/canonical.js');
+const { newFarm } = require('./helpers/farm.js');
+
+const db = new Pool({
+  host: process.env.PGHOST ?? 'localhost',
+  port: Number(process.env.PGPORT ?? 5433),
+  database: process.env.PGDATABASE ?? 'traceagro',
+  user: process.env.TEST_DB_OWNER ?? 'traceagro',
+  password: process.env.TEST_DB_OWNER_PASSWORD ?? 'traceagro_dev',
+});
 
 const BASE = process.env.TRACEAGRO_API ?? 'http://localhost:3999';
 let owner;
 let vet;
+
+after(() => db.end());
 
 async function call(path, { token = owner, body, method, headers = {} } = {}) {
   const response = await fetch(`${BASE}/v1${path}`, {
@@ -257,12 +269,9 @@ test('painel, registros, auditoria e propriedades respondem à organização', a
   assert.ok(audit.body.data.some((item) => item.action === 'PAIRING_CODE_CREATED'));
   assert.equal((await call('/audit', { token: vet })).status, 403);
 
-  const created = await call('/properties', {
-    body: { name: `Retiro ${Date.now()}`, municipality: 'Jataí', uf: 'GO' },
-  });
-  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const farmId = await newFarm(db, (await call('/auth/me')).body.data.organizationId, { name: `Retiro ${Date.now()}` });
   // Trocar a propriedade em foco só vale dentro da organização.
-  const focused = await call('/animals', { headers: { 'x-property-id': created.body.data.id } });
+  const focused = await call('/animals', { headers: { 'x-property-id': farmId } });
   assert.deepEqual(focused.body.data, []);
   assert.equal((await call('/animals', { headers: { 'x-property-id': randomUUID() } })).status, 403);
 

@@ -1,5 +1,6 @@
 import { Area } from '../auth/access';
 import { AuthPrincipal } from '../auth/auth.types';
+import { Resource, stateOf } from '../plans/plan';
 
 /** Contagens lidas de uma vez no banco; ver `onboarding.controller.ts`. */
 export type Facts = {
@@ -62,6 +63,18 @@ const AREA: Record<string, Area> = {
   '/sanidade': 'HEALTH', '/exames': 'HEALTH', '/frota': 'SHIPMENTS', '/embarques': 'SHIPMENTS',
   '/viagens': 'SHIPMENTS', '/cocho': 'TROUGH', '/avisos': 'NOTICES', '/abate': 'SLAUGHTER',
   '/provas': 'REPORTS', '/relatorios': 'REPORTS',
+};
+
+/** Passo de algo que o plano não deixa fazer não aparece. */
+const PATH_RESOURCE: Record<string, Resource> = {
+  '/pastos': 'PADDOCKS', '/embarques': 'SHIPMENTS', '/viagens': 'SHIPMENTS', '/frota': 'FLEET',
+  '/calendario': 'HEALTH', '/sanidade': 'HEALTH', '/exames': 'HEALTH', '/cocho': 'TROUGH',
+  '/abate': 'SLAUGHTER', '/relatorios': 'REPORTS',
+};
+
+const inPlan = (user: AuthPrincipal, { key, to }: Draft) => {
+  const resource = key === 'chips' ? 'CHIP' : PATH_RESOURCE[to];
+  return !resource || stateOf(user.plan, resource) === 'USE';
 };
 
 const FIELD = ['OPER', 'PROD', 'TECN'];
@@ -276,6 +289,6 @@ export function stepsFor(user: AuthPrincipal, facts: Facts): Step[] {
   const reaches = ({ to, roles }: Draft) => !AREA[to] || (roles
     ? user.areas[AREA[to]] === 'WRITE' : user.areas[AREA[to]] !== 'NONE');
   return drafts
-    .filter((step) => (!step.roles || has(...step.roles)) && reaches(step))
+    .filter((step) => (!step.roles || has(...step.roles)) && reaches(step) && inPlan(user, step))
     .map(({ roles: _, ...step }) => ({ ...step, optional: step.optional ?? false }));
 }

@@ -129,6 +129,7 @@ export const ROUTE_RESOURCE: Record<string, [Resource, Need]> = {
   'POST registry/drivers': ['FLEET', 'USE'],
   'PATCH registry/drivers/:id': ['FLEET', 'USE'],
   'GET slaughter': ['SLAUGHTER', 'SEE'],
+  'POST admin/users/:userId/driver': ['FLEET', 'USE'],
   'GET documents': ['DOCUMENTS', 'SEE'],
   'POST documents': ['DOCUMENTS', 'USE'],
   'GET reports/tables/:report': ['REPORTS', 'SEE'],
@@ -150,7 +151,7 @@ export const BASE_ROUTES = [
   'GET platform/property-requests', 'POST platform/property-requests/:requestId/decide',
   // Conferem cada registro pelo tipo.
   'GET events/web/types', 'POST events/web', 'POST events', 'POST sync/batches', 'GET devices/:id/sync-state',
-  'GET events', 'GET alerts', 'GET alerts/kinds', 'GET live', 'GET dashboard', 'GET audit', 'GET onboarding',
+  'GET events', 'GET alerts', 'GET alerts/kinds', 'GET alerts/inbox', 'POST alerts/inbox', 'GET live', 'GET dashboard', 'GET audit', 'GET audit/options', 'GET onboarding',
   // Confere o bloco pedido.
   'GET insights', 'GET insights/agenda',
   'GET animals', 'GET animals/:id/timeline', 'GET animals/:id/identifiers', 'GET animals/:id/relations',
@@ -161,6 +162,8 @@ export const BASE_ROUTES = [
   'GET organization/support', 'PATCH organization/support', 'GET organization/api-keys',
   'POST organization/api-keys/:id/revoke', 'GET organization/plan',
   'GET registry/partners', 'POST registry/partners', 'PATCH registry/partners/:id',
+  'GET registry/partners/:partnerId/history', 'POST registry/partners/:partnerId/notes',
+  'POST registry/partners/:partnerId/notes/:noteId/close',
   // Acesso de quem dirige: celular perdido no meio da viagem se troca sempre.
   'POST registry/drivers/:id/access',
   // Fecham o que já está aberto.
@@ -173,8 +176,10 @@ export const BASE_ROUTES = [
   'GET anchors/subjects/animals/:id/events/:eventId',
   'GET admin/roles', 'POST admin/roles', 'PATCH admin/roles/:roleId', 'POST admin/roles/:roleId/archive',
   'GET admin/users', 'POST admin/users', 'PATCH admin/users/:userId', 'POST admin/users/:userId/pairing-code',
-  'GET devices', 'PATCH devices/:id', 'GET notices', 'POST notices/:id/resolve',
-  'GET sync/conflicts', 'POST sync/conflicts/:id/resolve',
+  'GET admin/drivers', 'GET devices', 'PATCH devices/:id', 'GET notices', 'GET notices/mine', 'GET notices/people',
+  'GET notices/:id', 'POST notices/:id/replies', 'POST notices/:id/resolve',
+  'GET sync/conflicts', 'GET sync/conflicts/:id', 'POST sync/conflicts/:id/resolve',
+  'POST sync/conflicts/resolve-many',
 ];
 
 /** O plano deixa passar nesta rota? Devolve o recurso que barrou. */

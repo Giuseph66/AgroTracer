@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Pool, PoolClient } from 'pg';
 
 import { PG_POOL } from '../database/database.module';
+import { loadPlan, stateOf } from '../plans/plan';
 
 export type TroughGrade = { score: number; label: string; adjustPct: number | null };
 
@@ -56,6 +57,11 @@ export class SettingsService {
       'SELECT key, value FROM core.organization_setting WHERE organization_id = $1', [organizationId]);
     const saved = Object.fromEntries(rows.filter((row) => row.key in DEFAULT_SETTINGS)
       .map((row) => [row.key, row.value]));
-    return { ...DEFAULT_SETTINGS, ...saved };
+    const settings = { ...DEFAULT_SETTINGS, ...saved };
+    // Exigir o que o plano não deixa fazer travaria toda saída (Doc 25).
+    const plan = await loadPlan(db, organizationId);
+    if (stateOf(plan, 'FLEET') !== 'USE') settings['shipment.requireGta'] = 'WARN';
+    if (stateOf(plan, 'DOCUMENTS') !== 'USE') settings['shipment.requireInvoice'] = 'OFF';
+    return settings;
   }
 }

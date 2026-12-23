@@ -4,6 +4,7 @@ const { Pool } = require('pg');
 const { v7: uuidv7 } = require('uuid');
 
 const { hashPassword } = require('../dist/auth/password.js');
+const { COMPLETE_PLAN, newFarm } = require('./helpers/farm.js');
 
 /** Indicadores e agenda: os números fecham com as telas que já existem, e cada um só vê o que é seu. */
 const BASE = process.env.TRACEAGRO_API ?? 'http://localhost:3999';
@@ -52,12 +53,12 @@ let peon;
 async function client(name, target) {
   const email = `${name}-${stamp}@indicador.example`;
   const made = ok(await call('/platform/clients', {
-    token: platform, body: { legalName: `${name} ${stamp}`, type: 'PRODUCER', admin: { name, email } },
+    token: platform, body: { legalName: `${name} ${stamp}`, type: 'PRODUCER', admin: { name, email }, planId: COMPLETE_PLAN },
   }), 201);
   Object.assign(target, { org: made.id, token: await login(email, made.admin.temporaryPassword) });
 }
 const property = async (token, name) =>
-  ok(await call('/properties', { token, body: { name, municipality: 'Jataí', uf: 'GO' } }), 201).id;
+  newFarm(db, ok(await call('/auth/me', { token })).organizationId, { name });
 async function person(name, roles, propertyIds) {
   const email = `${name}-${stamp}@indicador.example`;
   ok(await call('/admin/users', {

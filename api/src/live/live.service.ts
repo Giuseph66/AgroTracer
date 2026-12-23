@@ -114,6 +114,8 @@ export class LiveService implements OnModuleInit, OnModuleDestroy {
         if (touched) this.recheck(one);
         continue;
       }
+      // Confere a sessão de novo antes de avisar: o aviso já sai com o plano novo.
+      if (change.t === 'plano' && change.o === one.user.organizationId) this.recheck(one);
       one.queue = one.queue.then(() => {
         if (canKnow(one.user, change)) {
           this.write(one, `data: ${JSON.stringify({ t: change.t, i: change.i })}\n\n`);
