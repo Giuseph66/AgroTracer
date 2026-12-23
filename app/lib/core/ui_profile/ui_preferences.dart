@@ -66,6 +66,15 @@ class UiPreferences extends ChangeNotifier {
     );
   }
 
+  /// Sobe a cada troca confirmada de interface: o shell recomeça no Início.
+  int get generation => _generation;
+  int _generation = 0;
+
+  void restart() {
+    _generation++;
+    notifyListeners();
+  }
+
   /// Usuário cuja preferência está carregada; nulo sem sessão.
   String? get actorId => _actorId;
 

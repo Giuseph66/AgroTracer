@@ -13,18 +13,6 @@ import 'support/test_session.dart';
 
 Finder _key(String name) => find.byKey(ValueKey(name));
 
-/// Os blocos do Início, na ordem.
-List<String> _home() => [
-  for (final e
-      in find
-          .byWidgetPredicate(
-            (w) => '${w.key}'.contains('home-action-'),
-            skipOffstage: false,
-          )
-          .evaluate())
-    '${e.widget.key}',
-];
-
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
   tearDown(UiStyle.standard.apply);
@@ -50,7 +38,7 @@ void main() {
     ui.dispose();
   });
 
-  testWidgets('trocar de modo e voltar ao Automático refaz o Início na hora', (
+  testWidgets('trocar de modo pede confirmação e abre o Início novo', (
     tester,
   ) async {
     phone(tester, const Size(412, 4000));
@@ -58,29 +46,65 @@ void main() {
     addTearDown(services.dispose);
     await tester.pumpWidget(appWith(services, const AppShell()));
     await tester.pumpAndSettle();
-    final before = _home();
 
     await tap(tester, find.text('Ajustes'));
     await tap(tester, find.text('Operador'));
-    expect(services.ui.effective, UiProfile.operator);
-    expect(_home(), isNot(before));
-    await tap(tester, find.text('Automático'));
-    await tap(tester, _key('style-keep'));
-    expect(_home(), before);
+    expect(find.text('Vamos trocar a sua interface?'), findsOneWidget);
+    await tap(tester, _key('switch-cancel'));
+    expect(services.ui.isAutomatic, isTrue);
     expect(services.ui.style, UiStyle.standard);
+
+    await tap(tester, find.text('Operador'));
+    await tester.tap(_key('switch-confirm'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(_key('switching-interface'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(_key('switching-interface'), findsNothing);
+    expect(services.ui.effective, UiProfile.operator);
+    expect(services.ui.style, UiStyle.guided);
+    // De volta ao Início, já no Passo a passo.
+    expect(_key('guided-more'), findsOneWidget);
   });
 
-  testWidgets('Automático oferece voltar ao estilo de antes', (tester) async {
+  testWidgets('do Passo a passo, "Gestão" muda a tela e volta ao Início', (
+    tester,
+  ) async {
     phone(tester, const Size(412, 4000));
-    final services = await signedInServices(['OPER'], style: UiStyle.cards);
+    final services = await signedInServices(['PROD'], style: UiStyle.guided);
     addTearDown(services.dispose);
     await tester.pumpWidget(appWith(services, const AppShell()));
     await tester.pumpAndSettle();
+    await tap(tester, _key('guided-more'));
+    await tap(tester, _key('more-action-settings'));
+    await tap(tester, _key('settings-more'));
+    await tap(tester, find.text('Gestão'));
+    await tap(tester, _key('switch-confirm'));
+
+    expect(services.ui.effective, UiProfile.management);
+    expect(services.ui.style, UiStyle.standard);
+    expect(find.text('Estilo da tela'.toUpperCase()), findsNothing);
+    expect(find.byType(BottomAppBar), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Reaberto, continua como a pessoa deixou.
+    final again = UiPreferences(services.auth);
+    await again.init();
+    expect(again.effective, UiProfile.management);
+    expect(again.style, UiStyle.standard);
+    again.dispose();
+  });
+
+  testWidgets('Automático volta ao estilo inicial', (tester) async {
+    phone(tester, const Size(412, 4000));
+    final services = await signedInServices(['OPER'], style: UiStyle.cards);
+    addTearDown(services.dispose);
+    await services.ui.setPreference(UiProfile.field);
+    await tester.pumpWidget(appWith(services, const AppShell()));
+    await tester.pumpAndSettle();
     await tap(tester, find.text('Ajustes'));
-    await tap(tester, find.text('Campo'));
     await tap(tester, find.text('Automático'));
-    expect(find.text('Voltar ao estilo Passo a passo?'), findsOneWidget);
-    await tap(tester, _key('style-first'));
+    await tap(tester, _key('switch-confirm'));
     expect(services.ui.style, UiStyle.guided);
     expect(services.ui.isAutomatic, isTrue);
     expect(tester.takeException(), isNull);

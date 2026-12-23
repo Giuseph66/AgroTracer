@@ -110,6 +110,8 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('ui-style-cards')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('switch-confirm')));
+      await tester.pumpAndSettle();
 
       expect(services.ui.style, UiStyle.cards);
       expect(_swatch(tester), TaPalette.cards.paper,

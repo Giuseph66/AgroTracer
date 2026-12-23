@@ -216,7 +216,7 @@ void main() {
           findsOneWidget);
     });
 
-    testWidgets('tocar num modo troca na hora, sem reiniciar', (tester) async {
+    testWidgets('tocar num modo confirma e troca, sem reiniciar', (tester) async {
       final auth = _auth();
       final prefs = UiPreferences(auth);
       await prefs.init();
@@ -226,7 +226,9 @@ void main() {
       expect(find.byKey(const ValueKey('probe-operator')), findsOneWidget);
 
       await tester.tap(find.text('Campo'));
-      await tester.pump();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('switch-confirm')));
+      await tester.pumpAndSettle();
 
       expect(prefs.effective, UiProfile.field);
       // Um widget qualquer que lê o escopo reconstrói com o novo perfil.

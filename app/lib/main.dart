@@ -274,6 +274,16 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int index = 0;
+  int? _generation;
+
+  /// Interface trocada em Ajustes: volta ao Início, onde a mudança aparece.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final generation = UiProfileScope.of(context).generation;
+    if (_generation != null && generation != _generation) index = 0;
+    _generation = generation;
+  }
 
   /// Motorista tem o Início dele e não tem a aba de animais: o rebanho é
   /// recusado para ele.

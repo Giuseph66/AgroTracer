@@ -182,7 +182,7 @@ Estrutura em `app/lib/`:
 | `core/tracking/`, `features/driver/` | Entrada do motorista por código, viagem, dados dele e o celular como rastreador. Fila própria por viagem, fora do `Outbox` |
 | `features/trough/` | Leitura de cocho em figuras, com a escala da organização |
 | `features/sync/` | Central: card de conexão, conflitos ("precisam de você"), fila de envio com prova |
-| `features/settings/` | Som, letra, repetir o treino e sair; em "Mais opções", **Estilo da tela** e **Modo da interface**. Pessoas e acessos são do site |
+| `features/settings/` | Som, letra, repetir o treino e sair; em "Mais opções", **Estilo da tela** e **Modo da interface**. A troca pede confirmação, mostra "Trocando a interface…" e abre o Início novo; cada modo leva um estilo (Doc 20 §16.2). Pessoas e acessos são do site |
 
 Testes: `test/canonical_test.dart` (lê `api/test/vectors.json` — paridade),
 `test/outbox_test.dart` (sequência, estados, R24, R27), `test/ui_profile_test.dart`
