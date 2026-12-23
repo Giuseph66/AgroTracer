@@ -80,9 +80,9 @@ class DriverSignState extends State<DriverSign> with TickerProviderStateMixin {
   }
 
   @override
-  void didUpdateWidget(DriverSign oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.leaving && !oldWidget.leaving) _go.forward();
+  void didUpdateWidget(DriverSign old) {
+    super.didUpdateWidget(old);
+    if (widget.leaving && !old.leaving) _go.forward();
   }
 
   /// A ré, antes de a tela virar.
@@ -100,7 +100,8 @@ class DriverSignState extends State<DriverSign> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    const truck = 138.0;
+    // Em tela baixa ele encolhe, para o teclado caber inteiro.
+    final truck = MediaQuery.sizeOf(context).height < 700 ? 96.0 : 138.0;
     final screen = MediaQuery.sizeOf(context).width;
     return Container(
       padding: const EdgeInsets.all(TaSpace.md - TaSpace.xs),

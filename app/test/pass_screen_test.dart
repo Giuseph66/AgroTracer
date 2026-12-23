@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:traceagro_app/core/voice/voice.dart';
 import 'package:traceagro_app/core/services.dart';
 import 'package:traceagro_app/core/ui_profile/ui_style.dart';
 import 'package:traceagro_app/domain/models.dart';
@@ -125,7 +126,7 @@ List<(EventKind, String?, Map<String, Object?>)> _events(AppServices app) => [
 ];
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => SharedPreferences.setMockInitialValues({Voice.storageKey: true}));
   tearDown(UiStyle.standard.apply);
 
   testWidgets('cada papel só vê os serviços que pode', (tester) async {
@@ -167,7 +168,7 @@ void main() {
       (['TRAN'], null, {}),
     ];
     for (final (roles, permissions, expected) in cases) {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({Voice.storageKey: true});
       final app = await _services(roles, permissions: permissions);
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(appWith(app, const PassScreen()));
@@ -387,7 +388,7 @@ void main() {
     expect(app.outbox.entries, isEmpty);
 
     await tester.pumpWidget(const SizedBox());
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({Voice.storageKey: true});
     app = await _open(
       tester,
       services: {PassService.weigh, PassService.vaccinate},

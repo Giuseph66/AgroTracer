@@ -224,10 +224,25 @@ uma por cadeia (`soberano-bovinos`, `-suinos`, `-aves`, `-peixes`, `-ovinos`,
 `-caprinos`, `-bubalinos`, `-abelhas`). Todas as molduras são hexágonos
 regulares. O login usa o "S" com o nome (`soberano-simbolo`, `soberano-nome`),
 nas cores originais, sobre um sol nascendo na fazenda, com o rebanho em silhueta
-e a corrente de hexágonos no chão. O escudo do touro fica no carregamento, no menu, no
-favicon e nos ícones do app (os PNG do app são renderizados a partir de
-`soberano-boi.svg`, porque o app não tem leitor de SVG). As demais logos ainda
-não aparecem em tela.
+e a corrente de hexágonos no chão. O escudo do touro fica no carregamento e no
+menu. O ícone do app é o "S" dourado sobre verde com colmeia, e a abertura do
+sistema usa o mesmo verde. Os PNG do app são renderizados dos SVG, porque o app
+não tem leitor de SVG.
+
+**Abertura do app** (`features/opening/opening_gate.dart`). A marca aparece, uma
+luz percorre o hexágono e cada bloco vira uma das seis cadeias (bovinos,
+caprinos, ovinos, suínos, aves e peixes). Para quem já está dentro como
+motorista, o boiadeiro passa pela marca e faz a rota. Toca uma vez por partida,
+um toque pula e, com "reduzir movimento", não toca. Enquanto isso o app lê o que
+está guardado no aparelho (em paralelo) e prepara as figuras da entrada.
+
+**Entrada no app.** A marca fica no alto, à esquerda, e o brinco ocupa a altura
+que sobra; as saídas ficam no pé, sobre o rebanho. As telas trocam deslizando
+para o lado. No código do motorista o caminhão chega, dá ré ao voltar e segue
+até o fim da placa quando o código é aceito; depois vem a rota.
+
+**Voz.** O app nasce calado: só fala quando se toca em "Ouvir". Quem quiser a
+leitura automática de cada tela liga o "Som" em Ajustes.
 
 **Fundo do login.** No site, `ui/sunrise.tsx` desenha a cena na placa de vídeo e
 segue a posição da marca; `ui/herd.tsx` põe os bichos e a corrente, sempre fora
@@ -615,6 +630,12 @@ produção.
 | 31 | Sem internet, o aviso de envio aumentava e diminuía sem parar | A cada 8 s a fila ia para "enviando" e voltava, e o cartão mudava de texto e altura | Pergunta se o servidor responde antes de mexer na fila; aviso de uma linha, no pé e de altura fixa | `send_status_test.dart` |
 | 32 | O operador podia pôr o app em Gestão ou Técnico | O seletor oferecia todos os modos a todos | Só os modos do papel, e o administrador pode fixar um | `ui_mode_test.dart`, `management.e2e.test.js` |
 | 33 | O caminhão aparecia parado em Goiás com o celular mandando posição de Mato Grosso | O filtro de salto impossível só trocava de lugar quando os pontos novos eram mais que os antigos | O caminho é dividido em trechos: três pontos coerentes confirmam o lugar novo; o salto não entra na distância e aparece tracejado | `track.test.js`, `tracking.e2e.test.js` "trecho novo vence o antigo" |
+| 34 | A contagem do pasto aceitava "Bateu" com número diferente do cadastro, e a API recusava depois | A pessoa escolhia o resultado à mão | O aparelho compara e mostra "Bateu", "Faltou 2" ou "Sobrou 1" | `field_test.dart` |
+| 35 | Contagem, chuva e sacos não mostravam o número digitado | O teclado foi usado sem o visor | `NumberEntry` junta visor e teclado | `field_test.dart` |
+| 36 | Em tela de 800 pontos o visor do peso e o "Pronto!" com alerta saíam da tela | Teclado e figura grandes demais para a altura que sobra | O teclado do peso deita; o "certo" encolhe quando há figura | `weighing_test.dart`, `number_pad_test.dart` |
+| 37 | Vaca, gota, fêmea e outras figuras saíam tortas para a esquerda | A fonte de figuras dizia margem esquerda zero | Margens corrigidas no arquivo da fonte | `icon_font_test.dart` |
+
+As correções 34 a 37 estão no ramo `obra/apk`, que ainda não entrou na `main`.
 
 Nenhum bug conhecido em aberto na data de referência. Pontos menores e o que
 depende de terceiros estão em `docs/afazeres/`.
@@ -630,7 +651,7 @@ depende de terceiros estão em `docs/afazeres/`.
    O painel unificado `/blockchain/` é ferramenta de laboratório autenticada;
    não substitui um explorador/auditoria de uma rede produtiva.
 4. **Sessão em dois modos** — o guard JWT e a sessão de desenvolvimento estão ativos; OIDC/JWKS pode ser habilitado por ambiente. O app ainda precisa do fluxo PKCE nativo e o escopo ABAC amplo continua evolução de produção.
-5. **Leitor de chip e voz sem conferência em aparelho** — o app fala com o leitor UHF e com o motor de voz do Android, mas nenhum dos dois foi testado num aparelho físico nesta versão (Doc 21 §6).
+5. **Leitor de chip sem conferência em aparelho** — o app fala com o leitor UHF, mas isso não foi testado num aparelho físico nesta versão (Doc 21 §6). A voz foi conferida num Galaxy S20 FE.
 6. **Migração** — `npm run migrate` aplica as que faltam; não há reversão automática. Faça `pg_dump` antes.
 7. **Eventos** — os tipos com tela e projeção estão marcados no Doc 05; o que depende de órgão ou parceiro está em `docs/afazeres/`.
    O envio com o aplicativo fechado (Doc 21) é só no Android, e o sistema pode segurá-lo alguns minutos.

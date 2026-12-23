@@ -2,7 +2,6 @@
 
 ## Depende de contrato, credencial ou decisão
 
-- [ ] **Emitir nota fiscal eletrônica.** O sistema guarda e lê a nota emitida fora e faz rascunho sem validade. Precisa de certificado digital e credenciamento na SEFAZ.
 - [ ] **Emitir GTA pelo sistema.** Quem emite é o órgão do estado. Falta convênio e credencial. Hoje se guarda o número e o arquivo da guia já emitida.
 - [ ] **SISBOV e PNIB.** Falta certificadora e credencial. O número oficial é guardado, mas não conferido no órgão.
 - [ ] **WhatsApp automático.** O site abre a conversa com o texto pronto e a pessoa envia. Para o sistema mandar aviso sozinho é preciso conta do WhatsApp Business e modelo de mensagem aprovado pela Meta.

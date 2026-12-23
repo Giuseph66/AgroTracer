@@ -60,6 +60,16 @@ O aplicativo desta lista ainda está fora do GitHub, no ramo `obra/apk`.
 - Compra ligada ao vendedor; motoristas repetidos se juntam; "antes e depois" em
   fazenda, organização, papéis e calendário.
 
+## Conferido no celular (Galaxy S20 FE, 23/12)
+
+- Entrada com e-mail e com código, senha errada, termos uma vez só, "Ouvir" e
+  "Parar", letra no maior tamanho, troca de fazenda, comunicado.
+- Sem internet: pesagem, contagem, ronda, chuva, aviso com foto, sal, cio e desmame
+  ficaram guardados e os 12 registros subiram aceitos quando a rede voltou.
+- Com internet: mudar pasto, morte, nascimento, vacina com carência, passada, nota
+  do corpo, apartar, tarefas e resposta a aviso.
+- Viagem: rastreio ligado, tela apagada e sem rede; a posição guardada subiu sozinha.
+
 ## Para quem vende o sistema
 
 - Implantação guiada, saúde de cada cliente em números, comunicados, pedidos de
@@ -79,3 +89,4 @@ O aplicativo desta lista ainda está fora do GitHub, no ramo `obra/apk`.
 
 - Escritório sem internet fica como está: sem internet, usa-se o aplicativo.
 - O motorista entra com o código da fazenda e o celular dele é o rastreador.
+- Nota fiscal: só preenchimento e rascunho; emissão de verdade fica fora por enquanto.

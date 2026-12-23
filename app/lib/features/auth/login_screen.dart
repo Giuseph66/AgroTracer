@@ -302,7 +302,8 @@ class _LoginScreenState extends State<LoginScreen>
   /// quando sobra pouco, ou nenhuma (fica no alto, ao lado do "Ouvir"). Só
   /// desce se, mesmo com o recado de recusa, tudo continuar sem rolar.
   Widget? _brandSpot(double spare) {
-    if (_view == _LoginView.driver) return null;
+    // No código a marca fica no alto, à esquerda, e o brinco ganha a altura.
+    if (_view != _LoginView.email) return null;
     if (spare >= 140) {
       return _Brand(
         key: _brandKey,
