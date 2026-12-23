@@ -28,6 +28,9 @@ O que apareceu ao percorrer o site tela por tela. Tamanho: **P** pequeno, **M** 
 - [x] **Tela "Avisos"** com o sino, novo, visto, feito e adiar, filtros e busca. _(23/12/2026)_ (G)
 - [x] **Avisos do campo:** filtros por pessoa e dia, ligar ou chamar no WhatsApp quem avisou e conversa no aviso. _(23/12/2026)_ (M)
 - [ ] **Foto e lugar no aviso do campo.** Hoje o aplicativo manda só tipo, pasto, animal e texto. (M)
+- [x] **Aplicativo: quem avisou vê que viram, responderam ou resolveram.** _(23/12/2026)_ (M)
+- [ ] **Aviso no celular com o aplicativo fechado.** Precisa de um serviço de fora (FCM, do Google). Falta: conta do projeto Firebase e o arquivo de configuração do Android; guardar o endereço de cada aparelho na API (e apagar ao sair); a API enviar ao gravar resposta, solução ou aviso urgente, sem o conteúdo na mensagem (só "tem novidade"); pedir a permissão no aparelho. Para iPhone, conta de desenvolvedor da Apple. (G)
+- [ ] **Responder o aviso pelo aplicativo.** Hoje a conversa é escrita no site; o aplicativo só mostra. (M)
 - [x] **Avisos e viagens em tempo real**, sem recarregar a página. _(23/12/2026)_ (G)
 - [ ] **Site trava ao selecionar texto.** (P)
 

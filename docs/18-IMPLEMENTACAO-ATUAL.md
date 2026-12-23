@@ -360,6 +360,12 @@ coordenada: mostra pasto, animal e texto.
   palavra sem ligar para acento (`api/src/database/search.ts`).
 - Regras sem React em `web/src/lib/find.ts`, com teste em `web/test/search.test.ts`.
 
+No aplicativo, a tela "Avisos" mostra a quem avisou que o aviso foi visto,
+respondido ou resolvido (`GET /v1/notices/mine`). A lista fica guardada no
+aparelho por pessoa e fazenda e abre sem internet; é atualizada ao abrir a tela
+e ao buscar o rebanho. Resolvido sai depois de 7 dias. Não há notificação com o
+aplicativo fechado (ver `docs/afazeres/7-revisao-do-site.md`).
+
 ### Papéis e acessos (site, 23/12/2026)
 
 `/papeis` responde em três abas: **Por pessoa** (o que ela anota, só olha e não vê), **Por assunto** (quem mexe em cada
