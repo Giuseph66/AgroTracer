@@ -601,6 +601,15 @@ test('histórico e combinados do parceiro: só da própria organização, e nada
   assert.deepEqual([old.note, old.correctedBy], ['emprestou um touro', fixed.body.data.id]);
   assert.equal(history.notes.find((n) => n.id === fixed.body.data.id).closingNote, 'devolveu');
 
+  // Compra: a entrada do gado guarda o vendedor, e ele é conferido como destino de embarque.
+  const buy = (session, payload) => record(session, 'REGISTER_ANIMAL', {
+    animalId: uuidv7(), payload: { speciesCode: 'BOVINE', sex: 'F', birthType: 'PURCHASED', ...payload } });
+  assert.equal((await buy(a, { sellerPartnerId: partner })).status, 'ACCEPTED');
+  assert.equal((await buy(b, { sellerPartnerId: partner })).status, 'REJECTED');
+  assert.equal((await buy(a, { birthType: 'BORN', sellerPartnerId: partner })).status, 'REJECTED');
+  const bought = (await call(`${base}/history`, { token })).body.data.purchases;
+  assert.deepEqual(bought.map((entry) => entry.heads), [1]);
+
   // "Quem mexeu" diz que houve combinado, sem repetir texto nem valor.
   const { rows } = await db.query(
     `SELECT detail::text AS detail FROM core.audit_log WHERE target_id = $1 AND action LIKE 'PARTNER_NOTE%'`, [partner]);
