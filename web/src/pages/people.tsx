@@ -8,10 +8,10 @@ import { isAdmin, isFullAdmin } from '../lib/areas';
 import { useAuth } from '../lib/auth';
 import { dateTime, plural, phoneText } from '../lib/format';
 import { useList, useProperties } from '../lib/queries';
-import { ROLE_GROUPS } from '../lib/roles';
+import { ROLE_GROUPS, uiModesFor } from '../lib/roles';
 import { label, ROLES } from '../lib/labels';
 import { inSupport } from '../lib/support';
-import type { Person, Principal, Role } from '../lib/types';
+import type { Person, Principal, Role, UiMode } from '../lib/types';
 import { Badge, Button, Card, Choice, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, PasswordInput, useToast } from '../ui/kit';
 import { DataTable } from '../ui/table';
 
@@ -203,6 +203,7 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
   const [chosen, setChosen] = useState<string[]>(person ? [...person.readyRoles, ...person.customRoleIds] : platform ? [] : ['OPER']);
   const [some, setSome] = useState(!!person?.propertyIds.length);
   const [farmIds, setFarmIds] = useState<string[]>(person?.propertyIds ?? []);
+  const [uiMode, setUiMode] = useState<UiMode | ''>(person?.uiMode ?? '');
   const [invalid, setInvalid] = useState('');
 
   const site = person ? email.trim() !== '' || password !== '' : use === 'site';
@@ -216,6 +217,11 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
   const admin = seesAllFarms(ready, customRoleIds, roles.data);
   const pickFarms = !platform && (farms.length > 1 || !!person?.propertyIds.length);
   const propertyIds = some ? farmIds : [];
+  // O papel próprio vale pelo que ele reúne; o motorista tem uma tela só.
+  const reached = [...ready, ...customRoleIds.flatMap((id) => roles.data?.find((role) => role.id === id)?.baseRoles ?? [])];
+  const pickMode = !platform && reached.some((code) => code !== 'TRAN' && code !== 'PUBL');
+  const modes = uiModesFor(reached);
+  const mode = modes.find((item) => item.value === uiMode)?.value ?? null;
 
   const save = useMutation({
     mutationFn: async () => {
@@ -229,6 +235,7 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
           ...(phone.trim() ? { phone: phone.trim() } : {}),
           ...(site ? { email: email.trim(), password } : {}),
           ...(farmsChanged ? { propertyIds } : {}),
+          ...(pickMode && mode ? { uiMode: mode } : {}),
         };
         return (await send<{ data: Member }>('POST', '/admin/users', body)).data;
       }
@@ -241,6 +248,7 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
         ...(sameSet(customRoleIds, person.customRoleIds) ? {} : { customRoleIds }),
         ...(digits(phone) !== (person.phone ?? '') ? { phone: phone.trim() || null } : {}),
         ...(farmsChanged ? { propertyIds } : {}),
+        ...(pickMode && roles.data && mode !== person.uiMode ? { uiMode: mode } : {}),
       };
       if (Object.keys(body).length === 0) return person;
       return (await send<{ data: Member }>('PATCH', `/admin/users/${person.id}`, body)).data;
@@ -395,6 +403,14 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
               </div>
             )}
           </>
+        )}
+        {pickMode && (
+          <Field label="Como o aplicativo aparece" hint="Só organiza a tela do celular. O que a pessoa pode fazer vem dos papéis.">
+            <select value={mode ?? ''} onChange={(event) => setUiMode(event.target.value as UiMode | '')}>
+              <option value="">A pessoa escolhe</option>
+              {modes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            </select>
+          </Field>
         )}
         {person?.twoStep && !self && <ResetTwoStep person={person} />}
         {person && !self && (

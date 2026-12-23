@@ -98,6 +98,10 @@ function sentence(entry: AuditEntry): string {
   return `${entry.actorName ?? 'Alguém'} ${what}${target && !OWN.includes(entry.action) ? separator + target : ''}`;
 }
 
+const UI_MODE_NAMES: Record<string, string> = {
+  management: 'Gestão', field: 'Campo', operator: 'Operador', technical: 'Técnico',
+};
+
 function details(entry: AuditEntry): string[] {
   const detail = entry.detail ?? {};
   const device = entry.targetType === 'DEVICE';
@@ -115,6 +119,7 @@ function details(entry: AuditEntry): string[] {
     detail.passwordChanged === true && 'Trocou a senha',
     detail.emailChanged === true && 'Trocou o e-mail',
     detail.phoneChanged === true && 'Trocou o telefone',
+    'uiMode' in detail && `Modo do aplicativo: ${UI_MODE_NAMES[text(detail.uiMode)] ?? 'a pessoa escolhe'}`,
     detail.twoStepReset === true && 'Tirou a verificação em duas etapas',
     // Zero quer dizer todas: não pode sumir.
     typeof detail.properties === 'number' &&

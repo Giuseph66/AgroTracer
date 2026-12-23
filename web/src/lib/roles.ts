@@ -1,4 +1,5 @@
 import type { Limits } from './areas';
+import type { UiMode } from './types';
 
 /** Os papéis prontos como o produtor pensa neles; a frase de cada um segue o que a API libera. */
 export const ROLE_GROUPS: { title: string; roles: Record<string, string> }[] = [
@@ -80,3 +81,15 @@ export const TEMPLATES: RoleDraft[] = [
     },
   },
 ];
+
+/** Modos do aplicativo, do mais simples ao mais cheio. */
+const UI_MODES: { value: UiMode; label: string; roles?: string[] }[] = [
+  { value: 'operator', label: 'Operador: botões maiores e tela mais simples' },
+  { value: 'field', label: 'Campo: ações do dia a dia em destaque' },
+  { value: 'technical', label: 'Técnico: sanidade em destaque', roles: ['VETE', 'TECN', 'PROD', 'ADMO', 'ADMP'] },
+  { value: 'management', label: 'Gestão: avisos e visão da fazenda primeiro', roles: ['ADMO', 'ADMP', 'PROD', 'AUDI', 'CERT'] },
+];
+
+/** Os que fazem sentido para os papéis; a mesma regra de `allowedUiProfiles` no aplicativo. */
+export const uiModesFor = (roles: string[]) =>
+  UI_MODES.filter((mode) => !mode.roles || mode.roles.some((role) => roles.includes(role)));

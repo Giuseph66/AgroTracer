@@ -314,11 +314,15 @@ export type Property = {
   active: boolean;
 };
 
+export type UiMode = 'management' | 'field' | 'operator' | 'technical';
+
 export type Person = {
   id: string;
   name: string;
   email: string | null;
   status: 'ACTIVE' | 'SUSPENDED';
+  /** Modo do aplicativo travado por quem administra; nulo = a pessoa escolhe. */
+  uiMode: UiMode | null;
   /** Tudo o que alcança, inclusive o que vem de papel próprio. */
   roles: string[];
   readyRoles: string[];
