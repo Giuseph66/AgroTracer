@@ -253,6 +253,14 @@ export class AdminController {
     return { data: await this.admin.makeDriver(request.user, userId, body.driverId) };
   }
 
+  @Post('users/:userId/release-phone')
+  async releasePhone(
+    @Req() request: { user: AuthPrincipal },
+    @Param('userId', new ParseUUIDPipe()) userId: string,
+  ) {
+    return { data: await this.admin.releasePhone(request.user, userId) };
+  }
+
   /** Código de 8 números para a pessoa entrar no celular sem digitar senha. */
   @Post('users/:userId/pairing-code')
   async pairingCode(

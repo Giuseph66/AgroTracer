@@ -343,6 +343,7 @@ input[type='file']::file-selector-button {
 .state strong { color: var(--ink); font-size: calc(17px * var(--fs)); }
 .state p { max-width: 46ch; }
 .skeleton { display: grid; gap: 12px; padding: 20px; }
+.elsewhere { padding: 12px 20px 16px; }
 .skeleton i { height: 20px; border-radius: 6px; background: var(--line); opacity: 0.55; animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.25; } }
 

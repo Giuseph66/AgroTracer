@@ -10,7 +10,7 @@ import { send } from '../lib/api';
 import { AREAS, isAdmin, type Area, type Limits } from '../lib/areas';
 import { useAuth } from '../lib/auth';
 import { plural } from '../lib/format';
-import { asOneRole, changes, changesNothing, draftGrants, TEMPLATES, type Reach, type RoleDraft } from '../lib/roles';
+import { asOneRole, changes, changesNothing, cutGrants, draftGrants, keyOf, splitCut, TEMPLATES, type Reach, type RoleDraft } from '../lib/roles';
 import type { Role } from '../lib/types';
 import { Button, Dialog, Field, messageOf, Notice, useToast } from '../ui/kit';
 import type { Member } from './people';
@@ -41,7 +41,12 @@ function begin(start: Start, crew: Crew): RoleDraft & { role?: Role } {
     return { name: role.name, description: role.description ?? '', baseRoles: role.baseRoles, limits: role.limits, role };
   }
   const { person } = start;
-  const one = asOneRole(grantsOfPerson(person, crew.roles))!;
+  const one = asOneRole(grantsOfPerson(person, crew.roles));
+  // Cortes diferentes não cabem num papel só: parte do que a pessoa tem hoje.
+  if (!one) {
+    const baseRoles = [...new Set(grantsOfPerson(person, crew.roles).map((grant) => grant.role))];
+    return { name: freeName(`Acesso de ${person.name}`.slice(0, 55), crew.roles), description: '', baseRoles, limits: {} };
+  }
   // Papel da fazenda que só esta pessoa tem muda nele mesmo, sem criar outro.
   const own = !person.readyRoles.length && person.customRoleIds.length === 1
     ? crew.roles.find((role) => role.id === person.customRoleIds[0]) : undefined;
@@ -87,8 +92,10 @@ export function RoleEditor({ start, crew, barred, onClose }: {
 
   const baseNames = crew.ready.filter((item) => baseRoles.includes(item.code!)).map((item) => item.name);
   const someFarms = !!person && crew.limited(person);
-  const full = crew.access(draftGrants(baseRoles, {}), someFarms);
-  const grants = draftGrants(baseRoles, limits);
+  /** Os acessos de hoje, quando os papéis têm cortes diferentes; o que se tirar vale por cima deles. */
+  const mixed = person && !asOneRole(grantsOfPerson(person, crew.roles)) ? grantsOfPerson(person, crew.roles) : null;
+  const full = crew.access(mixed ?? draftGrants(baseRoles, {}), someFarms);
+  const grants = mixed ? cutGrants(mixed, limits) : draftGrants(baseRoles, limits);
   const mine = crew.access(grants, someFarms);
   const reached = AREAS.filter(({ key }) => full[key].reach === 'WRITE' || full[key].reach === 'READ');
   const beyond = AREAS.filter(({ key }) => full[key].reach === 'NONE');
@@ -140,6 +147,7 @@ export function RoleEditor({ start, crew, barred, onClose }: {
         // Corte guardado de um papel de partida que já saiu não vai junto.
         limits: Object.fromEntries(Object.entries(limits).filter(([area]) => full[area as Area].reach !== 'NONE')) as Limits,
       };
+      if (mixed && person) return giveSplit(person, body);
       if (role) return void await send('PATCH', `/admin/roles/${role.id}`, body);
       const made = await send<{ data: Role }>('POST', '/admin/roles', body);
       if (!person) return;
@@ -164,6 +172,34 @@ export function RoleEditor({ start, crew, barred, onClose }: {
       for (const key of ['roles', 'people', 'me']) void client.invalidateQueries({ queryKey: [key] });
     },
   });
+
+  /** Um papel reduzido por corte diferente, todos no lugar dos que o corte alcançou. */
+  const giveSplit = async (person: Member, body: { name: string; description: string }) => {
+    const split = splitCut([...person.readyRoles, ...person.customRoleIds], crew.roles, limits)!;
+    const custom = split.kept.filter((key) => crew.roles.some((item) => item.id === key));
+    const ready = split.kept.filter((key) => !custom.includes(key));
+    const made: string[] = [];
+    const names = [...crew.roles];
+    try {
+      for (const group of split.groups) {
+        // Papel da fazenda que só esta pessoa tem muda nele mesmo.
+        const own = group.from.length === 1 ? crew.roles.find((item) => item.id && keyOf(item) === group.from[0]) : undefined;
+        if (own && crew.people.filter((item) => item.customRoleIds.includes(own.id!)).length === 1) {
+          await send('PATCH', `/admin/roles/${own.id}`, { limits: group.limits });
+          custom.push(own.id!);
+          continue;
+        }
+        const name = freeName(body.name, names);
+        const created = await send<{ data: Role }>('POST', '/admin/roles', { name, description: body.description, baseRoles: group.baseRoles, limits: group.limits });
+        names.push(created.data);
+        made.push(created.data.id!);
+      }
+      await send('PATCH', `/admin/users/${person.id}`, { roles: ready, customRoleIds: [...custom, ...made] });
+    } catch (error) {
+      for (const id of made) await send('POST', `/admin/roles/${id}/archive`).catch(() => {});
+      throw error;
+    }
+  };
 
   const submit = () => {
     if (save.isPending) return;
@@ -254,7 +290,7 @@ export function RoleEditor({ start, crew, barred, onClose }: {
         {step === 2 && (
           <>
             <p>
-              Começa igual a <strong>{list(baseNames)}</strong>.
+              {mixed ? <>Começa do que {person!.name} tem hoje, somando <strong>{list(person!.roleNames)}</strong>.</> : <>Começa igual a <strong>{list(baseNames)}</strong>.</>}
               {person && role ? ` Só ${person.name} tem este papel.` : ''}
               {person && !role ? ` Só ${person.name} muda.` : ''}
             </p>

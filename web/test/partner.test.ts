@@ -17,15 +17,16 @@ test('rascunho e cancelado aparecem mas não somam', () => {
     shipments: [shipment('a', {}), shipment('b', { status: 'DRAFT' }), shipment('c', { status: 'CANCELLED' }),
       shipment('d', { purpose: 'ABATE', heads: 4 }), shipment('e', { isDestination: false, isCarrier: true })],
     returns: [], slaughters: [{ day: '2026-03-05', heads: 4, carcassHeads: 0, carcassKg: null }], documents: [], notes: [],
+    purchases: [{ day: '2026-02-20', propertyName: 'Sede', heads: 7 }],
   });
   const sum = totals(items);
-  assert.deepEqual([sum.sold, sum.sentToSlaughter, sum.slaughtered, sum.carried, sum.shipments], [10, 4, 4, 1, 3]);
-  assert.equal(items.length, 6);
+  assert.deepEqual([sum.sold, sum.sentToSlaughter, sum.slaughtered, sum.carried, sum.shipments, sum.bought], [10, 4, 4, 1, 3, 7]);
+  assert.equal(items.length, 7);
 });
 
 test('combinado corrigido mostra só o novo e guarda o antigo', () => {
   const all = [note('novo', { correctionOf: 'velho' }), note('velho', { correctedBy: 'novo' })];
-  const items = timeline({ shipments: [], returns: [], slaughters: [], documents: [], notes: all });
+  const items = timeline({ shipments: [], returns: [], slaughters: [], purchases: [], documents: [], notes: all });
   assert.deepEqual(items.map((item) => item.id), ['novo']);
   assert.deepEqual(versions(all[0]!, all).map((item) => item.id), ['novo', 'velho']);
   assert.equal(totals(items).open, 1);

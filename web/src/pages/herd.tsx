@@ -9,7 +9,8 @@ import { usePageSearch } from '../lib/page-search';
 import { useAuth } from '../lib/auth';
 import { age, ago, kg, NONE, number, today } from '../lib/format';
 import { BREEDS, label } from '../lib/labels';
-import { useAnimals, usePaddocks } from '../lib/queries';
+import { useAnimals, usePaddocks, usePartners } from '../lib/queries';
+import { PickerField } from '../ui/picker';
 import { inSupport } from '../lib/support';
 import { useRecord } from '../lib/record';
 import { useTerm } from '../lib/settings';
@@ -252,6 +253,9 @@ function RegisterDialog({ animals, onClose }: { animals: Animal[]; onClose: () =
   const [second, setSecond] = useState('');
   const [official, setOfficial] = useState('');
   const [lot, setLot] = useState('');
+  const [seller, setSeller] = useState('');
+  // Quem não vê os parceiros só não escolhe o vendedor.
+  const partners = usePartners().data ?? [];
   const [problem, setProblem] = useState('');
   const record = useRecord(() => {
     toast('Animal cadastrado');
@@ -289,6 +293,7 @@ function RegisterDialog({ animals, onClose }: { animals: Animal[]; onClose: () =
         sex,
         birthType,
         ...(birthDate && { birthDate }),
+        ...(birthType === 'PURCHASED' && seller && { sellerPartnerId: seller }),
         ...(breed && { breedCode: breed }),
         ...(officialNumber && { officialAnimalId: officialNumber }),
         ...(herdLot && { herdLot }),
@@ -334,6 +339,12 @@ function RegisterDialog({ animals, onClose }: { animals: Animal[]; onClose: () =
             <input type="date" max={today()} value={birthDate} onChange={(event) => setBirthDate(event.target.value)} />
           </Field>
         </div>
+        {birthType === 'PURCHASED' && partners.length > 0 && (
+          <PickerField
+            label="Comprado de (se quiser)" value={seller} onChange={setSeller}
+            options={[{ value: '', label: 'Não informar' }, ...partners.map((partner) => ({ value: partner.id, label: partner.name }))]}
+          />
+        )}
         <div className="form-row">
           <Field label="Raça" hint="Opcional">
             <select value={breed} onChange={(event) => setBreed(event.target.value)}>

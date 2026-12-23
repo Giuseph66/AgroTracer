@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { AREAS, type Area, type Grant } from '../src/lib/areas.ts';
 import {
-  accessOf, asOneRole, changes, changesNothing, DEEDS, deedsOf, draftGrants, grantsOf, levelOf, TEMPLATES,
+  accessOf, asOneRole, changes, changesNothing, cutGrants, splitCut, DEEDS, deedsOf, draftGrants, grantsOf, levelOf, TEMPLATES,
 } from '../src/lib/roles.ts';
 import type { Role } from '../src/lib/types.ts';
 
@@ -98,4 +98,23 @@ test('quem tem fazendas marcadas não vê na tela o que mexe na conta inteira', 
   assert.ok(all.REGISTRY.deeds.some((deed) => deed.text === 'Cadastrar fazenda'));
   assert.ok(!some.REGISTRY.deeds.some((deed) => deed.text === 'Cadastrar fazenda'));
   assert.ok(some.REGISTRY.deeds.some((deed) => deed.text === 'Cadastrar parceiro'));
+});
+
+test('tirar de quem junta cortes diferentes nunca dá nada a mais', () => {
+  const roles = [...ROLES, { id: 'so-olha', custom: true, baseRoles: ['PROD'], limits: { HERD: 'READ', HEALTH: 'NONE' } } as unknown as Role];
+  const keys = ['OPER', 'so-olha'];
+  const before = grantsOf(keys, roles);
+  for (const cap of [{ HERD: 'READ' }, { HEALTH: 'NONE', SHIPMENTS: 'READ' }] as const) {
+    const split = splitCut(keys, roles, cap)!;
+    const after = [...grantsOf(split.kept, roles), ...split.groups.flatMap((group) => draftGrants(group.baseRoles, group.limits))];
+    const shown = new Set(AREAS.map((area) => area.key));
+    const access = (grants: Grant[]) => accessOf(grants, roles.filter((role) => !role.custom), shown);
+    assert.deepEqual(access(after), access(cutGrants(before, cap)));
+    const diff = changes(access(before), access(after));
+    assert.deepEqual([diff.startsDoing, diff.startsSeeing], [[], []]);
+    assert.ok(diff.stopsDoing.length > 0);
+  }
+  // Nada a tirar, nada muda de papel.
+  assert.deepEqual(splitCut(keys, roles, {}), { kept: keys, groups: [] });
+  assert.equal(splitCut(['ADMP'], roles, {}), null);
 });

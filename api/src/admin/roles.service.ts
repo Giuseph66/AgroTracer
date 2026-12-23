@@ -14,6 +14,7 @@ import { AuthPrincipal } from '../auth/auth.types';
 import { PolicyService, ROLE_CATALOG } from '../auth/policy.service';
 import { refuseSupport, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
+import { changes } from '../database/changes';
 import { PG_POOL } from '../database/database.module';
 
 export type RoleInput = {
@@ -121,8 +122,12 @@ export class RolesService {
         for (const userId of holders) await this.bind(client, principal.organizationId, userId, role.baseRoles, id);
         await this.assertStillManaged(client, principal, wasManaged);
       }
-      await audit(client, principal, 'ROLE_UPDATED', 'ROLE', id,
-        { name: role.name, roles: role.baseRoles, limits: role.limits, people: holders.length });
+      const diff = changes(inWords(before), inWords(role),
+        ['name', 'description', 'roleNames', ...AREAS.map((area) => `area.${area}`)]);
+      if (Object.keys(diff.after).length) {
+        await audit(client, principal, 'ROLE_UPDATED', 'ROLE', id,
+          { name: role.name, fields: Object.keys(diff.after), ...diff, people: holders.length });
+      }
       return { ...present(role), people: holders.length };
     });
   }
@@ -333,6 +338,17 @@ export class RolesService {
     }
   }
 }
+
+const LEVEL_WORDS = { NONE: 'não vê', READ: 'só vê', WRITE: 'vê e registra' };
+
+/** O papel como o "Quem mexeu" o mostra: uma linha por parte do sistema. */
+const inWords = (role: CustomRole): Record<string, unknown> => ({
+  name: role.name,
+  description: role.description,
+  roleNames: role.baseRoles.map((code) => ROLE_CATALOG.find((item) => item.code === code)?.name ?? code).sort(),
+  ...Object.fromEntries(Object.entries(areasOf(role.baseRoles.map((code) => ({ role: code, limits: role.limits }))))
+    .map(([area, level]) => [`area.${area}`, LEVEL_WORDS[level]])),
+});
 
 const sameName = () => new ConflictException({
   code: 'ERR-ROLE-NAME', message: 'já existe um papel com este nome',

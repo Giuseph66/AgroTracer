@@ -220,6 +220,58 @@ test('o app aberto não esconde quem digita no telefone bloqueado', async () => 
   assert.deepEqual(rows.map((row) => row.how), ['session', 'entry']);
 });
 
+test('celular e vaga de outra organização não se desligam', async () => {
+  const phone = { installationId: randomUUID() };
+  await login('carla@vet.example', 'campo-carla', phone);
+  const { rows: [device] } = await db.query(
+    'SELECT id, assigned_user_id AS owner FROM core.device WHERE installation_id = $1', [phone.installationId]);
+  // Mesmo quem administra a outra conta não alcança.
+  await db.query(
+    `INSERT INTO core.user_role_binding (user_id, organization_id, role_code, valid_from)
+     VALUES ($1, $2, 'ADMO', now())`, [other.user, other.org]);
+  const release = await call(`/devices/${device.id}/release`, { token: b.accessToken, method: 'POST' });
+  assert.equal(release.status, 404, JSON.stringify(release.body));
+  const person = await call(`/admin/users/${device.owner}/release-phone`, { token: b.accessToken, method: 'POST' });
+  assert.equal(person.status, 404, JSON.stringify(person.body));
+  const { rows: [after] } = await db.query('SELECT released_at FROM core.device WHERE id = $1', [device.id]);
+  assert.equal(after.released_at, null);
+});
+
+test('motoristas repetidos se juntam sem perder viagem, e só na própria organização', async () => {
+  const token = a.accessToken;
+  const make = async (body) => (await call('/registry/drivers', { token, body })).body.data.id;
+  const kept = await make({ name: `Zeca Junta ${Date.now()}` });
+  const duplicate = await make({ name: `Zeca J ${Date.now()}`, licenseCategory: 'E' });
+  const partner = (await call('/registry/partners', { token, body: { kind: 'FARM', name: `Destino ${Date.now()}` } })).body.data.id;
+  const trip = async (driverId) => {
+    const id = uuidv7();
+    const verdict = await record(a, 'SHIPMENT_DISPATCHED', { subjectId: id, payload: {
+      animalIds: [await newAnimal(a)], destinationPartnerId: partner, purpose: 'VENDA', driverId } });
+    assert.equal(verdict.status, 'ACCEPTED', JSON.stringify(verdict));
+    return (await db.query('SELECT driver_id FROM core.shipment WHERE id = $1', [id])).rows[0].driver_id;
+  };
+  assert.equal(await trip(duplicate), duplicate);
+
+  const merge = (session) => call(`/registry/drivers/${kept}/merge`, {
+    token: session.accessToken, body: { duplicateId: duplicate } });
+  assert.equal((await merge(b)).status, 404);
+  const theirs = (await call('/registry/drivers', { token: b.accessToken, body: { name: 'Motorista de B' } })).body.data.id;
+  assert.equal((await call(`/registry/drivers/${kept}/merge`, { token, body: { duplicateId: theirs } })).status, 404);
+
+  const done = await merge(a);
+  assert.equal(done.status, 201, JSON.stringify(done.body));
+  assert.deepEqual([done.body.data.trips, done.body.data.licenseCategory], [1, 'E']);
+  const listed = (await call('/registry/drivers?active=all', { token })).body.data.map((row) => row.id);
+  assert.ok(listed.includes(kept) && !listed.includes(duplicate));
+  assert.equal((await call(`/registry/drivers/${duplicate}`, { token, method: 'PATCH', body: { active: true } })).status, 404);
+  assert.equal((await merge(a)).status, 404);
+  // Celular com a lista velha ainda manda o código do repetido.
+  assert.equal(await trip(duplicate), kept);
+  const { rows } = await db.query(
+    `SELECT detail FROM core.audit_log WHERE action = 'DRIVER_MERGED' AND target_id = $1`, [kept]);
+  assert.equal(rows[0].detail.trips, 1);
+});
+
 test('finalidade de embarque é lista fechada (R18)', async () => {
   // Texto livre passaria pela trava sanitária do abate.
   for (const purpose of ['SLAUGHTER', 'abate', undefined]) {
@@ -592,6 +644,15 @@ test('histórico e combinados do parceiro: só da própria organização, e nada
   const old = history.notes.find((n) => n.id === first.body.data.id);
   assert.deepEqual([old.note, old.correctedBy], ['emprestou um touro', fixed.body.data.id]);
   assert.equal(history.notes.find((n) => n.id === fixed.body.data.id).closingNote, 'devolveu');
+
+  // Compra: a entrada do gado guarda o vendedor, e ele é conferido como destino de embarque.
+  const buy = (session, payload) => record(session, 'REGISTER_ANIMAL', {
+    animalId: uuidv7(), payload: { speciesCode: 'BOVINE', sex: 'F', birthType: 'PURCHASED', ...payload } });
+  assert.equal((await buy(a, { sellerPartnerId: partner })).status, 'ACCEPTED');
+  assert.equal((await buy(b, { sellerPartnerId: partner })).status, 'REJECTED');
+  assert.equal((await buy(a, { birthType: 'BORN', sellerPartnerId: partner })).status, 'REJECTED');
+  const bought = (await call(`${base}/history`, { token })).body.data.purchases;
+  assert.deepEqual(bought.map((entry) => entry.heads), [1]);
 
   // "Quem mexeu" diz que houve combinado, sem repetir texto nem valor.
   const { rows } = await db.query(

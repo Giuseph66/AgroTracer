@@ -1,6 +1,7 @@
 /** A linha do tempo de um parceiro, montada só do que está registrado. */
 
 export type History = {
+  purchases: { day: string; heads: number; propertyName: string }[];
   shipments: {
     id: string; status: string; purpose: string; gtaNumber: string | null; propertyName: string;
     isDestination: boolean; isCarrier: boolean; day: string; heads: number;
@@ -21,10 +22,10 @@ export const NOTE_KINDS: Record<string, string> = {
   CONVERSATION: 'Conversa', LOAN: 'Empréstimo', PARTNERSHIP: 'Parceria', SETTLEMENT: 'Acerto', OTHER: 'Outro',
 };
 
-export type Kind = 'venda' | 'abate' | 'envio' | 'devolucao' | 'transporte' | 'documento' | 'combinado';
+export type Kind = 'compra' | 'venda' | 'abate' | 'envio' | 'devolucao' | 'transporte' | 'documento' | 'combinado';
 
 export const KINDS: Record<Kind, string> = {
-  venda: 'Venda', abate: 'Abate', envio: 'Outro envio', devolucao: 'Volta de gado',
+  compra: 'Compra', venda: 'Venda', abate: 'Abate', envio: 'Outro envio', devolucao: 'Volta de gado',
   transporte: 'Transporte', documento: 'Documento', combinado: 'Combinado',
 };
 
@@ -50,6 +51,9 @@ export function timeline(history: History): Item[] {
       id: s.id, kind, day: s.day, heads: s.heads, status: s.status, to: `/embarques/${s.id}`,
       title: `${verb} ${animals(s.heads)}, saindo de ${s.propertyName}${s.gtaNumber ? `, GTA ${s.gtaNumber}` : ''}`,
     });
+  }
+  for (const p of history.purchases) {
+    items.push({ id: `compra-${p.day}-${p.propertyName}`, kind: 'compra', day: p.day, heads: p.heads, title: `Compra de ${animals(p.heads)}, entrando em ${p.propertyName}` });
   }
   for (const r of history.returns) {
     items.push({ id: `volta-${r.day}-${r.propertyName}`, kind: 'devolucao', day: r.day, heads: r.heads, title: `${animals(r.heads)} de volta para ${r.propertyName}` });
@@ -77,6 +81,7 @@ export function totals(items: Item[]) {
   const heads = (match: (item: Item) => boolean) => items.filter(match).reduce((sum, item) => sum + (item.heads ?? 0), 0);
   const gone = (item: Item) => item.status !== undefined && left(item.status);
   return {
+    bought: heads((item) => item.kind === 'compra'),
     sold: heads((item) => item.kind === 'venda' && gone(item)),
     sentToSlaughter: heads((item) => item.kind === 'abate' && gone(item)),
     slaughtered: heads((item) => item.kind === 'abate' && item.status === undefined),

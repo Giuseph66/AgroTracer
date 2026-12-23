@@ -48,7 +48,7 @@ const SECTIONS: [string, string][] = [
        license_valid_until, notes, active, created_at, updated_at
      FROM core.vehicle WHERE organization_id = $org ORDER BY created_at`],
   ['motoristas', `SELECT id, name, phone, license_category, license_valid_until, autonomous, rntrc,
-       carrier_partner_id, notes, active, created_at, updated_at
+       carrier_partner_id, notes, active, merged_into, created_at, updated_at
      FROM core.driver WHERE organization_id = $org ORDER BY created_at`],
   ['produtos', `SELECT code, name, kind, target, active_ingredient, withdrawal_slaughter_days,
        withdrawal_milk_days, active, created_at

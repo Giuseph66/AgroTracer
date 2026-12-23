@@ -274,7 +274,7 @@ const rulesFor = (settings: Settings): Rule[] => [
     detail: 'Pode haver registro guardado só no celular.',
     wide: true,
     sql: things(`JOIN core.device d ON d.organization_id = p.org AND d.kind = 'MOBILE'
-      AND d.status = 'ACTIVE' AND d.last_seen_at < now() - make_interval(days => p.silent_days)
+      AND d.status = 'ACTIVE' AND d.released_at IS NULL AND d.last_seen_at < now() - make_interval(days => p.silent_days)
       AND ${deviceInFarms('p.farms', 'p.actor')}`, {
       item: `d.id || ':' || ${local('d.last_seen_at')}`, day: local('d.last_seen_at'),
       label: `COALESCE(d.label, d.model, 'Celular')`,

@@ -16,6 +16,7 @@ import { EVENTS, label, SHIPMENT_STATUS } from '../lib/labels';
 import { useAnimals, useShipments } from '../lib/queries';
 import type { Anchor } from '../lib/types';
 import { Truck } from '../ui/field-icons';
+import { Elsewhere } from '../ui/elsewhere';
 import { DataTable } from '../ui/table';
 import { Badge, Button, Card, Code, EarTag, Empty, Field, Loaded, messageOf, Notice, PageHead, Tabs, useToast } from '../ui/kit';
 import { PrintBrand } from '../ui/print-brand';
@@ -242,12 +243,12 @@ const optionText = (option: Option) => words(option.title, option.detail);
 
 /** Lista de escolha, que a busca do alto filtra: um toque abre a corrente. */
 function Picker({ options, guia, onOpen }: { options: Option[]; guia?: string; onOpen: (id: string) => void }) {
-  const { rows: found, query, clear } = usePageSearch(options, optionText);
+  const { rows: found, query, clear, elsewhere } = usePageSearch(options, optionText);
   const [limit, setLimit] = useState(SHOWN);
   useEffect(() => setLimit(SHOWN), [query]);
   return (
     <>
-      {found.length === 0 ? <Empty title={`Nada com “${query}”`} action={<Button onClick={clear}>Limpar busca</Button>} /> : (
+      {found.length === 0 ? elsewhere ? <Elsewhere /> : <Empty title={`Nada com “${query}”`} action={<Button onClick={clear}>Limpar busca</Button>} /> : (
         <ul className="proof-pick">
           {found.slice(0, limit).map((option) => (
             <li key={option.id} data-guia={guia}>

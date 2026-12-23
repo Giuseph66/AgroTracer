@@ -37,12 +37,18 @@ export function PageSearchProvider({ children }: { children: ReactNode }) {
 
 export const useSearchBox = () => useContext(Context);
 
+/** Alguma outra lista desta tela achou o que foi escrito? `id` é o desta. */
+export function useFoundElsewhere(id: string): boolean {
+  const { counts } = useContext(Context);
+  return [...counts].some(([list, count]) => list !== id && count > 0);
+}
+
 /**
  * Filtra a lista pelo campo do alto. `text` devolve tudo o que se pode procurar no item.
  * Cada palavra escrita precisa aparecer em algum lugar dele. Passe `text` estável
  * (fora do componente ou em `useCallback`).
  */
-export function usePageSearch<T>(rows: T[], text: (row: T) => string, enabled = true): { rows: T[]; query: string; clear: () => void } {
+export function usePageSearch<T>(rows: T[], text: (row: T) => string, enabled = true): { rows: T[]; query: string; clear: () => void; elsewhere: boolean } {
   const id = useId();
   const { query: typed, setQuery, report } = useContext(Context);
   const query = enabled ? typed.trim() : '';
@@ -52,7 +58,8 @@ export function usePageSearch<T>(rows: T[], text: (row: T) => string, enabled = 
 
   useEffect(() => { if (enabled) report(id, found.length); }, [enabled, id, found.length, report]);
   useEffect(() => () => report(id, null), [id, report]);
-  return { rows: found, query, clear: () => setQuery('') };
+  const elsewhere = useFoundElsewhere(id);
+  return { rows: found, query, clear: () => setQuery(''), elsewhere };
 }
 
 /** O que está escrito num pedaço de tela, para procurar sem repetir cada coluna. */

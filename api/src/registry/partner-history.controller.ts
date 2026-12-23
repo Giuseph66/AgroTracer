@@ -68,7 +68,7 @@ export class PartnerHistoryController {
     const user = request.user;
     requireRole(user, FARM_STAFF);
     await this.partner(partnerId, user);
-    const sees = (area: 'SHIPMENTS' | 'SLAUGHTER' | 'DOCUMENTS') => rolesIn(user.grants, area, 'READ').length > 0 && !areaHidden(user.plan, area);
+    const sees = (area: 'HERD' | 'SHIPMENTS' | 'SLAUGHTER' | 'DOCUMENTS') => rolesIn(user.grants, area, 'READ').length > 0 && !areaHidden(user.plan, area);
     const args = [user.organizationId, partnerId, user.propertyIds, user.timeZone];
     // Embarques desta organização com este parceiro, como destino ou transportador.
     const mine = `core.shipment s
@@ -76,7 +76,18 @@ export class PartnerHistoryController {
       WHERE ($2::uuid IN (s.destination_partner_id, s.carrier_partner_id))
         AND ($3::uuid[] IS NULL OR o.id = ANY($3::uuid[]))`;
 
-    const [shipments, returns, slaughters, documents, notes] = await Promise.all([
+    const [purchases, shipments, returns, slaughters, documents, notes] = await Promise.all([
+      // Gado comprado dele: o cadastro de cada animal diz quem vendeu.
+      sees('HERD') ? this.pool.query(
+        `SELECT to_char(e.occurred_at AT TIME ZONE $4, 'YYYY-MM-DD') AS day, count(*)::int AS heads,
+                p.name AS "propertyName"
+           FROM core.event e
+           JOIN core.event_payload pl ON pl.event_id = e.id
+           JOIN core.property p ON p.id = e.property_id
+          WHERE e.event_type = 'REGISTER_ANIMAL' AND e.organization_id = $1
+            AND pl.canonical_json->>'sellerPartnerId' = $2
+            AND ($3::uuid[] IS NULL OR e.property_id = ANY($3::uuid[]))
+          GROUP BY 1, p.name`, args) : { rows: [] },
       sees('SHIPMENTS') ? this.pool.query(
         `SELECT s.id, s.status, s.purpose, s.gta_number AS "gtaNumber", o.name AS "propertyName",
                 COALESCE(s.destination_partner_id = $2, false) AS "isDestination",
@@ -142,6 +153,7 @@ export class PartnerHistoryController {
 
     return {
       data: {
+        purchases: purchases.rows,
         shipments: shipments.rows,
         returns: returns.rows,
         slaughters: slaughters.rows,

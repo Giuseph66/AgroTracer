@@ -72,7 +72,7 @@ SELECT
   (SELECT phone FROM me) AS "myPhone",
   (SELECT two_step FROM me) AS "myTwoStep",
   EXISTS (SELECT 1 FROM core.device
-           WHERE assigned_user_id = $3 AND kind = 'MOBILE' AND status = 'ACTIVE') AS "myDevice",
+           WHERE assigned_user_id = $3 AND kind = 'MOBILE' AND status = 'ACTIVE' AND released_at IS NULL) AS "myDevice",
   coalesce((SELECT total FROM mine WHERE event_type = 'WEIGHING'), 0) AS "myWeighings",
   coalesce((SELECT total FROM mine WHERE event_type = 'FIELD_NOTICE'), 0) AS "myNotices",
   coalesce((SELECT total FROM mine WHERE event_type = 'TROUGH_READING'), 0) AS "myTroughReadings",

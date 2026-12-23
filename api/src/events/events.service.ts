@@ -388,6 +388,17 @@ export class EventsService {
             detail: 'data de nascimento inválida ou futura',
           };
         }
+        // Quem vendeu é opcional, só na compra, e tem de estar no cadastro desta conta.
+        const seller = e.payload['sellerPartnerId'];
+        if (seller !== undefined && !(e.payload['birthType'] === 'PURCHASED' &&
+            typeof seller === 'string' && UUID.test(seller) &&
+            await this.operations.registryActive('partner', seller, e.organizationId))) {
+          return {
+            status: 'REJECTED',
+            code: 'ERR-EVT-DATA',
+            detail: 'o vendedor precisa ser um parceiro ativo da sua organização, e só em animal comprado',
+          };
+        }
         // Mãe de outro cliente ligaria o gado dele a esta ficha.
         const dam = str(e.payload['damId']);
         if (dam && !(UUID.test(dam) && await this.repo.animalInOrganization(dam, e.organizationId, null))) {
