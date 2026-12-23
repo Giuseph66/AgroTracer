@@ -5,7 +5,14 @@ import { saleForecast } from '../src/lib/sale.ts';
 import { pnibGroup } from '../src/lib/pnib.ts';
 import { describe, loadedCount } from '../src/lib/describe.ts';
 import { age, completedMonths, date, dateTime, farmInstant, farmMoment, inBrucellosisAge, NONE, number, occurredAt, setFarmClock } from '../src/lib/format.ts';
+import { firstName } from '../src/lib/text.ts';
 import { uuidv7 } from '../src/lib/uuid.ts';
+
+test('chama pelo nome, com o tratamento junto', () => {
+  assert.equal(firstName('Dra. Carla Souza'), 'Dra. Carla');
+  assert.equal(firstName('João P.'), 'João');
+  assert.equal(firstName(''), '');
+});
 
 test('eventId é UUIDv7: a API recusa v4', () => {
   const id = uuidv7();

@@ -13,7 +13,7 @@ abstract final class DevIdentity {
   static const deviceId = '44444444-4444-4444-8444-444444444444';
   static const propertyId = '66666666-6666-4666-8666-666666666666';
   /// Igual à do `pubspec.yaml`; um teste confere.
-  static const appVersion = '1.2.0';
+  static const appVersion = '1.2.1';
   static const defaultIdentity = EventIdentity(
     organizationId: organizationId,
     actorId: actorId,
@@ -42,6 +42,14 @@ class EventIdentity {
   final String appVersion;
   final String actorName;
   final String propertyName;
+
+  /// Como chamar a pessoa. Tratamento abreviado não é nome: "Dra. Carla".
+  String get firstName {
+    final parts = actorName.trim().split(RegExp(r'\s+'));
+    return parts.length > 1 && parts.first.endsWith('.')
+        ? '${parts[0]} ${parts[1]}'
+        : parts.first;
+  }
 
   EventIdentity inFarm(String id, String name) => EventIdentity(
     organizationId: organizationId,

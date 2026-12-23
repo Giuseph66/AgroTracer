@@ -644,10 +644,11 @@ produção.
 | 40 | Veterinário sem o botão "Ler" | A ação pedia só `field.operate` | Vale também `health.apply`; cadastrar brinco novo continua com quem a API aceita | `home_profiles_test.dart`, `read_test.dart` |
 | 41 | Banco criado pela imagem do Postgres não atualizava depois | O initdb roda as migrações sem registrá-las, e `migrate` refazia todas | A imagem registra cada migração aplicada | Conferido com imagem e banco novos |
 | 42 | Qualquer site podia chamar a API pelo navegador | CORS sem lista de origens | `CORS_ORIGINS`; em produção, vazio não libera ninguém | `origins.test.js` |
+| 43 | A veterinária era saudada como "Dra.." | O primeiro nome era a primeira palavra | Tratamento abreviado leva a palavra seguinte, no app e no site | `first_name_test.dart`, `lib.test.ts` |
 
 **No ar desde 23/12/2026, com dados de demonstração:** API em
 `https://api-traceagro.neurelix.com.br` (servidor com Docker e túnel Cloudflare),
-site na Vercel (projeto `soberano`, raiz `web/`) e aplicativo 1.2.0 assinado com
+site na Vercel (projeto `soberano`, raiz `web/`) e aplicativo 1.2.1 assinado com
 chave própria, guardada fora do repositório.
 
 Nenhum bug conhecido em aberto na data de referência. Pontos menores e o que

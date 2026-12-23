@@ -268,7 +268,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
               'Não consegui buscar sua viagem.',
             ),
           };
-          final name = services.auth.identity.actorName.split(' ').first;
+          final name = services.auth.identity.firstName;
           final hello = _greeting(DateTime.now());
           final greeting = name.isEmpty ? '$hello.' : '$hello, $name.';
           final trips = open.isEmpty

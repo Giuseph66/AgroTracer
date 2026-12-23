@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, ChevronRight, Compass } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { useAuth } from '../lib/auth';
+import { firstName } from '../lib/text';
 import { FarmMap } from '../ui/farm-map';
 import { Button } from '../ui/kit';
 import type { Page } from '../ui/sidebar';
@@ -49,7 +50,7 @@ export function Welcome() {
   });
   const full: Choice = { id: 'sistema', title: 'Conhecer o sistema inteiro', icon: Compass, open: guide.startFull };
   const choices = [...(known.length > 1 ? [full] : []), ...waiting, ...known.slice(0, 3 - waiting.length)];
-  const name = user.name.split(' ')[0];
+  const name = firstName(user.name);
 
   return (
     <dialog ref={dialog} className="welcome" aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); leave(); }}>

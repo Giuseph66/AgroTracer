@@ -10,6 +10,7 @@ import { inHerd } from '../lib/animals';
 import { ApiError, fileUrl, send } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useRecord } from '../lib/record';
+import { firstName } from '../lib/text';
 import { dateTime, number } from '../lib/format';
 import { label, NOTICE_KINDS } from '../lib/labels';
 import { byResolution, byUrgency, isUrgent, phoneNumber, unknownSubject, whatsappLink } from '../lib/notices';
@@ -237,7 +238,7 @@ function Opened({ id, canResolve, onClose, onResolve }: {
                 <a className="btn" href={`tel:+${number_}`}><Phone size={18} aria-hidden />Ligar</a>
                 <a
                   className="btn" target="_blank" rel="noreferrer"
-                  href={whatsappLink(number_, `Oi, ${(notice.reportedBy ?? '').split(' ')[0]}. Vi seu aviso "${label(NOTICE_KINDS, notice.kind)}"${
+                  href={whatsappLink(number_, `Oi, ${firstName(notice.reportedBy ?? '')}. Vi seu aviso "${label(NOTICE_KINDS, notice.kind)}"${
                     notice.paddockName ? ` no pasto ${notice.paddockName}` : ''}, de ${dateTime(notice.occurredAt)}.`)}
                 >
                   <MessageCircle size={18} aria-hidden />Chamar no WhatsApp
