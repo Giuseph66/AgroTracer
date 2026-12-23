@@ -82,3 +82,24 @@ trabalha numa fazenda só. Agora seguem as fazendas marcadas
 
 Fontes: [manual do MVC, PNCEBT](https://www.gov.br/agricultura/pt-br/assuntos/sanidade-animal-e-vegetal/saude-animal/programas-de-saude-animal/pncebt/manual-do-mvc.pdf) ·
 [IN 33/2007, RB51](https://goias.gov.br/agrodefesa/wp-content/uploads/sites/49/2014/09/pncebt-in-33-de-24-08-2007-formularios-rb51-246.pdf)
+
+## 4. Tarefas da equipe
+
+Quem cuida da fazenda cria no site (**Dia a dia → Tarefas**); quem está no curral
+vê "Tarefas de hoje" em "Mais coisas" e marca como feito, com ou sem internet.
+
+- **DECISÃO — tarefa é pedido, não fato.** Não é evento, não tem hash e não prova
+  nada. Marcar como feito não cria vacina, pesagem nem outro registro.
+- **DECISÃO — quem faz o quê.** Criam, mudam e cancelam: produtor, técnico e
+  administração. Operador e veterinário veem e marcam as dele e as de qualquer um.
+  Auditoria só lê. Motorista, certificadora e frigorífico não têm. O suporte não
+  marca como feito.
+- **DECISÃO — área "Avisos do campo"** no papel próprio (`NOTICES`); nenhum plano
+  desliga.
+- **DECISÃO — o reenvio não duplica.** Marcar o que já está feito responde com
+  quem fez primeiro. Só a tarefa cancelada recusa (`ERR-TASK-002`). Outros códigos:
+  `ERR-TASK-001` (pessoa, pasto ou animal de outra fazenda) e `ERR-TASK-003`
+  (mudar ou cancelar o que já foi feito).
+- **DECISÃO — a hora é a do toque**, entre a criação da tarefa e a hora do envio.
+- **DECISÃO — atrasada** é a aberta com o dia vencido no fuso da fazenda; entra em
+  Avisos só para quem cria tarefa.
