@@ -325,7 +325,13 @@ test('viagem inteira: trecho novo vence o antigo, parada com motivo e quem pode 
   } });
   assert.notEqual(refused.body.status, 'ACCEPTED');
 
+  await record(boss, 'GTA_REGISTERED', {
+    subjectId: id, payload: { shipmentId: id, gtaNumber: `R${stamp}`, gtaUf: 'GO' },
+  });
   const full = ok(await call(`/tracking/trips/${id}`, { token: boss }));
+  assert.equal(full.items.find((item) => item.kind === 'GTA').place, `R${stamp} GO`);
+  const driving = ok(await call(`/tracking/trips/${id}`, { token: chauffeur.token }));
+  assert.ok(!driving.items.some((item) => item.kind === 'GTA'), 'papel é da fazenda');
   assert.equal(full.watch, true);
   assert.equal(full.last.lat, -12.5);
   assert.ok(full.walkedKm < 100, 'o salto não entra na distância');
@@ -345,6 +351,7 @@ test('viagem inteira: trecho novo vence o antigo, parada com motivo e quem pode 
   assert.equal(arriving.last, null);
   assert.deepEqual(arriving.lines, []);
   assert.equal(arriving.shipment.driverName, null);
+  assert.ok(!arriving.items.some((item) => item.kind === 'GTA' || item.kind === 'DOCUMENT'));
   assert.equal((await call(`/tracking/trips/${id}`, { token: restricted })).status, 404);
   assert.equal((await call(`/tracking/trips/${id}`, { token: other.token })).status, 404);
   assert.ok(!ok(await call('/tracking/trips', { token: restricted })).trips.some((t) => t.shipmentId === id));

@@ -11,7 +11,7 @@ import { FARM_STAFF, onlyDrives, refuseSupport, requireRole } from '../auth/requ
 import { PG_POOL } from '../database/database.module';
 import { SettingsService } from '../settings/settings.service';
 import { ShipmentsService } from '../shipments/shipments.service';
-import { journey, Said, seatOf } from './journey';
+import { Item, journey, Said, seatOf } from './journey';
 import { Fix, LIVE_MS, plausible, segments, thin, walkedKm } from './track';
 
 type Scoped = { user: AuthPrincipal };
@@ -291,6 +291,9 @@ export class TrackingController {
       `SELECT sum(st.last_weight_kg) AS total FROM core.shipment_animal sa
          JOIN read_model.animal_state st ON st.animal_id = sa.animal_id
         WHERE sa.shipment_id = $1 AND $2`, [shipmentId, access.watch]);
+    const told = journey(segments(rows), shipment.checkpoints, facts(shipment));
+    // Guia e anexos são papel da origem: nem o destino nem quem só dirige veem.
+    const papers = access.paper ? await this.papers(shipmentId) : [];
     return {
       data: {
         shipment: { ...shipment, totalWeightKg: weight[0].total },
@@ -298,10 +301,25 @@ export class TrackingController {
         farmId: access.focus,
         driverAccess: access.watch ? access.driver : null,
         enabled: (await this.settings.get(user.organizationId))['tracking.enabled'],
-        ...journey(segments(rows), shipment.checkpoints, facts(shipment)),
+        ...told,
+        items: [...told.items, ...papers].sort((a, b) => a.at.getTime() - b.at.getTime()),
         generatedAt: new Date(),
       },
     };
+  }
+
+  /** A guia informada e os arquivos presos à viagem, na hora em que entraram. */
+  private async papers(shipmentId: string): Promise<Item[]> {
+    const { rows } = await this.pool.query<{ id: string; kind: string; at: Date; place: string | null; note: string | null }>(
+      `SELECT g.event_id::text AS id, 'GTA' AS kind, e.occurred_at AS at,
+              concat_ws(' ', g.number, NULLIF(g.series, ''), g.uf) AS place, NULL AS note
+         FROM read_model.gta_record g JOIN core.event e ON e.id = g.event_id
+        WHERE g.shipment_id = $1 AND g.active
+       UNION ALL
+       SELECT l.event_id::text, 'DOCUMENT', l.occurred_at, NULL, d.title
+         FROM read_model.document_link l JOIN core.document d ON d.id = l.document_id
+        WHERE l.subject_type = 'SHIPMENT' AND l.subject_id = $1`, [shipmentId]);
+    return rows.map((row) => ({ ...row, source: 'TRIP', lat: null, lon: null }));
   }
 
   /**
@@ -338,6 +356,7 @@ export class TrackingController {
     const watch = origin || drives;
     return {
       watch,
+      paper: origin,
       driver: row?.driver as string | undefined,
       focus: (watch ? row.originId : destination ? row.destinationId : null) as string | null,
       timeZone: farmZone(watch ? row?.originUf : row?.destinationUf),
