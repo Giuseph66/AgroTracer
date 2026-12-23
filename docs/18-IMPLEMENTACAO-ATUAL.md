@@ -223,10 +223,21 @@ As logos novas estão em SVG, iguais em `app/assets/branding/logos/` e
 uma por cadeia (`soberano-bovinos`, `-suinos`, `-aves`, `-peixes`, `-ovinos`,
 `-caprinos`, `-bubalinos`, `-abelhas`). Todas as molduras são hexágonos
 regulares. O login usa o "S" com o nome (`soberano-simbolo`, `soberano-nome`),
-nas cores originais. O escudo do touro fica no carregamento, no menu, no
+nas cores originais, sobre um sol nascendo na fazenda, com o rebanho em silhueta
+e a corrente de hexágonos no chão. O escudo do touro fica no carregamento, no menu, no
 favicon e nos ícones do app (os PNG do app são renderizados a partir de
 `soberano-boi.svg`, porque o app não tem leitor de SVG). As demais logos ainda
 não aparecem em tela.
+
+**Fundo do login.** No site, `ui/sunrise.tsx` desenha a cena na placa de vídeo e
+segue a posição da marca; `ui/herd.tsx` põe os bichos e a corrente, sempre fora
+do brinco amarelo (`ui/stage.ts` mede a página). Máquina lenta perde nitidez e,
+no limite, a cena fica parada; também fica parada com "reduzir movimento" ou sem
+aceleração de vídeo, e sem WebGL o sol é só CSS. No app, `login_sunrise.dart`
+desenha a mesma cena parada, com as cores do tema; o rebanho
+(`assets/branding/rebanho.png`) só aparece se couber sem rolar. As silhuetas
+são de animais reais, do PhyloPic, todas em domínio público (CC0 ou marca de
+domínio público), em `web/src/assets/rebanho/`.
 
 ### 2.4 Paridade de hash (crítico)
 
