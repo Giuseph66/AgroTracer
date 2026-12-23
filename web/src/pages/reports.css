@@ -21,3 +21,4 @@
 @media screen and (max-width: 640px) {
   .rep-head, .rep-summary, .rep-note { padding-inline: 16px; }
 }
+.rep-pnib { padding-inline: 0; }

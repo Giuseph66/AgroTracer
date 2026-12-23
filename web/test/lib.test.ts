@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { pnibGroup } from '../src/lib/pnib.ts';
 import { describe, loadedCount } from '../src/lib/describe.ts';
 import { age, completedMonths, date, dateTime, inBrucellosisAge, NONE, number, occurredAt, setFarmClock } from '../src/lib/format.ts';
 import { uuidv7 } from '../src/lib/uuid.ts';
@@ -61,4 +62,9 @@ test('um animal só não vira "1 animais"', () => {
   assert.equal(describe('SHIPMENT_RECEIVED', { readAnimalIds: ['a'] }), '1 animal na conferência');
   assert.equal(describe('SHIPMENT_RECEIVED', { readAnimalIds: ['a', 'b'] }), '2 animais na conferência');
   assert.equal(loadedCount({ loadedCount: 1, expectedCount: 1 }), '1 de 1 animal');
+});
+
+test('PNIB: vacinado contra brucelose tem o prazo de 2029, os demais o de 2032', () => {
+  assert.equal(pnibGroup({ brucellosisVaccinatedAt: '2026-11-10T12:00:00Z' }).deadline, '2029-12-31');
+  assert.equal(pnibGroup({ brucellosisVaccinatedAt: null }).deadline, '2032-12-31');
 });

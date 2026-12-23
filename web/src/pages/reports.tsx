@@ -8,6 +8,7 @@ import { useAuth } from '../lib/auth';
 import { date, NONE, number, today } from '../lib/format';
 import { words } from '../lib/find';
 import { usePageSearch } from '../lib/page-search';
+import { PNIB_GROUPS, pnibGroup } from '../lib/pnib';
 import { useAnimals, useList } from '../lib/queries';
 import { inSupport } from '../lib/support';
 import type { Animal } from '../lib/types';
@@ -294,7 +295,9 @@ function Official({ animals, property }: { animals: Animal[]; property: string }
   const total = animals.length;
   const pending = useMemo(() => animals
     .filter((animal) => !VALID_OFFICIAL.test(animal.officialAnimalId ?? ''))
-    .sort((a, b) => animalLabel(a).localeCompare(animalLabel(b), 'pt-BR', { numeric: true })), [animals]);
+    // Quem tem o prazo mais perto vem primeiro.
+    .sort((a, b) => pnibGroup(a).deadline.localeCompare(pnibGroup(b).deadline)
+      || animalLabel(a).localeCompare(animalLabel(b), 'pt-BR', { numeric: true })), [animals]);
   const { rows: found, query } = usePageSearch(pending, pendingText);
   if (total === 0) return <Empty title="Nenhum animal no rebanho">Cadastre os animais no campo para ver a situação.</Empty>;
   const valid = animals.filter((animal) => VALID_OFFICIAL.test(animal.officialAnimalId ?? '')).length;
@@ -310,6 +313,20 @@ function Official({ animals, property }: { animals: Animal[]; property: string }
         row('Sem número oficial válido', pending.length),
         row('Com chip', chip),
       ]} />
+      <h3>Prazos do PNIB</h3>
+      <p>A identificação individual começa em {date('2027-01-01')}, em etapas.</p>
+      <dl className="rep-summary rep-pnib">
+        {PNIB_GROUPS.map((group) => (
+          <div key={group.id}>
+            <dt>{group.label}, até {date(group.deadline)}</dt>
+            <dd>{number(pending.filter((animal) => pnibGroup(animal) === group).length)} sem número</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="soft small">
+        O primeiro grupo é o dos animais de programa sanitário. O sistema só reconhece a vacina de brucelose
+        registrada: se o animal está em outro programa, o prazo dele também pode ser 2029. Confirme no órgão.
+      </p>
       <p>
         O número oficial válido começa com 076 e tem 15 algarismos. O sistema não envia nada ao governo:
         baixe a lista e leve à certificadora ou ao órgão de defesa agropecuária. Os prazos mudam de um estado
@@ -320,11 +337,12 @@ function Official({ animals, property }: { animals: Animal[]; property: string }
           <h3>Quem falta ({number(pending.length)})</h3>
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Animal</th><th>Situação</th><th>Chip</th><th>Sexo</th><th>Nascimento</th></tr></thead>
+              <thead><tr><th>Animal</th><th>Prazo</th><th>Situação</th><th>Chip</th><th>Sexo</th><th>Nascimento</th></tr></thead>
               <tbody>
                 {pending.map((animal, index) => (
                   <tr key={animal.animalId} className={query ? found.includes(animal) ? '' : 'rep-hidden' : !all && index >= 10 ? 'rep-more' : ''}>
                     <td data-label="Animal"><div><Link to={`/rebanho/${animal.animalId}`}>{animalLabel(animal)}</Link></div></td>
+                    <td data-label="Prazo"><div>{date(pnibGroup(animal).deadline)}</div></td>
                     <td data-label="Situação"><div>{animal.officialAnimalId ? `Fora do padrão: ${animal.officialAnimalId}` : 'Falta'}</div></td>
                     <td data-label="Chip" className="mono"><div>{animal.rfidCode ?? NONE}</div></td>
                     <td data-label="Sexo"><div>{animal.sex === 'F' ? 'Fêmea' : 'Macho'}</div></td>
