@@ -135,3 +135,23 @@ test('texto: acento fica, parêntese não quebra e linha comprida desce', () => 
   page.text(10, 10, 'Lote (A)');
   assert.ok(page.toString().includes('(Lote \\(A\\))'));
 });
+
+test('logotipo: só PNG ou JPG que o PDF aceita, e vai na capa da pasta', async () => {
+  require('reflect-metadata');
+  const { logoType } = require('../dist/organization/logo.js');
+  const { buildFolder } = require('../dist/shipments/folder-pdf.js');
+  const { png } = require('./helpers/png.js');
+
+  assert.equal(await logoType(png()), 'image/png');
+  await assert.rejects(logoType(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>')), /PNG ou JPG/);
+  await assert.rejects(logoType(png(4, 4, 1)), /entrelaçado/);
+  await assert.rejects(logoType(png(2000, 1)), /1600/);
+  await assert.rejects(logoType(png().subarray(0, 12)), /estragada|não deu/);
+
+  const shipment = { originName: 'Fazenda A', destinationName: 'Fazenda B', animals: [], steps: [], purpose: null };
+  const brand = { name: 'Agro Boa Vista', mime: 'image/png', content: png() };
+  const { pdf } = await buildFolder(shipment, { timeZone: 'America/Sao_Paulo' }, [], brand);
+  const text = pdf.toString('latin1');
+  assert.match(text, /\/XObject << \/Logo \d+ 0 R >>/);
+  assert.ok(text.includes('stream') && text.includes('Agro Boa Vista'));
+});

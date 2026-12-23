@@ -8,6 +8,7 @@ const { payloadHash } = require('../dist/events/canonical.js');
 const { hashPassword } = require('../dist/auth/password.js');
 const { totpCode } = require('../dist/auth/totp.js');
 const { COMPLETE_PLAN, newFarm } = require('./helpers/farm.js');
+const { png } = require('./helpers/png.js');
 
 /** Plataforma → cliente → gente do cliente; suporte entra, com nome e limite. */
 const BASE = process.env.TRACEAGRO_API ?? 'http://localhost:3999';
@@ -538,4 +539,36 @@ test('versão do aplicativo: quem está atrás aparece, sem registro não se sab
   assert.equal(ok(await call(`/platform/clients/${fresh.id}`, { token: platform.token })).health.outdatedPhones, 1);
   // A marca vale para todo mundo: o teste não deixa a dele no banco.
   await db.query('DELETE FROM core.app_release WHERE seq > $1', [before.rows[0].seq]);
+});
+
+test('logotipo do cliente: só imagem de verdade, lida pela conta e por mais ninguém', async () => {
+  const fresh = await newClient('marca');
+  const send = async (token, bytes, method = 'POST', support) => {
+    const response = await fetch(`${BASE}/v1/organization/logo`, {
+      method,
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(support ? { 'x-support-session': support } : {}),
+        ...(bytes ? { 'content-type': 'application/octet-stream' } : {}),
+      },
+      body: bytes,
+    });
+    return { status: response.status, body: await response.json().catch(() => ({})) };
+  };
+  assert.equal((await send(fresh.token, Buffer.from('<svg/>'))).status, 415);
+  assert.equal((await send(fresh.token, png(4, 4, 1))).status, 400);
+  assert.equal((await send(fresh.token, Buffer.concat([png(), Buffer.alloc(300 * 1024)]))).status, 413);
+  const saved = ok(await send(fresh.token, png()), 201);
+  assert.equal(saved.name, `Cliente marca ${stamp}`);
+  assert.match(saved.logo, /^data:image\/png;base64,/);
+
+  // Quem não mexe na organização lê para imprimir, e não troca.
+  const vet = ok(await call('/admin/users', {
+    token: fresh.token, body: { name: 'Vera', roles: ['VETE'], email: `vera-${stamp}@cliente.example`, password: 'senha-da-vera-1' },
+  }), 201);
+  const vetToken = await login(vet.email, 'senha-da-vera-1');
+  assert.ok(ok(await call('/organization/logo', { token: vetToken })).logo);
+  assert.equal((await send(vetToken, png())).status, 403);
+  assert.equal(ok(await call('/organization/logo', { token: y.token })).logo, null);
+  assert.equal(ok(await send(fresh.token, undefined, 'DELETE')).logo, null);
 });

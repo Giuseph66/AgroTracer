@@ -170,6 +170,8 @@ const ROUTES: Record<string, Rule> = {
   'admin': 'PEOPLE',
   'devices': 'PEOPLE',
   'organization': 'ORGANIZATION',
+  // Cabeçalho dos impressos: veterinário, certificadora e motorista também imprimem.
+  'GET organization/logo': 'FREE',
   'settings': 'ORGANIZATION',
   'audit': 'ORGANIZATION',
   // Levam ou abrem os dados da conta inteira: só quem alcança tudo.

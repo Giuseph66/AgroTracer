@@ -5,7 +5,7 @@ import { Copy, Download, KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
-import { ApiError, download, get, send } from '../lib/api';
+import { ApiError, upload, download, get, send } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { date, dateTime, NONE, plural, today } from '../lib/format';
 import { STATE_LABEL, type LimitKey, type Limits, type Resource, type State } from '../lib/plan';
@@ -13,6 +13,7 @@ import { PlanUse } from '../ui/plan-use';
 import { useProperties } from '../lib/queries';
 import { Barn } from '../ui/field-icons';
 import { Badge, Button, Card, Dialog, Empty, Field, Loaded, messageOf, Notice, useToast } from '../ui/kit';
+import { useBrand } from '../ui/print-brand';
 
 type Organization = {
   legalName: string;
@@ -86,6 +87,7 @@ export function OrganizationPart({ draft, onChange }: { draft: Partial<Organizat
         <Loaded query={query}>{(organization) => <OrganizationFields organization={organization} draft={draft} onChange={onChange} />}</Loaded>
       </Card>
       <div className="stack">
+      <Logo canEdit={hasRole('ADMO', 'ADMP')} />
       {hasRole('ADMO', 'PROD', 'AUDI') && <YourPlan />}
       <Card title="Fazendas" flush action={<Link className="btn small" to="/propriedades">Abrir Propriedades</Link>}>
         <Loaded query={farms}>
@@ -148,6 +150,55 @@ function OrganizationFields({ organization, draft, onChange }: { organization: O
         </Field>
       </div>
     </div>
+  );
+}
+
+function Logo({ canEdit }: { canEdit: boolean }) {
+  const toast = useToast();
+  const client = useQueryClient();
+  const brand = useBrand();
+  const done = (message: string) => () => {
+    void client.invalidateQueries({ queryKey: ['logo'] });
+    toast(message);
+  };
+  const sending = useMutation({
+    mutationFn: async (file: File) => {
+      if (file.size > 300 * 1024) throw new ApiError(413, 'o logotipo passa de 300 KB; salve em tamanho menor');
+      return upload('/organization/logo', file, {});
+    },
+    onSuccess: done('Logotipo guardado'),
+  });
+  const remove = useMutation({ mutationFn: () => send('DELETE', '/organization/logo'), onSuccess: done('Logotipo tirado') });
+  const error = sending.error ?? remove.error;
+  return (
+    <Card title="Logotipo">
+      <div className="stack">
+        <p className="soft">Sai com o nome da fazenda nos relatórios e impressos. PNG ou JPG, até 300 KB.</p>
+        {error && <Notice tone="warn">{messageOf(error)}</Notice>}
+        <Loaded query={brand}>{({ logo }) => (
+          <>
+            {logo ? <img className="org-logo" src={logo} alt="Logotipo atual" /> : <p>Nenhum logotipo ainda.</p>}
+            {canEdit && (
+              <div className="row">
+                <label className="btn org-logo-pick">
+                  {sending.isPending ? 'Enviando…' : logo ? 'Trocar logotipo' : 'Escolher logotipo'}
+                  <input
+                    type="file" accept="image/png,image/jpeg" className="sr-only" disabled={sending.isPending}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (file) { remove.reset(); sending.mutate(file); }
+                      event.target.value = '';
+                    }}
+                  />
+                </label>
+                {logo && <Button variant="quiet" busy={remove.isPending} onClick={() => { sending.reset(); remove.mutate(); }}>Tirar logotipo</Button>}
+              </div>
+            )}
+          </>
+        )}
+        </Loaded>
+      </div>
+    </Card>
   );
 }
 

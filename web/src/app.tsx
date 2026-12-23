@@ -20,6 +20,7 @@ import { NoticeBell } from './ui/attention';
 import { Entrance } from './ui/entrance';
 import { Barn, Calf, Cow, Fence, Needle, Trough, Truck } from './ui/field-icons';
 import { Avatar, Button, Card, Empty, messageOf } from './ui/kit';
+import { PrintBrand } from './ui/print-brand';
 import { PasswordForm } from './ui/password';
 import { Picker } from './ui/picker';
 import { Sidebar, WaitingCount, type Page } from './ui/sidebar';
@@ -246,6 +247,7 @@ function Shell() {
           </div>
         </div>
         <main className="page">
+          {!platform && <PrintBrand />}
           <Suspense fallback={<div className="skeleton"><i /><i /></div>}>
             <Routes>
               {start !== null && <Route path="/" element={start ? <Navigate to={start} replace /> : <div className="skeleton"><i /><i /></div>} />}
