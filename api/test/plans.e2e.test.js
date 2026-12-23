@@ -402,3 +402,23 @@ test('integração desligada: a chave para de ler, e ainda se cancela', async ()
   refused(await call('/animals', { token: made.key }), 403);
   ok(await call(`/organization/api-keys/${made.id}/revoke`, { token: client.token, method: 'POST' }));
 });
+
+test('inscrição estadual repetida é recusada com explicação, no pedido e na autorização', async () => {
+  const client = await newClient('inscricao');
+  const ie = `IE-${Date.now()}`;
+  const ask = (body) => call('/properties/requests', { token: client.token, body });
+  const decide = (id) => call(`/platform/property-requests/${id}/decide`, { token: platform, body: { approve: true } });
+  const farm = (name) => ({ name, municipality: 'Jataí', uf: 'GO', stateRegistration: ie });
+
+  ok(await decide(ok(await ask(farm('Primeira')), 201).id));
+  const again = ok(await ask(farm('Segunda')), 201);
+  refused(await decide(again.id), 400, 'ERR-PRO-001');
+  // Recusada pelo banco, o pedido continua esperando: dá para negar com o motivo.
+  const mine = ok(await call('/properties/requests', { token: client.token }));
+  assert.equal(mine.find((item) => item.id === again.id).status, 'PENDING');
+  // Mudar uma fazenda que já existe para a mesma inscrição.
+  refused(await decide(ok(await ask({ propertyId: client.farm, stateRegistration: ie }), 201).id), 409);
+  // A mesma inscrição em outro cliente não trava nem revela nada.
+  const elsewhere = await newClient('inscricao-vizinho');
+  ok(await decide(ok(await call('/properties/requests', { token: elsewhere.token, body: farm('Dele') }), 201).id));
+});
