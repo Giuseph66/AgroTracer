@@ -58,6 +58,9 @@ class FakeApi {
   List<Map<String, Object?>> announcements = [];
   final dismissed = <String>[];
 
+  /// Segura a resposta de `GET /announcements`, já montada, até completar.
+  Completer<void>? holdAnnouncements;
+
   /// Avisos do campo em aberto que `/notices` devolve.
   List<Map<String, Object?>> notices = [];
 
@@ -134,12 +137,12 @@ class FakeApi {
       );
     }
     if (path == '/v1/announcements') {
-      return _json({
-        'data': [
-          for (final one in announcements)
-            if (!dismissed.contains(one['id'])) one,
-        ],
-      });
+      final data = [
+        for (final one in announcements)
+          if (!dismissed.contains(one['id'])) one,
+      ];
+      await holdAnnouncements?.future;
+      return _json({'data': data});
     }
     if (path.startsWith('/v1/announcements/')) {
       dismissed.add(path.split('/')[3]);

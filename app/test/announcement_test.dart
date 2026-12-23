@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -139,4 +141,58 @@ void main() {
     await services.announcements.refresh(now: true);
     expect(services.announcements.open, isEmpty);
   });
+
+  test(
+    'fechar com a busca no caminho não traz o comunicado de volta',
+    () async {
+      final api = FakeApi(['OPER'], farms: ['A'])..announcements = [_one];
+      final (services, _) = await _services(api, UiStyle.guided);
+      addTearDown(services.dispose);
+      await services.announcements.refresh();
+      api.holdAnnouncements = Completer<void>();
+      final late = services.announcements.refresh(now: true);
+      await pumpEventQueue();
+      await services.announcements.dismiss('c1');
+      api.holdAnnouncements!.complete();
+      await late;
+      expect(api.dismissed, ['c1']);
+      expect(services.announcements.open, isEmpty);
+    },
+  );
+
+  for (final style in UiStyle.values) {
+    testWidgets('no tamanho máximo não esconde as tarefas: ${style.name}', (
+      tester,
+    ) async {
+      final long = {
+        'id': 'c2',
+        'title': 'Atenção ' * 10,
+        'body': 'O sistema vai parar no sábado à noite. ' * 12,
+      };
+      final api = FakeApi(['OPER'], farms: ['A'])..announcements = [long];
+      await _open(
+        tester,
+        api,
+        style: style,
+        textScaler: const TextScaler.linear(1.6),
+      );
+      final first = find.byWidgetPredicate((w) {
+        final key = w.key;
+        return key is ValueKey<String> && key.value.startsWith('home-action-');
+      }).first;
+      // No Passo a passo, o estilo inicial, a primeira figura segue na tela.
+      // Nos outros, com esta letra, ela já começa no fim sem comunicado.
+      if (style == UiStyle.guided) {
+        expect(tester.getTopLeft(first).dy, lessThan(700));
+      }
+      expect(
+        tester.getSize(find.byKey(const ValueKey('announcement-c2'))).height,
+        lessThan(300),
+      );
+      expect(tester.takeException(), isNull);
+      await tap(tester, find.text('Ler tudo'));
+      expect(find.text('Mostrar menos'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

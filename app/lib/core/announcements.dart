@@ -28,6 +28,10 @@ class Announcements extends ChangeNotifier {
   String? _actor;
   List<Announcement> _list = [];
   Set<String> _closed = {};
+
+  /// Fechados nesta abertura: uma busca que já ia no caminho não os traz de
+  /// volta.
+  final _gone = <String>{};
   DateTime? _next;
   Future<void>? _running;
   bool _disposed = false;
@@ -55,7 +59,8 @@ class Announcements extends ChangeNotifier {
       if (actor != actorId()) return;
       _list = [
         for (final one in fresh)
-          if (!_closed.contains(one['id'])) _read(one),
+          if (!_closed.contains(one['id']) && !_gone.contains(one['id']))
+            _read(one),
       ];
       _next = DateTime.now().add(const Duration(minutes: 5));
       await _save(actor);
@@ -72,6 +77,7 @@ class Announcements extends ChangeNotifier {
         if (one.id != id) one,
     ];
     _closed.add(id);
+    _gone.add(id);
     _notify();
     await _save(actor);
     try {
