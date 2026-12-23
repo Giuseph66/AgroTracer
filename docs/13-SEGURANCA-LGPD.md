@@ -26,7 +26,7 @@ recomendado antes da produção.
 | Documentos (receitas, laudos com nomes) | Diversos | Execução de contrato/obrigação legal | Dossiê sanitário | Por classe documental (mín. legal aplicável; padrão 5 anos após encerramento do animal) |
 | Aparelho (tipo, número da instalação, versão do app, entradas, último sinal) | Usuários | Legítimo interesse (segurança) | Saber quem usa cada aparelho e bloquear | Enquanto durar o cadastro (exclusão automática não existe ainda) |
 | Endereço de rede (IP) do aparelho | Usuários | Legítimo interesse (segurança) | Investigar uso indevido; só quem administra aparelhos vê | 90 dias, limpeza automática |
-| Posição do motorista durante a viagem | Motoristas | Legítimo interesse, com permissão no aparelho | Acompanhar a viagem | 90 dias após o fim da viagem; a posição gravada num aviso de viagem (evento) não se apaga |
+| Posição do motorista durante a viagem | Motoristas | Legítimo interesse, com permissão no aparelho | Acompanhar a viagem | 90 dias após o fim da viagem. A posição que foi num aviso de viagem sai das telas no mesmo prazo, mas continua no registro original, que não se altera (e na cópia de segurança) |
 | Aceite do termo de uso (versão e data) | Usuários | Obrigação legal (transparência) | Comprovar que a pessoa foi informada | Enquanto durar o cadastro |
 
 Princípios aplicados: **minimização** (só o necessário à finalidade; campos livres

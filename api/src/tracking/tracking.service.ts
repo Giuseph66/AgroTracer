@@ -21,6 +21,13 @@ export class TrackingService {
         WHERE s.id = n.shipment_id
           AND COALESCE(s.received_at, s.cancelled_at) < now() - make_interval(days => $1)`,
       [KEEP_DAYS]);
+    // A posição que foi junto num aviso de viagem some das telas no mesmo prazo.
+    // O lugar escrito fica, e o registro original não muda: o código dele o prova.
+    await this.pool.query(
+      `UPDATE read_model.shipment_checkpoint c SET lat = NULL, lon = NULL FROM core.shipment s
+        WHERE s.id = c.shipment_id AND (c.lat IS NOT NULL OR c.lon IS NOT NULL)
+          AND COALESCE(s.received_at, s.cancelled_at) < now() - make_interval(days => $1)`,
+      [KEEP_DAYS]);
     const { rowCount } = await this.pool.query(
       `DELETE FROM core.shipment_position p USING core.shipment s
         WHERE s.id = p.shipment_id
