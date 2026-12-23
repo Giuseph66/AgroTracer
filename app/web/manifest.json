@@ -3,7 +3,7 @@
     "short_name": "Soberano",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#1A2E1D",
+    "background_color": "#083325",
     "theme_color": "#1A2E1D",
     "description": "O gado da fazenda no celular, com ou sem internet.",
     "orientation": "any",
