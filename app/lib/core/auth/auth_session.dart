@@ -712,7 +712,8 @@ class AuthSession extends ChangeNotifier {
     actorId: raw['actorId'] as String,
     deviceId: raw['deviceId'] as String,
     propertyId: raw['propertyId'] as String,
-    appVersion: (raw['appVersion'] as String?) ?? DevIdentity.appVersion,
+    // A guardada na entrada fica velha quando o aplicativo é atualizado.
+    appVersion: DevIdentity.appVersion,
     actorName: (raw['name'] as String?) ?? (raw['actorName'] as String?) ?? '',
     propertyName: (raw['propertyName'] as String?) ?? '',
   );

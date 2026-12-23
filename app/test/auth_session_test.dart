@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:traceagro_app/core/sync/event_envelope.dart';
 import 'package:traceagro_app/core/auth/auth_session.dart';
 
 void main() {
@@ -124,6 +125,8 @@ void main() {
 
       expect(session.isAuthenticated, isTrue);
       expect(session.token, isNotNull);
+      // Entrou numa versão antiga e atualizou: informa a que está rodando.
+      expect(session.identity.appVersion, DevIdentity.appVersion);
     },
   );
 
