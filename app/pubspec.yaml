@@ -104,6 +104,9 @@ flutter:
     - assets/branding/nome.png
     - assets/branding/rebanho.png
     - assets/branding/cadeias/
+    # Letras da marca e licenças. Carregadas em `core/theme/brand_fonts.dart`;
+    # o nome do arquivo é outro de propósito, para o google_fonts não as pegar.
+    - assets/fonts/brand/
 
   fonts:
     - family: SoberanoIcons

@@ -8,6 +8,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'core/auth/auth_session.dart';
 import 'core/services.dart';
 import 'core/sync/background_send.dart';
+import 'core/theme/brand_fonts.dart';
 import 'core/theme/tokens.dart';
 import 'core/ui_profile/letter_size.dart';
 import 'core/ui_profile/shell_tabs.dart';
@@ -37,6 +38,7 @@ import 'features/sync/sync_screen.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('pt_BR');
+  unawaited(loadBrandFonts());
   runApp(const SoberanoApp());
 }
 
