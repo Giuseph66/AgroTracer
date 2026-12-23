@@ -29,7 +29,7 @@ export type Page = {
 /** Sempre no pé do menu, para todo mundo; a busca também acha. */
 const FIXED = [
   { path: '/ajuda', label: 'Ajuda e primeiros passos', icon: CircleHelp, words: 'dúvida como fazer ensinar tutorial começar suporte' },
-  { path: '/ajustes', label: 'Ajustes', icon: Settings, words: 'configuração configurar tema letra cor aviso regra' },
+  { path: '/ajustes', label: 'Ajustes', icon: Settings, words: 'configuração configurar tema letra cor aviso regra organização empresa cnpj suporte integração cópia dos dados backup' },
 ];
 const PROFILE = { path: '/perfil', label: 'Meu perfil', icon: UserRound, words: 'senha telefone nome sair conta verificação' };
 
@@ -63,12 +63,13 @@ export function Sidebar({ pages, open, onClose }: { pages: Page[]; open: boolean
   const nav = useRef<HTMLElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const [opened, setOpened] = useState(savedGroups);
-  /** O grupo da página atual abre sozinho; fechá-lo vale até a pessoa mudar de página. */
-  const [shut, setShut] = useState('');
   const current = pages.find((item) => item.path !== '/' && (pathname === item.path || pathname.startsWith(`${item.path}/`)))?.group;
   const groups = [...new Set(pages.map((item) => item.group))];
 
-  useEffect(() => setShut(''), [pathname]);
+  // Ao entrar numa página o grupo dela abre. Fora isso, só a pessoa abre e fecha.
+  useEffect(() => {
+    if (current) setOpened((now) => now.includes(current) ? now : [...now, current]);
+  }, [pathname, current]);
   useEffect(() => { nav.current?.querySelector('.active')?.scrollIntoView({ block: 'nearest' }); }, [pathname, open]);
   useEffect(() => { if (open) closeButton.current?.focus(); }, [open]);
 
@@ -82,7 +83,6 @@ export function Sidebar({ pages, open, onClose }: { pages: Page[]; open: boolean
   const flip = (group: string, show: boolean) => {
     const next = show ? [...opened.filter((name) => name !== group), group] : opened.filter((name) => name !== group);
     setOpened(next);
-    setShut(!show && group === current ? group : '');
     try {
       localStorage.setItem(MENU_KEY, JSON.stringify(next));
     } catch { /* sem armazenamento, vale só enquanto a aba estiver aberta */ }
@@ -154,7 +154,7 @@ export function Sidebar({ pages, open, onClose }: { pages: Page[]; open: boolean
         {!found && groups.map((group, index) => {
           const items = pages.filter((item) => item.group === group);
           if (!group) return <div key={group}>{items.map(link)}</div>;
-          const shown = group === current ? shut !== group : opened.includes(group);
+          const shown = opened.includes(group);
           return (
             <div key={group} className="nav-group">
               <button

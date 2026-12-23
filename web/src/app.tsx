@@ -53,7 +53,6 @@ const ReproductionPage = page(() => import('./pages/reproduction'), 'Reproductio
 const SlaughterPage = page(() => import('./pages/slaughter'), 'SlaughterPage');
 const PublicLotPage = page(() => import('./pages/public-lot'), 'PublicLotPage');
 const ImportPage = page(() => import('./pages/import'), 'ImportPage');
-const OrganizationPage = page(() => import('./pages/organization'), 'OrganizationPage');
 
 const InsightsPage = page(() => import('./pages/insights'), 'InsightsPage');
 const TroughPage = page(() => import('./pages/trough'), 'TroughPage');
@@ -105,7 +104,6 @@ export const PAGES: Page[] = [
   { path: '/propriedades', label: 'Propriedades', icon: Barn, group: BASE, roles: STAFF, area: 'REGISTRY', screen: PropertiesPage, words: 'fazenda sítio endereço localização' },
   { path: '/parceiros', label: 'Parceiros', icon: Handshake, group: BASE, roles: STAFF, area: 'REGISTRY', screen: PartnersPage, words: 'comprador fornecedor cliente frigorífico transportadora' },
   { path: '/documentos', label: 'Documentos', icon: FileText, group: BASE, roles: STAFF, area: 'DOCUMENTS', screen: DocumentsPage, words: 'arquivo pdf foto anexo papel nota laudo' },
-  { path: '/organizacao', label: 'Organização', icon: Building2, group: BASE, roles: ['PROD', 'ADMO', 'ADMP'], area: 'ORGANIZATION', screen: OrganizationPage, words: 'empresa cnpj suporte integração cópia dos dados backup' },
   { path: '/importar', label: 'Trazer planilha', icon: FileSpreadsheet, group: BASE, roles: ['OPER', 'PROD', 'TECN'], area: 'HERD', level: 'WRITE', screen: ImportPage, words: 'importar excel csv' },
   { path: '/provas', label: 'Blockchain', icon: ShieldCheck, group: PROOF, roles: STAFF, area: 'REPORTS', screen: ProofsPage, words: 'provas comprovação hash autenticidade conferir' },
   { path: '/relatorios', label: 'Relatórios', icon: FileBarChart, group: PROOF, roles: ['PROD', 'TECN', 'VETE', 'CERT', 'FRIG', 'AUDI', 'ADMO', 'ADMP'], area: 'REPORTS', screen: ReportsPage, words: 'imprimir exportar planilha certificadora' },
@@ -240,6 +238,7 @@ function Shell() {
               })}
               {!has('/') && <Route path="/" element={<Navigate to={home} replace />} />}
               <Route path="/perfil" element={<ProfilePage />} />
+              <Route path="/organizacao" element={<Navigate to="/ajustes/organizacao" replace />} />
               <Route path="/ajustes/:tab?" element={<SettingsPage pages={pages} />} />
               <Route path="/ajuda" element={<HelpPage />} />
               {has('/rebanho') && <Route path="/rebanho/:animalId" element={<PageArea value="HERD"><AnimalPage /></PageArea>} />}

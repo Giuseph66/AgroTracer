@@ -3,7 +3,7 @@ import './organization.css';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Download, KeyRound } from 'lucide-react';
 import { useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 
 import { ApiError, download, get, send } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -38,11 +38,6 @@ type ApiKey = {
 };
 
 const STATES = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
-
-/** A página virou parte dos Ajustes; o endereço e o item do menu continuam. */
-export function OrganizationPage() {
-  return <Navigate to="/ajustes/organizacao" replace />;
-}
 
 /** Quem de fora alcança os dados. Cada quadro só para quem a API atende. */
 export function OutsidePart() {
