@@ -1,11 +1,11 @@
 import './fleet.css';
 
-import { useQuery } from '@tanstack/react-query';
-import { Pencil, Plus, Smartphone } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Merge, Pencil, Plus, Smartphone } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
-import { get } from '../lib/api';
+import { get, send } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { VEHICLE_KINDS } from '../lib/labels';
 import { plural, phoneText } from '../lib/format';
@@ -15,6 +15,7 @@ import { useDrivers, usePartners, useVehicles } from '../lib/queries';
 import { useTerm } from '../lib/settings';
 import { inSupport } from '../lib/support';
 import { similarName } from '../lib/similar';
+import { PickerField } from '../ui/picker';
 import type { Driver, Vehicle } from '../lib/types';
 import {
   driverCounts, LinkPersonDialog, LinkRecordDialog, missingInFleet, useDriverAccess, type DriverPerson,
@@ -60,6 +61,7 @@ export function FleetPage() {
   });
   const { give, dialogs } = useDriverAccess(people.data);
   const [linking, setLinking] = useState<LinkedDriver | null>(null);
+  const [merging, setMerging] = useState<LinkedDriver | null>(null);
   const [recording, setRecording] = useState<DriverPerson | null>(null);
   const manages = can('users.manage');
   const missing = people.data?.filter(missingInFleet) ?? [];
@@ -182,6 +184,9 @@ export function FleetPage() {
                         {!row.userId && row.active && people.data?.some((person) => !person.driver && similarName(person.name, row.name)) && (
                           <p className="small soft">Há uma pessoa com nome parecido. Confira se é a mesma.</p>
                         )}
+                        {canEdit && row.active && all.some((other) => other.id !== row.id && similarName(other.name, row.name)) && (
+                          <p className="small soft">Há outro motorista com nome parecido. Se for o mesmo, junte os cadastros.</p>
+                        )}
                         {row.licenseCategory && <p>CNH categoria {row.licenseCategory}</p>}
                         <Expiry label="CNH" value={row.licenseValidUntil} />
                         {row.rntrc && <p className="small">RNTRC próprio <span className="mono">{row.rntrc}</span></p>}
@@ -201,6 +206,9 @@ export function FleetPage() {
                               <Button small busy={unlink.isPending} onClick={() => unlink.mutate({ id: row.id, body: { userId: null } })}>Desligar da pessoa</Button>
                             )}
                             {canEdit && <Button small icon={Pencil} onClick={() => setDriver(row)}>Editar</Button>}
+                            {canEdit && row.active && all.length > 1 && (
+                              <Button small icon={Merge} onClick={() => setMerging(row)}>Juntar repetido</Button>
+                            )}
                             {canEdit && <ActiveButton name="drivers" id={row.id} active={row.active} />}
                           </div>
                         )}
@@ -217,6 +225,9 @@ export function FleetPage() {
       {driver && <DriverDialog driver={driver === 'new' ? undefined : driver} carriers={carriers} onClose={() => setDriver(null)} />}
       {dialogs}
       {linking && people.data && <LinkPersonDialog driver={linking} people={people.data} onClose={() => setLinking(null)} />}
+      {merging && drivers.data && (
+        <MergeDialog kept={merging} all={drivers.data as LinkedDriver[]} onClose={() => setMerging(null)} />
+      )}
       {recording && <LinkRecordDialog person={recording} drivers={free} onClose={() => setRecording(null)} />}
     </>
   );
@@ -240,6 +251,59 @@ function Found<T>({ rows, text, children }: { rows: T[]; text: (row: T) => strin
     );
   }
   return <>{children(found.rows)}</>;
+}
+
+/** O mesmo motorista cadastrado duas vezes: fica um, com as viagens dos dois. */
+function MergeDialog({ kept, all, onClose }: { kept: LinkedDriver; all: LinkedDriver[]; onClose: () => void }) {
+  const toast = useToast();
+  const client = useQueryClient();
+  const [duplicate, setDuplicate] = useState('');
+  const [invalid, setInvalid] = useState('');
+  const others = all.filter((row) => row.id !== kept.id)
+    .sort((a, b) => Number(similarName(b.name, kept.name)) - Number(similarName(a.name, kept.name)));
+  const chosen = others.find((row) => row.id === duplicate);
+  const merge = useMutation({
+    mutationFn: () => send<{ data: { trips: number } }>('POST', `/registry/drivers/${kept.id}/merge`, { duplicateId: duplicate }),
+    onSuccess: async ({ data }) => {
+      await Promise.all(['drivers', 'people', 'shipments', 'audit'].map((key) => client.invalidateQueries({ queryKey: [key] })));
+      toast(data.trips
+        ? `Cadastros juntados. ${plural(data.trips, 'viagem passou', 'viagens passaram')} para ${kept.name}.`
+        : 'Cadastros juntados.');
+      onClose();
+    },
+  });
+  return (
+    <FormDialog
+      title={`Juntar cadastro repetido de ${kept.name}`}
+      action="Juntar cadastros"
+      busy={merge.isPending}
+      error={invalid || (merge.error ? messageOf(merge.error) : '')}
+      onClose={onClose}
+      onSubmit={() => {
+        setInvalid(chosen ? '' : 'Escolha o cadastro repetido.');
+        if (chosen) merge.mutate();
+      }}
+    >
+      <PickerField
+        label="Qual cadastro é o repetido?"
+        value={duplicate}
+        onChange={(id) => { setDuplicate(id); setInvalid(''); merge.reset(); }}
+        options={[
+          { value: '', label: 'Escolha' },
+          ...others.map((row) => ({
+            value: row.id,
+            label: [row.name, row.phone && phoneText(row.phone), !row.active && 'desativado'].filter(Boolean).join(', '),
+          })),
+        ]}
+      />
+      {chosen && (
+        <Notice tone="warn">
+          Fica só o cadastro de {kept.name}. As viagens de {chosen.name} passam para ele, e o que estiver
+          vazio nele é preenchido com o do repetido. O repetido sai da lista e não dá para separar depois.
+        </Notice>
+      )}
+    </FormDialog>
+  );
 }
 
 /** Diz sem rodeio se o motorista entra no sistema. */

@@ -128,6 +128,7 @@ export const ROUTE_RESOURCE: Record<string, [Resource, Need]> = {
   'PATCH registry/vehicles/:id': ['FLEET', 'USE'],
   'POST registry/drivers': ['FLEET', 'USE'],
   'PATCH registry/drivers/:id': ['FLEET', 'USE'],
+  'POST registry/drivers/:id/merge': ['FLEET', 'USE'],
   'GET slaughter': ['SLAUGHTER', 'SEE'],
   'POST admin/users/:userId/driver': ['FLEET', 'USE'],
   'GET documents': ['DOCUMENTS', 'SEE'],

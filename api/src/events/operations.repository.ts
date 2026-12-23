@@ -144,8 +144,12 @@ export class OperationsRepository {
   }
 
   registryActive(table: 'partner' | 'vehicle' | 'driver', id: string, organizationId: string) {
-    return this.exists(
-      `SELECT 1 FROM core.${table} WHERE id = $1 AND organization_id = $2 AND active`, [id, organizationId]);
+    // Motorista juntado a outro vale pelo que ficou: o celular pode estar com a lista velha.
+    const current = table === 'driver'
+      ? `SELECT 1 FROM core.driver d JOIN core.driver k ON k.id = COALESCE(d.merged_into, d.id)
+          WHERE d.id = $1 AND d.organization_id = $2 AND k.active`
+      : `SELECT 1 FROM core.${table} WHERE id = $1 AND organization_id = $2 AND active`;
+    return this.exists(current, [id, organizationId]);
   }
 
   document(id: string, organizationId: string) {
@@ -327,7 +331,8 @@ export class OperationsRepository {
           // O destino é sempre o do registro; o resto que ele não disse fica o da pasta.
           `UPDATE core.shipment s
               SET destination_partner_id = $2, carrier_partner_id = COALESCE($3, s.carrier_partner_id),
-                  driver_id = COALESCE($5, s.driver_id), route_note = COALESCE($6, s.route_note),
+                  driver_id = COALESCE((SELECT COALESCE(d.merged_into, d.id) FROM core.driver d WHERE d.id = $5),
+                                       s.driver_id), route_note = COALESCE($6, s.route_note),
                   vehicle_id = CASE WHEN $7::text IS NULL THEN COALESCE($4, s.vehicle_id) ELSE $4 END,
                   vehicle_plate = COALESCE($7, (SELECT plate FROM core.vehicle WHERE id = $4), s.vehicle_plate)
             WHERE s.id = $1`,

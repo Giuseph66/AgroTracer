@@ -18,7 +18,7 @@ const READERS = ['PROD', 'AUDI', 'ADMO', 'ADMP'];
 const DETAIL = [
   'name', 'label', 'plate', 'changed', 'fields', 'before', 'after', 'passwordChanged', 'emailChanged',
   'phoneChanged', 'uiMode', 'twoStepReset', 'properties', 'reason', 'roles', 'status', 'outcome',
-  'note', 'type', 'kind', 'support', 'how',
+  'note', 'type', 'kind', 'support', 'how', 'other', 'trips',
 ];
 /** O mesmo para o que foi registrado no campo: posição, preço e assinatura ficam de fora. */
 const PAYLOAD = [

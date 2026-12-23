@@ -25,6 +25,7 @@ const ACTIONS: Record<string, string> = {
   VEHICLE_UPDATED: 'Mudança em veículo',
   DRIVER_CREATED: 'Cadastro de motorista',
   DRIVER_UPDATED: 'Mudança em motorista',
+  DRIVER_MERGED: 'Motoristas juntados',
   DOCUMENT_STORED: 'Documento guardado',
   HEALTH_PROTOCOL_CREATED: 'Regra do calendário',
   HEALTH_PROTOCOL_UPDATED: 'Mudança no calendário',
@@ -152,6 +153,9 @@ function details(entry: AuditEntry): string[] {
     detail.outcome === 'RESOLVED' && 'Marcada como resolvida',
     detail.outcome === 'DISCARDED' && 'Descartada',
     text(detail.note) && `Anotação: ${text(detail.note)}`,
+    entry.action === 'DRIVER_MERGED' && `Cadastro repetido: ${text(detail.other)}`,
+    entry.action === 'DRIVER_MERGED' && typeof detail.trips === 'number' &&
+      `Viagens que passaram para o que ficou: ${detail.trips}`,
   ].filter((item): item is string => !!item);
 }
 

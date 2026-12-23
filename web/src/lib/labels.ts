@@ -366,6 +366,7 @@ export const AUDIT: Record<string, string> = {
   VEHICLE_UPDATED: 'alterou o veículo',
   DRIVER_CREATED: 'cadastrou o motorista',
   DRIVER_UPDATED: 'alterou o motorista',
+  DRIVER_MERGED: 'juntou cadastros repetidos do motorista',
   DOCUMENT_STORED: 'guardou o documento',
   HEALTH_PROTOCOL_CREATED: 'criou a regra do calendário',
   HEALTH_PROTOCOL_UPDATED: 'alterou a regra do calendário',
