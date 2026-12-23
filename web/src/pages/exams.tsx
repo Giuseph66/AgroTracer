@@ -1,15 +1,19 @@
-import { FlaskConical } from 'lucide-react';
+import './exams.css';
+
+import { ClipboardList, FlaskConical } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
+import { ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { examIn, inPeriod, words, type ExamState } from '../lib/find';
-import { date, occurredAt, plural, today } from '../lib/format';
+import { date, number, occurredAt, plural, today } from '../lib/format';
 import { EXAM_RESULTS, EXAM_TYPES, label } from '../lib/labels';
 import { useList } from '../lib/queries';
 import { useTerm } from '../lib/settings';
-import { useRecord } from '../lib/record';
+import { useRecord, type Fact } from '../lib/record';
 import { DocumentField } from '../ui/documents';
+import { Picker } from '../ui/picker';
 import { Badge, Button, Card, Choice, Dialog, EarTag, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
 import { DataTable } from '../ui/table';
 import { RecordDialog } from './health';
@@ -55,7 +59,12 @@ export function ExamsPage() {
   }, { replace: true });
   const [collecting, setCollecting] = useState(false);
   const [answering, setAnswering] = useState<Exam | null>(null);
+  /** Cópia das coletas esperando no momento de abrir: a lista muda enquanto grava. */
+  const [batch, setBatch] = useState<Exam[] | null>(null);
   const [isolating, setIsolating] = useState<string | null>(null);
+  // O mais antigo primeiro, como na lista.
+  const waiting = (exams.data ?? []).filter((exam) => exam.result === 'PENDING')
+    .sort((a, b) => (b.daysWaiting ?? 0) - (a.daysWaiting ?? 0));
   const filtered = !!(type || state || result || from || to);
   const clear = () => setParams({}, { replace: true });
   const action = (exam: Exam) => {
@@ -71,7 +80,12 @@ export function ExamsPage() {
     <>
       <PageHead
         title="Exames"
-        actions={canRecord('EXAM') && <Button variant="primary" icon={FlaskConical} onClick={() => setCollecting(true)}>Registrar coleta</Button>}
+        actions={canRecord('EXAM') && (
+          <>
+            {waiting.length > 1 && <Button icon={ClipboardList} onClick={() => setBatch(waiting)}>Informar vários resultados</Button>}
+            <Button variant="primary" icon={FlaskConical} onClick={() => setCollecting(true)}>Registrar coleta</Button>
+          </>
+        )}
       >
         Coletas feitas, o que ainda espera resultado e o que deu positivo.
       </PageHead>
@@ -189,6 +203,7 @@ export function ExamsPage() {
       </Card>
       {collecting && <RecordDialog kind="EXAM" onClose={() => setCollecting(false)} />}
       {isolating && <RecordDialog kind="QUARANTINE" animalIds={[isolating]} onClose={() => setIsolating(null)} />}
+      {batch && <BatchDialog exams={batch} onClose={() => setBatch(null)} />}
       {answering && <ResultDialog exam={answering} onClose={() => setAnswering(null)} />}
     </>
   );
@@ -254,6 +269,145 @@ function ResultDialog({ exam, onClose }: { exam: Exam; onClose: () => void }) {
           <input maxLength={300} value={note} onChange={(event) => setNote(event.target.value)} />
         </Field>
         <DocumentField label="Laudo do exame" documentClass="EXAM_REPORT" value={documentId} onChange={setDocumentId} />
+      </div>
+    </Dialog>
+  );
+}
+
+type Answer = Exclude<Result, 'PENDING'>;
+const ANSWERS = (['NEGATIVE', 'POSITIVE', 'INCONCLUSIVE'] as const).map((value) => ({ value, label: EXAM_RESULTS[value] }));
+
+/**
+ * Um laudo costuma trazer muitos animais, quase todos iguais: marca-se o
+ * resultado comum e depois se corrige quem saiu diferente. Coleta sem
+ * resultado escolhido continua esperando.
+ */
+function BatchDialog({ exams, onClose }: { exams: Exam[]; onClose: () => void }) {
+  const toast = useToast();
+  const record = useRecord();
+  const [type, setType] = useState('');
+  const [answers, setAnswers] = useState<Record<string, Answer>>({});
+  const [saved, setSaved] = useState<Set<string>>(new Set());
+  const [day, setDay] = useState(today);
+  const [note, setNote] = useState('');
+  const [documentId, setDocumentId] = useState<string | null>(null);
+  const [problem, setProblem] = useState('');
+  // Sem resposta do servidor, o reenvio tem de ser idêntico.
+  const interrupted = record.error instanceof ApiError && (record.error.status === 0 || record.error.status >= 429);
+
+  const types = [...new Set(exams.map((exam) => exam.examType))];
+  const left = exams.filter((exam) => !saved.has(exam.eventId));
+  const shown = left.filter((exam) => !type || exam.examType === type);
+  // Só vale o que está à vista: trocar o exame não leva junto o que ficou escondido.
+  const chosen = shown.filter((exam) => answers[exam.eventId]);
+  const firstDay = chosen.reduce((latest, exam) => exam.collectedOn > latest ? exam.collectedOn : latest, '');
+  const fill = (value: Answer) => setAnswers((current) => ({
+    ...current,
+    ...Object.fromEntries(shown.filter((exam) => !current[exam.eventId]).map((exam) => [exam.eventId, value])),
+  }));
+
+  const submit = () => {
+    if (record.isPending) return;
+    let facts: Fact | Fact[];
+    if (interrupted && record.variables) {
+      facts = record.variables;
+    } else {
+      const missing = chosen.length === 0 ? 'Escolha o resultado de pelo menos uma coleta.'
+        : day < firstDay ? `O dia do resultado não pode ser antes da coleta (${date(firstDay)}).`
+        : '';
+      setProblem(missing);
+      if (missing) return;
+      facts = chosen.map((exam) => ({
+        eventType: 'EXAM',
+        animalId: exam.animalId,
+        occurredAt: occurredAt(day),
+        payload: {
+          examType: exam.examType,
+          result: answers[exam.eventId],
+          resultOf: exam.eventId,
+          note: note.trim() || undefined,
+          documentId: documentId ?? undefined,
+        },
+      }));
+    }
+    const sent = Array.isArray(facts) ? facts : [facts];
+    record.mutate(facts, {
+      onSuccess: ({ total, refused }) => {
+        if (refused.length === 0) {
+          toast(plural(total, 'resultado registrado', 'resultados registrados'));
+          onClose();
+          return;
+        }
+        const failed = new Set(refused.map((item) => item.fact.payload.resultOf));
+        setSaved((current) => new Set([...current, ...sent.map((fact) => fact.payload.resultOf as string).filter((id) => !failed.has(id))]));
+        setProblem(`Deu certo em ${number(total - refused.length)} e não deu em ${number(refused.length)}. ${refused[0]!.message} Só as recusadas continuam na lista.`);
+      },
+    });
+  };
+  const locked = record.isPending || interrupted;
+
+  return (
+    <Dialog
+      title="Informar vários resultados"
+      wide
+      onClose={() => { if (!record.isPending) onClose(); }}
+      onSubmit={submit}
+      footer={(
+        <>
+          <Button onClick={onClose} disabled={record.isPending}>Cancelar</Button>
+          <Button type="submit" variant="primary" busy={record.isPending}>
+            {chosen.length ? `Informar ${plural(chosen.length, 'resultado', 'resultados')}` : 'Informar resultados'}
+          </Button>
+        </>
+      )}
+    >
+      <div className="form">
+        {record.error && <Notice tone="warn">{messageOf(record.error)}{interrupted && ' Toque de novo para enviar o que faltou: nada entra duas vezes.'}</Notice>}
+        {problem && <Notice tone="warn">{problem}</Notice>}
+        {/* O que já saiu não se muda enquanto a conexão não responder. */}
+        <fieldset disabled={locked} className="exam-batch">
+          {types.length > 1 && (
+            <div className="field">
+              <span>Exame do laudo</span>
+              <Picker
+                label="Exame do laudo"
+                value={type}
+                options={[{ value: '', label: 'Todos os exames' }, ...types.map((code) => ({ value: code, label: label(EXAM_TYPES, code) }))]}
+                onChange={setType}
+              />
+            </div>
+          )}
+          <div className="field">
+            <span>Marcar as que faltam como</span>
+            <div className="row">
+              {ANSWERS.map((answer) => <Button key={answer.value} onClick={() => fill(answer.value)}>{answer.label}</Button>)}
+              {chosen.length > 0 && <Button variant="quiet" onClick={() => setAnswers({})}>Desmarcar tudo</Button>}
+            </div>
+            <small>Depois mude só quem saiu diferente. O que ficar sem marcar continua esperando.</small>
+          </div>
+          <ul className="exam-list">
+            {shown.map((exam) => (
+              <li key={exam.eventId}>
+                <Choice
+                  label={[
+                    `Brinco ${exam.visualTagNumber ?? 'sem número'}`, label(EXAM_TYPES, exam.examType),
+                    `coleta ${date(exam.collectedOn)}`, exam.lab,
+                  ].filter(Boolean).join(' · ')}
+                  value={answers[exam.eventId] ?? ''}
+                  options={ANSWERS}
+                  onChange={(value) => setAnswers((current) => ({ ...current, [exam.eventId]: value }))}
+                />
+              </li>
+            ))}
+          </ul>
+          <Field label="Dia do resultado">
+            <input type="date" required min={firstDay || undefined} max={today()} value={day} onChange={(event) => setDay(event.target.value)} />
+          </Field>
+          <Field label="Observação" hint="Se quiser. Vale para todos">
+            <input maxLength={300} value={note} onChange={(event) => setNote(event.target.value)} />
+          </Field>
+          <DocumentField label="Laudo dos exames" documentClass="EXAM_REPORT" value={documentId} onChange={setDocumentId} />
+        </fieldset>
       </div>
     </Dialog>
   );

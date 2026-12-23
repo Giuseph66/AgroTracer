@@ -289,3 +289,52 @@ test('outra organização não vê, não baixa, não troca nem prende', async ()
   // Nem o meu documento numa fazenda que não é minha.
   assert.notEqual((await attach(outsider, mine, 'PROPERTY', PROPERTY)).status, 'ACCEPTED');
 });
+
+test('versão nova herda os vínculos, também para quem só alcança uma fazenda', async () => {
+  const [mineFarm, otherFarm] = [uuidv7(), uuidv7()];
+  for (const id of [mineFarm, otherFarm]) {
+    await db.query(
+      `INSERT INTO core.property (id, organization_id, name, municipality, uf)
+       VALUES ($1, $2, 'Retiro da versão', 'Jataí', 'GO')`, [id, ORG]);
+  }
+  const limited = async (property) => {
+    const token = await person(ORG, ['PROD']);
+    const { rows } = await db.query(
+      `SELECT id FROM core.app_user WHERE name = 'Teste de documento' ORDER BY created_at DESC LIMIT 1`);
+    await db.query(
+      'INSERT INTO core.user_property_binding (user_id, organization_id, property_id) VALUES ($1, $2, $3)',
+      [rows[0].id, ORG, property]);
+    return token;
+  };
+  const here = await limited(mineFarm);
+  const away = await limited(otherFarm);
+
+  const first = await store(farm, { title: 'Licença do retiro' });
+  assert.equal((await attach(farm, first, 'PROPERTY', mineFarm)).status, 'ACCEPTED');
+  // Quem envia a versão nova é outra pessoa: criar o arquivo não pode ser o que abre.
+  const second = await store(farm, { title: 'Licença renovada', previousVersionId: first.id }, pdf('v2'));
+  const third = await store(farm, { title: 'Licença de novo', previousVersionId: second.id }, pdf('v3'));
+
+  const seen = (await call('/documents', here)).body.data;
+  for (const document of [first, second, third]) {
+    const found = seen.find((d) => d.id === document.id);
+    assert.ok(found, document.title);
+    assert.deepEqual(found.links.map((l) => l.subjectId), [mineFarm], document.title);
+    assert.equal((await content(here, document.id)).status, 200, document.title);
+  }
+  const filtered = (await call(`/documents?subjectType=PROPERTY&subjectId=${mineFarm}`, here)).body.data;
+  assert.deepEqual(filtered.map((d) => d.id).sort(), [first.id, second.id, third.id].sort());
+
+  // O mesmo vínculo anexado de novo na versão nova aparece uma vez só.
+  assert.equal((await attach(farm, third, 'PROPERTY', mineFarm)).status, 'ACCEPTED');
+  assert.equal((await call('/documents', farm)).body.data.find((d) => d.id === third.id).links.length, 1);
+  // Do novo para o antigo não passa.
+  assert.equal((await attach(farm, third, 'PROPERTY', otherFarm)).status, 'ACCEPTED');
+  const older = (await call('/documents', farm)).body.data.find((d) => d.id === first.id);
+  assert.deepEqual(older.links.map((l) => l.subjectId), [mineFarm]);
+
+  const elsewhere = (await call('/documents', away)).body.data.map((d) => d.id);
+  assert.ok(elsewhere.includes(third.id));
+  assert.ok(!elsewhere.includes(first.id) && !elsewhere.includes(second.id));
+  assert.equal((await content(away, second.id)).status, 404);
+});

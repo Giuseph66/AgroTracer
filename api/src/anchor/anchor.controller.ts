@@ -101,6 +101,8 @@ export class AnchorController {
       : 24;
     const { rows } = await this.pool.query(
       `SELECT subject_id AS "subjectId", payload_hash AS "payloadHash",
+              (SELECT e.event_type FROM core.event e
+                WHERE e.id = blockchain_anchor.subject_id) AS "eventType",
               channel, chaincode_fn AS "chaincodeFn", tx_id AS "txId",
               block_number AS "blockNumber", status, attempt,
               endorsing_orgs AS "endorsingOrgs", created_at AS "createdAt",

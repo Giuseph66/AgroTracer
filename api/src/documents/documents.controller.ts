@@ -20,7 +20,7 @@ import { Pool, PoolClient } from 'pg';
 import { v7 as uuidv7 } from 'uuid';
 
 import { AuthPrincipal } from '../auth/auth.types';
-import { documentInFarms } from '../auth/farm-scope';
+import { documentInFarms, versionsOf } from '../auth/farm-scope';
 import { FARM_STAFF, onlyDrives, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
@@ -154,7 +154,10 @@ const DOCUMENTS = `
                       ELSE COALESCE(
                         (SELECT p.name FROM core.property p WHERE p.id = l.subject_id), 'Fazenda')
                     END) ORDER BY l.occurred_at)
-             FROM read_model.document_link l WHERE l.document_id = d.id
+             FROM (SELECT subject_type, subject_id, min(occurred_at) AS occurred_at
+                     FROM read_model.document_link
+                    WHERE document_id IN ${versionsOf('d.id')}
+                    GROUP BY subject_type, subject_id) l
          ), '[]'::json) AS links
     FROM core.document d
     JOIN core.app_user u ON u.id = d.created_by
@@ -257,7 +260,7 @@ export class DocumentsController {
       `${DOCUMENTS}
          AND ($2::text IS NULL OR EXISTS (
                SELECT 1 FROM read_model.document_link f
-                WHERE f.document_id = d.id AND f.subject_type = $2 AND f.subject_id = $3::uuid))
+                WHERE f.document_id IN ${versionsOf('d.id')} AND f.subject_type = $2 AND f.subject_id = $3::uuid))
          AND ${documentInFarms('$4', '$5')}
        ORDER BY d.created_at DESC, d.id DESC`,
       [request.user.organizationId, subjectType ?? null, subjectId ?? null,

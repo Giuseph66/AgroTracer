@@ -10,7 +10,7 @@ import { v7 as uuidv7 } from 'uuid';
 import { rolesIn } from '../auth/access';
 import { areaHidden } from '../plans/plan';
 import { AuthPrincipal } from '../auth/auth.types';
-import { documentInFarms } from '../auth/farm-scope';
+import { documentInFarms, versionsOf } from '../auth/farm-scope';
 import { FARM_STAFF, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
@@ -122,7 +122,7 @@ export class PartnerHistoryController {
            FROM core.document d
           WHERE d.organization_id = $1 AND ${documentInFarms('$3', '$5')}
             AND EXISTS (SELECT 1 FROM read_model.document_link l
-                         WHERE l.document_id = d.id AND l.subject_type = 'SHIPMENT'
+                         WHERE l.document_id IN ${versionsOf('d.id')} AND l.subject_type = 'SHIPMENT'
                            AND l.subject_id IN (SELECT s.id FROM ${mine}))`,
         [...args, user.actorId]) : { rows: [] },
       user.roles.some((role) => NOTE_READERS.includes(role)) ? this.pool.query(

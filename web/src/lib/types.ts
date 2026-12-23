@@ -428,6 +428,8 @@ export type Anchor = {
   simulated?: boolean;
   /** O que está guardado ainda dá o mesmo código; só na conferência. */
   intact?: boolean | null;
+  /** Qual registro é; vem na lista dos últimos. */
+  eventType?: string;
 };
 
 export type Verdict = {
