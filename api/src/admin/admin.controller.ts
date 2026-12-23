@@ -75,7 +75,7 @@ class CreateUserDto {
   @IsUUID(undefined, { each: true })
   customRoleIds?: string[];
 
-  /** Fazendas em que trabalha; vazio = todas. */
+  /** Fazendas em que trabalha; lista vazia = todas, até as novas. Sem o campo, só a que está aberta. */
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(200)

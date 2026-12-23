@@ -14,6 +14,7 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
+import { keepFarmsApart } from '../admin/farm-reach';
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -395,27 +396,38 @@ export class ManagementController {
     requireRole(request.user, ['PROD', 'ADMO']);
     requireAllFarms(request.user);
     const id = uuidv7();
-    const { rows } = await this.pool.query(
-      `INSERT INTO core.property
-         (id, organization_id, name, municipality, uf, state_registration,
-          official_property_code)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       ON CONFLICT (organization_id, state_registration, uf) DO NOTHING
-       RETURNING id, name, municipality, uf`,
-      [
-        id, request.user.organizationId, body.name.trim(), body.municipality.trim(),
-        body.uf, body.stateRegistration?.trim() || null,
-        body.officialPropertyCode?.trim() || null,
-      ],
-    );
-    if (!rows[0]) {
-      throw new BadRequestException({
-        code: 'ERR-PRO-001',
-        message: 'já existe propriedade com esta inscrição estadual',
-      });
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await keepFarmsApart(client, request.user.organizationId, request.user.actorId);
+      const { rows } = await client.query(
+        `INSERT INTO core.property
+           (id, organization_id, name, municipality, uf, state_registration,
+            official_property_code)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (organization_id, state_registration, uf) DO NOTHING
+         RETURNING id, name, municipality, uf`,
+        [
+          id, request.user.organizationId, body.name.trim(), body.municipality.trim(),
+          body.uf, body.stateRegistration?.trim() || null,
+          body.officialPropertyCode?.trim() || null,
+        ],
+      );
+      if (!rows[0]) {
+        throw new BadRequestException({
+          code: 'ERR-PRO-001',
+          message: 'já existe propriedade com esta inscrição estadual',
+        });
+      }
+      await audit(client, request.user, 'PROPERTY_CREATED', 'PROPERTY', id, { name: body.name });
+      await client.query('COMMIT');
+      return { data: rows[0] };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
     }
-    await audit(this.pool, request.user, 'PROPERTY_CREATED', 'PROPERTY', id, { name: body.name });
-    return { data: rows[0] };
   }
 
   @Patch('properties/:id')

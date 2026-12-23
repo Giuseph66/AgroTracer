@@ -234,6 +234,32 @@ test('funcionário com fazenda marcada só alcança aquela', async () => {
   assert.equal(ok(await call('/properties', { token })).length, 2);
 });
 
+test('ver todas as fazendas é escolha, e fazenda nova não aparece sozinha', async () => {
+  const z = await newClient('reach');
+  const add = async (name) => ok(await call('/properties', { token: z.token, body: { name, municipality: 'Jataí', uf: 'GO' } }), 201).id;
+  const first = await add('Sede Z');
+  const hire = async (name, roles, extra = {}) => {
+    const email = `${name}-${stamp}@cliente.example`;
+    ok(await call('/admin/users', { token: z.token, body: { name, roles, email, password: 'senha-de-teste', ...extra } }), 201);
+    const token = await login(email, 'senha-de-teste');
+    return { token, farms: async () => ok(await call('/properties', { token })).map((item) => item.id).sort() };
+  };
+  const old = await hire('antigo', ['OPER']);
+  const every = await hire('geral', ['PROD'], { propertyIds: [] });
+  assert.deepEqual(await old.farms(), [first]);
+
+  const second = await add('Retiro Z');
+  assert.deepEqual(await old.farms(), [first], 'a fazenda nova não aparece para quem ninguém marcou');
+  assert.equal((await call('/animals', { token: old.token, property: second })).status, 403);
+  assert.deepEqual(await every.farms(), [first, second].sort(), 'quem recebeu "todas" vê a nova');
+
+  // Cadastro que não diz a fazenda fica na que está aberta.
+  const fresh = await hire('novo', ['VETE']);
+  assert.equal((await fresh.farms()).length, 1);
+  const owner = ok(await call('/properties', { token: z.token })).length;
+  assert.equal(owner, 2, 'quem administra continua vendo todas');
+});
+
 test('registro do celular fica na fazenda em que foi feito', async () => {
   const farms = ok(await call('/properties', { token: x.token }));
   const target = farms.find((item) => item.id !== farm).id;

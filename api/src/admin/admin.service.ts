@@ -9,6 +9,7 @@ import { v7 as uuidv7 } from 'uuid';
 import { Pool, PoolClient } from 'pg';
 
 import { AuthPrincipal, UiMode } from '../auth/auth.types';
+import { isFullAdmin } from '../auth/access';
 import { hashPassword } from '../auth/password';
 import { refuseSupport } from '../auth/require-role';
 import { roleName } from '../auth/policy.service';
@@ -60,6 +61,7 @@ const PEOPLE = `
          ARRAY(SELECT f.property_id FROM core.user_property_binding f
                 WHERE f.user_id = u.id AND f.organization_id = u.organization_id
                   AND f.valid_to IS NULL) AS "propertyIds",
+         u.all_properties AS "allProperties",
          (SELECT json_build_object('id', m.id, 'name', m.name, 'active', m.active)
             FROM core.driver m
            WHERE m.organization_id = u.organization_id AND m.user_id = u.id) AS driver
@@ -137,8 +139,10 @@ export class AdminService {
       }
       const given = await this.access.assign(
         client, principal, id, { ready: [], customIds: [], grants: [] }, input.roles, input.customRoleIds);
-      if (input.propertyIds?.length) {
+      if (input.propertyIds) {
         await this.setProperties(client, principal, id, input.propertyIds);
+      } else {
+        await this.keepToFocus(client, principal, id);
       }
       await audit(client, principal, 'USER_CREATED', 'USER', id, {
         name: input.name.trim(), roles: [...given.roles, ...given.names],
@@ -368,7 +372,21 @@ export class AdminService {
     return held.grants.some((grant) => grant.role === 'TRAN');
   }
 
-  /** Vazio = todas. Encerra a vigência do que saiu; nunca apaga (Doc 7 §5). */
+  /**
+   * Cadastro que não disse as fazendas: com mais de uma na conta, a pessoa fica na
+   * que está aberta, e não em todas. Quem administra tudo ou só dirige não entra.
+   */
+  private async keepToFocus(client: PoolClient, principal: AuthPrincipal, userId: string) {
+    const { grants } = await this.access.accessOf(client, principal.organizationId, userId);
+    if (isFullAdmin(grants) || grants.every(({ role }) => role === 'TRAN' || role === 'PUBL')) return;
+    const { rows } = await client.query<{ id: string }>(
+      'SELECT id FROM core.property WHERE organization_id = $1 AND active', [principal.organizationId]);
+    if (rows.length > 1 && rows.some((farm) => farm.id === principal.propertyId)) {
+      await this.setProperties(client, principal, userId, [principal.propertyId]);
+    }
+  }
+
+  /** Vazio = todas, até as novas. Encerra a vigência do que saiu; nunca apaga (Doc 7 §5). */
   private async setProperties(
     client: PoolClient, principal: AuthPrincipal, userId: string, propertyIds: string[],
   ) {
@@ -379,6 +397,7 @@ export class AdminService {
     if (rowCount !== wanted.length) {
       throw new BadRequestException('escolha fazendas da sua organização');
     }
+    await client.query('UPDATE core.app_user SET all_properties = $2 WHERE id = $1', [userId, wanted.length === 0]);
     await client.query(
       `UPDATE core.user_property_binding SET valid_to = now()
         WHERE user_id = $1 AND valid_to IS NULL AND NOT (property_id = ANY($2::uuid[]))`,

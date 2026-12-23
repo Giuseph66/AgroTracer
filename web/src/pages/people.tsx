@@ -75,8 +75,11 @@ export function PeoplePage() {
   const unlinked = useUnlinkedDrivers(manages && !platform);
   const [recording, setRecording] = useState<Member | null>(null);
   const full = isFullAdmin(user.grants);
-  /** Só se escreve algo quando a pessoa não alcança todas as fazendas. */
+  const several = (properties.data?.filter((item) => item.active).length ?? 0) > 1;
+  const onlyDriver = (person: Member) => person.roles.every((role) => role === 'TRAN' || role === 'PUBL');
+  /** Com mais de uma fazenda, a lista diz em quais cada um entra. Quem administra vê tudo; quem dirige, só a viagem. */
   const farms = (person: Member) => {
+    if (person.propertyIds.length === 0 && several && !onlyDriver(person) && !seesAllFarms(person.readyRoles, person.customRoleIds, roles.data)) return 'Vê todas as fazendas';
     if (person.propertyIds.length === 0 || seesAllFarms(person.readyRoles, person.customRoleIds, roles.data)) return '';
     const names = person.propertyIds.map((id) => properties.data?.find((item) => item.id === id)?.name);
     return names.length <= 2 && names.every(Boolean) ? `Só em ${names.join(' e ')}` : `Só em ${plural(names.length, 'fazenda', 'fazendas')}`;
@@ -359,8 +362,9 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
   const [password, setPassword] = useState('');
   const [status, setStatus] = useState<Person['status']>(person?.status ?? 'ACTIVE');
   const [chosen, setChosen] = useState<string[]>(person ? [...person.readyRoles, ...person.customRoleIds] : platform ? [] : ['OPER']);
-  const [some, setSome] = useState(!!person?.propertyIds.length);
-  const [farmIds, setFarmIds] = useState<string[]>(person?.propertyIds ?? []);
+  const [some, setSome] = useState(!person || person.propertyIds.length > 0);
+  // Pessoa nova começa na fazenda aberta; ver todas é escolha de quem cadastra.
+  const [farmIds, setFarmIds] = useState<string[]>(person?.propertyIds ?? (user.propertyId ? [user.propertyId] : []));
   const [uiMode, setUiMode] = useState<UiMode | ''>(person?.uiMode ?? '');
   const [invalid, setInvalid] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
@@ -399,7 +403,7 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
           ...(customRoleIds.length ? { customRoleIds } : {}),
           ...(phone.trim() ? { phone: phone.trim() } : {}),
           ...(site ? { email: email.trim(), password } : {}),
-          ...(farmsChanged ? { propertyIds } : {}),
+          ...(pickFarms && !admin ? { propertyIds } : {}),
           ...(pickMode && mode ? { uiMode: mode } : {}),
           ...(driverId ? { driverId } : {}),
         };
@@ -436,7 +440,7 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
     if (name.trim().length < 2) problem = 'Escreva o nome.';
     else if (chosen.length === 0) problem = 'Marque pelo menos um papel.';
     else if (phone.trim() && !/^[1-9]\d{9,10}$/.test(digits(phone))) problem = 'Escreva o telefone com DDD, 10 ou 11 números.';
-    else if (pickFarms && !admin && some && farmIds.length === 0) problem = 'Marque pelo menos uma fazenda ou escolha Todas.';
+    else if (pickFarms && !admin && some && farmIds.length === 0) problem = 'Marque pelo menos uma fazenda ou escolha Todas, até as novas.';
     else if (asksRecord && !record) problem = 'Diga se esta pessoa já está na frota.';
     else if (site && !email.trim()) problem = 'Escreva o e-mail.';
     else if (password && password.length < 8) problem = 'A senha precisa de 8 letras ou números, no mínimo.';
@@ -556,7 +560,7 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
               label="Fazendas em que trabalha"
               value={some ? 'some' : 'all'}
               onChange={(value) => setSome(value === 'some')}
-              options={[{ value: 'all', label: 'Todas' }, { value: 'some', label: 'Só algumas' }]}
+              options={[{ value: 'some', label: 'Só as marcadas' }, { value: 'all', label: 'Todas, até as novas' }]}
             />
             {some && (
               <div role="group" aria-label="Fazendas marcadas">
