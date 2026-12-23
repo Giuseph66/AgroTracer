@@ -341,6 +341,17 @@ Cada parceiro tem página (`/parceiros/:id`) com linha do tempo, somas do perío
 filtro por tipo e data, e **combinados** com prazo, valor, correção e
 encerramento (Doc 25, migração 025). A lista usa a busca do alto.
 
+### Busca e filtros no site (23/12/2026)
+
+- O campo do alto filtra a lista aberta e acha animal, pasto, lote, embarque,
+  pessoa, parceiro e tela. As listas extras só são pedidas depois que a pessoa
+  começa a escrever, e só das páginas que o acesso dela abre.
+- Tela não tem campo de texto próprio para a mesma coisa: usa `usePageSearch`
+  ou `DataTable`. Escolhas e datas ficam em `.filters`, guardadas no endereço.
+- Histórico sanitário e diário procuram no servidor (`q`, com `pageSize`), cada
+  palavra sem ligar para acento (`api/src/database/search.ts`).
+- Regras sem React em `web/src/lib/find.ts`, com teste em `web/test/search.test.ts`.
+
 ## 3. Como rodar
 
 Ver `README.md` (raiz). Resumo: compose (banco 5433) → `api: npm run build &&

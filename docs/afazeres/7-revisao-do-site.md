@@ -6,7 +6,8 @@ O que apareceu ao percorrer o site tela por tela. Tamanho: **P** pequeno, **M** 
 
 - [x] **Busca do alto serve para a tela aberta**, além de achar o animal. _(23/12/2026)_ (M)
 - [x] **Escolher quantas linhas por página**, de 15 a 500, em toda tabela. _(23/12/2026)_ (P)
-- [ ] **Busca e filtro onde falta:** pastos, cocho por lote, vacinas e remédios, calendário, exames, embarques. (M)
+- [x] **Busca e filtro onde falta:** pastos, cocho por lote, vacinas e remédios, calendário, exames, embarques. As outras listas passaram a usar o campo do alto, que também acha pasto, lote, embarque, pessoa e parceiro. _(23/12/2026)_ (M)
+- [ ] **"Nada com X" em tabela do lado.** Em Vacinas, Provas e Calendário, a lista que não tem o que foi escrito avisa isso mesmo quando outra lista da tela achou. (P)
 - [x] **Abate com painel do período**, busca e páginas. _(23/12/2026)_ (M)
 - [ ] **Condenação no abate pelo app.** O site já anota peso e motivo ao informar a carcaça; o app ainda não pergunta. (P)
 - [x] **Pendências mais completas.** _(23/12/2026)_ (M)
