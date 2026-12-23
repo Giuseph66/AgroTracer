@@ -45,8 +45,16 @@ por tela ou comparar números, é do site.
   parada" nada volta sozinho: retoma ao abrir. Para o sistema recriar o serviço
   depois de matá-lo por memória é preciso local "o tempo todo" (Android 14 recusa
   sem ele), e a economia de bateria pode impedir mesmo assim. Aparelho reiniciado
-  só retoma ao abrir. HTTP sem TLS só é liberado quando o app é compilado para um
+  volta a mandar sozinho se houver local "o tempo todo". HTTP sem TLS só é liberado quando o app é compilado para um
   endereço `http://`.
+- **DECISÃO — ocorrências do celular.** Localização desligada, permissão
+  retirada, aparelho desligado e religado, app encerrado pelo sistema (Android
+  11+), modo avião, sem internet por mais de 2 min, posição falsa, rastreio
+  desligado e saída da conta vão para `core.shipment_note`: telemetria, como a
+  posição, e não evento. Ligado sem GPS manda sinal de vida, nunca a posição
+  repetida. O texto diz o que aconteceu, não quem fez. Saída sem internet só
+  chega quando a mesma pessoa entrar de novo: o token não fica guardado depois
+  de sair.
 - **DECISÃO — textos do Flutter em português.** `flutter_localizations`, do
   próprio SDK, com pt-BR fixo em qualquer idioma do aparelho.
 - **DECISÃO — entrada por código.** Quem não tem e-mail entra com 8 números

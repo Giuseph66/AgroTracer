@@ -300,6 +300,11 @@ divergência de um byte rejeita todo evento do campo com ERR-EVT-HASH.
   21 §2); a tela pede "o tempo todo", aviso e bateria, um de cada vez. Viagem
   nova com outra rastreada: o motorista é perguntado se quer trocar. Testado sem
   aparelho (regras na JVM, envio contra a API de teste, controle em Dart).
+- **Buracos e ocorrências** (migração 031): o celular guarda até 50 mil pontos
+  sem internet e manda com a hora real; o mapa só traceja onde não há ponto
+  nenhum; localização desligada, aparelho desligado, saída da conta e outros
+  entram na linha do tempo, e os que continuam valendo viram aviso da fazenda de
+  origem. Sair da conta em viagem pede deslizar um controle.
 - Estimativas (falta em linha reta, chegada pelo ritmo) são marcadas como tais:
   não há roteirizador de estrada.
 
