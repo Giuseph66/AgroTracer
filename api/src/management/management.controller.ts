@@ -503,7 +503,10 @@ export class ManagementController {
         String(target[key] ?? '') !== String((saved as Record<string, unknown>)[key] ?? ''));
       if (moved.length) {
         await audit(client, request.user, 'PROPERTY_UPDATED', 'PROPERTY', id, {
-          name: saved.name, fields: moved, ...changes(target, saved, ['name', 'municipality', 'uf', 'active']),
+          name: saved.name, fields: moved,
+          // `farmClosed` procura aqui quando a fazenda foi desativada.
+          ...(moved.includes('active') && { active: saved.active }),
+          ...changes(target, saved, ['name', 'municipality', 'uf', 'active']),
         });
       }
       await client.query('COMMIT');
