@@ -268,6 +268,8 @@ tbody tr.link { cursor: pointer; }
 @media (hover: hover) { tbody tr.link:hover { background: var(--row-hover); } }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--line); color: var(--ink-soft); }
+.page-size { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.page-size select { width: auto; min-width: 84px; }
 .filters { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--line); align-items: end; }
 .card > .filters:last-child, .card > :last-child > .filters:last-child { border-bottom: 0; }
 .filters .field { flex: 0 1 190px; }
@@ -439,6 +441,7 @@ dialog::backdrop { background: rgb(18 32 21 / 55%); }
   .topbar-name { flex: 1; }
   .support-bar { padding: 8px 12px; }
   .topbar .search { width: auto; margin-left: 0; }
+  .topbar .search.filled:not(.expanded) .search-open { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
   .topbar .search:not(.expanded) > svg, .topbar .search:not(.expanded) input { display: none; }
   .topbar .search.expanded { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; padding: 0 12px; background: var(--paper-dim); }
   .topbar .search.expanded .search-open { display: none; }
@@ -485,6 +488,7 @@ dialog::backdrop { background: rgb(18 32 21 / 55%); }
   .card-body { padding: 16px; }
   .card-head { padding: 16px 16px 0; }
   .pager { padding: 12px 16px; flex-wrap: wrap; }
+  .page-size { margin-left: 0; }
   .state { padding: 32px 18px; }
   .todo a { padding-inline: 16px; gap: 12px; }
   .todo b { min-width: calc(32px * var(--fs)); }

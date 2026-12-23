@@ -19,7 +19,7 @@ export const TOURS: Tour[] = [
     id: 'painel', path: '/', name: 'Painel', stops: [
       { on: ['guia:painel-numeros', '.page .stats'], title: 'A fazenda em números', text: 'O retrato de hoje: quantos animais, peso, carência e viagem.' },
       { on: ['guia:painel-atencao', 'card:Precisa de você'], title: 'O que espera você', text: 'Toque num item e ele leva direto ao lugar. Resolveu, some daqui.' },
-      { on: ['.search', '.search-open'], title: 'Ache qualquer animal', text: 'Digite o brinco em qualquer tela para abrir a ficha.' },
+      { on: ['.search', '.search-open'], title: 'Ache qualquer animal', text: 'Digite o brinco para abrir a ficha, ou uma palavra para filtrar a lista da tela.' },
       { on: ['.bell'], title: 'O sino acompanha você', text: 'A mesma lista do painel, em todas as telas.' },
     ],
   },

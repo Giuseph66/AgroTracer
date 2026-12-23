@@ -335,7 +335,7 @@ function Content({ guides, missing, onEdit }: { guides: Row[]; missing: Trip[]; 
           <Button icon={Printer} disabled={rows.length === 0} onClick={print}>Imprimir</Button>
         </div>
         {rows.length > 0 ? (
-          <DataTable rows={rows} columns={columns} rowKey={(row) => row.id} pageSize={printing ? rows.length : 25} noun={['guia', 'guias']} />
+          <DataTable rows={rows} columns={columns} rowKey={(row) => row.id} pageSize={printing ? rows.length : undefined} noun={['guia', 'guias']} />
         ) : guides.length > 0 ? (
           <Empty title="Nenhuma guia com esse filtro">Mude a busca ou a situação.</Empty>
         ) : (

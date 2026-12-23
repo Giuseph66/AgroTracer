@@ -200,6 +200,7 @@ function tableColumns(paddocks: Paddock[] | undefined): Column<Animal>[] {
       label: 'Brinco',
       render: (a) => <EarTag number={a.visualTagNumber} size={40} />,
       sort: (a) => a.visualTagNumber,
+      search: (a) => [a.rfidCode, a.secondaryRfidCode, a.officialAnimalId].filter(Boolean).join(' '),
     },
     {
       id: 'animal',

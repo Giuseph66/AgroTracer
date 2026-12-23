@@ -18,3 +18,7 @@
   O CSS geral já cuida de `btn`, `input` e `select`; não diminua por página.
 - Senha sempre por `PasswordInput`, que traz o olho. Pessoa é `Avatar`; `EarTag` é só de bicho.
 - Componente exportado com o nome já usado em `src/app.tsx`.
+- Busca do alto da tela: toda lista responde a ela. `DataTable` já responde sozinha (coluna cujo texto sai de um componente
+  ganha `search`); lista feita à mão usa `usePageSearch` de `src/lib/page-search.tsx`. Não crie outro campo de texto na página
+  se ele procuraria a mesma coisa; em `filters` ficam os filtros de escolha e de data.
+- Quantidade por página é da `DataTable` (15 a 500, a pessoa escolhe). Só passe `pageSize` quando o tamanho for fixo de verdade.

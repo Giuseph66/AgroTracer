@@ -1,25 +1,27 @@
 import {
-  Boxes, Building2, CalendarDays, ChartColumn, ClipboardList, Drumstick, FileSpreadsheet, FileText, FlaskConical, Handshake, History, KeyRound, LogOut, MapPinned, Megaphone, Menu, ScrollText, FileBarChart, LayoutDashboard, Search, ShieldCheck,
+  Boxes, Building2, CalendarDays, ChartColumn, ClipboardList, Drumstick, FileSpreadsheet, FileText, FlaskConical, Handshake, History, KeyRound, LogOut, MapPinned, Megaphone, Menu, ScrollText, FileBarChart, LayoutDashboard, ShieldCheck,
   Smartphone, TriangleAlert, UserRoundCog, Users,
 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
-import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
+import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 
 import { HelpProvider } from './help/guide';
 import { Helper } from './help/helper';
 import { seesPage, type Area } from './lib/areas';
 import { AuthGate, PageArea, useAuth } from './lib/auth';
-import { kg, time } from './lib/format';
-import { useAnimals, useProperties } from './lib/queries';
+import { time } from './lib/format';
+import { PageSearchProvider } from './lib/page-search';
+import { useProperties } from './lib/queries';
 import { LoginPage } from './pages/login';
 import './lib/leave';
 import { forgetArrival, useAccountAppearance, useStartPage } from './lib/settings';
 import { NoticeBell } from './ui/attention';
 import { Entrance } from './ui/entrance';
 import { Barn, Calf, Cow, Fence, Needle, Trough, Truck } from './ui/field-icons';
-import { Avatar, Button, Card, EarTag, Empty, messageOf } from './ui/kit';
+import { Avatar, Button, Card, Empty, messageOf } from './ui/kit';
 import { PasswordForm } from './ui/password';
 import { Sidebar, WaitingCount, type Page } from './ui/sidebar';
+import { TopSearch } from './ui/top-search';
 
 
 const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
@@ -214,6 +216,7 @@ function Shell() {
   return (
     <HelpProvider pages={pages}>
     <div className="shell">
+    <PageSearchProvider>
       <Sidebar pages={pages} open={open} onClose={() => setOpen(false)} />
       {open && <button type="button" className="scrim" tabIndex={-1} aria-label="Fechar menu" onClick={() => setOpen(false)} />}
       <div ref={content}>
@@ -221,7 +224,7 @@ function Shell() {
           {user.support && <SupportBar />}
           <div className="topbar">
             {platform ? <strong className="topbar-name">{user.organizationName}</strong> : <PropertySelect />}
-            {has('/rebanho') && <GlobalSearch />}
+            <TopSearch pages={pages} />
             {/* Os avisos contam a fazenda inteira: não servem à plataforma nem ao motorista. */}
             {!platform && !driver && <NoticeBell />}
             <NavLink to="/perfil" className="me-link" aria-label={`Meu perfil, ${user.name}`} title="Meu perfil"><Avatar name={user.name} /></NavLink>
@@ -269,6 +272,7 @@ function Shell() {
     </div>
     </HelpProvider>
   );
+    </PageSearchProvider>
 }
 
 function SupportBar() {
@@ -291,87 +295,5 @@ function PropertySelect() {
     <select aria-label="Propriedade" value={user.propertyId} onChange={(event) => chooseProperty(event.target.value)}>
       {properties.map((property) => <option key={property.id} value={property.id}>{property.name}</option>)}
     </select>
-  );
-}
-
-/** Ctrl+K: acha o animal pelo número, chip ou registro oficial de qualquer tela. */
-function GlobalSearch() {
-  const navigate = useNavigate();
-  const animals = useAnimals().data;
-  const input = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState('');
-  const [cursor, setCursor] = useState(0);
-  /** No celular a busca fica recolhida num botão. */
-  const [expanded, setExpanded] = useState(false);
-  useEffect(() => { if (expanded) input.current?.focus(); }, [expanded]);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        setExpanded(true);
-        input.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
-  const term = query.trim().toLowerCase();
-  const found = useMemo(() => term && animals
-    ? animals.filter((animal) => [animal.visualTagNumber, animal.rfidCode, animal.secondaryRfidCode, animal.officialAnimalId]
-      .some((value) => value?.toLowerCase().includes(term)))
-      .sort((a, b) => Number(b.visualTagNumber?.toLowerCase() === term) - Number(a.visualTagNumber?.toLowerCase() === term))
-      .slice(0, 7)
-    : [], [animals, term]);
-
-  const open = (animalId: string) => {
-    setQuery('');
-    setExpanded(false);
-    input.current?.blur();
-    navigate(`/rebanho/${animalId}`);
-  };
-
-  return (
-    <div className={`search ${expanded ? 'expanded' : ''}`} role="search">
-      <button type="button" className="btn search-open" aria-label="Procurar animal" onClick={() => setExpanded(true)}><Search size={18} aria-hidden /></button>
-      <Search size={18} aria-hidden />
-      <input
-        ref={input}
-        type="search"
-        aria-label="Procurar animal pelo brinco"
-        placeholder="Procurar brinco"
-        title="Atalho: Ctrl K"
-        value={query}
-        onChange={(event) => {
-          setQuery(event.target.value);
-          setCursor(0);
-        }}
-        onBlur={() => setTimeout(() => {
-          setQuery('');
-          setExpanded(false);
-        }, 150)}
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowDown') setCursor((value) => Math.min(value + 1, found.length - 1));
-          else if (event.key === 'ArrowUp') setCursor((value) => Math.max(value - 1, 0));
-          else if (event.key === 'Enter' && found[cursor]) open(found[cursor].animalId);
-          else if (event.key === 'Escape') {
-            setQuery('');
-            setExpanded(false);
-          }
-        }}
-      />
-      {term && animals && (
-        <div className="search-results">
-          {found.length === 0 && <p>Nenhum animal com “{query.trim()}”.</p>}
-          {found.map((animal, index) => (
-            <button key={animal.animalId} type="button" className={index === cursor ? 'on' : ''} onMouseDown={(event) => event.preventDefault()} onClick={() => open(animal.animalId)}>
-              <EarTag number={animal.visualTagNumber} size={34} />
-              <span>{animal.sex === 'F' ? 'Fêmea' : 'Macho'}, {kg(animal.lastWeightKg)}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }

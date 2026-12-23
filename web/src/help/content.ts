@@ -226,7 +226,7 @@ export const QUESTIONS: Question[] = [
     ask: 'Como acho um animal pelo brinco?',
     words: 'procurar buscar encontrar numero chip localizar animal onde esta o boi ficha pasto dele',
     answer: 'Use a busca no alto da tela. Ela acha pelo brinco, pelo chip ou pelo número oficial, de qualquer lugar.',
-    steps: ['Toque em Procurar brinco, no alto.', 'Digite o número.', 'Toque no animal para abrir a ficha.'],
+    steps: ['Toque no campo Procurar, no alto.', 'Digite o número.', 'Toque no animal para abrir a ficha.'],
     go: '/rebanho', show: [animalSearch], related: ['animal-sumiu', 'animal-ficha'],
   },
   {

@@ -185,7 +185,7 @@ function Trips({ history, rows: tabRows, onOpen }: { history: boolean; rows: Shi
             columns={columns}
             rowKey={(row) => row.shipmentId}
             onOpen={(row) => onOpen(row.shipmentId)}
-            pageSize={printing ? rows.length : 25}
+            pageSize={printing ? rows.length : undefined}
             noun={['embarque', 'embarques']}
           />
         ) : tabRows.length > 0 ? (
