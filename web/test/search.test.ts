@@ -108,7 +108,8 @@ test('próximo pasto: o vazio que descansa há mais tempo, e nada sem a data', (
   assert.deepEqual([best.name, best.days, best.others, best.unknown], ['Antigo', 30, 1, 1]);
   // Empate: o maior.
   const tie = nextPaddock([paddock('A', 0, '2026-12-01', 5), paddock('B', 0, '2026-12-01', 9)], today)!;
-  assert.deepEqual([tie.name, tie.tied], ['B', ['A']]);
+  assert.deepEqual([tie.name, tie.tied, tie.largest], ['B', ['A'], true]);
+  assert.equal(nextPaddock([paddock('A', 0, '2026-12-01'), paddock('B', 0, '2026-12-01')], today)!.largest, false);
   assert.equal(nextPaddock([paddock('Sem data', 0, null), paddock('Cheio', 3, '2026-01-01')], today), null);
   assert.equal(nextPaddock([paddock('Saiu hoje', 0, today)], today), null);
   assert.equal(nextPaddock([{ id: 'x', name: 'Sem rodízio', animals: 0, areaHa: 1 }], today), null);

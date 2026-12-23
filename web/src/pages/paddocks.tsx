@@ -315,8 +315,8 @@ function Content() {
                     <p>
                       Está vazio e descansa há {plural(next.days, 'dia', 'dias')}
                       {next.others === 0 ? ': é o único pasto vazio com o descanso registrado.'
-                        : next.tied.length ? `, o mesmo que ${next.tied.join(', ')}. Na dúvida, vale o maior.`
-                          : ', o maior descanso entre os pastos vazios.'}
+                        : next.tied.length ? `, o mesmo que ${next.tied.join(', ')}.${next.largest ? ' Entre eles, este é o maior.' : ''}`
+                          : ', o maior entre os pastos vazios com descanso registrado.'}
                       {next.areaHa !== null && ` Tem ${number(next.areaHa, 2)} ha.`}
                     </p>
                     {next.unknown > 0 && (

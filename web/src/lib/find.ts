@@ -68,6 +68,9 @@ export function nextPaddock(paddocks: Resting[], today: string) {
     /** Outros vazios com data, para dizer com quem foi comparado. */
     others: rested.length - 1,
     tied: rested.slice(1).filter((item) => item.days === best.days).map((item) => item.name),
+    /** No empate, só vale dizer que é o maior quando é mesmo. */
+    largest: best.areaHa !== null && rested.slice(1).filter((item) => item.days === best.days)
+      .every((item) => item.areaHa !== null && item.areaHa < best.areaHa!),
     /** Vazios sem registro de descanso: ficaram de fora. */
     unknown: empty.length - rested.length,
   };
