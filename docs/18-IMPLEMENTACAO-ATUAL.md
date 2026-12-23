@@ -315,6 +315,17 @@ embarque. Resolver continua sem aceitar o registro recusado, e agora também
 respeita a área que a pessoa não vê. Registro antigo sem pessoa ou hora aparece
 como "Não informado". O servidor não abre `DUPLICATE_LOGICAL` nem `STALE_STATE`
 do Doc 8 §7; a divergência de embarque é tratada no próprio embarque.
+### Avisos (tela e sino)
+
+`/notificacoes` ("Avisos") e o sino leem `GET /v1/alerts/inbox`: as mesmas regras do "Precisa de você", de todas as
+fazendas da pessoa. Cada aviso diz quantos, por quê, mostra até cinco exemplos que levam à ficha, pasta ou viagem, e
+pode ser visto, feito ou adiado (`POST /v1/alerts/inbox`, `core.alert_state`, por pessoa; o suporte não grava).
+
+- Cada regra devolve uma linha por coisa, com um identificador que muda quando o problema é outro (venceu, voltou).
+  Coisa nova torna o aviso novo de novo; o que saiu é esquecido; o mesmo de ontem não se repete.
+- O número do sino e do menu é o de avisos novos que pedem ação (lembretes e desligados não contam).
+- Aviso do navegador é escolha por computador e só com o site aberto.
+- `GET /v1/alerts` não mudou de formato (painel e aplicativo).
 
 ## 3. Como rodar
 
