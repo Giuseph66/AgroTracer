@@ -1,4 +1,6 @@
-import { Body, Controller, ForbiddenException, Get, Post, Req } from '@nestjs/common';
+import {
+  Body, Controller, ForbiddenException, Get, Param, ParseUUIDPipe, Post, Query, Req,
+} from '@nestjs/common';
 
 import { EventEnvelopeDto, SyncBatchDto } from './event.dto';
 import { RecordingFarm } from './events.repository';
@@ -40,14 +42,22 @@ export class EventsController {
     return { batchId: dto.batchId, syncJobId, results };
   }
 
-  /** Conflitos abertos aguardando resolução humana (Doc 8 §7). */
+  /** Conflitos aguardando resolução humana (Doc 8 §7). Sem parâmetro, só os abertos. */
   @Get('sync/conflicts')
-  async conflicts(@Req() request: { user: AuthPrincipal }) {
+  async conflicts(@Req() request: { user: AuthPrincipal }, @Query('status') status?: string) {
     // Doc 7 §3: a certificadora não vê os conflitos da fila.
-    requireRole(request.user, FARM_STAFF.filter((role) => role !== 'CERT'));
-    return { data: await this.events.conflicts(request.user) };
+    requireRole(request.user, CONFLICT_READERS);
+    return { data: await this.events.conflicts(request.user, status === 'resolved' || status === 'all' ? status : 'open') };
+  }
+
+  @Get('sync/conflicts/:id')
+  async conflict(@Param('id', new ParseUUIDPipe()) id: string, @Req() request: { user: AuthPrincipal }) {
+    requireRole(request.user, CONFLICT_READERS);
+    return { data: await this.events.conflict(request.user, id) };
   }
 }
+
+const CONFLICT_READERS = FARM_STAFF.filter((role) => role !== 'CERT');
 
 /**
  * Dono do registro sai da sessão, nunca do que o aparelho declara. A fazenda é

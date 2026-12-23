@@ -478,3 +478,41 @@ test('pasta de embarque é só de quem prepara: destino, motorista e chave não 
   assert.equal(seen.driverName, null);
   await call(`/organization/api-keys/${keyId}/revoke`, { token, method: 'POST' });
 });
+
+test('pendências: só a própria organização lê e resolve; juntas, só o registro repetido', async () => {
+  const unknown = uuidv7();
+  const conflict = async (animalId, payload) => {
+    const verdict = await record(a, 'WEIGHING', { animalId, payload });
+    assert.equal(verdict.status, 'CONFLICT', JSON.stringify(verdict));
+  };
+  const weight = { weightKg: 300 + (Date.now() % 1000) / 10, weightSource: 'MANUAL' };
+  await conflict(unknown, weight);
+  await conflict(unknown, weight);
+  await conflict(uuidv7(), weight);
+  const list = async (session, query = '') =>
+    (await call(`/sync/conflicts${query}`, { token: session.accessToken })).body.data;
+  const open = await list(a);
+  const twins = open.filter((item) => item.detail.animalId === unknown);
+  const loose = open.find((item) => item.detail.animalId !== unknown && item.detail.payload?.weightKg === weight.weightKg);
+  assert.equal(twins.length, 2);
+  assert.equal(twins[0].sameKey, twins[1].sameKey);
+  assert.equal(twins[0].actorName !== null, true);
+  const ids = twins.map((item) => item.id);
+  const many = (session, chosen) => call('/sync/conflicts/resolve-many', {
+    token: session.accessToken, body: { ids: chosen, outcome: 'DISCARDED', note: 'repetida' },
+  });
+
+  assert.equal((await call(`/sync/conflicts/${ids[0]}`, { token: b.accessToken })).status, 404);
+  assert.equal((await many(b, ids)).status, 404);
+  assert.ok((await list(b, '?status=all')).every((item) => !ids.includes(item.id)));
+  assert.equal((await many(a, [...ids, loose.id])).status, 400, 'misturado é recusado inteiro');
+  assert.equal((await list(a)).filter((item) => ids.includes(item.id)).length, 2);
+
+  const detail = (await call(`/sync/conflicts/${ids[0]}`, { token: a.accessToken })).body.data;
+  assert.deepEqual(detail.system, { animal: null, holder: null, shipment: null });
+
+  assert.equal((await many(a, ids)).status, 200);
+  assert.ok((await list(a)).every((item) => !ids.includes(item.id)));
+  const done = (await list(a, '?status=resolved')).find((item) => item.id === ids[0]);
+  assert.deepEqual([done.status, done.note, !!done.resolvedByName], ['DISCARDED', 'repetida', true]);
+});

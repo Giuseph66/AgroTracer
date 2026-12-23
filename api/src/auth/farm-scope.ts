@@ -27,3 +27,7 @@ export const documentInFarms = (farms: string, actor: string) =>
         OR fa.current_property_id = ANY(${farms}::uuid[])
         OR fs.origin_property_id = ANY(${farms}::uuid[])
         OR (fs.dispatched_at IS NOT NULL AND fs.destination_property_id = ANY(${farms}::uuid[])))))`;
+
+/** Pendências com este mesmo valor são o mesmo registro repetido: dão para encerrar juntas. */
+export const sameContent = (c: string) =>
+  `md5(concat_ws('|', ${c}.conflict_type, ${c}.detail->>'eventType', ${c}.detail->>'animalId', (${c}.detail->'payload')::text))`;

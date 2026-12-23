@@ -163,6 +163,13 @@ test('área que não vê recusa a leitura e some dos resumos', async () => {
     const seen = await types(bia.token, path);
     assert.ok(seen.includes('REGISTER_ANIMAL') && !seen.includes('VACCINATION'), `${path}: ${seen}`);
   }
+  // Pendência de uma área que a pessoa não vê: não aparece, não abre e não se resolve.
+  assert.equal(ok(await web(owner.token, 'VACCINATION', { animalId: uuidv7(), payload: { productRef: product } })).status, 'CONFLICT');
+  const [hidden] = ok(await call('/sync/conflicts', { token: owner.token }));
+  assert.equal(hidden.detail.eventType, 'VACCINATION');
+  assert.ok(ok(await call('/sync/conflicts', { token: bia.token })).every((item) => item.id !== hidden.id));
+  refused(await call(`/sync/conflicts/${hidden.id}`, { token: bia.token }), 404);
+  refused(await call(`/sync/conflicts/${hidden.id}/resolve`, { token: bia.token, body: { outcome: 'DISCARDED', note: 'não vejo' } }), 404);
   // Leva a conta inteira: quem não alcança tudo não baixa.
   refused(await call('/organization/backup', { token: bia.token }), 403, 'ERR-AUTH-AREA');
 });

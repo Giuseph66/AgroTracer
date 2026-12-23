@@ -1036,8 +1036,14 @@ export class EventsService {
     return this.repo.animalsByProperty(propertyId);
   }
 
-  conflicts(user: AuthPrincipal) {
-    return this.repo.openConflicts(user);
+  conflicts(user: AuthPrincipal, status: 'open' | 'resolved' | 'all' = 'open') {
+    return this.repo.conflicts(user, status);
+  }
+
+  async conflict(user: AuthPrincipal, id: string) {
+    const [row] = await this.repo.conflicts(user, 'all', id);
+    if (!row) throw new NotFoundException('pendência não encontrada');
+    return { ...row, system: await this.repo.conflictSystem(user, row.detail as Record<string, unknown>) };
   }
 }
 

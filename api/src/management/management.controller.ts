@@ -16,7 +16,12 @@ import {
 } from '@nestjs/common';
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
   IsBoolean,
+  IsUUID,
   IsIn,
   IsNumber,
   IsOptional,
@@ -34,7 +39,7 @@ import { v7 as uuidv7 } from 'uuid';
 import { ApiKeyReadable } from '../auth/api-key';
 import { hiddenEvents, rolesIn } from '../auth/access';
 import { AuthPrincipal } from '../auth/auth.types';
-import { conflictInFarms, deviceInFarms } from '../auth/farm-scope';
+import { conflictInFarms, deviceInFarms, sameContent } from '../auth/farm-scope';
 import { FARM_STAFF, requireAllFarms, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
@@ -133,6 +138,17 @@ class ResolveConflictDto {
   @MaxLength(300)
   note: string;
 }
+
+class ResolveManyDto extends ResolveConflictDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsUUID(undefined, { each: true })
+  ids: string[];
+}
+
+const ONE_BY_ONE = /^(SLAUGHTER|DEATH|SHIPMENT_)/;
 
 /** Quem lê a operação da fazenda; transportador e frigorífico veem só embarques. */
 const FARM_READERS = ['OPER', 'PROD', 'TECN', 'VETE', 'CERT', 'AUDI', 'ADMO', 'ADMP'];
@@ -510,25 +526,62 @@ export class ManagementController {
     @Body() body: ResolveConflictDto,
     @Req() request: Scoped,
   ) {
-    requireRole(request.user, ['PROD', 'TECN', 'ADMO']);
-    const { rows } = await this.pool.query(
-      `UPDATE core.sync_conflict c
-          SET resolution_status = $3, resolved_by = $4, resolved_at = now(),
-              resolution_note = $5
-         FROM core.ingestion_verdict v
-         JOIN core.device d ON d.id = v.device_id
-        WHERE c.id = $1 AND c.resolution_status = 'OPEN'
-          AND v.event_id = c.event_id AND d.organization_id = $2
-          AND ${conflictInFarms('$6', '$4')}
-        RETURNING c.id, c.conflict_type AS type`,
-      [id, request.user.organizationId, body.outcome, request.user.actorId, body.note.trim(),
-        request.user.propertyIds],
-    );
-    if (!rows[0]) throw new NotFoundException('pendência não encontrada ou já resolvida');
-    await audit(this.pool, request.user, 'CONFLICT_RESOLVED', 'CONFLICT', id, {
-      outcome: body.outcome, note: body.note.trim(), type: rows[0].type,
-    });
-    return { data: rows[0] };
+    const [done] = await this.closeConflicts(request.user, [id], body);
+    return { data: done };
+  }
+
+  /** Várias de uma vez, só quando são o mesmo registro repetido. */
+  @Post('sync/conflicts/resolve-many')
+  @HttpCode(200)
+  async resolveMany(@Body() body: ResolveManyDto, @Req() request: Scoped) {
+    return { data: await this.closeConflicts(request.user, body.ids, body) };
+  }
+
+  private async closeConflicts(user: AuthPrincipal, ids: string[], body: ResolveConflictDto) {
+    requireRole(user, ['PROD', 'TECN', 'ADMO']);
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query<{ id: string; type: string; event: string | null; same: string }>(
+        `SELECT c.id, c.conflict_type AS type, c.detail->>'eventType' AS event, ${sameContent('c')} AS same
+           FROM core.sync_conflict c
+           JOIN core.ingestion_verdict v ON v.event_id = c.event_id
+           JOIN core.device d ON d.id = v.device_id
+          WHERE c.id = ANY($1::uuid[]) AND c.resolution_status = 'OPEN' AND d.organization_id = $2
+            AND ${conflictInFarms('$3', '$4')}
+            -- o que a pessoa não vê também não encerra
+            AND NOT COALESCE(c.detail->>'eventType' = ANY($5::text[]), false)
+          FOR UPDATE OF c`,
+        [ids, user.organizationId, user.propertyIds, user.actorId, hiddenEvents(user.grants)],
+      );
+      if (rows.length !== ids.length) throw new NotFoundException('pendência não encontrada ou já resolvida');
+      if (rows.length > 1) {
+        if (new Set(rows.map((row) => row.same)).size > 1) {
+          throw new BadRequestException('só dá para resolver juntas as pendências do mesmo registro repetido');
+        }
+        if (ONE_BY_ONE.test(rows[0]!.event ?? '')) {
+          throw new BadRequestException('abate, morte e embarque se resolvem um por vez');
+        }
+      }
+      await client.query(
+        `UPDATE core.sync_conflict
+            SET resolution_status = $2, resolved_by = $3, resolved_at = now(), resolution_note = $4
+          WHERE id = ANY($1::uuid[])`,
+        [ids, body.outcome, user.actorId, body.note.trim()],
+      );
+      for (const row of rows) {
+        await audit(client, user, 'CONFLICT_RESOLVED', 'CONFLICT', row.id, {
+          outcome: body.outcome, note: body.note.trim(), type: row.type,
+        });
+      }
+      await client.query('COMMIT');
+      return rows.map((row) => ({ id: row.id, type: row.type }));
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 }
 

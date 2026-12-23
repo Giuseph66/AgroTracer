@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Pool, PoolClient } from 'pg';
 
 import { AuthPrincipal } from '../auth/auth.types';
-import { conflictInFarms } from '../auth/farm-scope';
+import { conflictInFarms, sameContent } from '../auth/farm-scope';
 import { Area, hiddenEvents, writesAt } from '../auth/access';
 import { PG_POOL } from '../database/database.module';
 import { EventEnvelopeDto, EventVerdict } from './event.dto';
@@ -25,6 +25,8 @@ export class MovementRace extends Error {}
 
 /** Fazenda em que a pessoa registra, e quando. Sem datas = sempre. */
 export type RecordingFarm = { id: string; from: Date | null; to: Date | null };
+
+const UUID_TEXT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 @Injectable()
 export class EventsRepository {
@@ -421,21 +423,94 @@ export class EventsRepository {
     return rows[0].id;
   }
 
-  async openConflicts(user: AuthPrincipal): Promise<unknown[]> {
+  /**
+   * Pendências com quem, quando e de qual aparelho. Registro antigo não guardava
+   * pessoa nem hora: vem vazio, e o dono do aparelho não vira autor.
+   */
+  async conflicts(
+    user: AuthPrincipal, status: 'open' | 'resolved' | 'all', id?: string,
+  ): Promise<Record<string, unknown>[]> {
     const { rows } = await this.pool.query(
-      `SELECT c.id, c.event_id, c.conflict_type, c.detail, c.created_at,
-              v.code
+      `SELECT c.id, c.event_id, c.conflict_type, c.detail, c.created_at, v.code,
+              c.resolution_status AS status, c.resolved_at AS "resolvedAt",
+              c.resolution_note AS note, r.name AS "resolvedByName",
+              d.id AS "deviceId", d.label AS "deviceLabel", d.model AS "deviceModel", d.kind AS "deviceKind",
+              a.name AS "actorName", p.name AS "propertyName", tag.visual_tag_number AS "visualTagNumber",
+              ${sameContent('c')} AS "sameKey"
          FROM core.sync_conflict c
          JOIN core.ingestion_verdict v ON v.event_id = c.event_id
          JOIN core.device d ON d.id = v.device_id
-        WHERE c.resolution_status = 'OPEN' AND d.organization_id = $1
+         LEFT JOIN core.app_user a ON a.id::text = c.detail->>'actorId' AND a.organization_id = d.organization_id
+         LEFT JOIN core.app_user r ON r.id = c.resolved_by AND r.organization_id = d.organization_id
+         LEFT JOIN core.property p ON p.id::text = c.detail->>'propertyId' AND p.organization_id = d.organization_id
+         -- o brinco só de animal que esta organização já registrou
+         LEFT JOIN core.animal_identifier tag
+           ON tag.animal_id::text = c.detail->>'animalId' AND tag.active AND tag.identifier_type = 'VISUAL'
+          AND EXISTS (SELECT 1 FROM core.event o
+                       WHERE o.animal_id = tag.animal_id AND o.organization_id = d.organization_id
+                         AND ($2::uuid[] IS NULL OR o.property_id = ANY($2::uuid[])))
+        WHERE d.organization_id = $1
           AND ${conflictInFarms('$2', '$3')}
           -- o conteúdo recusado também é da área que a pessoa não vê
           AND NOT COALESCE(c.detail->>'eventType' = ANY($4::text[]), false)
-        ORDER BY c.created_at DESC`,
-      [user.organizationId, user.propertyIds, user.actorId, hiddenEvents(user.grants)],
+          AND ($5 = 'all' OR (c.resolution_status = 'OPEN') = ($5 = 'open'))
+          AND ($6::uuid IS NULL OR c.id = $6)
+        ORDER BY c.created_at DESC
+        LIMIT 2000`,
+      [user.organizationId, user.propertyIds, user.actorId, hiddenEvents(user.grants), status, id ?? null],
     );
     return rows;
+  }
+
+  /** Como está hoje o que o registro recusado citou, só do que a pessoa alcança. */
+  async conflictSystem(user: AuthPrincipal, detail: Record<string, any>) {
+    const payload = (detail.payload ?? {}) as Record<string, any>;
+    const animalId = typeof detail.animalId === 'string' ? detail.animalId : null;
+    const mine = animalId && UUID_TEXT.test(animalId) &&
+      await this.animalInOrganization(animalId, user.organizationId, user.propertyIds);
+    const animal = mine ? (await this.pool.query(
+      `SELECT v.visual_tag_number AS "visualTagNumber", s.lifecycle_status AS status,
+              p.name AS "propertyName", k.name AS "paddockName", s.current_herd_lot AS "herdLot",
+              s.last_weight_kg::float AS "lastWeightKg", s.last_weight_at AS "lastWeightAt",
+              s.quarantined, s.withdrawal_until AS "withdrawalUntil"
+         FROM read_model.animal_state s
+         LEFT JOIN core.property p ON p.id = s.current_property_id AND p.organization_id = $2
+         LEFT JOIN core.paddock k ON k.id = s.current_paddock_id AND k.property_id = p.id
+         LEFT JOIN core.animal_identifier v
+           ON v.animal_id = s.animal_id AND v.active AND v.identifier_type = 'VISUAL'
+        WHERE s.animal_id = $1`, [animalId, user.organizationId])).rows[0] ?? null : null;
+
+    // Quem está usando agora o número que o registro tentou usar.
+    const chip = payload.rfidCode ?? payload.newIdentifier?.rfidCode ??
+      payload.initialIdentifiers?.find?.((item: any) => item?.rfidCode)?.rfidCode;
+    const official = payload.officialNumber ?? payload.officialAnimalId;
+    let holder: { animalId: string | null; visualTagNumber: string | null } | null = null;
+    if (typeof chip === 'string' || typeof official === 'string') {
+      const found = (await this.pool.query<{ id: string }>(
+        `SELECT a.id FROM core.animal a
+           LEFT JOIN core.animal_identifier i ON i.animal_id = a.id AND i.active
+          WHERE i.rfid_code = $1 OR a.official_animal_id = $2 LIMIT 1`,
+        [typeof chip === 'string' ? chip : null, typeof official === 'string' ? official : null])).rows[0];
+      if (found && found.id !== animalId) {
+        const own = await this.animalInOrganization(found.id, user.organizationId, user.propertyIds);
+        holder = {
+          animalId: own ? found.id : null,
+          visualTagNumber: own ? (await this.pool.query(
+            `SELECT visual_tag_number AS n FROM core.animal_identifier
+              WHERE animal_id = $1 AND active AND identifier_type = 'VISUAL'`, [found.id])).rows[0]?.n ?? null : null,
+        };
+      }
+    }
+
+    const shipmentId = payload.shipmentId;
+    const shipment = typeof shipmentId === 'string' && UUID_TEXT.test(shipmentId) ? (await this.pool.query(
+      `SELECT s.id, s.status, s.dispatched_at AS "dispatchedAt", s.received_at AS "receivedAt"
+         FROM core.shipment s JOIN core.property p ON p.id = s.origin_property_id
+        WHERE s.id = $1 AND p.organization_id = $2
+          AND ($3::uuid[] IS NULL OR p.id = ANY($3::uuid[]) OR s.destination_property_id = ANY($3::uuid[]))`,
+      [shipmentId, user.organizationId, user.propertyIds])).rows[0] ?? null : null;
+
+    return { animal, holder, shipment };
   }
 
   /**
