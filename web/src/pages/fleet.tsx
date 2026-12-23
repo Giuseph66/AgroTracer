@@ -37,7 +37,8 @@ type LinkedDriver = Driver & {
 export function FleetPage() {
   const term = useTerm('alerts.documentDays', 30);
   const warns = (value: string | null | undefined) => ['late', 'soon'].includes(expiry(value, term) ?? '');
-  const canEdit = useCanEdit();
+  const { allows } = useAuth();
+  const canEdit = useCanEdit() && allows('FLEET');
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get('aba') === 'motoristas' ? 'motoristas' : 'veiculos';
   const vehicles = useVehicles(true);

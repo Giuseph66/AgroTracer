@@ -460,7 +460,7 @@ export function DocumentField({ label, documentClass, value, onChange }: {
   value: string | null;
   onChange: (documentId: string | null) => void;
 }) {
-  const { hasRole, sees, writes } = useAuth();
+  const { allows, hasRole, sees, writes } = useAuth();
   const query = useDocuments();
   const store = useStoreDocument();
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -528,7 +528,7 @@ export function DocumentField({ label, documentClass, value, onChange }: {
             </select>
           )}
           {query.error && !query.data && <small>{messageOf(query.error)}</small>}
-          {hasRole(...UPLOAD_ROLES) && writes('DOCUMENTS') && (
+          {hasRole(...UPLOAD_ROLES) && writes('DOCUMENTS') && allows('DOCUMENTS') && (
             <div className="row">
               <Button icon={Upload} onClick={() => { setError(''); setDraft(emptyDraft(documentClass)); }}>Enviar arquivo</Button>
             </div>

@@ -60,8 +60,8 @@ function describeRule(rule: Rule): string {
 }
 
 export function CalendarPage() {
-  const { hasRole } = useAuth();
-  const writes = hasRole(...WRITERS);
+  const { allows, hasRole } = useAuth();
+  const writes = hasRole(...WRITERS) && allows('HEALTH');
   const calendar = useList<ScheduledRule[]>(['health-calendar'], '/health/calendar');
   const rules = useList<Rule[]>(['health-protocols'], '/health/protocols');
   const [editing, setEditing] = useState<Rule | 'new' | null>(null);

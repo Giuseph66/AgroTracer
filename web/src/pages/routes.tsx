@@ -34,7 +34,8 @@ type Stats = {
 };
 
 export function RoutesPage() {
-  const drives = onlyDrives(useAuth().user.roles);
+  const { user: viewer, shows } = useAuth();
+  const drives = onlyDrives(viewer.roles);
   const givesCode = useGivesCode();
   const every = useLiveOn() ? TRIP_CLOCK_MS : TRIP_POLL_MS;
   const query = useQuery({
@@ -44,7 +45,7 @@ export function RoutesPage() {
   });
   return (
     <>
-      <PageHead title="Viagens" actions={!drives && <>{givesCode && <AnyDriverCode />}<Link className="btn" to="/embarques">Abrir embarques</Link></>}>
+      <PageHead title="Viagens" actions={!drives && <>{givesCode && shows('FLEET') && <AnyDriverCode />}<Link className="btn" to="/embarques">Abrir embarques</Link></>}>
         {drives
           ? 'Suas viagens abertas. Abra uma para ver o caminho ou avisar que parou.'
           : 'Onde está cada caminhão, pelo celular do motorista. Abra a viagem para ver tudo.'}

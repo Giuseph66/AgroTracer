@@ -1,9 +1,12 @@
 import type { Area, Grant, Level, Limits } from './areas';
+import type { LimitKey, Limits as PlanLimits, PlanView, Resource, State } from './plan';
 
 /** Formatos devolvidos pela API. Números do Postgres (numeric) chegam como texto. */
 export type Numeric = string | number | null;
 
 export type Principal = {
+  /** Teto do plano do cliente; não entra em `areas`. */
+  plan?: PlanView;
   actorId: string;
   organizationId: string;
   organizationName: string;
@@ -260,7 +263,7 @@ export type Dashboard = {
     totalWeightKg: Numeric;
     averageGmd: Numeric;
   };
-  shipments: { inTransit: number; withoutGta: number; withDiscrepancy: number };
+  shipments: { inTransit: number; withoutGta: number; withDiscrepancy: number } | null;
   activity: { day: string; count: number }[];
   eventTypes: { type: string; count: number }[];
   paddocks: { id: string; name: string; count: number }[];
@@ -538,6 +541,10 @@ export type Client = {
   people: number;
   animals: number;
   lastRecordAt: string | null;
+  planId: string | null;
+  pendingFarms: number;
+  plan: { name: string | null; expiresOn: string | null; expired: boolean; limits: PlanLimits };
+  usage: Record<LimitKey, number>;
 };
 
 export type SupportSession = {
@@ -553,6 +560,11 @@ export type SupportSession = {
 };
 
 export type ClientDetail = Client & {
+  overrides: { features?: Partial<Record<Resource, State>>; limits?: Partial<PlanLimits> };
+  reason: string | null;
+  resources: { key: Resource; label: string; state: State; open: boolean }[];
+  history: { from: string; to: string | null; plan: string | null; reason: string | null; expiresOn: string | null; by: string }[];
+  outside: { resource: Resource; label: string; count: number }[];
   admins: { id: string; name: string; email: string | null; phone: string | null; status: 'ACTIVE' | 'SUSPENDED' }[];
   support: SupportSession[];
 };

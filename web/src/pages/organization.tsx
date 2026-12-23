@@ -8,6 +8,8 @@ import { Link } from 'react-router-dom';
 import { ApiError, download, get, send } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { date, dateTime, NONE, plural, today } from '../lib/format';
+import { STATE_LABEL, type LimitKey, type Limits, type Resource, type State } from '../lib/plan';
+import { PlanUse } from '../ui/plan-use';
 import { useProperties } from '../lib/queries';
 import { Barn } from '../ui/field-icons';
 import { Badge, Button, Card, Dialog, Empty, Field, Loaded, messageOf, Notice, useToast } from '../ui/kit';
@@ -20,6 +22,15 @@ type Organization = {
   email: string | null;
   municipality: string | null;
   uf: string | null;
+};
+
+type OwnPlan = {
+  name: string | null;
+  expiresOn: string | null;
+  expired: boolean;
+  limits: Limits;
+  usage: Record<LimitKey, number>;
+  resources: { key: Resource; label: string; state: State }[];
 };
 
 type SupportAccess = {
@@ -41,7 +52,7 @@ const STATES = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS R
 
 /** Quem de fora alcança os dados. Cada quadro só para quem a API atende. */
 export function OutsidePart() {
-  const { user, hasRole } = useAuth();
+  const { user, hasRole, allows } = useAuth();
   const { support, propertyIds } = user;
   const integrations = hasRole('ADMO');
   // A cópia leva todas as fazendas: não sai para o suporte nem para quem só alcança algumas.
@@ -51,7 +62,7 @@ export function OutsidePart() {
       <Support canChange={!support && hasRole('PROD', 'ADMO')} />
       {(integrations || copy) && (
         <div className="stack">
-          {integrations && <Integrations canCreate={!support} />}
+          {integrations && <Integrations canCreate={!support && allows('API')} />}
           {copy && <Backup />}
         </div>
       )}
@@ -68,11 +79,14 @@ export function OrganizationPart({ draft, onChange }: { draft: Partial<Organizat
     queryFn: async () => (await get<{ data: Organization }>('/organization')).data,
   });
   const farms = useProperties();
+  const { hasRole } = useAuth();
   return (
     <div className="org-part">
       <Card title="Dados">
         <Loaded query={query}>{(organization) => <OrganizationFields organization={organization} draft={draft} onChange={onChange} />}</Loaded>
       </Card>
+      <div className="stack">
+      {hasRole('ADMO', 'PROD', 'AUDI') && <YourPlan />}
       <Card title="Fazendas" flush action={<Link className="btn small" to="/propriedades">Abrir Propriedades</Link>}>
         <Loaded query={farms}>
           {(list) => list.length === 0
@@ -90,6 +104,7 @@ export function OrganizationPart({ draft, onChange }: { draft: Partial<Organizat
             )}
         </Loaded>
       </Card>
+      </div>
     </div>
   );
 }
@@ -218,6 +233,41 @@ function Support({ canChange }: { canChange: boolean }) {
           </div>
         )}
       </Loaded>
+    </Card>
+  );
+}
+
+/** O que o plano desta conta inclui e quanto já se usa (Doc 26). */
+function YourPlan() {
+  const query = useQuery({
+    queryKey: ['organization', 'plan'],
+    queryFn: async () => (await get<{ data: OwnPlan }>('/organization/plan')).data,
+  });
+  return (
+    <Card title="Seu plano">
+      <Loaded query={query}>{(plan) => {
+        const off = plan.resources.filter((resource) => resource.state !== 'USE');
+        return (
+          <div className="stack">
+            <p>
+              <strong>{plan.name ?? 'Sem plano: tudo liberado'}</strong>
+              {plan.expiresOn && !plan.expired && <span className="soft"> · vale até {date(plan.expiresOn)}</span>}
+            </p>
+            {plan.expired && <Notice tone="warn">O plano venceu em {date(plan.expiresOn)}. Você ainda vê tudo; fale com quem cuida do sistema para renovar.</Notice>}
+            <PlanUse limits={plan.limits} usage={plan.usage} />
+            {off.length > 0 && (
+              <ul className="plan-list">
+                {off.map((resource) => (
+                  <li key={resource.key}>
+                    <span>{resource.label}</span>
+                    <Badge tone={resource.state === 'VIEW' ? 'info' : 'warn'}>{STATE_LABEL[resource.state]}</Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      }}</Loaded>
     </Card>
   );
 }

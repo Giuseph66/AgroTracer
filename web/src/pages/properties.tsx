@@ -1,11 +1,13 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LocateFixed, Plus } from 'lucide-react';
 import { useState } from 'react';
 
-import { send } from '../lib/api';
+import { get, send } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { NONE, number } from '../lib/format';
+import { dateTime, NONE, number } from '../lib/format';
+import { REQUEST_STATUS, requestText, type FarmRequest } from '../lib/plan';
 import { useProperties } from '../lib/queries';
+import { inSupport } from '../lib/support';
 import type { Property } from '../lib/types';
 import { Badge, Button, Card, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
 import { AttachedDocuments } from '../ui/documents';
@@ -19,13 +21,15 @@ export function PropertiesPage() {
   // 'new' cadastra; uma fazenda abre a mesma janela para editar.
   const [editing, setEditing] = useState<Property | 'new' | null>(null);
   const canEdit = hasRole('PROD', 'ADMO');
+  // Fazenda nova se pede; só quem alcança todas pede, e o suporte cadastra direto.
+  const canAsk = canEdit && !user.propertyIds;
   const open = query.data?.find((property) => property.id === user.propertyId);
   return (
     <>
       <PageHead
         title="Propriedades"
-        actions={canEdit && (
-          <Button variant="primary" icon={Plus} onClick={() => setEditing('new')}>Cadastrar propriedade</Button>
+        actions={canAsk && (
+          <Button variant="primary" icon={Plus} onClick={() => setEditing('new')}>{inSupport(user) ? 'Cadastrar propriedade' : 'Pedir fazenda nova'}</Button>
         )}
       >
         As fazendas da sua organização. Abra uma para ver o rebanho dela.
@@ -80,6 +84,7 @@ export function PropertiesPage() {
             )}
         </Loaded>
       </Card>
+      {canAsk && <Requests />}
       {open && (
         <AttachedDocuments subjectType="PROPERTY" subjectId={open.id} title={`Documentos de ${open.name}`} />
       )}
@@ -92,6 +97,37 @@ export function PropertiesPage() {
         />
       )}
     </>
+  );
+}
+
+/** Pedidos desta conta: esperando, autorizada ou recusada, e por quê. */
+function Requests() {
+  const query = useQuery({
+    queryKey: ['property-requests'],
+    queryFn: async () => (await get<{ data: FarmRequest[] }>('/properties/requests')).data,
+  });
+  if (!query.data?.length) return query.error ? <Notice tone="warn">{messageOf(query.error)}</Notice> : null;
+  return (
+    <Card title="Seus pedidos" flush>
+      <DataTable
+        rows={query.data}
+        rowKey={(row) => row.id}
+        noun={['pedido', 'pedidos']}
+        columns={[
+          { id: 'what', label: 'Pedido', wide: true, search: requestText, render: requestText },
+          { id: 'when', label: 'Pedido em', sort: (row) => row.requestedAt, render: (row) => <>{dateTime(row.requestedAt)}<div className="soft small">{row.requestedBy}</div></> },
+          {
+            id: 'status', label: 'Resposta', sort: (row) => REQUEST_STATUS[row.status],
+            render: (row) => (
+              <>
+                <Badge tone={row.status === 'APPROVED' ? 'ok' : row.status === 'DENIED' ? 'warn' : 'tag'}>{REQUEST_STATUS[row.status]}</Badge>
+                {row.note && <div className="small">{row.note}</div>}
+              </>
+            ),
+          },
+        ]}
+      />
+    </Card>
   );
 }
 
@@ -139,31 +175,51 @@ function PropertyDialog({ property, others, onClose }: { property: Property | nu
     );
   };
 
+  const support = inSupport(user);
+  /** O que troca a identidade da fazenda, ou a traz de volta: vai como pedido. */
+  const asked: Record<string, unknown> = {};
+  if (property && !support) {
+    if (form.uf !== (property.uf ?? '')) asked.uf = form.uf;
+    for (const key of ['stateRegistration', 'officialPropertyCode'] as const) {
+      if (form[key].trim() !== (property[key] ?? '')) asked[key] = form[key].trim() || null;
+    }
+    if (active && !property.active) asked.active = true;
+  }
+  const needsApproval = Object.keys(asked).length > 0;
+  const requesting = !support && (!property || needsApproval);
+
   const save = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const basic = {
         name: form.name.trim(),
         municipality: form.municipality.trim(),
         uf: form.uf,
       };
-      if (!property) {
-        return send('POST', '/properties', {
-          ...basic,
-          stateRegistration: form.stateRegistration.trim() || undefined,
-          officialPropertyCode: form.officialPropertyCode.trim() || undefined,
-        });
-      }
+      const identity = {
+        stateRegistration: form.stateRegistration.trim() || undefined,
+        officialPropertyCode: form.officialPropertyCode.trim() || undefined,
+      };
+      if (!property) return send('POST', support ? '/properties' : '/properties/requests', { ...basic, ...identity });
+      // Primeiro o pedido: se ele for recusado na hora, nada muda pela metade.
+      if (needsApproval) await send('POST', '/properties/requests', { propertyId: property.id, ...asked });
       return send('PATCH', `/properties/${property.id}`, {
         ...basic,
-        stateRegistration: form.stateRegistration,
-        officialPropertyCode: form.officialPropertyCode,
+        ...(needsApproval || !support ? {
+          uf: property.uf,
+          stateRegistration: property.stateRegistration ?? '',
+          officialPropertyCode: property.officialPropertyCode ?? '',
+          active: property.active && active,
+        } : {
+          stateRegistration: form.stateRegistration,
+          officialPropertyCode: form.officialPropertyCode,
+          active,
+        }),
         lat: coordinate(form.lat),
         lon: coordinate(form.lon),
-        active,
       });
     },
     onSuccess: () => {
-      toast(property ? 'Fazenda salva' : 'Propriedade cadastrada');
+      toast(requesting ? 'Pedido enviado. A resposta aparece em Propriedades.' : property ? 'Fazenda salva' : 'Propriedade cadastrada');
       onClose();
       // Desativou a que estava aberta: passa para outra em uso.
       const next = !active && property?.id === user.propertyId
@@ -186,12 +242,12 @@ function PropertyDialog({ property, others, onClose }: { property: Property | nu
     setProblem('');
     save.mutate();
   };
-  const verb = property ? 'Salvar fazenda' : 'Cadastrar propriedade';
+  const verb = requesting ? 'Enviar pedido' : property ? 'Salvar fazenda' : 'Cadastrar propriedade';
   const error = problem || (save.error ? messageOf(save.error) : '');
 
   return (
     <Dialog
-      title={property ? `Editar ${property.name}` : 'Cadastrar propriedade'}
+      title={property ? `Editar ${property.name}` : support ? 'Cadastrar propriedade' : 'Pedir fazenda nova'}
       onClose={onClose}
       onSubmit={submit}
       footer={(
@@ -203,6 +259,8 @@ function PropertyDialog({ property, others, onClose }: { property: Property | nu
     >
       <div className="form">
         {error && <Notice tone="warn">{error}</Notice>}
+        {!support && !property && <Notice>A fazenda passa a valer quando for autorizada.</Notice>}
+        {needsApproval && <Notice>Mudar UF, inscrição ou código, ou voltar a usar a fazenda, precisa de autorização. O resto é salvo agora.</Notice>}
         <Field label="Nome">
           <input required minLength={2} maxLength={120} value={form.name} onChange={set('name')} />
         </Field>

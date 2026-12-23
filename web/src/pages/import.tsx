@@ -256,8 +256,9 @@ export function ImportPage() {
 }
 
 function Content() {
-  const { user, canRecord } = useAuth();
+  const { user, canRecord, allows } = useAuth();
   const animals = useAnimals();
+  const withChip = allows('CHIP');
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [mapping, setMapping] = useState<Mapping>({});
   const [birthType, setBirthType] = useState<BirthType | ''>('');
@@ -267,8 +268,10 @@ function Content() {
   const [job, setJob] = useState<{ rows: Row[]; bad: Row[] } | null>(null);
 
   const rows = useMemo(
-    () => sheet && animals.data ? check(sheet, mapping, birthType, animals.data) : [],
-    [sheet, mapping, birthType, animals.data],
+    () => sheet && animals.data
+      // Sem chip no plano a coluna é ignorada: recusar no meio pararia a importação.
+      ? check(sheet, withChip ? mapping : { ...mapping, chip: undefined, chip2: undefined }, birthType, animals.data) : [],
+    [sheet, mapping, birthType, animals.data, withChip],
   );
   const good = useMemo(() => rows.filter((row) => row.problems.length === 0), [rows]);
   const bad = useMemo(() => rows.filter((row) => row.problems.length > 0), [rows]);
@@ -337,8 +340,11 @@ function Content() {
         {!job && sheet && (
           <Card title="2. Diga o que é cada coluna">
             <div className="form">
+              {!withChip && (mapping.chip !== undefined || mapping.chip2 !== undefined) && (
+                <Notice tone="warn">Seu plano não inclui chip: a coluna do chip não será gravada.</Notice>
+              )}
               <div className="import-map">
-                {FIELDS.map((field) => (
+                {FIELDS.filter((field) => withChip || (field.id !== 'chip' && field.id !== 'chip2')).map((field) => (
                   <Field key={field.id} label={field.label} hint={field.id === 'tag' || field.id === 'sex' ? 'Precisa ter' : undefined}>
                     <select
                       value={mapping[field.id] ?? ''}

@@ -9,7 +9,7 @@ import { ApiError, session, stream } from './api';
 import { useAuth } from './auth';
 import { readMessages, retryDelay } from './sse';
 
-export type Topic = 'avisos' | 'viagem' | 'posicao' | 'pendencias' | 'aparelhos' | 'alertas' | 'meu';
+export type Topic = 'avisos' | 'viagem' | 'posicao' | 'pendencias' | 'aparelhos' | 'alertas' | 'meu' | 'plano';
 
 /** O que cada assunto deixa velho. Tela com chave própria usa `useLive`. */
 const STALE: Record<Topic, QueryKey[]> = {
@@ -20,6 +20,8 @@ const STALE: Record<Topic, QueryKey[]> = {
   aparelhos: [['devices'], ['alerts'], ['dashboard']],
   alertas: [['alerts'], ['dashboard']],
   meu: [['alerts']],
+  // O plano muda o que aparece em quase toda tela.
+  plano: [[]],
 };
 
 const POLL_MS = 30_000;

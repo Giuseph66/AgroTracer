@@ -1,6 +1,5 @@
 import {
-  Bell, Boxes, Building2, CalendarDays, ChartColumn, ClipboardList, Drumstick, FileSpreadsheet, FileText, FlaskConical, Handshake, History, KeyRound, LogOut, MapPinned, Megaphone, Menu, ScrollText, FileBarChart, LayoutDashboard, ShieldCheck,
-  Smartphone, TriangleAlert, UserRoundCog, Users,
+  Bell, Boxes, Building2, CalendarDays, ChartColumn, ClipboardList, Drumstick, FileBarChart, FileSpreadsheet, FileText, FlaskConical, Handshake, History, KeyRound, Layers, LayoutDashboard, LogOut, MapPinned, Megaphone, Menu, ScrollText, ShieldCheck, Smartphone, TriangleAlert, UserRoundCog, Users,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
@@ -11,6 +10,7 @@ import { seesPage, type Area } from './lib/areas';
 import { AuthGate, PageArea, useAuth } from './lib/auth';
 import { time } from './lib/format';
 import { PageSearchProvider } from './lib/page-search';
+import { pageResource, stateOf } from './lib/plan';
 import { LiveProvider } from './lib/live';
 import { useProperties } from './lib/queries';
 import { LoginPage } from './pages/login';
@@ -69,6 +69,8 @@ const ProfilePage = page(() => import('./pages/profile'), 'ProfilePage');
 const SettingsPage = lazy(async () => ({ default: (await import('./pages/settings')).SettingsPage }));
 const ClientsPage = page(() => import('./pages/clients'), 'ClientsPage');
 const ClientPage = page(() => import('./pages/clients'), 'ClientPage');
+const PlansPage = page(() => import('./pages/plans'), 'PlansPage');
+const FarmRequestsPage = page(() => import('./pages/plans'), 'FarmRequestsPage');
 const SupportPage = page(() => import('./pages/support'), 'SupportPage');
 
 const HERD = 'Rebanho';
@@ -121,13 +123,15 @@ export const PAGES: Page[] = [
 /** Quem é da plataforma, fora do suporte, não tem fazenda: cuida dos clientes. */
 const PLATFORM_PAGES: Page[] = [
   { path: '/clientes', label: 'Clientes', icon: Building2, group: '', roles: ['ADMP'], area: 'ORGANIZATION', screen: ClientsPage },
+  { path: '/planos', label: 'Planos', icon: Layers, group: '', roles: ['ADMP'], area: 'ORGANIZATION', screen: PlansPage },
+  { path: '/pedidos', label: 'Pedidos de fazenda', short: 'Pedidos', icon: Barn, group: '', roles: ['ADMP'], area: 'ORGANIZATION', screen: FarmRequestsPage },
   { path: '/suporte', label: 'Acessos do suporte', short: 'Suporte', icon: History, group: '', roles: ['ADMP'], area: 'ORGANIZATION', screen: SupportPage },
   { path: '/pessoas', label: 'Equipe', icon: Users, group: '', roles: ['ADMO', 'ADMP'], area: 'PEOPLE', screen: PeoplePage },
   { path: '/auditoria', label: 'Quem mexeu', short: 'Mudanças', icon: UserRoundCog, group: '', roles: ['PROD', 'AUDI', 'ADMO', 'ADMP'], area: 'ORGANIZATION', screen: AuditPage },
 ];
 
 /** As quatro primeiras que a pessoa enxerga ficam na barra de baixo do celular. */
-const BAR = ['/', '/clientes', '/rebanho', '/suporte', '/avisos', '/embarques', '/viagens', '/pessoas', '/gta', '/auditoria'];
+const BAR = ['/', '/clientes', '/planos', '/pedidos', '/rebanho', '/suporte', '/avisos', '/embarques', '/viagens', '/pessoas', '/gta', '/auditoria'];
 
 export function App() {
   return (
@@ -212,7 +216,8 @@ function Shell() {
   const driver = !hasRole(...STAFF);
   // Quem tem fazendas marcadas não vê o histórico da conta inteira (a API recusa).
   const pages = (platform ? PLATFORM_PAGES : PAGES)
-    .filter((item) => seesPage(user.grants, item) && !(item.path === '/auditoria' && user.propertyIds));
+    .filter((item) => seesPage(user.grants, item) && !(item.path === '/auditoria' && user.propertyIds)
+      && stateOf(user.plan, pageResource(item.path)) !== 'HIDE');
   const has = (path: string) => pages.some((item) => item.path === path);
   const home = pages[0]?.path ?? '/ajustes';
   const start = useStartPage(pages.map((item) => item.path));

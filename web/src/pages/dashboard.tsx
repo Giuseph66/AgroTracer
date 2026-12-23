@@ -214,7 +214,11 @@ function useGone(farm: boolean): Set<BlockId> {
   const trough = useTrough(farm);
   const shipments = useShipments();
   const gain = useWeightInsight(farm);
+  const { shows } = useAuth();
   const gone = new Set<BlockId>();
+  if (!shows('TROUGH')) gone.add('trough');
+  if (!shows('SHIPMENTS')) { gone.add('trips'); gone.add('drafts'); }
+  if (!shows('PADDOCKS')) gone.add('paddocks');
   if (!farm) for (const id of ['trough', 'gain', 'activity', 'paddocks', 'types'] as const) gone.add(id);
   if (refused(trough.error)) gone.add('trough');
   if (refused(shipments.error)) { gone.add('trips'); gone.add('drafts'); }
@@ -238,7 +242,7 @@ function Herd() {
       <Stat label="Peso médio" value={number(herd.averageWeightKg)} unit="kg" note={herd.totalWeightKg === null ? 'Nenhuma pesagem' : 'Dos animais já pesados'} />
       <Stat label="Ganho por dia" value={number(herd.averageGmd, 2)} unit="kg" note={herd.averageGmd === null ? 'Precisa de duas pesagens' : 'Nas duas últimas pesagens'} />
       <Stat label="Em carência" value={number(herd.inWithdrawal)} note="Não podem ir para abate" />
-      <Stat label="Em viagem" value={number(herd.inTransit)} note={shipments.inTransit === 1 ? '1 embarque aberto' : `${number(shipments.inTransit)} embarques abertos`} />
+      <Stat label="Em viagem" value={number(herd.inTransit)} note={!shipments ? 'Animais na estrada' : shipments.inTransit === 1 ? '1 embarque aberto' : `${number(shipments.inTransit)} embarques abertos`} />
     </section>
   )}</Loaded>;
 }

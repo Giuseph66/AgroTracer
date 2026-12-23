@@ -91,7 +91,8 @@ function Herd({ animals }: { animals: Animal[] }) {
   const navigate = useNavigate();
   const paddocks = usePaddocks().data;
   const [params, setParams] = useSearchParams();
-  const list = situations(useTerm('alerts.noWeightDays', 60));
+  const { shows } = useAuth();
+  const list = situations(useTerm('alerts.noWeightDays', 60)).filter((item) => item.id !== 'sem-chip' || shows('CHIP'));
   const situation = list.find((item) => item.id === params.get('situacao')) ?? list[0]!;
   const paddockId = params.get('pasto') ?? '';
   const phaseParam = params.get('fase') ?? '';
@@ -240,6 +241,7 @@ type BirthType = 'BORN_ON_PROPERTY' | 'PURCHASED' | 'IMPORTED_RECORD';
 
 function RegisterDialog({ animals, onClose }: { animals: Animal[]; onClose: () => void }) {
   const toast = useToast();
+  const { allows } = useAuth();
   const [animalId] = useState(() => uuidv7());
   const [tag, setTag] = useState('');
   const [sex, setSex] = useState<'F' | 'M' | ''>('');
@@ -343,12 +345,14 @@ function RegisterDialog({ animals, onClose }: { animals: Animal[]; onClose: () =
             <input value={lot} onChange={(event) => setLot(event.target.value)} />
           </Field>
         </div>
-        <Field label="Número do chip" hint="Opcional, 15 números">
-          <input className="mono" inputMode="numeric" value={rfid} onChange={(event) => setRfid(event.target.value)} />
-        </Field>
-        <Field label="Segundo chip" hint="Só se o brinco tiver dois">
-          <input className="mono" maxLength={30} value={second} onChange={(event) => setSecond(event.target.value)} />
-        </Field>
+        {allows('CHIP') && (<>
+          <Field label="Número do chip" hint="Opcional, 15 números">
+            <input className="mono" inputMode="numeric" value={rfid} onChange={(event) => setRfid(event.target.value)} />
+          </Field>
+          <Field label="Segundo chip" hint="Só se o brinco tiver dois">
+            <input className="mono" maxLength={30} value={second} onChange={(event) => setSecond(event.target.value)} />
+          </Field>
+        </>)}
         <Field label="Número oficial" hint="Opcional. Começa com 076, 15 números no total">
           <input className="mono" inputMode="numeric" value={official} onChange={(event) => setOfficial(event.target.value)} />
         </Field>

@@ -25,12 +25,12 @@ const CATALOG_ROLES = ['VETE', 'PROD', 'TECN', 'ADMO'];
 export type RecordKind = 'VACCINATION' | 'TREATMENT' | 'DIAGNOSIS' | 'QUARANTINE' | 'RELEASE' | 'EXAM';
 
 export function HealthPage() {
-  const { canRecord, hasRole } = useAuth();
+  const { allows, canRecord, hasRole } = useAuth();
   const animals = useAnimals();
   const products = useProducts(true);
   const [dialog, setDialog] = useState<{ kind: RecordKind; animalIds?: string[] } | 'product' | null>(null);
   const [marking, setMarking] = useState<Product | null>(null);
-  const manages = hasRole(...CATALOG_ROLES);
+  const manages = hasRole(...CATALOG_ROLES) && allows('HEALTH');
   const open = (kind: RecordKind, animalIds?: string[]) => setDialog({ kind, animalIds });
   const places = usePaddocks().data;
   const [params, setParams] = useSearchParams();

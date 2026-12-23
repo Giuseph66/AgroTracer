@@ -46,7 +46,7 @@ export function PaddocksPage() {
 }
 
 function Content() {
-  const { user, can, canRecord } = useAuth();
+  const { allows, user, can, canRecord } = useAuth();
   const client = useQueryClient();
   const toast = useToast();
   const paddocks = usePaddocks();
@@ -59,7 +59,7 @@ function Content() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [bringTo, setBringTo] = useState<Paddock | null>(null);
   const mapArea = useRef<HTMLDivElement>(null);
-  const canDraw = can('field.operate');
+  const canDraw = can('field.operate') && allows('PADDOCKS');
   const alert = params.get('alerta') ?? '';
   const stocking = params.get('lotacao') ?? '';
   const lot = params.get('lote') ?? '';

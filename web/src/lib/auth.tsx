@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { messageOf, useToast } from '../ui/kit';
 import { atLeast, isOnlyOperator, rolesIn, type Area } from './areas';
+import { AREA_RESOURCE, stateOf, type Resource } from './plan';
 import { ApiError, get, send, session, whenSessionExpires, whenSupportEnds, whenSuspended } from './api';
 import { setFarmClock } from './format';
 import type { Principal } from './types';
@@ -16,6 +17,10 @@ type Auth = {
   /** Tem um destes papéis? Dentro de uma página, vale papel que pode mexer na área dela. */
   hasRole: (...roles: string[]) => boolean;
   sees: (area: Area) => boolean;
+  /** O plano deixa criar coisa nova desta parte? Fechar o que está aberto não depende disto. */
+  allows: (resource: Resource) => boolean;
+  /** A parte aparece para este cliente? */
+  shows: (resource: Resource) => boolean;
   writes: (area: Area) => boolean;
   chooseProperty: (id: string) => void;
   signOut: () => void;
@@ -146,7 +151,10 @@ export function AuthGate({ login, loading, failed, suspended, newPassword, child
     can: (permission) => me.data.user.permissions.includes(permission),
     hasRole: (...roles) => roles.some((role) => me.data.user.roles.includes(role)),
     // O operador não tem a página de provas no menu: os atalhos para ela somem junto.
-    sees: (area) => atLeast(me.data.user.areas[area], 'READ') && !(area === 'REPORTS' && isOnlyOperator(me.data.user.grants)),
+    sees: (area) => atLeast(me.data.user.areas[area], 'READ') && !(area === 'REPORTS' && isOnlyOperator(me.data.user.grants))
+      && stateOf(me.data.user.plan, AREA_RESOURCE[area]) !== 'HIDE',
+    allows: (resource) => stateOf(me.data.user.plan, resource) === 'USE',
+    shows: (resource) => stateOf(me.data.user.plan, resource) !== 'HIDE',
     writes: (area) => atLeast(me.data.user.areas[area], 'WRITE'),
     chooseProperty: (id) => {
       session.setProperty(id);

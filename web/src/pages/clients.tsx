@@ -1,17 +1,20 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Copy, KeyRound, LifeBuoy, Lock, LockOpen, MessageCircle, Pencil, Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { send } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { words } from '../lib/find';
-import { date, dateTime, NONE, number } from '../lib/format';
+import { date, dateTime, NONE, number, today } from '../lib/format';
 import { usePageSearch } from '../lib/page-search';
+import { daysLeft, LIMITS, overLimit, type LimitKey } from '../lib/plan';
 import { useList } from '../lib/queries';
 import type { Client, ClientDetail } from '../lib/types';
 import { Badge, Button, Card, Choice, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
+import { ClientPlan } from '../ui/client-plan';
 import { DataTable } from '../ui/table';
+import { useCatalog } from './plans';
 import { SupportSessions } from './support';
 import './clients.css';
 
@@ -66,28 +69,77 @@ export function ClientsPage() {
   );
 }
 
+/** O que pede a atenção de quem cuida da plataforma. */
+function warnings(client: Client): { key: string; text: string }[] {
+  const over = overLimit(client.plan.limits, client.usage);
+  const left = daysLeft(client.plan.expiresOn, today());
+  return [
+    over.length > 0 && { key: 'limite', text: 'Acima do limite' },
+    client.plan.expired && { key: 'vence', text: 'Plano vencido' },
+    !client.plan.expired && left !== null && left <= 15 && { key: 'vence', text: left === 0 ? 'Vence hoje' : `Vence em ${left} ${left === 1 ? 'dia' : 'dias'}` },
+    client.pendingFarms > 0 && { key: 'pedido', text: 'Pediu fazenda' },
+  ].filter(Boolean) as { key: string; text: string }[];
+}
+
+const planName = (client: Client) => client.plan.name ?? 'Sem plano: tudo liberado';
+
+const used = (client: Client, key: LimitKey) => {
+  const limit = client.plan.limits[key];
+  return limit === null ? number(client.usage[key]) : `${number(client.usage[key])}/${number(limit)}`;
+};
+
 function ClientList({ list }: { list: Client[] }) {
   const navigate = useNavigate();
-  const [status, setStatus] = useState('');
-  const chosen = useMemo(() => list.filter((client) => !status || client.status === status), [list, status]);
+  const [params, setParams] = useSearchParams();
+  const status = params.get('situacao') ?? '';
+  const plan = params.get('plano') ?? '';
+  const warning = params.get('aviso') ?? '';
+  const setParam = (key: string, value: string) => setParams((current) => {
+    if (value) current.set(key, value);
+    else current.delete(key);
+    return current;
+  }, { replace: true });
+  const plans = useMemo(() => [...new Set(list.map(planName))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [list]);
+  const chosen = useMemo(() => list.filter((client) => (!status || client.status === status)
+    && (!plan || planName(client) === plan)
+    && (!warning || warnings(client).some((item) => item.key === warning))), [list, status, plan, warning]);
   const text = useCallback((client: Client) => words(
     client.tradeName, client.legalName, client.cnpj, client.cnpj?.replace(/\D/g, ''), client.municipality, client.uf,
-    client.phone, client.email, client.status === 'ACTIVE' ? 'Ativo' : 'Suspenso',
+    client.phone, client.email, client.status === 'ACTIVE' ? 'Ativo' : 'Suspenso', planName(client),
   ), []);
   const { rows, query, clear } = usePageSearch(chosen, text);
   return (
     <>
       <div className="filters">
         <Field label="Situação">
-          <select value={status} onChange={(event) => setStatus(event.target.value)}>
+          <select value={status} onChange={(event) => setParam('situacao', event.target.value)}>
             <option value="">Todos</option>
             <option value="ACTIVE">Ativos</option>
             <option value="SUSPENDED">Suspensos</option>
           </select>
         </Field>
+        <Field label="Plano">
+          <select value={plan} onChange={(event) => setParam('plano', event.target.value)}>
+            <option value="">Todos</option>
+            {plans.map((name) => <option key={name}>{name}</option>)}
+          </select>
+        </Field>
+        <Field label="Precisa de atenção">
+          <select value={warning} onChange={(event) => setParam('aviso', event.target.value)}>
+            <option value="">Todos</option>
+            <option value="limite">Acima do limite</option>
+            <option value="vence">Vencendo ou vencido</option>
+            <option value="pedido">Pediu fazenda</option>
+          </select>
+        </Field>
       </div>
       {rows.length === 0
-        ? <Empty title={query ? `Nenhum cliente com “${query}”` : 'Nada com esse filtro'} action={query ? <Button onClick={clear}>Limpar busca</Button> : undefined}>Ou escolha Todos em Situação.</Empty>
+        ? (
+          <Empty
+            title={query ? `Nenhum cliente com “${query}”` : 'Nada com esse filtro'}
+            action={<Button onClick={() => { clear(); setParams({}, { replace: true }); }}>Ver todos</Button>}
+          />
+        )
         : (
           <DataTable
             rows={rows}
@@ -102,10 +154,25 @@ function ClientList({ list }: { list: Client[] }) {
                 sort: nameOf,
                 render: (client) => <><strong>{nameOf(client)}</strong><div className="soft small">{place(client)}</div></>,
               },
-              { id: 'status', label: 'Situação', sort: (client) => client.status, render: (client) => <Status client={client} /> },
-              { id: 'animals', label: 'Animais', numeric: true, sort: (client) => client.animals, render: (client) => number(client.animals) },
-              { id: 'people', label: 'Pessoas', numeric: true, sort: (client) => client.people, render: (client) => number(client.people) },
-              { id: 'farms', label: 'Fazendas', numeric: true, sort: (client) => client.properties, render: (client) => number(client.properties) },
+              {
+                id: 'status',
+                label: 'Situação',
+                sort: (client) => client.status,
+                render: (client) => (
+                  <div className="row">
+                    <Status client={client} />
+                    {warnings(client).map((item) => <Badge key={item.text} tone={item.key === 'pedido' ? 'tag' : 'warn'}>{item.text}</Badge>)}
+                  </div>
+                ),
+              },
+              { id: 'plan', label: 'Plano', sort: planName, render: planName },
+              ...LIMITS.map(({ key, label }) => ({
+                id: key,
+                label: key === 'phones' ? 'Com celular' : label,
+                numeric: true,
+                sort: (client: Client) => client.usage[key],
+                render: (client: Client) => used(client, key),
+              })),
               { id: 'last', label: 'Último registro', sort: (client) => client.lastRecordAt, render: (client) => dateTime(client.lastRecordAt) },
             ]}
           />
@@ -125,6 +192,9 @@ function ClientForm({ client, onClose, onCreated }: { client?: Client; onClose: 
   });
   const [type, setType] = useState<Client['type']>('PRODUCER');
   const [admin, setAdmin] = useState({ name: '', email: '', phone: '' });
+  const [planId, setPlanId] = useState('');
+  const [farm, setFarm] = useState({ name: '', municipality: '', uf: '' });
+  const catalog = useCatalog();
 
   const save = usePlatform(async () => {
     if (client) {
@@ -133,7 +203,7 @@ function ClientForm({ client, onClose, onCreated }: { client?: Client; onClose: 
       return null;
     }
     const { data } = await send<{ data: Client & { admin: { name: string; email: string; temporaryPassword: string } } }>(
-      'POST', '/platform/clients', { ...form, type, admin });
+      'POST', '/platform/clients', { ...form, type, admin, planId, property: farm });
     return { id: data.id, name: data.admin.name, email: data.admin.email, phone: admin.phone, password: data.admin.temporaryPassword };
   }, (created) => {
     if (created) onCreated?.(created);
@@ -196,6 +266,29 @@ function ClientForm({ client, onClose, onCreated }: { client?: Client; onClose: 
               </Field>
               <Field label="Celular com DDD" hint="Para o WhatsApp">
                 <input type="tel" maxLength={20} value={admin.phone} onChange={(event) => setAdmin({ ...admin, phone: event.target.value })} />
+              </Field>
+            </div>
+            <h3>Plano</h3>
+            {catalog.data?.data.length === 0 && <Notice>Nenhum plano criado. <Link to="/planos">Criar plano</Link></Notice>}
+            <Field label="Plano do cliente">
+              <select required value={planId} onChange={(event) => setPlanId(event.target.value)}>
+                <option value="">Escolha o plano</option>
+                {catalog.data?.data.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
+              </select>
+            </Field>
+            <h3>Primeira fazenda</h3>
+            <div className="form-row">
+              <Field label="Nome da fazenda">
+                <input required minLength={2} maxLength={120} value={farm.name} onChange={(event) => setFarm({ ...farm, name: event.target.value })} />
+              </Field>
+              <Field label="Município da fazenda">
+                <input required minLength={2} maxLength={80} value={farm.municipality} onChange={(event) => setFarm({ ...farm, municipality: event.target.value })} />
+              </Field>
+              <Field label="UF da fazenda">
+                <select required value={farm.uf} onChange={(event) => setFarm({ ...farm, uf: event.target.value })}>
+                  <option value="">Escolha</option>
+                  {UFS.map((uf) => <option key={uf}>{uf}</option>)}
+                </select>
               </Field>
             </div>
           </>
@@ -275,6 +368,7 @@ function Detail({ client }: { client: ClientDetail }) {
     ['E-mail', client.email ?? NONE],
     ['Município', place(client) || NONE],
     ['Cliente desde', date(client.createdAt)],
+    ['Último registro', dateTime(client.lastRecordAt)],
     ['Anotação', client.note ?? NONE],
   ];
   return (
@@ -297,12 +391,7 @@ function Detail({ client }: { client: ClientDetail }) {
           </Notice>
         )}
         {!client.supportAllowed && <Notice>Este cliente fechou o acesso do suporte. Para entrar, peça que abram em Organização.</Notice>}
-        <section className="card stats" aria-label="Números do cliente">
-          <div className="stat"><span>Animais</span><strong>{number(client.animals)}</strong></div>
-          <div className="stat"><span>Pessoas</span><strong>{number(client.people)}</strong></div>
-          <div className="stat"><span>Fazendas</span><strong>{number(client.properties)}</strong></div>
-          <div className="stat"><span>Último registro</span><p>{dateTime(client.lastRecordAt)}</p></div>
-        </section>
+        <ClientPlan client={client} />
         <div className="grid-2">
           <Card title="Dados">
             <dl className="facts">

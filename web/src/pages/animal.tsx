@@ -58,7 +58,7 @@ type Open =
   | { kind: 'correct'; record: WeightRecord };
 
 function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
-  const { user, canRecord, can, sees } = useAuth();
+  const { allows, user, canRecord, can, sees } = useAuth();
   const id = animal.animalId;
   const weights = useList<WeightRecord[]>(['animal', id, 'weights'], `/animals/${id}/weights`);
   const identifiers = useList<Identifier[]>(['animal', id, 'identifiers'], `/animals/${id}/identifiers`);
@@ -102,7 +102,7 @@ function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
       title: 'Cadastro e identificação',
       actions: [
         { kind: 'registration', text: 'Corrigir cadastro', icon: ClipboardPen, show: herd && canRecord('CORRECT_REGISTRATION') },
-        { kind: 'link', text: linkTitle(animal), icon: Tag, show: herd && missingIds(animal).length > 0 && canRecord('LINK_IDENTIFIER') },
+        { kind: 'link', text: linkTitle(animal, allows('CHIP')), icon: Tag, show: herd && missingIds(animal, allows('CHIP')).length > 0 && canRecord('LINK_IDENTIFIER') },
         { kind: 'tag', text: 'Trocar brinco', icon: RefreshCw, show: herd && canRecord('REIDENTIFICATION') },
       ],
     },
@@ -482,14 +482,14 @@ function CorrectDialog({ animal, record: wrong, onClose }: { animal: Animal; rec
 
 // R4: um ativo por tipo. O que já existe se troca (R5), não se põe de novo.
 // O segundo chip só se oferece a quem já tem o primeiro.
-const missingIds = (animal: Animal) => [
+const missingIds = (animal: Animal, withChip: boolean) => [
   ...(animal.visualTagNumber ? [] : (['VISUAL'] as const)),
-  ...(!animal.rfidCode ? (['RFID'] as const) : animal.secondaryRfidCode ? [] : (['RFID_SECONDARY'] as const)),
+  ...(!withChip ? [] : !animal.rfidCode ? (['RFID'] as const) : animal.secondaryRfidCode ? [] : (['RFID_SECONDARY'] as const)),
 ];
 
 const ID_WORDS = { VISUAL: 'brinco', RFID: 'chip', RFID_SECONDARY: 'segundo chip' };
 
-const linkTitle = (animal: Animal) => `Pôr ${missingIds(animal).map((type) => ID_WORDS[type]).join(' ou ')}`;
+const linkTitle = (animal: Animal, withChip: boolean) => `Pôr ${missingIds(animal, withChip).map((type) => ID_WORDS[type]).join(' ou ')}`;
 
 const isChip = (type: string | undefined) => type === 'RFID' || type === 'RFID_SECONDARY';
 const chipValue = (value: string) => value.replace(/\s/g, '').toUpperCase();
@@ -500,8 +500,9 @@ const chipHint = (type: string | undefined) => type === 'RFID' ? '15 números' :
 
 /** Primeiro brinco ou chip de um animal que já está no cadastro. */
 function LinkDialog({ animal, animals, onClose }: { animal: Animal; animals: Animal[]; onClose: () => void }) {
-  const [missing] = useState(() => missingIds(animal));
-  const [title] = useState(() => linkTitle(animal));
+  const { allows } = useAuth();
+  const [missing] = useState(() => missingIds(animal, allows('CHIP')));
+  const [title] = useState(() => linkTitle(animal, allows('CHIP')));
   const [picked, setPicked] = useState('');
   const [value, setValue] = useState('');
   const type = missing.length === 1 ? missing[0] : missing.find((item) => item === picked);

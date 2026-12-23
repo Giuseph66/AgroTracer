@@ -23,11 +23,11 @@ function printBlock(block: 'table' | 'official') {
 }
 
 export function ReportsPage() {
-  const { can, user } = useAuth();
+  const { allows, can, user } = useAuth();
   const animals = useAnimals();
   const exports = can('reports.export');
   // Planilha do servidor não sai em suporte; o relatório na tela e a impressão continuam.
-  const sheets = exports && !inSupport(user);
+  const sheets = exports && !inSupport(user) && allows('REPORTS');
   return (
     <div className="rep">
       <PageHead title="Relatórios">Veja na tela, imprima ou baixe a planilha.</PageHead>

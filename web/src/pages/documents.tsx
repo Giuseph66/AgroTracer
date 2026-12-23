@@ -15,12 +15,12 @@ import { Button, Card, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead
 const PAGE = 30;
 
 export function DocumentsPage() {
-  const { hasRole } = useAuth();
+  const { allows, hasRole } = useAuth();
   const query = useDocuments();
   const [params, setParams] = useSearchParams();
   const [sending, setSending] = useState<{ previous?: StoredDocument } | null>(null);
   const type = params.get('tipo') ?? '';
-  const canUpload = hasRole(...UPLOAD_ROLES);
+  const canUpload = hasRole(...UPLOAD_ROLES) && allows('DOCUMENTS');
 
   const setType = (value: string) => setParams(value ? { tipo: value } : {}, { replace: true });
 

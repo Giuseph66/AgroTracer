@@ -392,6 +392,7 @@ function CalvingDialog({ animalId, onClose }: { animalId?: string; onClose: () =
   const [tag, setTag] = useState('');
   const [sex, setSex] = useState<'F' | 'M' | ''>('');
   const [breed, setBreed] = useState('');
+  const { allows } = useAuth();
   const [chip, setChip] = useState('');
   const [chip2, setChip2] = useState('');
   const [problem, setProblem] = useState('');
@@ -495,12 +496,14 @@ function CalvingDialog({ animalId, onClose }: { animalId?: string; onClose: () =
               {Object.entries(BREEDS).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
             </select>
           </Field>
-          <Field label="Número do chip" hint="Opcional, 15 números">
-            <input className="mono" inputMode="numeric" value={chip} onChange={(event) => setChip(event.target.value)} />
-          </Field>
-          <Field label="Segundo chip" hint="Só se o brinco tiver dois">
-            <input className="mono" maxLength={30} value={chip2} onChange={(event) => setChip2(event.target.value)} />
-          </Field>
+          {allows('CHIP') && (<>
+            <Field label="Número do chip" hint="Opcional, 15 números">
+              <input className="mono" inputMode="numeric" value={chip} onChange={(event) => setChip(event.target.value)} />
+            </Field>
+            <Field label="Segundo chip" hint="Só se o brinco tiver dois">
+              <input className="mono" maxLength={30} value={chip2} onChange={(event) => setChip2(event.target.value)} />
+            </Field>
+          </>)}
         </fieldset>
       </div>
     </Dialog>
