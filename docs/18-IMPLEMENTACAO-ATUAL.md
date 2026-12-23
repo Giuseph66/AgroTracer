@@ -252,6 +252,14 @@ acesso sozinho. Motorista sem pessoa continua na frota e aparece em Pessoas como
 `api/src/admin/driver-link.ts`; rotas `GET /v1/admin/drivers` e
 `POST /v1/admin/users/:id/driver`.
 
+**Quem mexeu.** `GET /v1/audit` junta, por organização, o livro de auditoria, os
+registros do campo e do site, as entradas em aparelho e o que foi recusado, com
+filtros (tipo, ação, origem, pessoa, período, aparelho, palavra) e páginas no
+servidor. Cadastro de parceiro, veículo, motorista, pessoa e aparelho guarda
+antes e depois só dos campos permitidos (`api/src/database/changes.ts`);
+telefone, e-mail, posição, senha e código nunca. Mudança antiga não tem o valor
+anterior nem a origem, e a tela diz isso.
+
 ### 2.4 Paridade de hash (crítico)
 
 `api/test/vectors.json` é gerado por `api/test/generate-vectors.js` a partir da
