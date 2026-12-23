@@ -60,8 +60,8 @@ export function LoginPage({ onDone }: { onDone: () => void }) {
   return (
     <Entrance className="login">
       <header className="login-brand">
-        <img src="/logos/soberano-boi.svg" width={1074} height={1220} alt="" />
-        <h1>Soberano</h1>
+        <img src="/logos/soberano-simbolo.svg" width={1116} height={1284} alt="" />
+        <h1><img src="/logos/soberano-nome.svg" width={2590} height={270} alt="Soberano" /></h1>
         <p>Do brinco ao embarque, tudo anotado.</p>
       </header>
       <div className="login-tag" data-jolt={refused ? 1 + (refused % 2) : undefined}>

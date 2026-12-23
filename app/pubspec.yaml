@@ -96,7 +96,8 @@ flutter:
 
   assets:
     - assets/branding/mark.png
-    - assets/branding/emblem.png
+    - assets/branding/simbolo.png
+    - assets/branding/nome.png
 
   fonts:
     - family: SoberanoIcons

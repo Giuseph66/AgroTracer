@@ -424,15 +424,13 @@ class _Brand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final children = [
-      Image.asset('assets/branding/emblem.png', height: stacked ? emblem : 52),
+      Image.asset('assets/branding/simbolo.png', height: stacked ? emblem : 52),
       SizedBox(width: TaSpace.sm, height: TaSpace.sm),
-      Text(
-        'Soberano',
-        style: Theme.of(context).textTheme.displayMedium!.copyWith(
-          color: TaColors.paperInk,
-          fontSize: stacked ? 36 : 28,
-          letterSpacing: -.5,
-        ),
+      // O nome é desenho, não texto: mantém a letra da marca.
+      Image.asset(
+        'assets/branding/nome.png',
+        height: stacked ? 26 : 22,
+        semanticLabel: 'Soberano',
       ),
     ];
     return FittedBox(

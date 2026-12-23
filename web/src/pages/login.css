@@ -20,8 +20,9 @@
   gap: clamp(32px, 6vw, 120px); min-height: 100dvh; max-width: 1320px; margin: 0 auto; padding: 32px clamp(24px, 5vw, 72px);
 }
 .login-brand { align-self: center; display: grid; justify-items: start; gap: 18px; }
-.login-brand img { width: clamp(180px, 18vw, 250px); height: auto; }
-.login-brand h1 { font-size: clamp(52px, 7.4vw, 108px); line-height: 0.95; letter-spacing: -0.035em; }
+.login-brand img { display: block; height: auto; }
+.login-brand > img { width: clamp(150px, 16vw, 220px); }
+.login-brand h1 img { width: clamp(280px, 38vw, 520px); max-width: 100%; }
 .login-brand p { font-size: clamp(18px, 1.7vw, 23px); font-weight: 600; line-height: 1.35; max-width: 40ch; }
 
 /*
@@ -73,8 +74,8 @@
 @media (max-width: 900px) {
   .login { grid-template-columns: minmax(0, 460px); justify-content: center; align-content: center; gap: 14px; padding: max(14px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); }
   .login-brand { grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 0 12px; }
-  .login-brand img { width: 72px; }
-  .login-brand h1 { font-size: 36px; }
+  .login-brand > img { width: 58px; }
+  .login-brand h1 img { width: min(230px, 56vw); }
   .login-brand p { display: none; }
 }
 @media (max-width: 420px) {
@@ -92,5 +93,6 @@
   .login-plate > svg { height: 88px; }
   .login-hello { margin-bottom: 12px; }
   .login-hello h2 { font-size: calc(30px * var(--fs)); }
-  .login-brand img { width: 112px; }
+  .login-brand > img { width: 104px; }
+  .login-brand h1 img { width: min(220px, 30vw); }
 }
