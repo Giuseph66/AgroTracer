@@ -1,4 +1,4 @@
--- Planos e limites por cliente (Doc 25). Só acrescenta.
+-- Planos e limites por cliente (Doc 26). Só acrescenta.
 -- Sem linha em core.organization_plan o cliente segue sem teto nenhum.
 
 CREATE TABLE core.plan (

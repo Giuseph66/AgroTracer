@@ -55,7 +55,7 @@ class DecideDto {
   note?: string | null;
 }
 
-/** Planos, plano de cada cliente e pedidos de fazenda (Doc 25). */
+/** Planos, plano de cada cliente e pedidos de fazenda (Doc 26). */
 @Controller('platform')
 @RequirePermission('platform.manage')
 export class PlansController {

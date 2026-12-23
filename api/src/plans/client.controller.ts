@@ -52,7 +52,7 @@ class RequestDto {
   active?: boolean;
 }
 
-/** O que o cliente vê do próprio plano, e os pedidos de fazenda (Doc 25). */
+/** O que o cliente vê do próprio plano, e os pedidos de fazenda (Doc 26). */
 @Controller()
 export class ClientPlanController {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}

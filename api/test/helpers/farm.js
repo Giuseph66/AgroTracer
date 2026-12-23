@@ -1,5 +1,5 @@
 /**
- * Fazenda nova só nasce autorizada pela plataforma (Doc 25). Teste que não é
+ * Fazenda nova só nasce autorizada pela plataforma (Doc 26). Teste que não é
  * sobre isso a cria direto no banco, como se o pedido já estivesse aprovado.
  */
 const { insertProperty } = require('../../dist/plans/properties.js');

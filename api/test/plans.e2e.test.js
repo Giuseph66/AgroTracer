@@ -8,7 +8,7 @@ const { payloadHash } = require('../dist/events/canonical.js');
 const { hashPassword } = require('../dist/auth/password.js');
 const { COMPLETE_PLAN } = require('./helpers/farm.js');
 
-/** Planos e limites (Doc 25): o que a plataforma vende e o que o cliente alcança. */
+/** Planos e limites (Doc 26): o que a plataforma vende e o que o cliente alcança. */
 const BASE = process.env.TRACEAGRO_API ?? 'http://localhost:3999';
 const PASSWORD = 'senha-de-teste';
 const stamp = Date.now();

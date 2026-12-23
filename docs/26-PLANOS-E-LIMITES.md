@@ -1,4 +1,4 @@
-# Documento 25 — Planos e limites
+# Documento 26 — Planos e limites
 
 O administrador do sistema (ADMP) define o que cada cliente usa e quanto. Vale
 por cima dos papéis da fazenda (Doc 7). Cobrança fica fora do sistema.

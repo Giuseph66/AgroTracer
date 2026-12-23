@@ -1,5 +1,5 @@
 /**
- * Plano do cliente (Doc 25): o que ele pode usar, por cima dos papéis. Fica
+ * Plano do cliente (Doc 26): o que ele pode usar, por cima dos papéis. Fica
  * fora deles de propósito: `grants`, `areas` e `permissions` seguem só do
  * papel, e este é o único lugar que decide pelo plano.
  */
