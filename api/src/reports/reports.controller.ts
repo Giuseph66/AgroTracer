@@ -5,6 +5,8 @@ import {
 import { Pool } from 'pg';
 
 import { ApiKeyReadable } from '../auth/api-key';
+import { networkInfo, networkKind } from '../anchor/anchor.network';
+import { simulatedTxSql } from '../anchor/fabric.gateway';
 import { AuthPrincipal } from '../auth/auth.types';
 import { farmZone } from '../auth/farm-zone';
 import { RequirePermission } from '../auth/permission.decorator';
@@ -136,11 +138,12 @@ export class ReportsController {
       `Carência até: ${or(day(animal.withdrawalUntil, zone), 'sem carência')}`,
       '',
       'HISTÓRICO E PROVA DE CADA REGISTRO',
+      ...(networkWarning(dossier.network) ? [networkWarning(dossier.network)] : []),
       ...(dossier.events as Array<Record<string, unknown>>).flatMap((event) => [
         '',
         `${moment(event.occurredAt, zone)}  ${eventLabel(event.eventType)}${event.corrected ? ' (corrigido depois)' : ''}, por ${event.actorName}`,
         `Código do registro: ${event.payloadHash}`,
-        `Prova na rede: ${event.txId ?? 'ainda não confirmada'}`,
+        proofLine(event),
       ]),
     ];
     return new StreamableFile(buildPdf(lines), {
@@ -179,13 +182,17 @@ export class ReportsController {
               e.payload_hash AS "payloadHash", e.sync_status AS "syncStatus",
               e.corrected, ${actorName('$2')} AS "actorName",
               a.tx_id AS "txId", a.block_number AS "blockNumber",
+              a.status AS "proofStatus", a.endorsing_orgs AS "endorsingOrgs",
+              ${simulatedTxSql('a')} AS simulated,
               p.canonical_json AS payload
          FROM core.event e
          JOIN core.app_user u ON u.id = e.actor_id
          JOIN core.organization o ON o.id = e.organization_id
          LEFT JOIN core.event_payload p ON p.event_id = e.id
-         LEFT JOIN core.blockchain_anchor a
-           ON a.subject_id = e.id AND a.subject_type = 'EVENT'
+         LEFT JOIN LATERAL (
+           SELECT * FROM core.blockchain_anchor b
+            WHERE b.subject_id = e.id AND b.subject_type = 'EVENT'
+            ORDER BY b.created_at DESC LIMIT 1) a ON true
         WHERE e.animal_id = $1
         ORDER BY e.occurred_at ASC
         LIMIT 500`,
@@ -195,9 +202,25 @@ export class ReportsController {
       generatedAt: new Date().toISOString(),
       animalId,
       animal: animal.rows[0],
-      events: events.rows,
+      // Quem lê o arquivo precisa saber se a rede é de verdade.
+      network: networkInfo(),
+      events: events.rows.map(({ endorsingOrgs, ...event }) => ({ ...event, network: networkKind(endorsingOrgs) })),
     };
   }
+}
+
+/** O que a rede desta instalação não é; vazio quando os códigos valem. */
+function networkWarning({ mode, laboratory }: ReturnType<typeof networkInfo>): string {
+  if (mode === 'simulated') return 'Atenção: a rede aqui é simulada. Os códigos abaixo não valem como prova.';
+  return laboratory ? 'Atenção: a rede aqui é de teste. Os códigos abaixo não valem como prova para terceiros.' : '';
+}
+
+/** Envio simulado nunca sai como prova (mesma regra da tela Blockchain). */
+function proofLine(event: Record<string, unknown>): string {
+  if (event.proofStatus === 'FAILED') return 'Prova na rede: o envio falhou';
+  if (event.proofStatus !== 'CONFIRMED') return 'Prova na rede: ainda não confirmada';
+  if (event.simulated) return `Só em simulação, sem prova. Número do envio: ${event.txId}`;
+  return event.network === 'CURRENT_FABRIC' ? `Prova na rede: ${event.txId}` : `Confirmado em outra rede: ${event.txId}`;
 }
 
 /** O tipo vai junto do arquivo: posto na rota, a recusa sairia como erro 500. */

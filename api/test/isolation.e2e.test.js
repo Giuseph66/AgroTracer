@@ -155,6 +155,12 @@ test('planilha e dossiê saem em português e com acento', async () => {
   assert.ok(pdf.includes('DOSSIÊ DO ANIMAL'));
   assert.ok(pdf.includes('Cadastro do animal'));
   assert.ok(!pdf.includes('REGISTER_ANIMAL'));
+  // Com a rede simulada, o envio nunca sai escrito como prova.
+  assert.ok(pdf.includes('a rede aqui é simulada'));
+  assert.ok(!/Prova na rede: [0-9a-f]{64}/.test(pdf));
+  const data = JSON.parse((await file(`/reports/animals/${animalId}.json`)).toString('utf8'));
+  assert.equal(data.network.mode, 'simulated');
+  assert.ok(data.events.every((event) => event.proofStatus !== 'CONFIRMED' || event.simulated));
 });
 
 test('animal morto não embarca (R14)', async () => {
