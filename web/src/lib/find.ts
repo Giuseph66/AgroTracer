@@ -130,7 +130,7 @@ export function findHits(query: string, from: Sources, each = 3): Found[] {
       key: `pessoa-${row.id}`, kind: 'Pessoa', label: row.name, path: '/pessoas', busca: row.name,
     })),
     ...pick(from.partners, (row) => words(row.name, row.municipality, row.cnpj, row.phone), (row) => ({
-      key: `parceiro-${row.id}`, kind: 'Parceiro', label: row.name, path: '/parceiros', busca: row.name,
+      key: `parceiro-${row.id}`, kind: 'Parceiro', label: row.name, path: `/parceiros/${encodeURIComponent(row.id)}`,
     })),
   ];
 }

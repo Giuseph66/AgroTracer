@@ -87,6 +87,6 @@ test('a busca do alto acha pasto, lote, embarque, pessoa e parceiro', () => {
   assert.deepEqual(findHits('frigorifico', from).map((hit) => hit.key), ['embarque-s1']);
   assert.deepEqual(findHits('abc-1d23', from).map((hit) => hit.path), ['/embarques?pasta=s1']);
   assert.deepEqual(findHits('jose', from).map((hit) => [hit.path, hit.busca]), [['/pessoas', 'José Antônio']]);
-  assert.deepEqual(findHits('jatai', from).map((hit) => hit.busca), ['Leilão Boa Vista']);
+  assert.deepEqual(findHits('jatai', from).map((hit) => hit.path), ['/parceiros/c1']);
   assert.deepEqual(findHits('  ', from), []);
 });
