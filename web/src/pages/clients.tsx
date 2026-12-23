@@ -182,11 +182,11 @@ function ClientList({ list }: { list: Client[] }) {
               {
                 id: 'setup',
                 label: 'Implantação',
-                wide: true,
                 sort: (client) => missing(client).length,
-                render: (client) => missing(client).length === 0 ? 'Completa' : (
-                  <div className="client-missing">Falta: {missing(client).map((step) => step.label.toLowerCase()).join(', ')}</div>
-                ),
+                // Quais faltam está na ficha; aqui só o tanto, para a lista caber.
+                render: (client) => missing(client).length === 0
+                  ? 'Completa'
+                  : missing(client).length === 1 ? 'Falta 1' : `Faltam ${missing(client).length}`,
               },
               { id: 'plan', label: 'Plano', sort: planName, render: planName },
               ...LIMITS.map(({ key, label }) => ({

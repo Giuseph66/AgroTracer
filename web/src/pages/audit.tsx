@@ -63,6 +63,7 @@ const ACTIONS: Record<string, string> = {
   CLIENT_REACTIVATED: 'Cliente reativado',
   SUPPORT_STARTED: 'Entrada do suporte',
   SUPPORT_ENDED: 'Saída do suporte',
+  SUPPORT_CLOSED_BY_REQUEST: 'Acesso do suporte encerrado',
   SUPPORT_ALLOWED: 'Suporte liberado',
   SUPPORT_BLOCKED: 'Suporte fechado',
   API_KEY_CREATED: 'Criação de chave',

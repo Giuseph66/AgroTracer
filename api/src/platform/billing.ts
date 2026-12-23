@@ -11,7 +11,7 @@ import { requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
 import { transaction } from '../plans/platform-plan';
-import { TODAY } from './announcements';
+import { assertDay, NoNull, TODAY } from './announcements';
 
 /**
  * Cobrança acompanhada à mão: vencimento e situação. Não guarda valor e não
@@ -52,7 +52,7 @@ class BillingDto {
   noticeDays?: number;
 
   @Transform(({ value }) => typeof value === 'string' ? value.trim() || null : value)
-  @IsOptional() @IsString() @MaxLength(300, { message: 'anotação longa demais' })
+  @IsOptional() @NoNull() @IsString() @MaxLength(300, { message: 'anotação longa demais' })
   note?: string | null;
 
   /** O vencimento que estava em aberto foi pago. */
@@ -81,11 +81,7 @@ export class PlatformBillingController {
       if (body.paid && !previous?.dueOn) {
         throw new BadRequestException('não há vencimento em aberto para dar como pago');
       }
-      if (body.dueOn) {
-        // 31/02 passa no formato e não é data.
-        const day = new Date(`${body.dueOn}T00:00:00Z`);
-        if (day.toISOString().slice(0, 10) !== body.dueOn) throw new BadRequestException('informe o vencimento');
-      }
+      if (body.dueOn) assertDay(body.dueOn, 'informe o vencimento');
       await db.query(
         `INSERT INTO core.billing (organization_id, due_on, paid_due_on, notice_days, note, created_by)
          VALUES ($1, $2, $3, $4, $5, $6)`,

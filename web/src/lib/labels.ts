@@ -388,6 +388,7 @@ export const AUDIT: Record<string, string> = {
   CLIENT_REACTIVATED: 'reativou o cliente',
   SUPPORT_STARTED: 'entrou como suporte',
   SUPPORT_ENDED: 'saiu do suporte',
+  SUPPORT_CLOSED_BY_REQUEST: 'encerrou o acesso do suporte em',
   SUPPORT_ALLOWED: 'liberou o acesso do suporte',
   SUPPORT_BLOCKED: 'fechou o acesso do suporte',
   API_KEY_CREATED: 'criou a chave de integração',

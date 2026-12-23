@@ -13,20 +13,21 @@ import { FARM_STAFF, refuseSupport, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
 import { transaction } from '../plans/platform-plan';
+import { NoNull } from './announcements';
 
 type Scoped = { user: AuthPrincipal };
 
 const Trim = () => Transform(({ value }) => typeof value === 'string' ? value.trim() : value);
 
 class ReplyDto {
-  @Trim() @IsString({ message: 'escreva a mensagem' })
+  @Trim() @NoNull() @IsString({ message: 'escreva a mensagem' })
   @MinLength(1, { message: 'escreva a mensagem' })
   @MaxLength(2000, { message: 'a mensagem passa de 2.000 letras' })
   body: string;
 }
 
 class OpenDto extends ReplyDto {
-  @Trim() @IsString({ message: 'diga o assunto' })
+  @Trim() @NoNull() @IsString({ message: 'diga o assunto' })
   @MinLength(3, { message: 'diga o assunto' })
   @MaxLength(120, { message: 'o assunto passa de 120 letras' })
   subject: string;
@@ -72,11 +73,10 @@ async function addMessage(
 
 /** Fica nos dois livros quando é a plataforma que mexe no pedido do cliente. */
 async function log(
-  client: PoolClient, user: AuthPrincipal, organizationId: string,
-  action: string, type: string, id: string, name: string,
+  client: PoolClient, user: AuthPrincipal, organizationId: string, action: string, id: string, name: string,
 ) {
   for (const target of new Set([user.organizationId, organizationId])) {
-    await audit(client, { ...user, organizationId: target }, action, type, id, { name });
+    await audit(client, { ...user, organizationId: target }, action, 'HELP_REQUEST', id, { name });
   }
 }
 
@@ -96,14 +96,19 @@ async function close(client: PoolClient, id: string, user: AuthPrincipal) {
   const { organizationId, subject } = await openRequest(client, id);
   await client.query(
     'UPDATE core.help_request SET closed_at = now(), closed_by = $2 WHERE id = $1', [id, user.actorId]);
-  const { rows } = await client.query<{ id: string }>(
-    `UPDATE core.support_session SET ended_at = now()
-      WHERE help_request_id = $1 AND ended_at IS NULL RETURNING id`, [id]);
-  await log(client, user, organizationId, 'HELP_CLOSED', 'HELP_REQUEST', id, subject);
+  // O acesso aberto por causa do pedido acaba junto, anotado no livro do cliente
+  // e no de quem entrou, com o nome do cliente como nas outras saídas.
+  const { rows } = await client.query<{ id: string; adminOrganization: string; name: string }>(
+    `UPDATE core.support_session s SET ended_at = now()
+       FROM core.app_user a, core.organization o
+      WHERE s.help_request_id = $1 AND s.ended_at IS NULL
+        AND a.id = s.admin_id AND o.id = s.organization_id
+     RETURNING s.id, a.organization_id AS "adminOrganization", o.legal_name AS name`, [id]);
+  await log(client, user, organizationId, 'HELP_CLOSED', id, subject);
   for (const session of rows) {
-    for (const target of new Set([user.organizationId, organizationId])) {
-      await audit(client, { ...user, organizationId: target }, 'SUPPORT_ENDED', 'ORGANIZATION', organizationId,
-        { name: subject, support: session.id });
+    for (const target of new Set([organizationId, session.adminOrganization])) {
+      await audit(client, { ...user, organizationId: target }, 'SUPPORT_CLOSED_BY_REQUEST', 'ORGANIZATION', organizationId,
+        { name: session.name, support: session.id, reason: `pedido encerrado: ${subject}` });
     }
   }
 }

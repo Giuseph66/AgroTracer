@@ -128,7 +128,7 @@ function MarkRelease({ onClose }: { onClose: () => void }) {
       <div className="form">
         {save.error && <Notice tone="warn">{messageOf(save.error)}</Notice>}
         <Field label="Número da versão" hint="Como o aplicativo mostra, por exemplo 1.4.0">
-          <input required inputMode="decimal" maxLength={19} value={version} onChange={(event) => setVersion(event.target.value)} />
+          <input required maxLength={19} value={version} onChange={(event) => setVersion(event.target.value)} />
         </Field>
         <Notice>Quem estiver em versão menor aparece em Aparelhos para atualizar. Nada é bloqueado.</Notice>
       </div>

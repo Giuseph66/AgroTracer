@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Req,
+  BadRequestException, Body, Controller, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Req,
 } from '@nestjs/common';
 import { Transform } from 'class-transformer';
 import { IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
@@ -17,15 +17,24 @@ type Scoped = { user: AuthPrincipal };
 const Trim = () => Transform(({ value }) => typeof value === 'string' ? value.trim() || undefined : value);
 /** O dia de hoje para quem lê: o prazo vale até o fim do dia em Brasília. */
 export const TODAY = `(now() AT TIME ZONE 'America/Sao_Paulo')::date`;
+/** 31/02 passa no formato e não é data; o banco responderia com erro. */
+export function assertDay(day: string, message: string) {
+  const parsed = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== day) {
+    throw new BadRequestException(message);
+  }
+}
+/** O Postgres recusa o caractere nulo; quebra de linha vale no texto. */
+export const NoNull = () => Matches(/^[^\u0000]*$/, { message: 'há um caractere inválido no texto' });
 const LIVE = `a.withdrawn_at IS NULL AND (a.ends_on IS NULL OR a.ends_on >= ${TODAY})`;
 
 class AnnouncementDto {
-  @Trim() @IsString({ message: 'escreva o título' })
+  @Trim() @NoNull() @IsString({ message: 'escreva o título' })
   @MinLength(2, { message: 'escreva o título' })
   @MaxLength(80, { message: 'o título passa de 80 letras' })
   title: string;
 
-  @Trim() @IsString({ message: 'escreva o comunicado' })
+  @Trim() @NoNull() @IsString({ message: 'escreva o comunicado' })
   @MinLength(2, { message: 'escreva o comunicado' })
   @MaxLength(500, { message: 'o comunicado passa de 500 letras' })
   body: string;
@@ -54,6 +63,7 @@ export class PlatformAnnouncementsController {
 
   @Post()
   async publish(@Body() body: AnnouncementDto, @Req() request: Scoped) {
+    if (body.endsOn) assertDay(body.endsOn, 'data inválida');
     const id = uuidv7();
     await this.pool.query(
       'INSERT INTO core.announcement (id, title, body, ends_on, created_by) VALUES ($1, $2, $3, $4, $5)',

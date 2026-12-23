@@ -580,6 +580,8 @@ test('comunicado: a plataforma escreve, cada pessoa fecha a sua, o suporte não 
   const post = (token, body) => call('/platform/announcements', { token, body });
   assert.equal((await post(fresh.token, { title, body: 'Texto' })).status, 403);
   assert.equal((await post(platform.token, { title, body: '' })).status, 400);
+  assert.equal((await post(platform.token, { title, body: 'Texto', endsOn: '2027-02-31' })).status, 400);
+  assert.equal((await post(platform.token, { title: 'a\u0000b', body: 'Texto' })).status, 400);
   const { id } = ok(await post(platform.token, { title, body: 'Sábado o sistema para por uma hora.' }), 201);
   await post(platform.token, { title: `Antigo ${stamp}`, body: 'Já passou.', endsOn: '2020-01-01' });
   assert.equal((await mine(fresh.token)).length, 1);
@@ -605,6 +607,9 @@ test('pedido de ajuda: o cliente abre, a plataforma responde e o suporte fica li
   }), 201);
   const peonToken = await login(peon.email, 'senha-do-pedro-1');
 
+  for (const bad of [{ subject: 'a\u0000bc', body: 'x' }, { subject: 'abc', body: 'x\u0000' }]) {
+    assert.equal((await call('/help-requests', { token: fresh.token, body: bad })).status, 400);
+  }
   const opened = ok(await call('/help-requests', { token: fresh.token, body: { subject: 'Peso não sobe', body: 'O celular não envia.' } }), 201);
   assert.equal(opened.messages.length, 1);
   // Quem não administra vê só os próprios; outra conta não vê nada.
@@ -639,6 +644,11 @@ test('pedido de ajuda: o cliente abre, a plataforma responde e o suporte fica li
   const closed = ok(await call(`/help-requests/${opened.id}/close`, { token: fresh.token, method: 'POST' }));
   assert.ok(closed.closedAt);
   assert.equal(closed.support[0].open, false);
+  const trail = await db.query(
+    `SELECT organization_id, detail->>'name' AS name FROM core.audit_log
+      WHERE action = 'SUPPORT_CLOSED_BY_REQUEST' AND target_id = $1`, [fresh.id]);
+  assert.equal(trail.rowCount, 2);
+  assert.ok(trail.rows.every((row) => row.name === `Cliente pedido ${stamp}`));
   assert.equal((await call(`/help-requests/${opened.id}`, inside)).body.code, 'ERR-SUPPORT-ENDED');
   assert.equal((await call(`/platform/help-requests/${opened.id}/messages`, { token: platform.token, body: { body: 'ainda?' } })).status, 409);
 });
