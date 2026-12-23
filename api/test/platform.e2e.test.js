@@ -8,6 +8,7 @@ const { payloadHash } = require('../dist/events/canonical.js');
 const { hashPassword } = require('../dist/auth/password.js');
 const { totpCode } = require('../dist/auth/totp.js');
 const { COMPLETE_PLAN, newFarm } = require('./helpers/farm.js');
+const { png } = require('./helpers/png.js');
 
 /** Plataforma → cliente → gente do cliente; suporte entra, com nome e limite. */
 const BASE = process.env.TRACEAGRO_API ?? 'http://localhost:3999';
@@ -451,4 +452,247 @@ test('dono sem senha recebe uma provisória, à vista dos dois lados', async () 
   const entry = ok(await call('/audit', { token })).find((item) => item.action === 'CLIENT_ADMIN_PASSWORD_RESET');
   assert.equal(entry.bySupport, true);
   assert.ok(!JSON.stringify(entry).includes(temporaryPassword));
+});
+
+test('implantação: a lista diz o que falta em cada cliente, só em contagem', async () => {
+  const fresh = await newClient('implantar');
+  const list = ok(await call('/platform/clients', { token: platform.token }));
+  const row = list.find((client) => client.id === fresh.id);
+  assert.deepEqual(row.setup.filter((step) => !step.done).map((step) => step.key),
+    ['farm', 'people', 'herd', 'phone', 'weighing']);
+  ok(await call('/admin/users', { token: fresh.token, body: { name: 'Peão novo', roles: ['OPER'] } }), 201);
+  await newFarm(db, fresh.id, { name: 'Fazenda da implantação', stateRegistration: `I${stamp}` });
+  const after = ok(await call(`/platform/clients/${fresh.id}`, { token: platform.token }));
+  assert.deepEqual(after.setup.filter((step) => !step.done).map((step) => step.key), ['herd', 'phone', 'weighing']);
+  assert.equal((await call('/platform/clients', { token: fresh.token })).status, 403);
+});
+
+test('saúde do cliente: celular parado, recusa em aberto e espaço, sem nome de nada', async () => {
+  const fresh = await newClient('saude');
+  const property = await newFarm(db, fresh.id, { name: 'Fazenda da saúde', stateRegistration: `S${stamp}` });
+  const device = uuidv7();
+  await db.query(
+    `INSERT INTO core.device (id, organization_id, kind, label, status, last_seen_at)
+     VALUES ($1, $2, 'MOBILE', 'Celular do Zé', 'ACTIVE', now() - interval '10 days')`,
+    [device, fresh.id]);
+  const event = uuidv7();
+  const conflict = uuidv7();
+  await db.query(
+    `INSERT INTO core.sync_conflict (id, event_id, conflict_type, detail)
+     VALUES ($1, $2, 'IDENTIFIER_TAKEN', '{"eventType":"REGISTER_ANIMAL"}')`, [conflict, event]);
+  await db.query(
+    `INSERT INTO core.ingestion_verdict (event_id, device_id, device_sequence, status, conflict_id)
+     VALUES ($1, $2, 1, 'CONFLICT', $3)`, [event, device, conflict]);
+  await db.query(
+    `INSERT INTO core.document (id, organization_id, document_class, title, file_name, mime_type, size_bytes, sha256, created_by)
+     VALUES ($1, $2, 'OTHER', 'Contrato secreto', 'contrato.pdf', 'application/pdf', 2048, repeat('a', 64), $3)`,
+    [uuidv7(), fresh.id, fresh.userId]);
+
+  const row = ok(await call(`/platform/clients/${fresh.id}`, { token: platform.token }));
+  assert.deepEqual(row.health, { phones: 1, silentDays: 7, idlePhones: 1, openRefusals: 1, outdatedPhones: 0, storageBytes: 2048 });
+  const list = JSON.stringify(ok(await call('/platform/clients', { token: platform.token })));
+  for (const secret of ['Celular do Zé', 'Contrato secreto', 'IDENTIFIER_TAKEN']) {
+    assert.equal(list.includes(secret), false, secret);
+  }
+  // Prazo do próprio cliente, e recusa resolvida sai da conta.
+  await db.query(
+    `INSERT INTO core.organization_setting (organization_id, key, value, updated_by)
+     VALUES ($1, 'alerts.silentDeviceDays', '30', $2)`, [fresh.id, fresh.userId]);
+  await db.query(`UPDATE core.sync_conflict SET resolution_status = 'DISCARDED' WHERE id = $1`, [conflict]);
+  const later = ok(await call(`/platform/clients/${fresh.id}`, { token: platform.token }));
+  assert.deepEqual([later.health.silentDays, later.health.idlePhones, later.health.openRefusals], [30, 0, 0]);
+  assert.ok(property);
+});
+
+test('versão do aplicativo: quem está atrás aparece, sem registro não se sabe', async () => {
+  const fresh = await newClient('versao');
+  const before = await db.query('SELECT COALESCE(max(seq), 0) AS seq FROM core.app_release');
+  const phone = async (version) => {
+    const id = uuidv7();
+    await db.query(
+      `INSERT INTO core.device (id, organization_id, kind, label, status) VALUES ($1, $2, 'MOBILE', 'Celular', 'ACTIVE')`,
+      [id, fresh.id]);
+    if (version) {
+      await db.query(
+        `INSERT INTO core.event (id, schema_version, event_type, subject_type, subject_id, occurred_at, recorded_at,
+                                 organization_id, actor_id, device_id, device_sequence, app_version,
+                                 payload_hash, signature, source_system)
+         VALUES ($1::uuid, '1.0', 'FIELD_NOTICE', 'PROPERTY', $1::uuid, now(), now(), $2, $3, $4, 1, $5,
+                 repeat('b', 64), 'teste', 'TESTE')`,
+        [uuidv7(), fresh.id, fresh.userId, id, version]);
+    }
+    return id;
+  };
+  const old = await phone('1.9.3');
+  const same = await phone('1.10+7');
+  const silent = await phone(null);
+  assert.equal((await call('/platform/release', { token: platform.token, method: 'PUT', body: { version: 'v2' } })).status, 400);
+  assert.equal((await call('/platform/release', { token: fresh.token, method: 'PUT', body: { version: '9.0' } })).status, 403);
+  const release = ok(await call('/platform/release', { token: platform.token, method: 'PUT', body: { version: '1.10.0' } }));
+  assert.equal(release.current.version, '1.10.0');
+  assert.equal(release.versions.find((item) => item.version === '1.9.3').outdated, true);
+  assert.equal(release.versions.find((item) => item.version === '1.10+7').outdated, false);
+
+  const devices = ok(await call('/devices', { token: fresh.token }));
+  const outdated = Object.fromEntries(devices.map((device) => [device.id, device.outdated]));
+  assert.deepEqual([outdated[old], outdated[same], outdated[silent]], [true, false, false]);
+  assert.equal(ok(await call(`/platform/clients/${fresh.id}`, { token: platform.token })).health.outdatedPhones, 1);
+  // A marca vale para todo mundo: o teste não deixa a dele no banco.
+  await db.query('DELETE FROM core.app_release WHERE seq > $1', [before.rows[0].seq]);
+});
+
+test('logotipo do cliente: só imagem de verdade, lida pela conta e por mais ninguém', async () => {
+  const fresh = await newClient('marca');
+  const send = async (token, bytes, method = 'POST', support) => {
+    const response = await fetch(`${BASE}/v1/organization/logo`, {
+      method,
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(support ? { 'x-support-session': support } : {}),
+        ...(bytes ? { 'content-type': 'application/octet-stream' } : {}),
+      },
+      body: bytes,
+    });
+    return { status: response.status, body: await response.json().catch(() => ({})) };
+  };
+  assert.equal((await send(fresh.token, Buffer.from('<svg/>'))).status, 415);
+  assert.equal((await send(fresh.token, png(4, 4, 1))).status, 400);
+  assert.equal((await send(fresh.token, Buffer.concat([png(), Buffer.alloc(300 * 1024)]))).status, 413);
+  const saved = ok(await send(fresh.token, png()), 201);
+  assert.equal(saved.name, `Cliente marca ${stamp}`);
+  assert.match(saved.logo, /^data:image\/png;base64,/);
+
+  // Quem não mexe na organização lê para imprimir, e não troca.
+  const vet = ok(await call('/admin/users', {
+    token: fresh.token, body: { name: 'Vera', roles: ['VETE'], email: `vera-${stamp}@cliente.example`, password: 'senha-da-vera-1' },
+  }), 201);
+  const vetToken = await login(vet.email, 'senha-da-vera-1');
+  assert.ok(ok(await call('/organization/logo', { token: vetToken })).logo);
+  assert.equal((await send(vetToken, png())).status, 403);
+  assert.equal(ok(await call('/organization/logo', { token: y.token })).logo, null);
+  assert.equal(ok(await send(fresh.token, undefined, 'DELETE')).logo, null);
+});
+
+test('comunicado: a plataforma escreve, cada pessoa fecha a sua, o suporte não fecha', async () => {
+  const fresh = await newClient('comunicado');
+  const title = `Manutenção ${stamp}`;
+  const mine = async (token) => ok(await call('/announcements', { token })).filter((item) => item.title === title);
+  const post = (token, body) => call('/platform/announcements', { token, body });
+  assert.equal((await post(fresh.token, { title, body: 'Texto' })).status, 403);
+  assert.equal((await post(platform.token, { title, body: '' })).status, 400);
+  assert.equal((await post(platform.token, { title, body: 'Texto', endsOn: '2027-02-31' })).status, 400);
+  assert.equal((await post(platform.token, { title: 'a\u0000b', body: 'Texto' })).status, 400);
+  const { id } = ok(await post(platform.token, { title, body: 'Sábado o sistema para por uma hora.' }), 201);
+  await post(platform.token, { title: `Antigo ${stamp}`, body: 'Já passou.', endsOn: '2020-01-01' });
+  assert.equal((await mine(fresh.token)).length, 1);
+  assert.equal(ok(await call('/announcements', { token: fresh.token })).some((item) => item.title === `Antigo ${stamp}`), false);
+  assert.deepEqual(ok(await call('/announcements', { token: platform.token })), []);
+
+  const support = ok(await call(`/platform/clients/${fresh.id}/support`, { token: platform.token, body: { reason: 'conferir a faixa' } }), 201);
+  assert.equal((await call(`/announcements/${id}/dismiss`, { token: platform.token, support: support.id, method: 'POST' })).status, 403);
+  ok(await call(`/platform/support/${support.id}/end`, { token: platform.token, method: 'POST' }));
+
+  ok(await call(`/announcements/${id}/dismiss`, { token: fresh.token, method: 'POST' }));
+  assert.equal((await mine(fresh.token)).length, 0);
+  assert.equal((await mine(x.token)).length, 1);
+  ok(await call(`/platform/announcements/${id}/withdraw`, { token: platform.token, method: 'POST' }));
+  assert.equal((await mine(x.token)).length, 0);
+});
+
+test('pedido de ajuda: o cliente abre, a plataforma responde e o suporte fica ligado', async () => {
+  const fresh = await newClient('pedido');
+  const other = await newClient('pedido2');
+  const peon = ok(await call('/admin/users', {
+    token: fresh.token, body: { name: 'Pedro', roles: ['OPER'], email: `pedro-${stamp}@cliente.example`, password: 'senha-do-pedro-1' },
+  }), 201);
+  const peonToken = await login(peon.email, 'senha-do-pedro-1');
+
+  for (const bad of [{ subject: 'a\u0000bc', body: 'x' }, { subject: 'abc', body: 'x\u0000' }]) {
+    assert.equal((await call('/help-requests', { token: fresh.token, body: bad })).status, 400);
+  }
+  const opened = ok(await call('/help-requests', { token: fresh.token, body: { subject: 'Peso não sobe', body: 'O celular não envia.' } }), 201);
+  assert.equal(opened.messages.length, 1);
+  // Quem não administra vê só os próprios; outra conta não vê nada.
+  assert.deepEqual(ok(await call('/help-requests', { token: peonToken })), []);
+  assert.equal((await call(`/help-requests/${opened.id}`, { token: peonToken })).status, 404);
+  for (const [path, body] of [['', undefined], ['/messages', { body: 'x' }], ['/close', {}]]) {
+    assert.equal((await call(`/help-requests/${opened.id}${path}`, { token: other.token, body })).status, 404, path);
+  }
+  assert.equal((await call('/help-requests', { token: platform.token, body: { subject: 'abc', body: 'x' } })).status, 403);
+  assert.equal((await call('/platform/help-requests', { token: fresh.token })).status, 403);
+
+  const answered = ok(await call(`/platform/help-requests/${opened.id}/messages`, { token: platform.token, body: { body: 'Vou olhar.' } }), 201);
+  assert.equal(answered.answered, true);
+
+  // O pedido de um cliente não serve para entrar em outro.
+  const wrong = await call(`/platform/clients/${other.id}/support`, { token: platform.token, body: { reason: 'pedido trocado', helpRequestId: opened.id } });
+  assert.equal(wrong.status, 404);
+  // Nem abre porta que o cliente fechou.
+  ok(await call('/organization/support', { token: fresh.token, method: 'PATCH', body: { allowed: false } }));
+  const shut = await call(`/platform/clients/${fresh.id}/support`, { token: platform.token, body: { reason: 'olhar o peso', helpRequestId: opened.id } });
+  assert.equal(shut.body.code, 'ERR-SUPPORT-CLOSED');
+  ok(await call('/organization/support', { token: fresh.token, method: 'PATCH', body: { allowed: true } }));
+
+  const session = ok(await call(`/platform/clients/${fresh.id}/support`, { token: platform.token, body: { reason: 'olhar o peso', helpRequestId: opened.id } }), 201);
+  assert.equal(session.helpRequestId, opened.id);
+  const inside = { token: platform.token, support: session.id };
+  assert.equal((await call(`/help-requests/${opened.id}`, inside)).status, 200);
+  for (const [path, body] of [['', { subject: 'abc', body: 'x' }], [`/${opened.id}/messages`, { body: 'x' }], [`/${opened.id}/close`, {}]]) {
+    assert.equal((await call(`/help-requests${path}`, { ...inside, body })).status, 403, path);
+  }
+
+  const closed = ok(await call(`/help-requests/${opened.id}/close`, { token: fresh.token, method: 'POST' }));
+  assert.ok(closed.closedAt);
+  assert.equal(closed.support[0].open, false);
+  const trail = await db.query(
+    `SELECT organization_id, detail->>'name' AS name FROM core.audit_log
+      WHERE action = 'SUPPORT_CLOSED_BY_REQUEST' AND target_id = $1`, [fresh.id]);
+  assert.equal(trail.rowCount, 2);
+  assert.ok(trail.rows.every((row) => row.name === `Cliente pedido ${stamp}`));
+  assert.equal((await call(`/help-requests/${opened.id}`, inside)).body.code, 'ERR-SUPPORT-ENDED');
+  assert.equal((await call(`/platform/help-requests/${opened.id}/messages`, { token: platform.token, body: { body: 'ainda?' } })).status, 409);
+});
+
+test('cobrança: avisa antes, mostra o atraso e não suspende ninguém', async () => {
+  const fresh = await newClient('cobranca');
+  const path = `/platform/clients/${fresh.id}/billing`;
+  const day = (offset) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' })
+    .format(new Date(Date.now() + offset * 86_400_000));
+  const save = (body, token = platform.token) => call(path, { token, method: 'PUT', body });
+  const notice = async (token) => {
+    const response = await call('/billing/notice', { token });
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    return response.body.data;
+  };
+
+  assert.equal(ok(await call(path, { token: platform.token })).state, 'NONE');
+  assert.equal(await notice(fresh.token), null);
+  assert.equal((await save({ dueOn: day(30) }, fresh.token)).status, 403);
+  assert.equal((await call(path, { token: y.token })).status, 403);
+  assert.equal((await save({ dueOn: '2027-02-31' })).status, 400);
+  assert.equal((await save({})).status, 400);
+  assert.equal((await save({ dueOn: null, paid: true })).status, 400);
+
+  assert.equal(ok(await save({ dueOn: day(30), note: 'boleto na mão' })).state, 'OK');
+  assert.equal(await notice(fresh.token), null);
+  ok(await save({ dueOn: day(3) }));
+  assert.deepEqual(await notice(fresh.token), { dueOn: day(3), days: 3, state: 'DUE_SOON' });
+  assert.equal(ok(await save({ dueOn: day(-1) })).state, 'OVERDUE');
+  assert.equal((await notice(fresh.token)).state, 'OVERDUE');
+  assert.equal(await notice(y.token), null);
+
+  // Atrasado segue entrando e cadastrando: suspender é decisão de gente.
+  const row = ok(await call(`/platform/clients/${fresh.id}`, { token: platform.token }));
+  assert.deepEqual([row.status, row.billing.state, row.billing.note], ['ACTIVE', 'OVERDUE', 'boleto na mão']);
+  await login(fresh.email, fresh.password);
+  const peon = ok(await call('/admin/users', {
+    token: fresh.token, body: { name: 'Paulo', roles: ['OPER'], email: `paulo-${stamp}@cliente.example`, password: 'senha-do-paulo-1' },
+  }), 201);
+  // Peão não vê cobrança.
+  assert.equal((await call('/billing/notice', { token: await login(peon.email, 'senha-do-paulo-1') })).status, 403);
+
+  const paid = ok(await save({ dueOn: day(30), paid: true }));
+  assert.equal(paid.state, 'OK');
+  assert.equal(paid.history[0].paidDueOn, day(-1));
+  assert.equal(await notice(fresh.token), null);
 });

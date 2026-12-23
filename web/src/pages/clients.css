@@ -1,3 +1,18 @@
 .client-back { margin-bottom: 10px; }
 .client-password { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .client-password code { font-family: var(--mono); font-size: calc(22px * var(--fs)); font-weight: 600; letter-spacing: 0.04em; overflow-wrap: anywhere; }
+.client-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px 24px; margin: 0; padding: 0; list-style: none; }
+.client-steps li { display: flex; align-items: center; gap: 8px; color: var(--clay); }
+.client-steps li[data-done] { color: var(--sage); }
+.client-steps li span { color: var(--ink); }
+.client-steps li span:last-child { margin-left: auto; color: var(--ink-soft); }
+
+.client-health { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px 24px; margin: 0; }
+.client-health dt { color: var(--ink-soft); font-weight: 600; font-size: calc(14px * var(--fs)); }
+.client-health dd { margin: 2px 0; font-weight: 700; font-size: calc(20px * var(--fs)); font-variant-numeric: tabular-nums; }
+.client-health div[data-warn] dd { color: var(--clay-ink); }
+.client-health p { margin: 0; }
+.client-release { margin-bottom: 16px; }
+.client-versions { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; padding: 0; list-style: none; }
+.client-versions li { display: flex; align-items: center; gap: 8px; }
+.client-history { margin: 8px 0 0; padding-left: 18px; }

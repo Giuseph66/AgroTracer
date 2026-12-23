@@ -107,4 +107,11 @@ export function plural(count: number, one: string, many: string): string {
 }
 
 /** Telefone guardado só com algarismos, como se escreve. */
+/** Tamanho de arquivo em KB, MB ou GB; zero é zero. */
+export function fileSize(bytes: number): string {
+  if (bytes >= 1024 ** 3) return `${number(bytes / 1024 ** 3, 1)} GB`;
+  if (bytes >= 1024 ** 2) return `${number(bytes / 1024 ** 2, 1)} MB`;
+  return `${number(Math.ceil(bytes / 1024))} KB`;
+}
+
 export const phoneText = (value: string) => value.replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3');

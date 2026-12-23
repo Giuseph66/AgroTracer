@@ -1,6 +1,6 @@
 import { AuthPrincipal } from '../auth/auth.types';
 import { moment } from '../reports/labels';
-import { addImage, NotPrintable } from './pdf/images';
+import { addImage, embedImage, NotPrintable } from './pdf/images';
 import { addPdf } from './pdf/merge';
 import { A4, Canvas, Pdf, widthOf, wrap } from './pdf/writer';
 import type { ShipmentDetail as Shipment } from './shipments.service';
@@ -21,6 +21,8 @@ type Included = {
   included: boolean; reason: string | null; pages: number;
 };
 
+type Brand = { name: string; mime: string | null; content: Buffer | null };
+
 const PURPOSES: Record<string, string> = {
   ABATE: 'Abate', VENDA: 'Venda', MANEJO: 'Manejo', ENGORDA: 'Engorda', REPRODUCAO: 'Reprodução',
   LEILAO: 'Leilão', EXPOSICAO: 'Exposição', TRANSFERENCIA: 'Transferência', OTHER: 'Outra',
@@ -34,7 +36,9 @@ const BOTTOM = A4.height - 48;
  * Um PDF só para o motorista. Os anexos vêm depois da capa no papel, mas são
  * lidos antes: a capa diz o que não deu para juntar, nunca some calado.
  */
-export async function buildFolder(shipment: Shipment, user: AuthPrincipal, files: FolderFile[]) {
+export async function buildFolder(
+  shipment: Shipment, user: AuthPrincipal, files: FolderFile[], brand?: Brand,
+) {
   const appendix = new Pdf();
   const report: Included[] = [];
   for (const { read, refused, currentGuide: _, ...file } of files) {
@@ -56,18 +60,38 @@ export async function buildFolder(shipment: Shipment, user: AuthPrincipal, files
     report.push({ ...file, included: !reason, reason, pages: appendix.pageCount - before });
   }
 
-  const own = [cover(shipment, user, report), ...herd(shipment)];
+  const first = cover(shipment, user, report);
+  const resources = brand ? await stamp(appendix, first, brand) : '';
+  const own = [first, ...herd(shipment)];
   own.forEach((page, index) => {
     const note = `Folha ${index + 1} de ${own.length}`;
     page.text(RIGHT - widthOf(note, 8), A4.height - 26, note, 8, { gray: 0.35 });
     page.text(LEFT, A4.height - 26, `Soberano. Impresso em ${moment(new Date(), user.timeZone)}`, 8, { gray: 0.35 });
   });
-  own.forEach((page) => appendix.addPage(page.toString()));
+  own.forEach((page, index) => appendix.addPage(page.toString(), index ? '' : resources));
   appendix.bringForward(own.length);
   return {
     pdf: appendix.build(`Embarque para ${shipment.destinationName ?? 'destino'}`),
     files: report, pages: appendix.pageCount,
   };
+}
+
+/** Nome e logotipo de quem embarca, no canto da capa. Logotipo estragado não derruba a pasta. */
+async function stamp(pdf: Pdf, page: Canvas, { name, mime, content }: Brand): Promise<string> {
+  const half = (RIGHT - LEFT) / 2;
+  const [line] = wrap(name, half, 10, true);
+  page.text(RIGHT - widthOf(line!, 10, true), 72, line!, 10, { bold: true });
+  if (!content || !mime) return '';
+  try {
+    let image: Awaited<ReturnType<typeof embedImage>>;
+    await pdf.attempt(async () => { image = await embedImage(pdf, mime, content); });
+    const scale = Math.min(150 / image!.width, 34 / image!.height);
+    const [width, height] = [image!.width * scale, image!.height * scale];
+    page.image('Logo', RIGHT - width, 24 + 34 - height, width, height, image!.turn);
+    return `/XObject << /Logo ${image!.id} 0 R >>`;
+  } catch {
+    return '';
+  }
 }
 
 function cover(shipment: Shipment, user: AuthPrincipal, files: Included[]): Canvas {

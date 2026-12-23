@@ -85,6 +85,10 @@ const SECTIONS: [string, string][] = [
   ['rascunhosDeNota', `SELECT id, property_id, shipment_id, data, created_by, created_at, updated_by,
        updated_at, discarded_at
      FROM core.invoice_draft WHERE organization_id = $org ORDER BY created_at, id`],
+  ['pedidosDeAjuda', `SELECT h.id, h.subject, h.opened_by, h.opened_at, h.closed_at,
+       (SELECT json_agg(json_build_object('from_platform', m.from_platform, 'at', m.at, 'body', m.body) ORDER BY m.seq)
+          FROM core.help_message m WHERE m.request_id = h.id) AS mensagens
+     FROM core.help_request h WHERE h.organization_id = $org ORDER BY h.opened_at`],
   ['embarques', `SELECT s.id, s.origin_property_id, o.name AS origin_name, s.destination_property_id,
        d.name AS destination_name, s.destination_partner_id, s.carrier_partner_id, s.vehicle_id,
        s.driver_id, s.vehicle_plate, s.purpose, s.status, s.gta_number, s.gta_uf, s.expected_arrival,

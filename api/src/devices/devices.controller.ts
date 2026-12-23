@@ -21,6 +21,7 @@ import { requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { changes } from '../database/changes';
 import { PG_POOL } from '../database/database.module';
+import { CURRENT_VERSION, deviceVersion, isOutdated } from '../platform/release';
 import { ADDRESS_KEEP_DAYS } from './device-address';
 
 const READERS = ['PROD', 'TECN', 'ADMO', 'ADMP', 'AUDI'];
@@ -65,8 +66,9 @@ const DEVICE = `
          (SELECT count(*)::int FROM core.audit_log a
            WHERE a.device_id = d.id AND a.action = 'DEVICE_REFUSED'
              AND a.at >= d.revoked_at) AS attempts,
-         (SELECT e.app_version FROM core.event e
-           WHERE e.device_id = d.id ORDER BY e.occurred_at DESC LIMIT 1) AS "appVersion"
+         ${deviceVersion('d')} AS "appVersion",
+         ${CURRENT_VERSION} AS "currentVersion",
+         (d.kind = 'MOBILE' AND d.status = 'ACTIVE' AND ${isOutdated(deviceVersion('d'))}) AS outdated
     FROM core.device d
     LEFT JOIN core.app_user u ON u.id = d.assigned_user_id
    WHERE d.organization_id = $1 AND ${deviceInFarms('$2', '$3')}`;

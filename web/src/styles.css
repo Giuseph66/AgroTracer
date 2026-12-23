@@ -594,10 +594,16 @@ dialog::backdrop { background: rgb(18 32 21 / 55%); }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition: none !important; }
 }
+.print-brand { display: none; }
 @media print {
+  .print-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; color: #000; font-size: 14pt; }
+  .print-brand img { max-width: 45mm; max-height: 16mm; object-fit: contain; }
   .side, .top, .bottom-bar, .table-sort, .actions, .filters, .pager, .toasts { display: none !important; }
   .shell { display: block; }
   body { background: #fff; }
 }
 .spin { animation: spin 900ms linear infinite; }
 @keyframes spin { to { rotate: 360deg; } }
+
+.billing-notice { margin-bottom: 16px; }
+@media print { .billing-notice { display: none; } }

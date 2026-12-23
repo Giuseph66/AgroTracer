@@ -1,7 +1,7 @@
 /** Ajuda: perguntar, aprender o começo e rever o passeio de cada tela. */
 import { ArrowLeft, Building2, ChevronRight, CircleCheck, Hand, KeyRound, Megaphone, Play, Search, Settings, ShieldCheck, Smartphone, UserRound, Users, X } from 'lucide-react';
 import { useDeferredValue, useEffect, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { Answer } from '../help/answer';
 import { Character } from '../help/character';
@@ -11,6 +11,7 @@ import { EXAMPLE, useGuide } from '../help/guide';
 import { Contact } from '../help/helper';
 import { SURE } from '../help/search';
 import { moved } from '../help/tours';
+import { useAuth } from '../lib/auth';
 import { Barn, Calf, Cow, Fence, Needle, Trough, Truck } from '../ui/field-icons';
 import { Button, Card, Empty, PageHead } from '../ui/kit';
 import type { Page } from '../ui/sidebar';
@@ -23,6 +24,10 @@ const PICTURES: Record<TopicId, Page['icon']> = {
 
 export function HelpPage() {
   const guide = useGuide();
+  const { user, hasRole } = useAuth();
+  // Quem pede ajuda é a gente do cliente; a plataforma atende e o motorista fala com a fazenda.
+  const asks = (user.organizationType !== 'FOUNDATION' || !!user.support)
+    && hasRole('OPER', 'PROD', 'TECN', 'VETE', 'CERT', 'FRIG', 'AUDI', 'ADMO', 'ADMP');
   const [params, setParams] = useSearchParams();
   const query = params.get('busca') ?? '';
   const topic = TOPICS.find((item) => item.id === params.get('assunto'));
@@ -42,7 +47,12 @@ export function HelpPage() {
       <section className="help-hero">
         <Character pose={query ? 'think' : 'calm'} size={104} />
         <div>
-          <PageHead title="Ajuda">O que você quer fazer? Escreva do seu jeito, mesmo com erro.</PageHead>
+          <PageHead
+            title="Ajuda"
+            actions={asks ? <Link className="btn" to="/ajuda/pedidos">Falar com o suporte</Link> : undefined}
+          >
+            O que você quer fazer? Escreva do seu jeito, mesmo com erro.
+          </PageHead>
           <form role="search" onSubmit={(event) => event.preventDefault()}>
             <Search size={22} aria-hidden />
             <input type="search" aria-label="Buscar na ajuda" placeholder={`Ex.: ${EXAMPLE[guide.audience]}`} value={query} onChange={(event) => write(event.target.value)} autoComplete="off" />

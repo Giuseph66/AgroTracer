@@ -8,3 +8,4 @@
 .device-blocked { padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--clay-bg); }
 .device-note { display: grid; gap: 8px; justify-items: start; margin-bottom: 12px; }
 .device-note > label, .device-note textarea { width: 100%; }
+.device-behind { padding: 14px 16px 0; }

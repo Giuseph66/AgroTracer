@@ -52,11 +52,21 @@ const ACTIONS: Record<string, string> = {
   FIELD_NOTICE_RESOLVED: 'Aviso resolvido',
   DOCUMENT_READ: 'Documento aberto',
   CLIENT_CREATED: 'Cadastro de cliente',
+  RELEASE_MARKED: 'Versão do aplicativo',
+  ANNOUNCEMENT_PUBLISHED: 'Comunicado publicado',
+  ANNOUNCEMENT_WITHDRAWN: 'Comunicado tirado do ar',
+  BILLING_CHANGED: 'Vencimento da cobrança',
+  BILLING_PAID: 'Pagamento registrado',
+  HELP_OPENED: 'Pedido de ajuda',
+  HELP_CLOSED: 'Pedido de ajuda encerrado',
+  LOGO_CHANGED: 'Logotipo',
+  LOGO_REMOVED: 'Logotipo tirado',
   CLIENT_UPDATED: 'Mudança em cliente',
   CLIENT_SUSPENDED: 'Cliente suspenso',
   CLIENT_REACTIVATED: 'Cliente reativado',
   SUPPORT_STARTED: 'Entrada do suporte',
   SUPPORT_ENDED: 'Saída do suporte',
+  SUPPORT_CLOSED_BY_REQUEST: 'Acesso do suporte encerrado',
   SUPPORT_ALLOWED: 'Suporte liberado',
   SUPPORT_BLOCKED: 'Suporte fechado',
   API_KEY_CREATED: 'Criação de chave',
@@ -74,7 +84,7 @@ const ACTIONS: Record<string, string> = {
 };
 
 /** A pessoa fez em si mesma: repetir o nome depois da frase não diz nada. */
-const OWN = ['PASSWORD_CHANGED', 'PROFILE_UPDATED', 'SESSIONS_ENDED', 'TWO_STEP_ENABLED', 'TWO_STEP_DISABLED', 'PLATFORM_ADMIN_SET'];
+const OWN = ['PASSWORD_CHANGED', 'PROFILE_UPDATED', 'SESSIONS_ENDED', 'TWO_STEP_ENABLED', 'TWO_STEP_DISABLED', 'PLATFORM_ADMIN_SET', 'RELEASE_MARKED', 'LOGO_CHANGED', 'LOGO_REMOVED'];
 
 const FIELDS: Record<string, string> = {
   kind: 'tipo', name: 'nome', cnpj: 'CNPJ', municipality: 'município', uf: 'UF', phone: 'telefone',

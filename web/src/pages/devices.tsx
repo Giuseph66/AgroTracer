@@ -89,6 +89,7 @@ export function DevicesPage() {
           const filtered = !!(signal || person);
           const blockedCount = phones.filter((device) => device.status !== 'ACTIVE').length;
           const chosen = rows.filter((device) => marked.includes(device.id));
+          const behind = phones.filter((device) => device.outdated);
           const clear = () => {
             setMarked([]);
             setParams(blockedTab ? { situacao: 'BLOCKED' } : {}, { replace: true });
@@ -102,6 +103,13 @@ export function DevicesPage() {
                 <button type="button" role="tab" aria-selected={!blockedTab} onClick={() => set('situacao', '')}>Em uso ({number(phones.length - blockedCount)})</button>
                 <button type="button" role="tab" aria-selected={blockedTab} onClick={() => set('situacao', 'BLOCKED')}>Bloqueados ({number(blockedCount)})</button>
               </div>
+              {!blockedTab && behind.length > 0 && (
+                <div className="device-behind">
+                  <Notice tone="warn">
+                    {plural(behind.length, 'celular está', 'celulares estão')} com o aplicativo antigo. A versão atual é {behind[0].currentVersion}: atualize {behind.length === 1 ? 'o aparelho marcado' : 'os aparelhos marcados'} na lista.
+                  </Notice>
+                </div>
+              )}
               <div className="filters">
                 {!blockedTab && <Field label="Sinal">
                   <select value={signal} onChange={(event) => set('sinal', event.target.value)}>
@@ -147,7 +155,17 @@ export function DevicesPage() {
                     noun={['aparelho', 'aparelhos']}
                     onOpen={(device) => set('aparelho', device.id)}
                     columns={[
-                      { id: 'name', label: 'Nome', sort: deviceName, render: (device) => <strong>{nameButton(device, deviceName(device))}</strong> },
+                      {
+                        id: 'name',
+                        label: 'Nome',
+                        sort: deviceName,
+                        render: (device) => (
+                          <span className="row">
+                            <strong>{nameButton(device, deviceName(device))}</strong>
+                            {device.outdated && <Badge tone="warn">Atualizar o aplicativo</Badge>}
+                          </span>
+                        ),
+                      },
                       {
                         id: 'user',
                         label: 'Quem usa',
@@ -298,6 +316,7 @@ function DetailDialog({ id, manage, quiet, onAction, onClose }: {
           <div className="row">
             {statusBadge(found)}
             {silent(found, quiet) && <Badge tone="warn">Sem sinal há {plural(quiet, 'dia', 'dias')} ou mais</Badge>}
+            {found.outdated && <Badge tone="warn">Atualizar o aplicativo: a atual é {found.currentVersion}</Badge>}
           </div>
           {found.status !== 'ACTIVE' && (
             <section className="device-blocked">

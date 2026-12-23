@@ -13,6 +13,7 @@ import { useList } from '../lib/queries';
 import type { Client, ClientDetail } from '../lib/types';
 import { Badge, Button, Card, Choice, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
 import { ClientPlan } from '../ui/client-plan';
+import { AppRelease, ClientBilling, ClientHealth, ClientSetup, paymentText } from '../ui/client-service';
 import { DataTable } from '../ui/table';
 import { useCatalog } from './plans';
 import { SupportSessions } from './support';
@@ -57,6 +58,7 @@ export function ClientsPage() {
       <PageHead title="Clientes" actions={<Button variant="primary" icon={Plus} onClick={() => setAdding(true)}>Cadastrar cliente</Button>}>
         Quem usa o sistema. Para ver os dados de um cliente, entre como suporte.
       </PageHead>
+      <AppRelease />
       <Card flush>
         <Loaded query={query}>{(list) => list.length === 0
           ? <Empty title="Nenhum cliente cadastrado">Cadastre o primeiro para criar o acesso dele.</Empty>
@@ -78,8 +80,15 @@ function warnings(client: Client): { key: string; text: string }[] {
     client.plan.expired && { key: 'vence', text: 'Plano vencido' },
     !client.plan.expired && left !== null && left <= 15 && { key: 'vence', text: left === 0 ? 'Vence hoje' : `Vence em ${left} ${left === 1 ? 'dia' : 'dias'}` },
     client.pendingFarms > 0 && { key: 'pedido', text: 'Pediu fazenda' },
+    (client.billing.state === 'DUE_SOON' || client.billing.state === 'OVERDUE')
+      && { key: 'cobranca', text: paymentText(client.billing.state, client.billing.days!) },
+    client.health.idlePhones > 0 && { key: 'saude', text: 'Celular parado' },
+    client.health.openRefusals > 0 && { key: 'saude', text: 'Registro recusado' },
+    client.health.outdatedPhones > 0 && { key: 'versao', text: 'Aplicativo antigo' },
   ].filter(Boolean) as { key: string; text: string }[];
 }
+
+const missing = (client: Client) => client.setup.filter((step) => !step.done);
 
 const planName = (client: Client) => client.plan.name ?? 'Sem plano: tudo liberado';
 
@@ -102,7 +111,8 @@ function ClientList({ list }: { list: Client[] }) {
   const plans = useMemo(() => [...new Set(list.map(planName))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [list]);
   const chosen = useMemo(() => list.filter((client) => (!status || client.status === status)
     && (!plan || planName(client) === plan)
-    && (!warning || warnings(client).some((item) => item.key === warning))), [list, status, plan, warning]);
+    && (!warning || (warning === 'implantar' ? missing(client).length > 0
+      : warnings(client).some((item) => item.key === warning)))), [list, status, plan, warning]);
   const text = useCallback((client: Client) => words(
     client.tradeName, client.legalName, client.cnpj, client.cnpj?.replace(/\D/g, ''), client.municipality, client.uf,
     client.phone, client.email, client.status === 'ACTIVE' ? 'Ativo' : 'Suspenso', planName(client),
@@ -130,6 +140,10 @@ function ClientList({ list }: { list: Client[] }) {
             <option value="limite">Acima do limite</option>
             <option value="vence">Vencendo ou vencido</option>
             <option value="pedido">Pediu fazenda</option>
+            <option value="cobranca">Pagamento a vencer ou atrasado</option>
+            <option value="implantar">Falta implantar</option>
+            <option value="saude">Celular parado ou recusa</option>
+            <option value="versao">Aplicativo antigo</option>
           </select>
         </Field>
       </div>
@@ -164,6 +178,15 @@ function ClientList({ list }: { list: Client[] }) {
                     {warnings(client).map((item) => <Badge key={item.text} tone={item.key === 'pedido' ? 'tag' : 'warn'}>{item.text}</Badge>)}
                   </div>
                 ),
+              },
+              {
+                id: 'setup',
+                label: 'Implantação',
+                sort: (client) => missing(client).length,
+                // Quais faltam está na ficha; aqui só o tanto, para a lista caber.
+                render: (client) => missing(client).length === 0
+                  ? 'Completa'
+                  : missing(client).length === 1 ? 'Falta 1' : `Faltam ${missing(client).length}`,
               },
               { id: 'plan', label: 'Plano', sort: planName, render: planName },
               ...LIMITS.map(({ key, label }) => ({
@@ -391,6 +414,9 @@ function Detail({ client }: { client: ClientDetail }) {
           </Notice>
         )}
         {!client.supportAllowed && <Notice>Este cliente fechou o acesso do suporte. Para entrar, peça que abram em Organização.</Notice>}
+        <ClientSetup client={client} />
+        <ClientHealth client={client} />
+        <ClientBilling client={client} />
         <ClientPlan client={client} />
         <div className="grid-2">
           <Card title="Dados">
@@ -423,7 +449,7 @@ function Detail({ client }: { client: ClientDetail }) {
         </Card>
       </div>
       {open === 'edit' && <ClientForm client={client} onClose={close} />}
-      {open === 'support' && <SupportDialog client={client} onClose={close} />}
+      {open === 'support' && <SupportDialog clientId={client.id} clientName={nameOf(client)} onClose={close} />}
       {open === 'status' && <StatusDialog client={client} onClose={close} />}
       {resetting && (
         <ResetDialog
@@ -470,12 +496,20 @@ function ResetDialog({ clientId, person, onClose, onDone }: {
   );
 }
 
-function SupportDialog({ client, onClose }: { client: Client; onClose: () => void }) {
+export function SupportDialog({ clientId, clientName, request, onClose }: {
+  clientId: string;
+  clientName: string;
+  /** Pedido de ajuda que motivou o acesso: fica ligado a ele. */
+  request?: { id: string; subject: string };
+  onClose: () => void;
+}) {
   const { enterSupport } = useAuth();
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState(request ? `Pedido de ajuda: ${request.subject}`.slice(0, 300) : '');
   const [minutes, setMinutes] = useState('60');
   const start = useMutation({
-    mutationFn: () => send<{ data: { id: string } }>('POST', `/platform/clients/${client.id}/support`, { reason: reason.trim(), minutes: Number(minutes) }),
+    mutationFn: () => send<{ data: { id: string } }>('POST', `/platform/clients/${clientId}/support`, {
+      reason: reason.trim(), minutes: Number(minutes), helpRequestId: request?.id,
+    }),
     onSuccess: ({ data }) => enterSupport(data.id),
   });
   return (
@@ -490,7 +524,7 @@ function SupportDialog({ client, onClose }: { client: Client; onClose: () => voi
     >
       <div className="form">
         {start.error && <Notice tone="warn">{messageOf(start.error)}</Notice>}
-        <p>Você vai ver a conta de <strong>{nameOf(client)}</strong>. O cliente vê seu nome, o motivo e o horário.</p>
+        <p>Você vai ver a conta de <strong>{clientName}</strong>. O cliente vê seu nome, o motivo e o horário.</p>
         <Field label="Motivo">
           <textarea required minLength={5} maxLength={300} value={reason} onChange={(event) => setReason(event.target.value)} />
         </Field>

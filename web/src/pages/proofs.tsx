@@ -18,6 +18,7 @@ import type { Anchor } from '../lib/types';
 import { Truck } from '../ui/field-icons';
 import { DataTable } from '../ui/table';
 import { Badge, Button, Card, Code, EarTag, Empty, Field, Loaded, messageOf, Notice, PageHead, Tabs, useToast } from '../ui/kit';
+import { PrintBrand } from '../ui/print-brand';
 
 type Network = { mode: 'real' | 'simulated'; laboratory: boolean };
 
@@ -576,6 +577,7 @@ function Receipt({ query }: { query: ChainQuery }) {
       </div>
       {createPortal(
         <div className="proof-print">
+          <PrintBrand />
           <h1>Comprovante de registros</h1>
           <h2>{data.subject.title}</h2>
           <p>{data.subject.detail}{data.subject.status ? ` · ${label(SHIPMENT_STATUS, data.subject.status)}` : ''}</p>

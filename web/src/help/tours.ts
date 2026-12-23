@@ -251,7 +251,7 @@ export const TOURS: Tour[] = [
     ],
   },
   {
-    id: 'suporte', path: '/suporte', name: 'Acessos do suporte', stops: [
+    id: 'suporte', path: '/suporte', name: 'Suporte', stops: [
       { on: ['.page .table-wrap', '.page .card'], title: 'Cada entrada fica anotada', text: 'Quem entrou, em qual cliente, por quê e até quando.' },
     ],
   },

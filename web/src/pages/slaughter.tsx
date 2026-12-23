@@ -12,6 +12,7 @@ import { uuidv7 } from '../lib/uuid';
 import { DocumentField } from '../ui/documents';
 import { Bars, ChartCard, Columns } from '../ui/charts';
 import { Badge, Button, Card, Dialog, EarTag, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
+import { PrintBrand } from '../ui/print-brand';
 import { QrCode } from '../ui/qr';
 import { DataTable } from '../ui/table';
 
@@ -665,7 +666,7 @@ function LabelDialog({ lot, onClose }: { lot: Lot; onClose: () => void }) {
       )}
     >
       {card}
-      {createPortal(<div className="slaughter-print">{card}</div>, document.body)}
+      {createPortal(<div className="slaughter-print"><PrintBrand />{card}</div>, document.body)}
     </Dialog>
   );
 }

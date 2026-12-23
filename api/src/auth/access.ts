@@ -113,6 +113,12 @@ const PERMISSION_AREAS: Record<string, [Level, readonly Area[]]> = {
 const ROUTES: Record<string, Rule> = {
   'auth': 'FREE',
   'me': 'FREE',
+  // Vale para qualquer pessoa da conta, inclusive o motorista.
+  'announcements': 'FREE',
+  // Aviso de vencimento: a rota só responde a quem manda na conta.
+  'billing': 'FREE',
+  // Falar com o suporte não depende de área: confere sozinha quem vê o quê.
+  'help-requests': 'FREE',
   // É de quem cuida da plataforma, que não tem papel próprio.
   'platform': 'FREE',
   // Cada registro é conferido pelo tipo, na data em que aconteceu.
@@ -175,6 +181,8 @@ const ROUTES: Record<string, Rule> = {
   'admin': 'PEOPLE',
   'devices': 'PEOPLE',
   'organization': 'ORGANIZATION',
+  // Cabeçalho dos impressos: veterinário, certificadora e motorista também imprimem.
+  'GET organization/logo': 'FREE',
   'settings': 'ORGANIZATION',
   'audit': 'ORGANIZATION',
   // Levam ou abrem os dados da conta inteira: só quem alcança tudo.
