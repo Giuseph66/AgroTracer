@@ -30,6 +30,8 @@ type Info = {
   quarantined: number;
   withdrawal: number;
   weight: number | null;
+  /** Saíram num embarque e ainda não chegaram: não ocupam o pasto. */
+  travelling: number;
   /** Unidades animais (450 kg); nula se falta o peso de alguém. */
   units: number | null;
   lots: string[];
@@ -89,7 +91,7 @@ function Content() {
   const counts = useMemo<Counts>(() => {
     const places = new Map<string, Animal[]>();
     for (const animal of animals.data ?? []) {
-      if (!inHerd(animal) || !animal.paddockId) continue;
+      if (!onFarm(animal) || !animal.paddockId) continue;
       const there = places.get(animal.paddockId);
       if (there) there.push(animal);
       else places.set(animal.paddockId, [animal]);
@@ -97,6 +99,7 @@ function Content() {
     return new Map((paddocks.data ?? []).map((paddock) => {
       const there = places.get(paddock.id) ?? [];
       return [paddock.id, {
+        travelling: (animals.data ?? []).filter((item) => item.paddockId === paddock.id && inHerd(item) && !onFarm(item)).length,
         animals: animals.data ? there.length : paddock.animalCount,
         alerts: animals.data ? there.filter((item) => item.quarantined || inWithdrawal(item)).length : paddock.alertCount,
         females: there.filter((item) => item.sex === 'F').length,
@@ -198,7 +201,12 @@ function Content() {
       sort: (paddock) => counts.get(paddock.id)!.animals,
       render: (paddock) => {
         const info = counts.get(paddock.id)!;
-        const turn = <Turn turn={turns.get(paddock.id)} animals={info.animals} />;
+        const turn = (
+          <>
+            <Turn turn={turns.get(paddock.id)} />
+            {info.travelling > 0 && <div className="soft small">{number(info.travelling)} em viagem</div>}
+          </>
+        );
         if (info.animals === 0) return <><span className="soft">Vazio</span>{turn}</>;
         return (
           <>
@@ -395,10 +403,8 @@ function Content() {
 type Rotation = { paddockId: string; occupied: boolean; since: string | null };
 
 /** Rodízio: há quantos dias o pasto está com gado, ou descansando. */
-function Turn({ turn, animals }: { turn: Rotation | undefined; animals: number }) {
+function Turn({ turn }: { turn: Rotation | undefined }) {
   if (!turn) return null;
-  // A contagem ao lado ainda inclui quem está em viagem; o pasto já ficou sem eles.
-  if (!turn.occupied && animals > 0) return <div className="small">Gado em viagem</div>;
   if (!turn.since) return <div className="soft small">Sem registro de quando</div>;
   const days = Math.round((Date.parse(today()) - Date.parse(turn.since)) / 86_400_000);
   return (
