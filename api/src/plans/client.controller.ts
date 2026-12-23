@@ -97,6 +97,10 @@ export class ClientPlanController {
       await lockOrganization(client, user.organizationId);
       const { propertyId, ...data } = body;
       let name = body.name;
+      // Desativar não pede autorização: tem caminho próprio, que confere gado e viagem.
+      if (body.active === false) {
+        throw new BadRequestException('para desativar a fazenda, use Propriedades; não entra no pedido');
+      }
       if (propertyId) {
         const { rows: [farm] } = await client.query(
           `SELECT name, active, uf, state_registration AS "stateRegistration",
