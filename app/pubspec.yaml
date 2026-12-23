@@ -98,6 +98,7 @@ flutter:
     - assets/branding/mark.png
     - assets/branding/simbolo.png
     - assets/branding/nome.png
+    - assets/branding/rebanho.png
 
   fonts:
     - family: SoberanoIcons

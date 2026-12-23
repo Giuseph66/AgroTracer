@@ -10,6 +10,7 @@ import '../../core/voice/voice.dart';
 import '../../core/widgets/number_pad.dart';
 import 'driver_entry.dart';
 import 'email_login_form.dart';
+import 'login_sunrise.dart';
 import 'login_tag.dart';
 import 'login_widgets.dart';
 import 'no_code_help.dart';
@@ -47,6 +48,9 @@ class _LoginScreenState extends State<LoginScreen> {
   /// liga e desliga `busy`/`error` e faria o recado piscar.
   bool _noNet = false;
   AuthSession? _auth;
+
+  /// O sol do fundo nasce atrás da marca, onde quer que ela esteja.
+  final _brandKey = GlobalKey();
 
   @override
   void didChangeDependencies() {
@@ -150,24 +154,44 @@ class _LoginScreenState extends State<LoginScreen> {
         text: _prompt,
         child: Scaffold(
           backgroundColor: TaColors.pasture,
-          body: Stack(
-            children: [
-              const Positioned.fill(child: PaddockBackdrop()),
-              SafeArea(child: LayoutBuilder(builder: _page)),
-            ],
+          body: LayoutBuilder(
+            builder: (context, body) {
+              final safe = MediaQuery.paddingOf(context).vertical;
+              final herd = _herdSpace(body.maxWidth, body.maxHeight - safe);
+              return Stack(
+                children: [
+                  Positioned.fill(
+                    child: SunriseBackdrop(
+                      brand: _view == _LoginView.help ? null : _brandKey,
+                      herd: herd,
+                    ),
+                  ),
+                  SafeArea(
+                    child: Padding(
+                      padding: EdgeInsets.only(bottom: herd),
+                      child: LayoutBuilder(
+                        builder: (context, box) => _page(box, herd),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
     );
   }
 
-  Widget _page(BuildContext context, BoxConstraints screen) {
+  Widget _page(BoxConstraints box, double herd) {
+    // Tudo se decide pela altura inteira, como faz o NumberPad; a faixa do
+    // rebanho sai do que sobra.
+    final height = box.maxHeight + herd;
     // Deitado: o brinco de um lado, o teclado do outro.
-    final wide =
-        _typing && screen.maxWidth >= 560 && screen.maxWidth > screen.maxHeight;
-    final brand = _brandSpot(screen.maxHeight, wide);
+    final wide = _isWide(box.maxWidth, height);
+    final brand = _brandSpot(_spare(height, wide) - herd);
     // Celular curto: menos ar, para o recado de recusa caber sem rolar.
-    final short = screen.maxHeight < 700;
+    final short = height < 700;
     return Column(
       children: [
         _topBar(brand: _view != _LoginView.help && brand == null, short: short),
@@ -207,25 +231,48 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  bool _isWide(double width, double height) =>
+      _typing && width >= 560 && width > height;
+
+  /// Altura que sobra depois do que a pessoa precisa para entrar.
+  double _spare(double height, bool wide) {
+    if (_view == _LoginView.email) return height - 620;
+    if (wide) return height - 500;
+    // Faixa do alto, brinco com recado, teclado (que cresce em 700 e em
+    // 850, ver NumberPad), "Entrar" e as duas saídas.
+    return height - (height >= 850 ? 790 : (height >= 700 ? 726 : 660));
+  }
+
+  /// Altura da marca em linha, com o respiro.
+  static const _brandSpace = 72.0;
+
+  /// Faixa do rebanho: a maior que couber sem fazer nada rolar, ou nenhuma.
+  double _herdSpace(double width, double height) {
+    if (_view == _LoginView.help) return 0;
+    final spare = _spare(height, _isWide(width, height));
+    final spaces = [SunriseBackdrop.herdFor(width), SunriseBackdrop.leastHerd];
+    // Primeiro sem tirar a marca de cima do brinco; depois, só sem rolar.
+    for (final least in [_brandSpace, 0.0]) {
+      for (final space in spaces) {
+        if (spare - space >= least) return space;
+      }
+    }
+    return 0;
+  }
+
   /// A marca que vai acima do brinco: empilhada quando sobra altura, em linha
   /// quando sobra pouco, ou nenhuma (fica no alto, ao lado do "Ouvir"). Só
   /// desce se, mesmo com o recado de recusa, tudo continuar sem rolar.
-  Widget? _brandSpot(double height, bool wide) {
+  Widget? _brandSpot(double spare) {
     if (_view == _LoginView.driver) return null;
-    final double spare;
-    if (_view == _LoginView.email) {
-      spare = height - 620;
-    } else if (wide) {
-      spare = height - 500;
-    } else {
-      // Faixa do alto, brinco com recado, teclado (que cresce em 700 e em
-      // 850, ver NumberPad), "Entrar" e as duas saídas.
-      spare = height - (height >= 850 ? 790 : (height >= 700 ? 726 : 660));
-    }
     if (spare >= 140) {
-      return _Brand(stacked: true, emblem: math.min(96, spare - 72));
+      return _Brand(
+        key: _brandKey,
+        stacked: true,
+        emblem: math.min(96, spare - _brandSpace),
+      );
     }
-    return spare >= 72 ? const _Brand() : null;
+    return spare >= _brandSpace ? _Brand(key: _brandKey) : null;
   }
 
   Widget _topBar({required bool brand, required bool short}) => Padding(
@@ -238,11 +285,13 @@ class _LoginScreenState extends State<LoginScreen> {
     child: Row(
       children: [
         if (_view != _LoginView.code) ...[
-          LoginLink(
-            key: const ValueKey('login-back'),
-            icon: Icons.arrow_back,
-            label: 'Voltar',
-            onPressed: () => _show(_LoginView.code),
+          _OnSun(
+            child: LoginLink(
+              key: const ValueKey('login-back'),
+              icon: Icons.arrow_back,
+              label: 'Voltar',
+              onPressed: () => _show(_LoginView.code),
+            ),
           ),
           const SizedBox(width: TaSpace.sm),
         ],
@@ -251,18 +300,20 @@ class _LoginScreenState extends State<LoginScreen> {
             alignment: _view == _LoginView.code
                 ? Alignment.centerLeft
                 : Alignment.center,
-            child: brand ? const _Brand() : const SizedBox(),
+            child: brand ? _Brand(key: _brandKey) : const SizedBox(),
           ),
         ),
         const SizedBox(width: TaSpace.sm),
         if (_view == _LoginView.code) ...[
-          DriverDoor(
-            key: const ValueKey('login-driver'),
-            onPressed: _sending ? null : () => _show(_LoginView.driver),
+          _OnSun(
+            child: DriverDoor(
+              key: const ValueKey('login-driver'),
+              onPressed: _sending ? null : () => _show(_LoginView.driver),
+            ),
           ),
           const SizedBox(width: TaSpace.xs),
         ],
-        ListenButton(_speech),
+        _OnSun(child: ListenButton(_speech)),
       ],
     ),
   );
@@ -412,9 +463,25 @@ class _LoginScreenState extends State<LoginScreen> {
   );
 }
 
+/// Fundo escuro dos botões do alto: o sol pode estar bem atrás deles.
+class _OnSun extends StatelessWidget {
+  const _OnSun({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: TaColors.pasture,
+      borderRadius: const BorderRadius.all(TaRadius.rMd),
+    ),
+    child: child,
+  );
+}
+
 /// Emblema e nome: em linha no alto, ou empilhados quando há altura.
 class _Brand extends StatelessWidget {
-  const _Brand({this.stacked = false, this.emblem = 96});
+  const _Brand({super.key, this.stacked = false, this.emblem = 96});
 
   final bool stacked;
 

@@ -130,6 +130,32 @@ void main() {
     expect(tester.getTopLeft(key), before);
   });
 
+  testWidgets('o rebanho aparece quando cabe e nunca faz a entrada rolar', (
+    tester,
+  ) async {
+    final herd = find.byWidgetPredicate(
+      (widget) =>
+          widget is Image &&
+          widget.image is AssetImage &&
+          (widget.image as AssetImage).assetName.endsWith('rebanho.png'),
+    );
+    for (final (size, fits) in [
+      (const Size(412, 915), true),
+      (const Size(390, 844), true),
+      (const Size(800, 1280), true),
+      (const Size(360, 640), false),
+      (const Size(740, 360), false),
+    ]) {
+      await open(tester, size: size);
+      expect(herd, fits ? findsOneWidget : findsNothing, reason: '$size');
+      if (!fits) continue;
+      final scroll = tester.state<ScrollableState>(
+        find.byType(Scrollable).first,
+      );
+      expect(scroll.position.maxScrollExtent, 0, reason: '$size');
+    }
+  });
+
   testWidgets('429 explica a espera', (tester) async {
     await open(tester, status: 429);
     await type(tester, '11112222');
