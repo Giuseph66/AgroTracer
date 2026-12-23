@@ -21,8 +21,8 @@ html:has(dialog.helper[open]) .toasts { right: 460px; bottom: 20px; }
 .helper header > div { flex: 1; }
 .helper header h2 { font: 400 calc(18px * var(--fs))/1.2 var(--display); }
 .helper header p { color: #b9c2b0; }
-.helper header button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: var(--radius-s); background: none; color: inherit; }
-.helper header button:hover { background: rgb(255 255 255 / 10%); }
+.helper header button, .helper header .helper-more { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: var(--radius-s); background: none; color: inherit; }
+.helper header button:hover, .helper header .helper-more:hover { background: rgb(255 255 255 / 10%); }
 .helper-log { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 18px; padding: 16px; }
 .helper-hello { font-size: calc(16px * var(--fs)); }
 .helper-links { display: grid; justify-items: start; gap: 2px; margin: auto 0 -6px -10px; }

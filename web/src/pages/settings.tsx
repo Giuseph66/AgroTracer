@@ -1,7 +1,7 @@
 import './settings.css';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowUpRight, Bell, Building2, ChevronLeft, ChevronRight, House, KeyRound, Palette, Save, Undo2, User, Users, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, Bell, Building2, ChevronLeft, ChevronRight, CircleHelp, House, KeyRound, Palette, Save, ShieldQuestion, Undo2, User, Users, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, Navigate, NavLink, useParams, useSearchParams } from 'react-router-dom';
 
@@ -125,19 +125,20 @@ export function SettingsPage({ pages }: { pages: Page[] }) {
   return (
     <div className={`set ${tab ? 'set-open' : ''}`}>
       <nav className="set-nav" aria-label="Partes dos ajustes">
-        <h1>Ajustes</h1>
+        <div className="set-title">
+          <h1>Ajustes</h1>
+          <Link className="btn quiet set-help" to="/ajuda" aria-label="Ajuda" title="Ajuda"><CircleHelp size={22} aria-hidden /></Link>
+        </div>
         {group('Só para você', User, parts.filter((part) => part.mine))}
         {group('Para toda a organização', Users, parts.filter((part) => !part.mine))}
-        {elsewhere.length > 0 && (
-          <div className="set-group">
+        <div className="set-group">
             <h2>Ficam em outra página</h2>
-            {elsewhere.map((page) => (
+            {[...elsewhere, { path: '/privacidade', label: 'Termos e privacidade', icon: ShieldQuestion }].map((page) => (
               <Link key={page.path} to={page.path} className="set-link plain">
                 <page.icon size={20} aria-hidden /><strong>{page.label}</strong><ArrowUpRight size={17} aria-hidden />
               </Link>
             ))}
-          </div>
-        )}
+        </div>
       </nav>
       {/* A chave refaz a entrada a cada aba. */}
       <section className="set-part" key={current.id} aria-labelledby="set-title">

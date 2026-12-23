@@ -267,3 +267,6 @@ b.scale-score { font-size: calc(28px * var(--fs)) !important; }
   .sentences p { line-height: 1.5; }
   .sentences p > * { margin-block: 5px; }
 }
+
+.set-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.set-help { min-width: 44px; min-height: 44px; padding-inline: 10px; }

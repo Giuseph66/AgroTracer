@@ -140,7 +140,7 @@ export const TOURS: Tour[] = [
     id: 'pessoas', path: '/pessoas', name: 'Pessoas', stops: [
       { on: ['guia:pessoa-cadastrar', 'botao:Cadastrar pessoa'], title: 'Gente nova', text: 'Para quem só usa o celular, bastam o nome e o papel.' },
       { on: ['guia:pessoa-codigo', 'botao:Gerar código do celular'], title: 'O código do celular', text: 'São 8 números. Valem uma vez só, por 24 horas.' },
-      { on: ['guia:pessoa-mudar', 'botao:Mudar acesso'], title: 'Mudar ou suspender', text: 'Papel, fazendas, senha provisória e suspensão ficam aqui.' },
+      { on: ['guia:pessoa-mudar'], title: 'Mudar ou suspender', text: 'Papel, fazendas, senha provisória e suspensão ficam aqui.' },
     ],
   },
   {

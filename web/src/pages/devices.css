@@ -4,3 +4,7 @@
 .device-facts dt { min-width: 11em; color: var(--ink-soft); }
 .device-facts dd { margin: 0; overflow-wrap: anywhere; }
 .linklike { border: 0; background: none; padding: 0; min-height: 28px; font: inherit; color: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; overflow-wrap: anywhere; }
+.device-tabs { margin: 12px 20px 0; }
+.device-blocked { padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--clay-bg); }
+.device-note { display: grid; gap: 8px; justify-items: start; margin-bottom: 12px; }
+.device-note > label, .device-note textarea { width: 100%; }

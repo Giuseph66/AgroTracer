@@ -86,7 +86,11 @@ function Face({ me, drives, since }: { me: Principal; drives: boolean; since: st
               : me.roleNames.map((name) => <Badge key={name} tone="tag">{name}</Badge>)}
           </p>
         </div>
-        <Button icon={LogOut} onClick={signOut}>Sair da conta</Button>
+        <div className="me-actions">
+          <Link className="btn" to="/ajuda" aria-label="Ajuda" title="Ajuda"><CircleHelp size={20} aria-hidden /></Link>
+          <Link className="btn" to="/privacidade">Termos</Link>
+          <Button icon={LogOut} onClick={signOut}>Sair da conta</Button>
+        </div>
       </div>
       <dl>{facts.map(([name, value]) => value && <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
     </section>
@@ -101,7 +105,6 @@ function Shortcuts({ drives, farm, platform }: { drives: boolean; farm: boolean;
     { to: '/viagens', name: 'Minhas viagens', icon: Truck, show: drives },
     { to: '/registros', name: 'Registros do campo', icon: ClipboardList, show: farm },
     { to: '/pessoas', name: platform && !user.support ? 'Equipe' : 'Pessoas', icon: Users, show: hasRole('ADMO', 'ADMP') && can('users.manage') },
-    { to: '/ajuda', name: 'Ajuda', icon: CircleHelp, show: true },
   ];
   return (
     <nav className="me-links" aria-label="Atalhos">

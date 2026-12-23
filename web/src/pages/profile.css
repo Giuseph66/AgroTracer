@@ -14,6 +14,7 @@
 .me-who h1 { font-size: clamp(calc(30px * var(--fs)), 3.6vw, calc(56px * var(--fs))); line-height: 1.02; letter-spacing: -0.03em; overflow-wrap: anywhere; text-wrap: balance; }
 .me-who .row { margin-top: 12px; gap: 6px; }
 .me-who .badge { background: #fbeec4; color: #4f3a00; white-space: normal; }
+.me-who > .me-actions { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 8px; align-self: flex-start; }
 .me-who .btn { align-self: flex-start; background: rgb(18 32 21 / 72%); border-color: #6d7f68; color: #f4f1e6; }
 .me-who .btn:hover { background: #122015; }
 .me-land dl { display: flex; flex-wrap: wrap; gap: 14px clamp(24px, 3.4vw, 60px); margin: 0; padding-top: 18px; border-top: 1px solid rgb(244 241 230 / 22%); }
