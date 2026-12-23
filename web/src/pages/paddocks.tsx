@@ -1,17 +1,17 @@
 import 'leaflet/dist/leaflet.css';
 import './paddocks.css';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import L from 'leaflet';
 import { Fence, PenLine, Save, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
-import { ApiError, send } from '../lib/api';
+import { ApiError, get, send } from '../lib/api';
 import { average, inHerd, inWithdrawal, onFarm } from '../lib/animals';
 import { useAuth } from '../lib/auth';
 import { STOCKING, stockingOf, words } from '../lib/find';
-import { kg, NONE, number, plural } from '../lib/format';
+import { date, kg, NONE, number, plural, today } from '../lib/format';
 import { usePageSearch } from '../lib/page-search';
 import { useAnimals, usePaddocks } from '../lib/queries';
 import { useRecord } from '../lib/record';
@@ -30,6 +30,8 @@ type Info = {
   quarantined: number;
   withdrawal: number;
   weight: number | null;
+  /** Unidades animais (450 kg); nula se falta o peso de alguém. */
+  units: number | null;
   lots: string[];
   tags: string[];
 };
@@ -51,6 +53,12 @@ function Content() {
   const toast = useToast();
   const paddocks = usePaddocks();
   const animals = useAnimals();
+  const rotation = useQuery({
+    queryKey: ['paddocks', user.propertyId, 'rotation'],
+    queryFn: async () => (await get<{ data: Rotation[] }>(`/properties/${user.propertyId}/paddocks/rotation`)).data,
+    enabled: allows('PADDOCKS'),
+  });
+  const turns = useMemo(() => new Map(rotation.data?.map((item) => [item.paddockId, item])), [rotation.data]);
   const [params, setParams] = useSearchParams();
   // A busca do alto traz o pasto escolhido no endereço.
   const asked = params.get('pasto');
@@ -95,6 +103,9 @@ function Content() {
         quarantined: there.filter((item) => item.quarantined).length,
         withdrawal: there.filter(inWithdrawal).length,
         weight: average(there.map((item) => item.lastWeightKg)),
+        // Soma pela metade diria que o pasto está mais folgado do que está.
+        units: there.length > 0 && there.every((item) => item.lastWeightKg !== null)
+          ? there.reduce((sum, item) => sum + Number(item.lastWeightKg), 0) / 450 : null,
         lots: [...new Set(there.flatMap((item) => item.herdLot?.trim() || []))].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true })),
         tags: there.flatMap((item) => item.visualTagNumber || []),
       }];
@@ -187,11 +198,13 @@ function Content() {
       sort: (paddock) => counts.get(paddock.id)!.animals,
       render: (paddock) => {
         const info = counts.get(paddock.id)!;
-        if (info.animals === 0) return <span className="soft">Vazio</span>;
+        const turn = <Turn turn={turns.get(paddock.id)} animals={info.animals} />;
+        if (info.animals === 0) return <><span className="soft">Vazio</span>{turn}</>;
         return (
           <>
             <Link to={`/rebanho?pasto=${paddock.id}`}>{plural(info.animals, 'animal', 'animais')}</Link>
             {animals.data && <div className="soft small">{plural(info.females, 'fêmea', 'fêmeas')}, {plural(info.animals - info.females, 'macho', 'machos')}</div>}
+            {turn}
           </>
         );
       },
@@ -219,11 +232,15 @@ function Content() {
       render: (paddock) => {
         const density = densityOf(paddock, counts.get(paddock.id)!.animals);
         if (density === null) return NONE;
+        const { units } = counts.get(paddock.id)!;
         return (
-          <span className="paddock-density">
-            {number(density, 1)}
-            {densest > 0 && <i aria-hidden><b style={{ width: `${(density / densest) * 100}%` }} /></i>}
-          </span>
+          <>
+            <span className="paddock-density">
+              {number(density, 1)}
+              {densest > 0 && <i aria-hidden><b style={{ width: `${(density / densest) * 100}%` }} /></i>}
+            </span>
+            {units !== null && <div className="soft small">{number(units / areaOf(paddock)!, 2)} UA/ha</div>}
+          </>
         );
       },
     },
@@ -365,13 +382,29 @@ function Content() {
                   title={query ? `Nenhum pasto com “${query}”` : 'Nenhum pasto com esses filtros'}
                   action={<Button onClick={clearAll}>{query ? 'Limpar busca e filtros' : 'Limpar filtros'}</Button>}
                 />
-              ) : <DataTable rows={found} columns={columns} rowKey={(paddock) => paddock.id} searchable={false} noun={['pasto', 'pastos']} />}
+              ) : <div className="paddock-table"><DataTable rows={found} columns={columns} rowKey={(paddock) => paddock.id} searchable={false} noun={['pasto', 'pastos']} /></div>}
             </Card>
           </div>
         )}
       </Loaded>
       {bringTo && <BringDialog paddock={bringTo} onClose={() => setBringTo(null)} />}
     </>
+  );
+}
+
+type Rotation = { paddockId: string; occupied: boolean; since: string | null };
+
+/** Rodízio: há quantos dias o pasto está com gado, ou descansando. */
+function Turn({ turn, animals }: { turn: Rotation | undefined; animals: number }) {
+  if (!turn) return null;
+  // A contagem ao lado ainda inclui quem está em viagem; o pasto já ficou sem eles.
+  if (!turn.occupied && animals > 0) return <div className="small">Gado em viagem</div>;
+  if (!turn.since) return <div className="soft small">Sem registro de quando</div>;
+  const days = Math.round((Date.parse(today()) - Date.parse(turn.since)) / 86_400_000);
+  return (
+    <div className="small" title={`Desde ${date(turn.since)}`}>
+      <strong>{turn.occupied ? 'Ocupado' : 'Descansa'} {days <= 0 ? 'desde hoje' : `há ${plural(days, 'dia', 'dias')}`}</strong>
+    </div>
   );
 }
 
