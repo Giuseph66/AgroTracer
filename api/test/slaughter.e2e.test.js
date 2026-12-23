@@ -172,6 +172,8 @@ test('lote de cortes: balanço do grupo e página pública só com o que pode', 
   // Com todas as âncoras confirmadas, a página diz que foi tudo conferido.
   await confirm("encode(sha256(convert_to('rede' || subject_id::text, 'UTF8')), 'hex')");
   assert.equal((await publicLot(lot.publicCode.toLowerCase())).body.data.proof, 'ALL');
+  // A conta de laboratório fica para a próxima rodada: volta ao que a rede simulada grava.
+  await confirm("encode(sha256(convert_to(subject_id::text || ':' || payload_hash, 'UTF8')), 'hex')");
 });
 
 test('código inexistente ou torto é 404, nunca 500', async () => {

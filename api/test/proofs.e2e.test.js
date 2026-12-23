@@ -170,7 +170,13 @@ test('o resumo da conta separa o que é só simulação', async () => {
   const { body } = await call('/anchors', farm);
   if (process.env.FABRIC_MODE !== 'real') {
     const confirmed = body.data.find((row) => row.status === 'CONFIRMED').count;
-    assert.equal(body.network.simulated, confirmed);
+    // A base de laboratório pode guardar envios de quando houve rede de verdade: não são simulação.
+    const { rows: [elsewhere] } = await db.query(
+      `SELECT count(*)::int AS n FROM core.blockchain_anchor a JOIN core.event e ON e.id = a.subject_id
+        WHERE e.organization_id = (SELECT organization_id FROM core.app_user WHERE email = 'joao@santarita.example')
+          AND a.status = 'CONFIRMED'
+          AND a.tx_id IS DISTINCT FROM encode(sha256(convert_to(a.subject_id::text || ':' || a.payload_hash, 'UTF8')), 'hex')`);
+    assert.equal(body.network.simulated, confirmed - elsewhere.n);
     assert.equal(body.network.confirmed, 0);
     const recent = (await call('/anchors/recent?limit=5', farm)).body.data;
     assert.ok(recent.filter((row) => row.status === 'CONFIRMED').every((row) => row.simulated));
