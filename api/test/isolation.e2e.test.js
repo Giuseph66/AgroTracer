@@ -437,6 +437,14 @@ test('uma organização não lê nem resolve o aviso do campo de outra', async (
   const open = async (session) => (await call('/notices', { token: session.accessToken })).body.data;
   const { id } = (await open(a)).find((item) => item.note === 'só da fazenda A');
   assert.deepEqual(await open(b), []);
+  // A foto do aviso segue a mesma cerca: nem mandar, nem ver.
+  const photo = (session, method) => fetch(`${BASE}/v1/notices/${id}/photo`, {
+    method,
+    headers: { authorization: `Bearer ${session.accessToken}`, 'content-type': 'application/octet-stream' },
+    ...(method === 'POST' && { body: Buffer.from('ffd8ffe0', 'hex') }),
+  });
+  assert.equal((await photo(b, 'POST')).status, 404);
+  assert.equal((await photo(b, 'GET')).status, 404);
   const resolve = (session) => call(`/notices/${id}/resolve`, { token: session.accessToken, body: { note: 'feito' } });
   assert.equal((await resolve(b)).status, 404);
   assert.equal((await resolve(a)).status, 200);
