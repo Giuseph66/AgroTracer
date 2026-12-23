@@ -14,7 +14,8 @@ apareceu, o que mudou e o que ficou pronto.
 | [7-revisao-do-site.md](7-revisao-do-site.md) | O que apareceu ao percorrer o site tela por tela |
 | [8-viagens.md](8-viagens.md) | Viagens: rastreio, avisos e a tela da viagem |
 | [9-nota-fiscal.md](9-nota-fiscal.md) | A aba de nota fiscal e a referência da tela |
-| [10-rodada-23-12.md](10-rodada-23-12.md) | O que foi feito em 23/12 e o que sobrou |
+| [10-rodada-23-12.md](10-rodada-23-12.md) | O que sobrou da rodada de 23/12 |
+| [feito.md](feito.md) | Resumo do que já saiu da lista |
 
 ## O que falta, em detalhe
 
@@ -94,7 +95,8 @@ tem o resto. (P) é pequeno, (M) médio, (G) grande.
 
 ## Como usar
 
-- `- [ ]` está por fazer. `- [x]` está pronto: ponha a data no fim da linha.
+- `- [ ]` está por fazer. Ficou pronto: tire daqui e ponha uma linha em
+  [feito.md](feito.md).
 - Item novo entra na lista certa, com uma linha dizendo por que importa.
 - Item grande que for entrar em obra ganha uma seção em
   [19-BACKLOG-IMPLEMENTACAO.md](../19-BACKLOG-IMPLEMENTACAO.md), com o critério de

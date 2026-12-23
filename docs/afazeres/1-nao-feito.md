@@ -30,9 +30,7 @@
 - [ ] **Lista da brucelose: juntar os sem brinco.** Hoje cada animal sem brinco vira uma linha "Brinco —". Trocar por uma linha só, com a quantidade.
 - [ ] **Baixar só o que mudou** ao sincronizar o celular. Hoje baixa a lista inteira da fazenda.
 - [ ] **Mesma pessoa em dois clientes.** Um e-mail pertence a um cliente só. Veterinário que atende várias fazendas precisa hoje de um e-mail por cliente.
-- [x] **Permissão sob medida.** _(22/12/2026)_ A fazenda cria papéis próprios em Papéis e acessos, a partir dos prontos (Doc 7 §7).
 - [ ] **Juntar qualquer PDF na pasta do embarque.** Arquivo com formulário, assinatura digital, compressão mais nova ou mais de 60 páginas não entra no PDF único; a pasta avisa e a pessoa imprime à parte.
 - [ ] **Dossiê e totais dos relatórios respeitarem o papel próprio.** Quem pode baixar relatório vê nele também as áreas que o papel esconde nas telas.
 - [ ] **Cópia de segurança trazer os papéis próprios.**
 - [ ] **Letras da marca dentro do aplicativo.** Hoje são baixadas na primeira abertura; sem internet nesse momento, aparece a letra comum do celular.
-- [ ] **Rastreio continuar com o aplicativo fechado.** Tela apagada e outro aplicativo na frente não param; arrastar para fora da lista de aplicativos para.

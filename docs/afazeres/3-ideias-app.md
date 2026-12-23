@@ -8,12 +8,6 @@ depois.
 
 Veja o [Doc 23](../23-ATALHOS-DO-CAMPO.md).
 
-- [x] **Brinco oficial na mesma passada.** _(22/12/2026)_ Ao vacinar a bezerra, a pessoa lê ou digita o número oficial. O PNIB começa pelas bezerras vacinadas, e hoje o número só entra pelo site. (M)
-- [x] **Bezerras da brucelose.** _(22/12/2026)_ Mostra as fêmeas de 3 a 8 meses sem a vacina e toca para separar. Passou da idade, perdeu o prazo. Precisa da data de nascimento cadastrada. (M)
-- [x] **Avisar o patrão.** _(22/12/2026)_ Um toque na figura: boi doente, achei morto, sumiu, água seca, cerca caída, brinco caiu. Aparece no site para alguém resolver. É aviso, não diagnóstico nem baixa. (M)
-- [x] **Vários serviços numa passada.** _(22/12/2026)_ Escolhe uma vez "pesar, vacinar, mudar pasto" e depois só lê cada animal. O boi entra no brete uma vez só. (M)
-- [x] **Carregar o caminhão.** _(22/12/2026)_ Lê cada boi que sobe e vê "certo", "não é deste embarque" ou "em carência". Evita mandar o boi errado. (M)
-
 ## No brete
 
 - [ ] **Apartar no brete.** Lê o animal e vê uma seta grande, com voz: "este vai para lá". Separa por peso, sexo ou lote. (M)
