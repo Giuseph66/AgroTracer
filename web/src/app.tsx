@@ -215,8 +215,8 @@ function Shell() {
 
   return (
     <HelpProvider pages={pages}>
-    <div className="shell">
     <PageSearchProvider>
+    <div className="shell">
       <Sidebar pages={pages} open={open} onClose={() => setOpen(false)} />
       {open && <button type="button" className="scrim" tabIndex={-1} aria-label="Fechar menu" onClick={() => setOpen(false)} />}
       <div ref={content}>
@@ -270,9 +270,9 @@ function Shell() {
         </button>
       </nav>
     </div>
+    </PageSearchProvider>
     </HelpProvider>
   );
-    </PageSearchProvider>
 }
 
 function SupportBar() {
