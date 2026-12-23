@@ -134,6 +134,7 @@ const ROUTES: Record<string, Rule> = {
   'animals': 'HERD',
   'dashboard': 'HERD',
   'properties/:propertyId/paddocks': 'HERD',
+  'GET properties/:propertyId/paddocks/rotation': 'HERD',
   'GET properties/:propertyId/paddocks': { any: ['HERD', 'TROUGH'] },
   'health': 'HEALTH',
   'catalog': 'HEALTH',

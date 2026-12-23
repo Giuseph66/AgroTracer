@@ -108,6 +108,7 @@ export const ROUTE_RESOURCE: Record<string, [Resource, Need]> = {
   'GET trough/today': ['TROUGH', 'SEE'],
   'GET properties/:propertyId/paddocks/:paddockId/animals': ['PADDOCKS', 'SEE'],
   'GET properties/:propertyId/paddocks/:paddockId/history': ['PADDOCKS', 'SEE'],
+  'GET properties/:propertyId/paddocks/rotation': ['PADDOCKS', 'SEE'],
   'POST properties/:propertyId/paddocks': ['PADDOCKS', 'USE'],
   'PUT properties/:propertyId/paddocks/:paddockId/boundary': ['PADDOCKS', 'USE'],
   'GET shipments': ['SHIPMENTS', 'SEE'],

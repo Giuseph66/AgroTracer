@@ -108,3 +108,28 @@ test('a folha do frigorífico traz idade, carência e GTA, do lote e do embarque
   assert.equal((await call('/reports/tables/packer')).status, 400);
   assert.equal((await call(`/reports/tables/packer?shipment=${uuidv7()}`)).status, 404);
 });
+
+test('o rodízio conta ocupação e descanso, e o embarque esvazia o pasto', async () => {
+  const { propertyId } = session.principal;
+  const base = `/properties/${propertyId}/paddocks`;
+  const x = -51 - Number(run) / 1e7;
+  const created = await call(base, { body: {
+    name: `Rodízio ${run}`, points: [{ x, y: -17.9 }, { x: x + 0.001, y: -17.9 }, { x, y: -17.901 }],
+  } });
+  assert.ok(created.status < 300, JSON.stringify(created.body));
+  const paddockId = created.body.id;
+  const turn = async () => (await table(`${base}/rotation`)).find((item) => item.paddockId === paddockId);
+  assert.deepEqual(await turn(), { paddockId, occupied: false, since: null });
+
+  const animalId = await newAnimal(`RD${run}`);
+  const noon = (days) => `${ago(days)}T15:00:00.000Z`;
+  await record('PADDOCK_CHANGE', { animalId, occurredAt: noon(5), payload: { paddockId } });
+  assert.deepEqual(await turn(), { paddockId, occupied: true, since: ago(5) });
+
+  const partners = (await call('/registry/partners')).body.data;
+  await record('SHIPMENT_DISPATCHED', {
+    subjectId: uuidv7(), occurredAt: noon(2),
+    payload: { animalIds: [animalId], destinationPartnerId: partners[0].id, purpose: 'VENDA' },
+  });
+  assert.deepEqual(await turn(), { paddockId, occupied: false, since: ago(2) });
+});

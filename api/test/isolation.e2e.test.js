@@ -612,3 +612,7 @@ test('a folha do frigorífico de uma organização não sai para outra', async (
     assert.equal((await call(`/reports/tables/packer?${query}`, { token: b.accessToken })).status, 404, query);
   }
 });
+
+test('o rodízio de pasto de uma organização não abre para outra', async () => {
+  assert.equal((await call(`/properties/${PROPERTY_A}/paddocks/rotation`, { token: b.accessToken })).status, 404);
+});
