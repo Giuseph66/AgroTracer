@@ -19,6 +19,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  isUUID,
   IsUUID,
   Max,
   MaxLength,
@@ -33,6 +34,7 @@ import { AuthPrincipal } from '../auth/auth.types';
 import { requireAllFarms, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
+import { matchesAll, pageSizeOf, searchWords } from '../database/search';
 
 type Scoped = { user: AuthPrincipal };
 
@@ -115,9 +117,6 @@ const isDay = (value: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(value) &&
   new Date(`${value}T00:00:00Z`).toJSON()?.startsWith(value) === true;
 
-/** `?q=a&q=b` chega como lista; busca é sempre um texto só. */
-const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
-
 const uuidParam = new ParseUUIDPipe({
   exceptionFactory: () => new BadRequestException('identificador inválido'),
 });
@@ -180,14 +179,22 @@ export class HealthController {
     @Query('to') to?: string,
     @Query('q') q?: string,
     @Query('page') rawPage?: string,
+    @Query('product') product?: string,
+    @Query('lot') lot?: string,
+    @Query('paddock') paddock?: string,
+    /** "1" = só o que ainda está em carência. */
+    @Query('open') open?: string,
+    @Query('pageSize') rawSize?: string,
   ) {
     requireRole(request.user, FARM_READERS);
     if (type && !HISTORY_TYPES.includes(type)) throw new BadRequestException('tipo desconhecido');
     if ((from && !isDay(from)) || (to && !isDay(to))) {
       throw new BadRequestException('datas no formato AAAA-MM-DD');
     }
+    if (paddock && !isUUID(paddock)) throw new BadRequestException('pasto inválido');
+    const one = (value: unknown) => typeof value === 'string' && value ? value : null;
     const { organizationId, propertyId, timeZone } = request.user;
-    const pageSize = 50;
+    const pageSize = pageSizeOf(rawSize);
     const page = Math.min(100_000, Math.max(1, Math.trunc(Number(rawPage)) || 1));
     const { rows } = await this.pool.query(
       `SELECT h.event_id AS "eventId", h.record_type AS type, h.animal_id AS "animalId",
@@ -196,6 +203,7 @@ export class HealthController {
               h.withdrawal_until AS "withdrawalUntil", u.name AS "actorName",
               p.canonical_json->>'documentId' AS "documentId",
               p.canonical_json->>'note' AS note,
+              btrim(s.current_herd_lot) AS "herdLot", place.name AS "paddockName",
               count(*) OVER ()::int AS total
          FROM read_model.health_record h
          JOIN core.event e ON e.id = h.event_id AND NOT e.corrected
@@ -204,16 +212,29 @@ export class HealthController {
          LEFT JOIN core.vet_product v ON v.code = h.product_ref
          LEFT JOIN core.animal_identifier tag
            ON tag.animal_id = h.animal_id AND tag.active AND tag.identifier_type = 'VISUAL'
+         -- Lote e pasto de agora, e só se o animal segue nesta fazenda.
+         LEFT JOIN read_model.animal_state s
+           ON s.animal_id = h.animal_id AND s.current_property_id = e.property_id
+         LEFT JOIN core.paddock place ON place.id = s.current_paddock_id
         WHERE e.organization_id = $1 AND e.property_id = $2
           AND h.record_type = ANY($3::text[])
           AND ($4::date IS NULL OR (e.occurred_at AT TIME ZONE $6)::date >= $4::date)
           AND ($5::date IS NULL OR (e.occurred_at AT TIME ZONE $6)::date <= $5::date)
-          AND ($7::text IS NULL OR tag.visual_tag_number ILIKE '%' || $7 || '%')
+          AND ${matchesAll('$7', [
+            'tag.visual_tag_number', 'v.name', 'h.condition', 'h.dosage', 'u.name',
+            `p.canonical_json->>'note'`, 's.current_herd_lot', 'place.name',
+            `CASE h.record_type WHEN 'VACCINATION' THEN 'aplicacao vacina' WHEN 'TREATMENT' THEN 'tratamento' ELSE 'diagnostico' END`,
+          ])}
+          AND ($9::text IS NULL OR h.product_ref = $9)
+          AND ($10::text IS NULL OR btrim(s.current_herd_lot) = $10)
+          AND ($11::uuid IS NULL OR s.current_paddock_id = $11)
+          AND (NOT $12::boolean OR h.withdrawal_until > now())
         ORDER BY e.occurred_at DESC, h.event_id DESC
         LIMIT ${pageSize} OFFSET $8`,
       [
         organizationId, propertyId, type ? [type] : HISTORY_TYPES,
-        from || null, to || null, timeZone, text(q) || null, (page - 1) * pageSize,
+        from || null, to || null, timeZone, searchWords(q), (page - 1) * pageSize,
+        one(product), one(lot), paddock || null, open === '1',
       ],
     );
     return {

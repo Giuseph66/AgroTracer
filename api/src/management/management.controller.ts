@@ -38,6 +38,7 @@ import { conflictInFarms, deviceInFarms } from '../auth/farm-scope';
 import { FARM_STAFF, requireAllFarms, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
+import { matchesAll, pageSizeOf, searchWords } from '../database/search';
 import { EventType } from '../events/event.dto';
 
 type Scoped = { user: AuthPrincipal };
@@ -263,13 +264,14 @@ export class ManagementController {
     @Query('page') rawPage?: string,
     /** Só os registros de quem pergunta (página de perfil). */
     @Query('mine') mine?: string,
+    @Query('pageSize') rawSize?: string,
   ) {
     requireRole(request.user, FARM_READERS);
     if (type && !(type in EventType)) throw new BadRequestException('tipo desconhecido');
     if ((from && !isDay(from)) || (to && !isDay(to))) {
       throw new BadRequestException('datas no formato AAAA-MM-DD');
     }
-    const pageSize = 50;
+    const pageSize = pageSizeOf(rawSize);
     const page = Math.min(100_000, Math.max(1, Math.trunc(Number(rawPage)) || 1));
     const { rows } = await this.pool.query(
       `SELECT e.id AS "eventId", e.event_type AS "eventType",
@@ -295,15 +297,17 @@ export class ManagementController {
                (e.occurred_at AT TIME ZONE $8)::date >= $4::date)
           AND ($5::date IS NULL OR
                (e.occurred_at AT TIME ZONE $8)::date <= $5::date)
-          AND ($6::text IS NULL OR visual.visual_tag_number ILIKE '%' || $6 || '%'
-               OR u.name ILIKE '%' || $6 || '%')
+          AND ${matchesAll('$6', [
+            'visual.visual_tag_number', 'u.name', 'd.label', `p.canonical_json->>'note'`,
+            `p.canonical_json->>'condition'`, `p.canonical_json->>'herdLot'`,
+          ])}
           AND ($9::uuid IS NULL OR e.actor_id = $9)
           AND NOT (e.event_type = ANY($10::text[]))
         ORDER BY e.occurred_at DESC, e.id DESC
         LIMIT ${pageSize} OFFSET $7`,
       [
         request.user.organizationId, request.user.propertyId, type || null,
-        from || null, to || null, text(q) || null, (page - 1) * pageSize,
+        from || null, to || null, searchWords(q), (page - 1) * pageSize,
         request.user.timeZone, mine === '1' ? request.user.actorId : null,
         hiddenEvents(request.user.grants),
       ],

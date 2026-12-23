@@ -1,21 +1,23 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pill, Plus, Stethoscope, Syringe } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useId, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { inHerd, inWithdrawal, onFarm } from '../lib/animals';
 import { ApiError, get, send } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { date, NONE, number, occurredAt, plural, today } from '../lib/format';
 import { EXAM_TYPES, label, PRODUCT_KINDS } from '../lib/labels';
+import { useSearchBox } from '../lib/page-search';
 import { useAnimals, usePaddocks, useProducts } from '../lib/queries';
 import { useRecord, type Fact } from '../lib/record';
-import type { Animal, Product } from '../lib/types';
+import type { Animal, Paddock, Product } from '../lib/types';
 import { uuidv7 } from '../lib/uuid';
 import { AnimalPicker } from '../ui/animal-picker';
 import { DocumentField } from '../ui/documents';
 import { Badge, Button, Card, Choice, Dialog, EarTag, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
-import { DataTable } from '../ui/table';
+import { PageSizeSelect, usePageSize } from '../ui/page-size';
+import { DataTable, type Column } from '../ui/table';
 
 const DAY_MS = 86_400_000;
 const CATALOG_ROLES = ['VETE', 'PROD', 'TECN', 'ADMO'];
@@ -30,6 +32,21 @@ export function HealthPage() {
   const [marking, setMarking] = useState<Product | null>(null);
   const manages = hasRole(...CATALOG_ROLES);
   const open = (kind: RecordKind, animalIds?: string[]) => setDialog({ kind, animalIds });
+  const places = usePaddocks().data;
+  const [params, setParams] = useSearchParams();
+  const lot = params.get('lote') ?? '';
+  const paddockId = params.get('pasto') ?? '';
+  const setParam: SetParam = (changes) => setParams((current) => {
+    const next = new URLSearchParams(current);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    return next;
+  }, { replace: true });
+  const lots = [...new Set((animals.data ?? []).filter(inHerd).flatMap((animal) => animal.herdLot?.trim() || []))]
+    .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+  const here = (animal: Animal) => (!lot || animal.herdLot?.trim() === lot) && (!paddockId || animal.paddockId === paddockId);
   return (
     <>
       <PageHead
@@ -45,8 +62,25 @@ export function HealthPage() {
         Carência, quarentena, o que já foi aplicado e os produtos da fazenda.
       </PageHead>
       <div className="stack">
+        <Card flush>
+          <div className="filters">
+            <Field label="Lote">
+              <select value={lot} onChange={(event) => setParam({ lote: event.target.value })}>
+                <option value="">Todos os lotes</option>
+                {lots.map((name) => <option key={name} value={name}>{name}</option>)}
+              </select>
+            </Field>
+            <Field label="Pasto">
+              <select value={paddockId} onChange={(event) => setParam({ pasto: event.target.value })}>
+                <option value="">Todos os pastos</option>
+                {places?.map((paddock) => <option key={paddock.id} value={paddock.id}>{paddock.name}</option>)}
+              </select>
+            </Field>
+            {(lot || paddockId) && <Button variant="quiet" onClick={() => setParam({ lote: '', pasto: '' })}>Limpar filtros</Button>}
+          </div>
+        </Card>
         <Card title="Em carência agora" flush>
-          <Loaded query={animals}>{(data) => <Withdrawal animals={data} />}</Loaded>
+          <Loaded query={animals}>{(data) => <Withdrawal animals={data.filter(here)} paddocks={places} filtered={!!(lot || paddockId)} />}</Loaded>
         </Card>
         <Card
           title="Em quarentena"
@@ -54,7 +88,7 @@ export function HealthPage() {
           action={canRecord('QUARANTINE') && <Button onClick={() => open('QUARANTINE')}>Colocar em quarentena</Button>}
         >
           <Loaded query={animals}>
-            {(data) => <Quarantine animals={data} onRelease={canRecord('RELEASE') ? (id) => open('RELEASE', [id]) : undefined} />}
+            {(data) => <Quarantine animals={data.filter(here)} paddocks={places} filtered={!!(lot || paddockId)} onRelease={canRecord('RELEASE') ? (id) => open('RELEASE', [id]) : undefined} />}
           </Loaded>
         </Card>
         <Card
@@ -65,7 +99,7 @@ export function HealthPage() {
           <Loaded query={products}>{(data) => <Products products={data} manages={manages} onMark={setMarking} />}</Loaded>
         </Card>
         <Card title="Histórico" flush>
-          <History />
+          <History params={params} setParam={setParam} lot={lot} paddockId={paddockId} />
         </Card>
       </div>
       {dialog === 'product' && <ProductDialog onClose={() => setDialog(null)} />}
@@ -81,16 +115,33 @@ const tagLink = (animalId: string, tag: string | null) => (
   </Link>
 );
 
-function Quarantine({ animals, onRelease }: { animals: Animal[]; onRelease?: (animalId: string) => void }) {
+type SetParam = (changes: Record<string, string>) => void;
+
+/** Onde o animal está: é o que se procura para separar o lote que tomou o remédio. */
+function placeColumns(paddocks: Paddock[] | undefined): Column<Animal>[] {
+  const names = new Map(paddocks?.map((paddock) => [paddock.id, paddock.name]));
+  return [
+    { id: 'lot', label: 'Lote', sort: (animal) => animal.herdLot || null, render: (animal) => animal.herdLot || NONE },
+    { id: 'paddock', label: 'Pasto', sort: (animal) => names.get(animal.paddockId ?? '') ?? null, render: (animal) => names.get(animal.paddockId ?? '') ?? NONE },
+  ];
+}
+
+function Quarantine({ animals, paddocks, filtered, onRelease }: {
+  animals: Animal[];
+  paddocks: Paddock[] | undefined;
+  filtered: boolean;
+  onRelease?: (animalId: string) => void;
+}) {
   const rows = animals.filter((animal) => inHerd(animal) && animal.quarantined);
-  if (rows.length === 0) return <Empty title="Nenhum animal em quarentena" />;
+  if (rows.length === 0) return <Empty title={filtered ? 'Nenhum animal em quarentena neste lote ou pasto' : 'Nenhum animal em quarentena'} />;
   return (
     <DataTable
       rows={rows}
       rowKey={(animal) => animal.animalId}
       noun={['animal', 'animais']}
       columns={[
-        { id: 'tag', label: 'Brinco', render: (animal) => tagLink(animal.animalId, animal.visualTagNumber) },
+        { id: 'tag', label: 'Brinco', sort: (animal) => animal.visualTagNumber, render: (animal) => tagLink(animal.animalId, animal.visualTagNumber) },
+        ...placeColumns(paddocks),
         {
           id: 'action',
           label: 'O que fazer',
@@ -116,63 +167,83 @@ type HealthRecord = {
   actorName: string;
   documentId: string | null;
   note: string | null;
+  herdLot: string | null;
+  paddockName: string | null;
 };
 
 const HISTORY_TYPES = { VACCINATION: 'Aplicação', TREATMENT: 'Tratamento', DIAGNOSIS: 'Diagnóstico' };
-const START = { type: '', from: '', to: '', q: '', page: 1 };
 
-function History() {
-  const [filters, setFilters] = useState(START);
-  const [search, setSearch] = useState('');
+/**
+ * O histórico é grande e vem em páginas do servidor: a busca do alto vai junto no pedido,
+ * senão só procuraria na página que está aberta.
+ */
+function History({ params, setParam, lot, paddockId }: { params: URLSearchParams; setParam: SetParam; lot: string; paddockId: string }) {
+  const products = useProducts(true).data;
+  const { query: typed, setQuery, report } = useSearchBox();
+  const [q, setQ] = useState(typed.trim());
   useEffect(() => {
-    const timer = setTimeout(() => {
-      const q = search.trim();
-      setFilters((current) => (current.q === q ? current : { ...current, q, page: 1 }));
-    }, 300);
+    const timer = setTimeout(() => setQ(typed.trim()), 300);
     return () => clearTimeout(timer);
-  }, [search]);
+  }, [typed]);
+  const size = usePageSize();
+  const type = params.get('tipo') ?? '';
+  const product = params.get('produto') ?? '';
+  const from = params.get('de') ?? '';
+  const to = params.get('ate') ?? '';
+  const waiting = params.get('carencia') === '1';
+  const asked = new URLSearchParams(Object.entries({
+    type, product, from, to, q, lot, paddock: paddockId, open: waiting ? '1' : '', pageSize: String(size),
+  }).filter(([, value]) => value)).toString();
+  // Mudou o que se procura, volta para a primeira página.
+  const [turned, setTurned] = useState({ asked, page: 1 });
+  const page = turned.asked === asked ? turned.page : 1;
+  const turn = (next: number) => setTurned({ asked, page: next });
   const query = useQuery({
-    queryKey: ['health-records', filters],
+    queryKey: ['health-records', asked, page],
     placeholderData: keepPreviousData,
-    queryFn: () => {
-      const params = new URLSearchParams({ page: String(filters.page) });
-      for (const key of ['type', 'from', 'to', 'q'] as const) {
-        if (filters[key]) params.set(key, filters[key]);
-      }
-      return get<{ data: HealthRecord[]; total: number; page: number; pageSize: number }>(`/health/records?${params}`);
-    },
+    queryFn: () => get<{ data: HealthRecord[]; total: number; page: number; pageSize: number }>(`/health/records?${asked}&page=${page}`),
   });
-  const change = (patch: Partial<typeof START>) => setFilters((current) => ({ ...current, ...patch, page: 1 }));
-  const filtered = !!(filters.type || filters.from || filters.to || filters.q || search);
+  const id = useId();
+  const total = query.data?.total;
+  useEffect(() => { if (total !== undefined) report(id, total); }, [id, total, report]);
+  useEffect(() => () => report(id, null), [id, report]);
+  const filtered = !!(type || product || from || to || waiting);
   const clear = () => {
-    setSearch('');
-    setFilters(START);
+    setQuery('');
+    setParam({ tipo: '', produto: '', de: '', ate: '', carencia: '', lote: '', pasto: '' });
   };
   return (
     <>
       <div className="filters">
         <Field label="Tipo">
-          <select value={filters.type} onChange={(event) => change({ type: event.target.value })}>
+          <select value={type} onChange={(event) => setParam({ tipo: event.target.value })}>
             <option value="">Todos</option>
             {Object.entries(HISTORY_TYPES).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
           </select>
         </Field>
+        <Field label="Produto">
+          <select value={product} onChange={(event) => setParam({ produto: event.target.value })}>
+            <option value="">Todos os produtos</option>
+            {products?.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
+          </select>
+        </Field>
         <Field label="De">
-          <input type="date" value={filters.from} max={filters.to || today()} onChange={(event) => change({ from: event.target.value })} />
+          <input type="date" value={from} max={to || today()} onChange={(event) => setParam({ de: event.target.value })} />
         </Field>
         <Field label="Até">
-          <input type="date" value={filters.to} min={filters.from || undefined} max={today()} onChange={(event) => change({ to: event.target.value })} />
+          <input type="date" value={to} min={from || undefined} max={today()} onChange={(event) => setParam({ ate: event.target.value })} />
         </Field>
-        <Field label="Brinco" className="grow">
-          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
-        </Field>
-        {filtered && <Button variant="quiet" onClick={clear}>Limpar filtros</Button>}
+        <label className="check">
+          <input type="checkbox" checked={waiting} onChange={(event) => setParam({ carencia: event.target.checked ? '1' : '' })} />
+          Só em carência
+        </label>
+        {filtered && <Button variant="quiet" onClick={() => setParam({ tipo: '', produto: '', de: '', ate: '', carencia: '' })}>Limpar filtros</Button>}
       </div>
       <Loaded query={query}>
         {(result) => {
           if (result.data.length === 0) {
-            return filtered
-              ? <Empty title="Nada com estes filtros" action={<Button onClick={clear}>Limpar filtros</Button>}>Mude o período, o tipo ou o brinco.</Empty>
+            return filtered || q || lot || paddockId
+              ? <Empty title={q ? `Nada com “${q}” no histórico` : 'Nada com estes filtros'} action={<Button onClick={clear}>Limpar busca e filtros</Button>} />
               : <Empty title="Nada registrado ainda">Vacinas, tratamentos e diagnósticos aparecem aqui.</Empty>;
           }
           const pages = Math.max(1, Math.ceil(result.total / result.pageSize));
@@ -181,7 +252,7 @@ function History() {
               <div className="table-wrap">
                 <table>
                   <thead>
-                    <tr><th>Brinco</th><th>O que foi feito</th></tr>
+                    <tr><th>Brinco</th><th>O que foi feito</th><th>Quando</th><th>Onde está</th></tr>
                   </thead>
                   <tbody>
                     {result.data.map((row) => (
@@ -193,8 +264,12 @@ function History() {
                             {[row.dosage && `Dose ${row.dosage}`, row.withdrawalUntil && `carência até ${date(row.withdrawalUntil)}`, row.note]
                               .filter(Boolean).join(' · ')}
                           </div>
-                          <div className="soft small">{date(row.occurredAt)}, por {row.actorName}</div>
                           {row.documentId && <Link className="small" to="/documentos">Tem documento anexado</Link>}
+                        </div></td>
+                        <td data-label="Quando"><div>{date(row.occurredAt)}<div className="soft small">por {row.actorName}</div></div></td>
+                        <td data-label="Onde está"><div>
+                          {row.herdLot ? <div>Lote {row.herdLot}</div> : !row.paddockName && NONE}
+                          {row.paddockName && <div className="soft small">Pasto {row.paddockName}</div>}
                         </div></td>
                       </tr>
                     ))}
@@ -202,12 +277,13 @@ function History() {
                 </table>
               </div>
               <div className="pager">
-                <span>{number(result.total)} {result.total === 1 ? 'registro' : 'registros'}</span>
+                <span>{number(result.total)} {result.total === 1 ? 'registro' : 'registros'}{q && `, com “${q}”`}</span>
+                {result.total > 15 && <PageSizeSelect />}
                 {pages > 1 && (
                   <div className="row">
-                    <Button small disabled={result.page <= 1} onClick={() => setFilters({ ...filters, page: result.page - 1 })}>Anterior</Button>
-                    <span>{result.page} de {pages}</span>
-                    <Button small disabled={result.page >= pages} onClick={() => setFilters({ ...filters, page: result.page + 1 })}>Próxima</Button>
+                    <Button small disabled={result.page <= 1} onClick={() => turn(result.page - 1)}>Anterior</Button>
+                    <span>{number(result.page)} de {number(pages)}</span>
+                    <Button small disabled={result.page >= pages} onClick={() => turn(result.page + 1)}>Próxima</Button>
                   </div>
                 )}
               </div>
@@ -219,12 +295,14 @@ function History() {
   );
 }
 
-function Withdrawal({ animals }: { animals: Animal[] }) {
+function Withdrawal({ animals, paddocks, filtered }: { animals: Animal[]; paddocks: Paddock[] | undefined; filtered: boolean }) {
   const rows = animals
     .filter((animal) => inHerd(animal) && inWithdrawal(animal))
     .sort((a, b) => Date.parse(a.withdrawalUntil!) - Date.parse(b.withdrawalUntil!));
   if (rows.length === 0) {
-    return <Empty title="Nenhum animal em carência">Pela carência de abate, todo o rebanho está liberado.</Empty>;
+    return filtered
+      ? <Empty title="Nenhum animal em carência neste lote ou pasto" />
+      : <Empty title="Nenhum animal em carência">Pela carência de abate, todo o rebanho está liberado.</Empty>;
   }
   const daysLeft = (animal: Animal) => Math.ceil((Date.parse(animal.withdrawalUntil!) - Date.now()) / DAY_MS);
   return (
@@ -236,13 +314,11 @@ function Withdrawal({ animals }: { animals: Animal[] }) {
         {
           id: 'tag',
           label: 'Brinco',
-          render: (animal) => (
-            <Link to={`/rebanho/${animal.animalId}`} aria-label={`Abrir ficha do brinco ${animal.visualTagNumber ?? 'sem número'}`}>
-              <EarTag number={animal.visualTagNumber} size={38} />
-            </Link>
-          ),
+          sort: (animal) => animal.visualTagNumber,
+          render: (animal) => tagLink(animal.animalId, animal.visualTagNumber),
         },
-        { id: 'until', label: 'Liberado em', render: (animal) => date(animal.withdrawalUntil) },
+        ...placeColumns(paddocks),
+        { id: 'until', label: 'Liberado em', sort: (animal) => animal.withdrawalUntil, render: (animal) => date(animal.withdrawalUntil) },
         {
           id: 'left',
           label: 'Quanto falta',

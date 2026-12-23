@@ -239,3 +239,30 @@ test('histórico traz produto, diagnóstico e filtra; outra organização não v
   assert.ok(only.total >= 1 && only.data.every((row) => row.type === 'DIAGNOSIS'));
   assert.equal((await call('/health/records', outsider)).total, 0);
 });
+
+test('histórico acha por várias palavras sem acento e filtra por produto, lote, pasto e carência', async () => {
+  const lot = `Lote ${uuidv7().slice(-8)}`;
+  const animalId = await newAnimal({ herdLot: lot, initialIdentifiers: [{ type: 'VISUAL', visualTagNumber: `H${uuidv7().slice(-6)}` }] });
+  const waiting = await call('/catalog/vet-products', farm, {
+    name: `Remédio com carência ${uuidv7()}`, kind: 'MEDICINE', withdrawalSlaughterDays: 30, withdrawalMilkDays: 0,
+  });
+  await ok(vet, 'DIAGNOSIS', { animalId, payload: { condition: 'Infecção no casco', note: '100% da pata_esquerda' } });
+  await ok(vet, 'TREATMENT', { animalId, payload: { productRef: waiting.data.code, dosage: '7 ml' } });
+  const get = async (query, token = farm) => call(`/health/records?${new URLSearchParams(query)}`, token);
+
+  assert.equal((await get({ q: 'infeccao CASCO' })).data.filter((row) => row.animalId === animalId).length, 1);
+  assert.equal((await get({ q: `remedio carencia ${lot}` })).total, 1);
+  assert.equal((await get({ lot })).total, 2);
+  assert.equal((await get({ lot, product: waiting.data.code })).total, 1);
+  assert.equal((await get({ lot, open: '1' })).total, 1);
+  assert.equal((await get({ lot, pageSize: '15' })).pageSize, 15);
+  assert.equal((await get({ lot, pageSize: '100000' })).pageSize, 50);
+  // O que a pessoa escreve é letra: `%` e `_` não são curingas.
+  assert.equal((await get({ lot, q: '100%' })).total, 1);
+  assert.equal((await get({ lot, q: 'pata_esquerda' })).total, 1);
+  assert.equal((await get({ lot, q: 'pata%esquerda' })).total, 0);
+  assert.equal((await get({ paddock: uuidv7() })).total, 0);
+  assert.equal((await get({ paddock: 'abc' })).status, 400);
+  // Saber o lote não abre o histórico de outra organização.
+  assert.equal((await get({ lot }, outsider)).total, 0);
+});
