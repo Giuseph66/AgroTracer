@@ -338,3 +338,59 @@ test('versão nova herda os vínculos, também para quem só alcança uma fazend
   assert.ok(!elsewhere.includes(first.id) && !elsewhere.includes(second.id));
   assert.equal((await content(away, second.id)).status, 404);
 });
+
+test('o motorista abre a versão mais nova da guia que está levando', async () => {
+  const lastPerson = async () => (await db.query(
+    `SELECT id FROM core.app_user WHERE name = 'Teste de documento' ORDER BY created_at DESC LIMIT 1`)).rows[0].id;
+  const driving = async () => {
+    const token = await person(ORG, ['TRAN']);
+    const id = uuidv7();
+    await db.query(
+      `INSERT INTO core.driver (id, organization_id, name, user_id) VALUES ($1, $2, 'Motorista da guia', $3)`,
+      [id, ORG, await lastPerson()]);
+    return { token, id };
+  };
+  const driver = await driving();
+  const other = await driving();
+  const destination = uuidv7();
+  await db.query(
+    `INSERT INTO core.property (id, organization_id, name, municipality, uf)
+     VALUES ($1, $2, 'Destino da guia', 'Jataí', 'GO')`, [destination, ORG]);
+  const animalId = uuidv7();
+  await record(farm, 'REGISTER_ANIMAL', {
+    animalId, payload: { speciesCode: 'BOVINE', sex: 'F', birthType: 'PURCHASED' },
+  });
+  const shipmentId = uuidv7();
+  assert.equal((await record(farm, 'SHIPMENT_DISPATCHED', {
+    subjectId: shipmentId,
+    payload: { animalIds: [animalId], destinationPropertyId: destination, purpose: 'MANEJO', driverId: driver.id },
+  })).status, 'ACCEPTED');
+
+  const first = await store(farm, { documentClass: 'GTA', title: 'Guia' }, pdf('primeira'));
+  const gtaNumber = String(Date.now()).slice(-9);
+  const guide = await record(farm, 'GTA_REGISTERED', {
+    subjectId: shipmentId, payload: { shipmentId, gtaNumber, gtaUf: 'GO', documentId: first.id },
+  });
+  assert.equal(guide.status, 'ACCEPTED', JSON.stringify(guide));
+  const newer = pdf('segunda');
+  const second = await store(farm, { documentClass: 'GTA', title: 'Guia corrigida', previousVersionId: first.id }, newer);
+
+  const listed = (await call('/gta', driver.token)).body.data.guides.find((row) => row.number === gtaNumber);
+  assert.equal(listed.documentId, second.id);
+  // Pelo endereço novo ou pelo antigo, que a tela dele pode ter guardado.
+  for (const id of [second.id, first.id]) {
+    const file = await content(driver.token, id);
+    assert.equal(file.status, 200);
+    assert.equal(sha(Buffer.from(await file.arrayBuffer())), sha(newer));
+    assert.equal((await content(other.token, id)).status, 404);
+  }
+  // Quem é da fazenda continua abrindo a anterior.
+  assert.equal(sha(Buffer.from(await (await content(farm, first.id)).arrayBuffer())), first.sha256);
+
+  // Guia trocada deixa de valer: nem a versão nova dela o motorista abre.
+  const replacement = await record(farm, 'GTA_REGISTERED', {
+    subjectId: shipmentId, payload: { shipmentId, gtaNumber: `${gtaNumber}1`.slice(-9), gtaUf: 'GO' },
+  });
+  assert.equal(replacement.status, 'ACCEPTED', JSON.stringify(replacement));
+  for (const id of [first.id, second.id]) assert.equal((await content(driver.token, id)).status, 404);
+});

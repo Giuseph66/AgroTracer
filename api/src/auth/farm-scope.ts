@@ -29,6 +29,18 @@ export const versionsOf = (id: string) =>
         JOIN lineage ON older.id = lineage.id WHERE older.previous_version_id IS NOT NULL
     ) SELECT lineage.id FROM lineage)`;
 
+/**
+ * A versão que vale hoje do documento: segue do antigo para o novo. Cada um tem
+ * no máximo uma versão seguinte (índice único), então sobra uma só.
+ */
+export const newestOf = (id: string) =>
+  `(WITH RECURSIVE newer(id) AS (
+      SELECT ${id}
+      UNION
+      SELECT n.id FROM core.document n JOIN newer ON n.previous_version_id = newer.id
+    ) SELECT newer.id FROM newer
+       WHERE NOT EXISTS (SELECT 1 FROM core.document n WHERE n.previous_version_id = newer.id))`;
+
 /** Arquivo que a pessoa guardou ou que está preso a algo destas fazendas. */
 export const documentInFarms = (farms: string, actor: string) =>
   `(${farms}::uuid[] IS NULL OR d.created_by = ${actor}::uuid OR EXISTS (
