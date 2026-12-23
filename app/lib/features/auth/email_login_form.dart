@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_session.dart';
@@ -8,7 +6,6 @@ import '../../core/theme/tokens.dart';
 import '../../core/widgets/number_pad.dart';
 import 'login_tag.dart';
 import 'login_widgets.dart';
-import 'terms_check.dart';
 
 /// Entrada por e-mail e senha, para quem tem conta no site.
 class EmailLoginForm extends StatefulWidget {
@@ -16,12 +13,7 @@ class EmailLoginForm extends StatefulWidget {
     super.key,
     required this.onFailure,
     this.tagHeight = 0,
-    required this.agreed,
-    required this.onAgreed,
   });
-
-  final bool agreed;
-  final ValueChanged<bool> onAgreed;
 
   /// Altura mínima do brinco, para ele ocupar a tela.
   final double tagHeight;
@@ -60,12 +52,6 @@ class _EmailLoginFormState extends State<EmailLoginForm> {
   Future<void> _submit() async {
     if (_sending) return;
     final services = Services.of(context);
-    if (!widget.agreed) {
-      const failure = LoginFailure(Icons.check_box_outlined, termsAsk);
-      setState(() => _failure = failure);
-      widget.onFailure(failure);
-      return;
-    }
     setState(() {
       _sending = true;
       _failure = null;
@@ -76,7 +62,6 @@ class _EmailLoginFormState extends State<EmailLoginForm> {
       _password.text,
       twoStepCode: _askingCode && _code.length == _codeLength ? _code : null,
     );
-    if (ok) unawaited(services.recordTerms());
     // Entrando, o AuthGate já tirou esta tela da árvore.
     if (!mounted) return;
     setState(() {
@@ -231,19 +216,7 @@ class _EmailLoginFormState extends State<EmailLoginForm> {
                     ),
                   ),
                 ),
-                const SizedBox(height: TaSpace.md),
-                TermsCheck(
-                  agreed: widget.agreed,
-                  onTag: true,
-                  onChanged: (value) {
-                    widget.onAgreed(value);
-                    if (value && _failure?.message == termsAsk) {
-                      setState(() => _failure = null);
-                      widget.onFailure(null);
-                    }
-                  },
-                ),
-                const SizedBox(height: TaSpace.md),
+                const SizedBox(height: TaSpace.lg),
                 LoginButton(busy: _sending, onPressed: _submit, onTag: true),
               ],
             ),

@@ -62,22 +62,21 @@ void main() {
       expect(prefs.effective, UiProfile.operator);
     });
 
-    test('escolha manual vence o automático e fica gravada por actorId',
-        () async {
-      final auth = _auth();
-      final prefs = UiPreferences(auth);
-      await prefs.init();
-      await auth.login('oper@x', 'senha');
+    test(
+      'escolha manual vence o automático e fica gravada por actorId',
+      () async {
+        final auth = _auth();
+        final prefs = UiPreferences(auth);
+        await prefs.init();
+        await auth.login('oper@x', 'senha');
 
-      await prefs.setPreference(UiProfile.field);
+        await prefs.setPreference(UiProfile.field);
 
-      expect(prefs.effective, UiProfile.field);
-      final stored = await SharedPreferences.getInstance();
-      expect(
-        stored.getString('traceagro.ui.profile.actor-oper'),
-        'field',
-      );
-    });
+        expect(prefs.effective, UiProfile.field);
+        final stored = await SharedPreferences.getInstance();
+        expect(stored.getString('traceagro.ui.profile.actor-oper'), 'field');
+      },
+    );
 
     test('a escolha sobrevive ao fechamento do app', () async {
       final firstRun = _auth();
@@ -97,27 +96,32 @@ void main() {
       expect(after.effective, UiProfile.field);
     });
 
-    test('usuários diferentes no mesmo aparelho têm escolhas diferentes',
-        () async {
-      final auth = _auth();
-      final prefs = UiPreferences(auth);
-      await prefs.init();
+    test(
+      'usuários diferentes no mesmo aparelho têm escolhas diferentes',
+      () async {
+        final auth = _auth();
+        final prefs = UiPreferences(auth);
+        await prefs.init();
 
-      await auth.login('oper@x', 'senha');
-      await prefs.setPreference(UiProfile.field);
-      await auth.logout();
+        await auth.login('oper@x', 'senha');
+        await prefs.setPreference(UiProfile.field);
+        await auth.logout();
 
-      await auth.login('vet@x', 'senha');
-      expect(prefs.actorId, 'actor-vet');
-      expect(prefs.isAutomatic, isTrue,
-          reason: 'a escolha do operador não pode vazar para a veterinária');
-      expect(prefs.effective, UiProfile.technical);
-      await prefs.setPreference(UiProfile.operator);
-      await auth.logout();
+        await auth.login('vet@x', 'senha');
+        expect(prefs.actorId, 'actor-vet');
+        expect(
+          prefs.isAutomatic,
+          isTrue,
+          reason: 'a escolha do operador não pode vazar para a veterinária',
+        );
+        expect(prefs.effective, UiProfile.technical);
+        await prefs.setPreference(UiProfile.operator);
+        await auth.logout();
 
-      await auth.login('oper@x', 'senha');
-      expect(prefs.preference, UiProfile.field);
-    });
+        await auth.login('oper@x', 'senha');
+        expect(prefs.preference, UiProfile.field);
+      },
+    );
 
     test('voltar para Automático apaga a escolha gravada', () async {
       final auth = _auth();
@@ -144,24 +148,28 @@ void main() {
       expect(prefs.preference, isNull);
       final stored = await SharedPreferences.getInstance();
       expect(
-        stored.getKeys().where((k) => k.startsWith(UiPreferences.storagePrefix)),
+        stored.getKeys().where(
+          (k) => k.startsWith(UiPreferences.storagePrefix),
+        ),
         isEmpty,
       );
     });
 
-    test('preferência gravada antes de abrir o armazenamento é aplicada',
-        () async {
-      SharedPreferences.setMockInitialValues({
-        'traceagro.ui.profile.actor-oper': 'field',
-      });
-      final auth = _auth();
-      final prefs = UiPreferences(auth);
-      // Sessão chega antes do init (ordem do boot com sessão restaurada).
-      await auth.login('oper@x', 'senha');
-      await prefs.init();
+    test(
+      'preferência gravada antes de abrir o armazenamento é aplicada',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          'traceagro.ui.profile.actor-oper': 'field',
+        });
+        final auth = _auth();
+        final prefs = UiPreferences(auth);
+        // Sessão chega antes do init (ordem do boot com sessão restaurada).
+        await auth.login('oper@x', 'senha');
+        await prefs.init();
 
-      expect(prefs.effective, UiProfile.field);
-    });
+        expect(prefs.effective, UiProfile.field);
+      },
+    );
 
     test('valor desconhecido gravado volta ao Automático', () async {
       SharedPreferences.setMockInitialValues({
@@ -193,28 +201,32 @@ void main() {
   });
 
   group('seletor em Ajustes', () {
-    testWidgets('mostra Automático, só os modos do papel e o aviso de permissões',
-        (tester) async {
-      final auth = _auth();
-      final prefs = UiPreferences(auth);
-      await prefs.init();
-      await auth.login('oper@x', 'senha');
+    testWidgets(
+      'mostra Automático, só os modos do papel e o aviso de permissões',
+      (tester) async {
+        final auth = _auth();
+        final prefs = UiPreferences(auth);
+        await prefs.init();
+        await auth.login('oper@x', 'senha');
 
-      await tester.pumpWidget(_selectorApp(prefs));
+        await tester.pumpWidget(_selectorApp(prefs));
 
-      expect(find.text('Automático'), findsOneWidget);
-      // Gestão e Técnico não são do operador.
-      for (final profile in UiProfile.values) {
+        expect(find.text('Automático'), findsOneWidget);
+        // Gestão e Técnico não são do operador.
+        for (final profile in UiProfile.values) {
+          expect(
+            find.text(profile.label),
+            prefs.allowed.contains(profile) ? findsOneWidget : findsNothing,
+          );
+        }
+        expect(prefs.allowed, {UiProfile.field, UiProfile.operator});
+        expect(find.text('Agora: Operador'), findsOneWidget);
         expect(
-          find.text(profile.label),
-          prefs.allowed.contains(profile) ? findsOneWidget : findsNothing,
+          find.textContaining('Suas permissões continuam as mesmas'),
+          findsOneWidget,
         );
-      }
-      expect(prefs.allowed, {UiProfile.field, UiProfile.operator});
-      expect(find.text('Agora: Operador'), findsOneWidget);
-      expect(find.textContaining('Suas permissões continuam as mesmas'),
-          findsOneWidget);
-    });
+      },
+    );
 
     testWidgets('tocar num modo troca na hora, sem reiniciar', (tester) async {
       final auth = _auth();
@@ -243,8 +255,9 @@ void main() {
       );
     });
 
-    testWidgets('cartões cabem em telefone pequeno com texto ampliado',
-        (tester) async {
+    testWidgets('cartões cabem em telefone pequeno com texto ampliado', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -263,32 +276,32 @@ void main() {
 }
 
 AuthSession _auth() => AuthSession(
-      baseUrl: 'https://base.traceagro.test',
-      client: MockClient((request) async {
-        final body = jsonDecode(request.body) as Map;
-        final email = body['email'] as String;
-        final (actor, roles) = switch (email) {
-          'vet@x' => ('actor-vet', ['VETE']),
-          _ => ('actor-oper', ['OPER']),
-        };
-        return http.Response(
-          jsonEncode({
-            'accessToken': 'token-$actor',
-            'principal': {
-              'organizationId': 'org-1',
-              'actorId': actor,
-              'deviceId': 'device-1',
-              'propertyId': 'property-1',
-              'roles': roles,
-              'permissions': roles.contains('VETE')
-                  ? ['health.apply', 'health.private', 'reports.export']
-                  : ['field.operate'],
-            },
-          }),
-          201,
-        );
+  baseUrl: 'https://base.traceagro.test',
+  client: MockClient((request) async {
+    final body = jsonDecode(request.body) as Map;
+    final email = body['email'] as String;
+    final (actor, roles) = switch (email) {
+      'vet@x' => ('actor-vet', ['VETE']),
+      _ => ('actor-oper', ['OPER']),
+    };
+    return http.Response(
+      jsonEncode({
+        'accessToken': 'token-$actor',
+        'principal': {
+          'organizationId': 'org-1',
+          'actorId': actor,
+          'deviceId': 'device-1',
+          'propertyId': 'property-1',
+          'roles': roles,
+          'permissions': roles.contains('VETE')
+              ? ['health.apply', 'health.private', 'reports.export']
+              : ['field.operate'],
+        },
       }),
+      201,
     );
+  }),
+);
 
 Widget _selectorApp(UiPreferences prefs, {TextScaler? textScaler}) =>
     UiProfileScope(
@@ -298,9 +311,9 @@ Widget _selectorApp(UiPreferences prefs, {TextScaler? textScaler}) =>
         builder: textScaler == null
             ? null
             : (context, child) => MediaQuery(
-                  data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-                  child: child!,
-                ),
+                data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+                child: child!,
+              ),
         home: Scaffold(
           body: ListView(
             padding: const EdgeInsets.all(16),

@@ -254,7 +254,7 @@ void main() {
   test('a voz nasce ligada e respeita quem desligou', () async {
     SharedPreferences.setMockInitialValues({});
     final engine = RecordingVoice();
-    final voice = Voice(engine: engine);
+    final voice = Voice(engine: engine, autoByDefault: true);
     voice.announce('Digite o código');
     expect(engine.spoken, isEmpty, reason: 'ainda não leu a preferência');
     await voice.init();
@@ -262,7 +262,8 @@ void main() {
     expect(engine.spoken, ['Digite o código']);
 
     await voice.setAuto(false);
-    final reopened = Voice(engine: engine)..announce('Início');
+    final reopened = Voice(engine: engine, autoByDefault: true)
+      ..announce('Início');
     await reopened.init();
     expect(reopened.auto, isFalse);
     expect(engine.spoken, ['Digite o código']);

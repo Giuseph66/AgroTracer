@@ -24,7 +24,7 @@ void main() {
         baseUrl: 'https://base.traceagro.test',
         client: api.client,
       ),
-      voice: Voice(engine: RecordingVoice()),
+      voice: Voice(engine: RecordingVoice(), autoByDefault: true),
       client: api.client,
     );
     addTearDown(services.dispose);

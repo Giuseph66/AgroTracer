@@ -310,10 +310,7 @@ void main() {
       lessThan(tester.getTopLeft(_key('loading-trip-ship-1')).dy),
     );
     expect(find.text('Caminhão sem destino'), findsOneWidget);
-    expect(
-      find.text('Em preparo · 3 animais · Placa ABC1D21'),
-      findsOneWidget,
-    );
+    expect(find.text('Em preparo · 3 animais · Placa ABC1D21'), findsOneWidget);
     expect(find.text('Já saiu · 3 animais'), findsOneWidget);
     await tap(tester, draft);
     await _type(tester, '33');

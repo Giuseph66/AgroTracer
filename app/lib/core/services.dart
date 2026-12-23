@@ -1,4 +1,3 @@
-import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -199,20 +198,6 @@ class AppServices {
   }
 
   /// Entrada por código numérico gerado no site (sem e-mail nem senha).
-  /// Guarda o "li e concordo" da entrada; sem internet vai quando a rede voltar.
-  Future<void> recordTerms() async {
-    final actor = auth.identity.actorId;
-    final prefs = await SharedPreferences.getInstance();
-    if (prefs.getString(termsKey(actor))?.startsWith('$termsVersion|') !=
-        true) {
-      await prefs.setString(
-        termsKey(actor),
-        '$termsVersion|${DateTime.now().toIso8601String()}',
-      );
-    }
-    await sendPendingTerms(api, actor);
-  }
-
   Future<bool> pair(String code) async {
     final ok = await auth.pair(code);
     if (ok) await activate();

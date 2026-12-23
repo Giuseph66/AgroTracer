@@ -14,7 +14,6 @@ import 'login_sunrise.dart';
 import 'login_tag.dart';
 import 'login_widgets.dart';
 import 'no_code_help.dart';
-import 'terms_check.dart';
 
 enum _LoginView { code, driver, email, help }
 
@@ -40,8 +39,6 @@ class _LoginScreenState extends State<LoginScreen>
   String _code = '';
   bool _sending = false;
 
-  /// Marcou "Li e concordo"; vale para as três portas.
-  bool _agreed = false;
   LoginFailure? _failure;
   LoginFailure? _emailFailure;
 
@@ -114,26 +111,9 @@ class _LoginScreenState extends State<LoginScreen>
     if (value.length == LoginScreen.codeLength) unawaited(_enter());
   }
 
-  void _agree(bool value) {
-    final asked = _failure?.message == termsAsk;
-    setState(() {
-      _agreed = value;
-      if (value && asked) _failure = null;
-    });
-    // O código já estava inteiro, só faltava marcar.
-    if (value && _typing) unawaited(_enter());
-  }
-
   Future<void> _enter() async {
     if (_sending || _code.length != LoginScreen.codeLength) return;
     final services = Services.of(context);
-    if (!_agreed) {
-      setState(
-        () => _failure = const LoginFailure(Icons.check_box_outlined, termsAsk),
-      );
-      unawaited(services.voice.speak(termsAsk));
-      return;
-    }
     setState(() {
       _sending = true;
       _failure = null;
@@ -141,7 +121,6 @@ class _LoginScreenState extends State<LoginScreen>
     services.driverDoor = _view == _LoginView.driver;
     final ok = await services.pair(_code);
     if (!ok) services.driverDoor = false;
-    if (ok) unawaited(services.recordTerms());
     if (ok || !mounted) return;
     final failure = LoginFailure.from(services.auth);
     setState(() {
@@ -309,7 +288,7 @@ class _LoginScreenState extends State<LoginScreen>
 
   /// Altura que sobra depois do que a pessoa precisa para entrar.
   double _spare(double height, bool wide) {
-    if (_view == _LoginView.email) return height - 824;
+    if (_view == _LoginView.email) return height - 760;
     if (wide) return height - 520;
     // Faixa do alto, brinco com recado, teclado (que cresce em 700 e em
     // 850, ver NumberPad), "Entrar" e as duas saídas.
@@ -459,11 +438,10 @@ class _LoginScreenState extends State<LoginScreen>
         maxLength: LoginScreen.codeLength,
       ),
       const SizedBox(height: TaSpace.sm),
-      // O código vai sozinho no oitavo número: no lugar do "Entrar" fica o
-      // "Li e concordo", e o botão só aparece enquanto envia.
-      _sending
-          ? const LoginButton(busy: true, onPressed: null)
-          : TermsCheck(agreed: _agreed, onChanged: _agree),
+      LoginButton(
+        busy: _sending,
+        onPressed: _code.length == LoginScreen.codeLength ? _enter : null,
+      ),
     ];
     final help = LoginLink(
       icon: Icons.help_outline,
@@ -552,8 +530,6 @@ class _LoginScreenState extends State<LoginScreen>
     children: [
       if (brand != null) ...[brand, const SizedBox(height: TaSpace.md)],
       EmailLoginForm(
-        agreed: _agreed,
-        onAgreed: _agree,
         // O brinco da conta toma a tela, como o do código.
         tagHeight: math.max(0, math.min(560, height - 300)),
         onFailure: (failure) {

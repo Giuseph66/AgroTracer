@@ -75,7 +75,7 @@ void main() {
     final base = await signedInSession(['OPER']);
     final services = AppServices(
       session: base,
-      voice: Voice(engine: engine),
+      voice: Voice(engine: engine, autoByDefault: true),
     );
     addTearDown(services.dispose);
     await services.voice.setAuto(false);
@@ -134,7 +134,7 @@ void main() {
     final engine = _SlowVoice();
     final services = AppServices(
       session: await signedInSession(['OPER']),
-      voice: Voice(engine: engine),
+      voice: Voice(engine: engine, autoByDefault: true),
     );
     addTearDown(services.dispose);
     await services.voice.init();

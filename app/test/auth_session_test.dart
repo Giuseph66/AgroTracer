@@ -191,42 +191,39 @@ void main() {
     },
   );
 
-  test(
-    'sem sessão local, banner de conexão se autocura sem toque manual',
-    () {
-      var attempts = 0;
-      final session = AuthSession(
-        baseUrl: 'https://base.traceagro.test',
-        client: MockClient((request) async {
-          attempts++;
-          if (attempts < 3) {
-            throw http.ClientException('Failed to fetch');
-          }
-          return http.Response('{"required":true,"mode":"dev"}', 200);
-        }),
-      );
+  test('sem sessão local, banner de conexão se autocura sem toque manual', () {
+    var attempts = 0;
+    final session = AuthSession(
+      baseUrl: 'https://base.traceagro.test',
+      client: MockClient((request) async {
+        attempts++;
+        if (attempts < 3) {
+          throw http.ClientException('Failed to fetch');
+        }
+        return http.Response('{"required":true,"mode":"dev"}', 200);
+      }),
+    );
 
-      fakeAsync((async) {
-        unawaited(session.bootstrap());
-        async.flushMicrotasks();
-        expect(attempts, 1);
-        expect(session.feedbackKind, AuthFeedbackKind.connection);
+    fakeAsync((async) {
+      unawaited(session.bootstrap());
+      async.flushMicrotasks();
+      expect(attempts, 1);
+      expect(session.feedbackKind, AuthFeedbackKind.connection);
 
-        async.elapse(const Duration(seconds: 3));
-        expect(attempts, 2);
-        expect(session.feedbackKind, AuthFeedbackKind.connection);
+      async.elapse(const Duration(seconds: 3));
+      expect(attempts, 2);
+      expect(session.feedbackKind, AuthFeedbackKind.connection);
 
-        async.elapse(const Duration(seconds: 6));
-        expect(attempts, 3);
-        expect(session.error, isNull);
-        expect(session.feedbackKind, isNull);
+      async.elapse(const Duration(seconds: 6));
+      expect(attempts, 3);
+      expect(session.error, isNull);
+      expect(session.feedbackKind, isNull);
 
-        // Depois de recuperar, nenhum reteste extra deveria disparar.
-        async.elapse(const Duration(minutes: 5));
-        expect(attempts, 3);
-      });
-    },
-  );
+      // Depois de recuperar, nenhum reteste extra deveria disparar.
+      async.elapse(const Duration(minutes: 5));
+      expect(attempts, 3);
+    });
+  });
 }
 
 String _token({required Duration expiresIn}) {

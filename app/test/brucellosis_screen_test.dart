@@ -163,7 +163,7 @@ void main() {
     final answer = Completer<void>();
     final services = AppServices(
       session: await signedInSession(['TECN']),
-      voice: Voice(engine: RecordingVoice()),
+      voice: Voice(engine: RecordingVoice(), autoByDefault: true),
       client: MockClient((request) async {
         await answer.future;
         return http.Response(jsonEncode({'data': <Object>[]}), 200);
@@ -231,7 +231,7 @@ void main() {
     phone(tester);
     final services = AppServices(
       session: await signedInSession(['TECN']),
-      voice: Voice(engine: RecordingVoice()),
+      voice: Voice(engine: RecordingVoice(), autoByDefault: true),
       client: MockClient((request) async {
         final path = request.url.path;
         final data = path.endsWith('/animals')

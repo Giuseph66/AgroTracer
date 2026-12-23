@@ -19,7 +19,7 @@ import '../profile/profile_screen.dart';
 import '../shortcuts/shortcut_actions.dart';
 import '../shortcuts/shortcuts_screen.dart';
 import 'logout_screen.dart';
-import 'privacy_screen.dart';
+import '../terms/terms_screen.dart';
 
 /// Ajustes: quem está operando, se a fila está subindo, e o essencial deste
 /// aparelho — sem repetir o que já aparece em outras telas.
@@ -229,7 +229,7 @@ void _chooseShortcuts(BuildContext context) => Navigator.of(
 
 void _openPrivacy(BuildContext context) => Navigator.of(
   context,
-).push(MaterialPageRoute(builder: (_) => const PrivacyScreen()));
+).push(MaterialPageRoute(builder: (_) => const TermsScreen()));
 
 void _learnAgain(BuildContext context) => Navigator.of(context).push(
   MaterialPageRoute(

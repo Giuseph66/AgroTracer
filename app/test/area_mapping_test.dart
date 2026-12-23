@@ -8,21 +8,21 @@ Paddock paddock({
   int animalCount = 0,
   int alertCount = 0,
   List<List<double>>? boundary,
-}) =>
-    Paddock(
-      id: 'p1',
-      name: 'Recria 12',
-      areaHa: 100,
-      animalCount: animalCount,
-      alertCount: alertCount,
-      boundary: boundary ??
-          const [
-            [-51.72, -17.88],
-            [-51.71, -17.88],
-            [-51.71, -17.87],
-            [-51.72, -17.87],
-          ],
-    );
+}) => Paddock(
+  id: 'p1',
+  name: 'Recria 12',
+  areaHa: 100,
+  animalCount: animalCount,
+  alertCount: alertCount,
+  boundary:
+      boundary ??
+      const [
+        [-51.72, -17.88],
+        [-51.71, -17.88],
+        [-51.71, -17.87],
+        [-51.72, -17.87],
+      ],
+);
 
 void main() {
   group('Paddock → MapArea', () {
@@ -38,10 +38,12 @@ void main() {
     test('piquete sem contorno não vira área no mapa', () {
       expect(paddock(boundary: const []).toMapArea(), isNull);
       expect(
-        paddock(boundary: const [
-          [-51.72, -17.88],
-          [-51.71, -17.88],
-        ]).toMapArea(),
+        paddock(
+          boundary: const [
+            [-51.72, -17.88],
+            [-51.71, -17.88],
+          ],
+        ).toMapArea(),
         isNull,
       );
     });
@@ -69,10 +71,7 @@ void main() {
     });
 
     test('lista descarta os piquetes sem contorno e mantém os demais', () {
-      final areas = toMapAreas([
-        paddock(),
-        paddock(boundary: const []),
-      ]);
+      final areas = toMapAreas([paddock(), paddock(boundary: const [])]);
       expect(areas, hasLength(1));
     });
   });
@@ -87,7 +86,7 @@ void main() {
             [-51.71, -17.88],
             [-51.71, -17.87],
             [-51.72, -17.88],
-          ]
+          ],
         ],
       });
 

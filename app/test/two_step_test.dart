@@ -56,8 +56,6 @@ void main() {
     await services.ui.init();
     await tester.pumpWidget(appWith(services, const LoginScreen()));
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('terms-check')));
-    await tester.pump();
     return services;
   }
 

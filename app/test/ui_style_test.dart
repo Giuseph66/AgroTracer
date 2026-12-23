@@ -33,19 +33,24 @@ void main() {
       services.dispose();
     });
 
-    test('a escolha fica gravada por actorId e sobrevive à reabertura',
-        () async {
-      final first = await signedInServices(['OPER']);
-      await first.ui.setStyle(UiStyle.guided);
-      first.dispose();
+    test(
+      'a escolha fica gravada por actorId e sobrevive à reabertura',
+      () async {
+        final first = await signedInServices(['OPER']);
+        await first.ui.setStyle(UiStyle.guided);
+        first.dispose();
 
-      final stored = await SharedPreferences.getInstance();
-      expect(stored.getString(UiPreferences.styleStorageKey('actor-1')), 'guided');
+        final stored = await SharedPreferences.getInstance();
+        expect(
+          stored.getString(UiPreferences.styleStorageKey('actor-1')),
+          'guided',
+        );
 
-      final reopened = await signedInServices(['OPER'], style: null);
-      expect(reopened.ui.style, UiStyle.guided);
-      reopened.dispose();
-    });
+        final reopened = await signedInServices(['OPER'], style: null);
+        expect(reopened.ui.style, UiStyle.guided);
+        reopened.dispose();
+      },
+    );
 
     test('a escolha de um não passa para outro no mesmo aparelho', () async {
       SharedPreferences.setMockInitialValues({
@@ -70,8 +75,11 @@ void main() {
       await services.auth.logout();
 
       expect(services.ui.actorId, isNull);
-      expect(services.ui.style, UiStyle.cards,
-          reason: 'quem usa letra grande não reencontra a letra pequena');
+      expect(
+        services.ui.style,
+        UiStyle.cards,
+        reason: 'quem usa letra grande não reencontra a letra pequena',
+      );
       services.dispose();
     });
 
@@ -87,8 +95,9 @@ void main() {
   });
 
   group('troca ao vivo', () {
-    testWidgets('trocar em Ajustes repinta o app inteiro sem perder estado',
-        (tester) async {
+    testWidgets('trocar em Ajustes repinta o app inteiro sem perder estado', (
+      tester,
+    ) async {
       final services = await signedInServices(['OPER']);
       await tester.pumpWidget(
         appWith(
@@ -97,7 +106,9 @@ void main() {
             body: Column(
               children: [
                 _Counter(),
-                Expanded(child: SingleChildScrollView(child: UiStyleSelector())),
+                Expanded(
+                  child: SingleChildScrollView(child: UiStyleSelector()),
+                ),
               ],
             ),
           ),
@@ -112,8 +123,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(services.ui.style, UiStyle.cards);
-      expect(_swatch(tester), TaPalette.cards.paper,
-          reason: 'widget que lê TaColors sem depender do tema também troca');
+      expect(
+        _swatch(tester),
+        TaPalette.cards.paper,
+        reason: 'widget que lê TaColors sem depender do tema também troca',
+      );
       expect(find.text('1'), findsOneWidget, reason: 'estado mantido');
       services.dispose();
     });
@@ -134,18 +148,23 @@ void main() {
           for (final profile in UiProfile.values) {
             for (final scale in const [1.0, 1.6]) {
               await services.ui.setPreference(profile);
-              await tester.pumpWidget(appWith(
-                services,
-                Scaffold(
-                  body: style.isGuided
-                      ? const GuidedHomeScreen()
-                      : const HomeScreen(),
+              await tester.pumpWidget(
+                appWith(
+                  services,
+                  Scaffold(
+                    body: style.isGuided
+                        ? const GuidedHomeScreen()
+                        : const HomeScreen(),
+                  ),
+                  textScaler: TextScaler.linear(scale),
                 ),
-                textScaler: TextScaler.linear(scale),
-              ));
+              );
               await tester.pump();
-              expect(tester.takeException(), isNull,
-                  reason: '${style.name} ${profile.name} ×$scale');
+              expect(
+                tester.takeException(),
+                isNull,
+                reason: '${style.name} ${profile.name} ×$scale',
+              );
             }
           }
         }
@@ -154,8 +173,9 @@ void main() {
   });
 
   group('Passo a passo', () {
-    testWidgets('shell sem barra inferior; Início com até três botões',
-        (tester) async {
+    testWidgets('shell sem barra inferior; Início com até três botões', (
+      tester,
+    ) async {
       _phone(tester);
       final services = await signedInServices(['TECN']);
       await services.ui.setStyle(UiStyle.guided);
@@ -169,8 +189,9 @@ void main() {
       services.dispose();
     });
 
-    testWidgets('"Mais coisas" leva às abas e o botão Início volta',
-        (tester) async {
+    testWidgets('"Mais coisas" leva às abas e o botão Início volta', (
+      tester,
+    ) async {
       _phone(tester);
       final services = await signedInServices(['TECN']);
       await services.ui.setStyle(UiStyle.guided);
@@ -203,8 +224,9 @@ void main() {
       services.dispose();
     });
 
-    testWidgets('estilo nunca concede ação: VETE não vê Ler brinco',
-        (tester) async {
+    testWidgets('estilo nunca concede ação: VETE não vê Ler brinco', (
+      tester,
+    ) async {
       final services = await signedInServices(['VETE']);
       await services.ui.setStyle(UiStyle.guided);
       await tester.pumpWidget(appWith(services, const AppShell()));
@@ -212,90 +234,111 @@ void main() {
 
       expect(find.byKey(const ValueKey('home-action-read')), findsNothing);
       expect(find.byKey(const ValueKey('home-action-weighing')), findsNothing);
-      expect(find.byKey(const ValueKey('home-action-vaccination')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('home-action-vaccination')),
+        findsOneWidget,
+      );
       services.dispose();
     });
 
-    testWidgets('vacinação em passos gera o mesmo evento e confirma em tela fixa',
-        (tester) async {
-      _phone(tester);
-      SharedPreferences.setMockInitialValues({
-        'traceagro.herd-cache.v2.property-1': jsonEncode({
-          'animals': [
-            {
-              'animalId': 'a1', 'visualTagNumber': '4201', 'rfidCode': '982000',
-              'sex': 'F', 'breed': 'NELORE', 'ageMonths': 20, 'lot': 'Lote A',
-              'status': 'active', 'lastWeightKg': 450.0, 'gmdKgDay': 0.8,
-            },
-          ],
-          'vetProducts': [
-            {'code': 'IVM', 'name': 'Ivermectina', 'withdrawalSlaughterDays': 28},
-          ],
-        }),
-      });
-      final services = await signedInServices(['TECN']);
-      await services.herd.restoreCache();
-      await services.ui.setStyle(UiStyle.guided);
-      await tester.pumpWidget(appWith(services, const VaccinationScreen()));
-      await tester.pump();
-
-      final next = find.byKey(const ValueKey('guided-next'));
-      ButtonStyleButton nextButton() => tester.widget<ButtonStyleButton>(next);
-
-      Future<void> tapKey(String key) async {
-        await tester.tap(find.byKey(ValueKey(key)));
+    testWidgets(
+      'vacinação em passos gera o mesmo evento e confirma em tela fixa',
+      (tester) async {
+        _phone(tester);
+        SharedPreferences.setMockInitialValues({
+          'traceagro.herd-cache.v2.property-1': jsonEncode({
+            'animals': [
+              {
+                'animalId': 'a1',
+                'visualTagNumber': '4201',
+                'rfidCode': '982000',
+                'sex': 'F',
+                'breed': 'NELORE',
+                'ageMonths': 20,
+                'lot': 'Lote A',
+                'status': 'active',
+                'lastWeightKg': 450.0,
+                'gmdKgDay': 0.8,
+              },
+            ],
+            'vetProducts': [
+              {
+                'code': 'IVM',
+                'name': 'Ivermectina',
+                'withdrawalSlaughterDays': 28,
+              },
+            ],
+          }),
+        });
+        final services = await signedInServices(['TECN']);
+        await services.herd.restoreCache();
+        await services.ui.setStyle(UiStyle.guided);
+        await tester.pumpWidget(appWith(services, const VaccinationScreen()));
         await tester.pump();
-      }
 
-      expect(find.text('O que vai dar?'), findsOneWidget);
-      expect(nextButton().onPressed, isNull, reason: 'sem produto, não avança');
-      await tapKey('vac-product-IVM');
-      await tester.tap(next);
-      await tester.pump();
+        final next = find.byKey(const ValueKey('guided-next'));
+        ButtonStyleButton nextButton() =>
+            tester.widget<ButtonStyleButton>(next);
 
-      expect(find.text('Quais animais?'), findsOneWidget);
-      await tapKey('vac-mode-one');
+        Future<void> tapKey(String key) async {
+          await tester.tap(find.byKey(ValueKey(key)));
+          await tester.pump();
+        }
 
-      for (final digit in '4201'.split('')) {
-        await tester.ensureVisible(find.byKey(ValueKey('pad-$digit')));
+        expect(find.text('O que vai dar?'), findsOneWidget);
+        expect(
+          nextButton().onPressed,
+          isNull,
+          reason: 'sem produto, não avança',
+        );
+        await tapKey('vac-product-IVM');
+        await tester.tap(next);
         await tester.pump();
-        await tapKey('pad-$digit');
-      }
-      await tester.ensureVisible(find.byKey(const ValueKey('animal-row-a1')));
-      await tester.pump();
-      await tapKey('animal-row-a1');
-      await tester.tap(next);
-      await tester.pump();
 
-      expect(find.text('Quanto deu?'), findsOneWidget);
-      expect(nextButton().onPressed, isNull, reason: 'dose começa vazia');
-      await tapKey('pad-5');
-      await tester.tap(next);
-      await tester.pump();
+        expect(find.text('Quais animais?'), findsOneWidget);
+        await tapKey('vac-mode-one');
 
-      expect(find.text('Por onde?'), findsOneWidget);
-      expect(nextButton().onPressed, isNull, reason: 'via sem padrão');
-      await tapKey('vac-route-SC');
-      await tester.tap(next);
-      await tester.pump();
+        for (final digit in '4201'.split('')) {
+          await tester.ensureVisible(find.byKey(ValueKey('pad-$digit')));
+          await tester.pump();
+          await tapKey('pad-$digit');
+        }
+        await tester.ensureVisible(find.byKey(const ValueKey('animal-row-a1')));
+        await tester.pump();
+        await tapKey('animal-row-a1');
+        await tester.tap(next);
+        await tester.pump();
 
-      expect(find.text('Está certo?'), findsOneWidget);
-      expect(find.textContaining('Ivermectina'), findsWidgets);
-      await tester.tap(next);
-      await tester.pumpAndSettle();
+        expect(find.text('Quanto deu?'), findsOneWidget);
+        expect(nextButton().onPressed, isNull, reason: 'dose começa vazia');
+        await tapKey('pad-5');
+        await tester.tap(next);
+        await tester.pump();
 
-      final entries = services.outbox.entries
-          .where((e) => e.kind == EventKind.vaccination)
-          .toList();
-      expect(entries, hasLength(1));
-      expect(entries.single.envelope.animalId, 'a1');
-      expect(entries.single.envelope.payload['productRef'], 'IVM');
-      expect(entries.single.envelope.payload['dosage'], '5 ml');
-      expect(entries.single.envelope.payload['route'], 'SC');
-      expect(find.byType(GuidedDoneScreen), findsOneWidget);
-      expect(find.text('Guardado no aparelho'), findsOneWidget);
-      services.dispose();
-    });
+        expect(find.text('Por onde?'), findsOneWidget);
+        expect(nextButton().onPressed, isNull, reason: 'via sem padrão');
+        await tapKey('vac-route-SC');
+        await tester.tap(next);
+        await tester.pump();
+
+        expect(find.text('Está certo?'), findsOneWidget);
+        expect(find.textContaining('Ivermectina'), findsWidgets);
+        await tester.tap(next);
+        await tester.pumpAndSettle();
+
+        final entries = services.outbox.entries
+            .where((e) => e.kind == EventKind.vaccination)
+            .toList();
+        expect(entries, hasLength(1));
+        expect(entries.single.envelope.animalId, 'a1');
+        expect(entries.single.envelope.payload['productRef'], 'IVM');
+        expect(entries.single.envelope.payload['dosage'], '5 ml');
+        expect(entries.single.envelope.payload['route'], 'SC');
+        expect(find.byType(GuidedDoneScreen), findsOneWidget);
+        expect(find.text('Guardado no aparelho'), findsOneWidget);
+        services.dispose();
+      },
+    );
   });
 }
 
@@ -306,10 +349,10 @@ void _phone(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-Color? _swatch(WidgetTester tester) => (tester
-        .widget<Container>(find.byKey(const ValueKey('swatch')))
-        .decoration as BoxDecoration?)
-    ?.color;
+Color? _swatch(WidgetTester tester) =>
+    (tester.widget<Container>(find.byKey(const ValueKey('swatch'))).decoration
+            as BoxDecoration?)
+        ?.color;
 
 /// Estado local + uma cor lida direto de TaColors, como fazem as telas.
 class _Counter extends StatefulWidget {

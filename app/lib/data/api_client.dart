@@ -44,6 +44,16 @@ class ApiClient {
   }
 
   /// Aceite do termo. Não é fato do rebanho: vai direto, fora da fila.
+  /// Versão do termo que a pessoa já aceitou em qualquer aparelho.
+  Future<String?> acceptedTerms() async {
+    final res = await _client
+        .get(Uri.parse('$baseUrl/v1/me/terms'), headers: _headers)
+        .timeout(const Duration(seconds: 3));
+    if (res.statusCode != 200) return null;
+    final data = (jsonDecode(res.body) as Map)['data'];
+    return data is Map ? data['version'] as String? : null;
+  }
+
   Future<bool> acceptTerms(String version, DateTime at) async {
     final res = await _client
         .post(

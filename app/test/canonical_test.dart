@@ -12,8 +12,8 @@ import 'package:traceagro_app/core/sync/canonical.dart';
 /// vetores, gerado por `api/test/generate-vectors.js`.
 void main() {
   final file = File('../api/test/vectors.json');
-  final vectors = (jsonDecode(file.readAsStringSync()) as Map)['vectors']
-      as List<dynamic>;
+  final vectors =
+      (jsonDecode(file.readAsStringSync()) as Map)['vectors'] as List<dynamic>;
 
   test('vetores compartilhados existem', () {
     expect(vectors, isNotEmpty);

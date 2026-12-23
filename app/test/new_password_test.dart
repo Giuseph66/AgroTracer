@@ -80,7 +80,7 @@ AppServices _services(_Api api) => AppServices(
     baseUrl: 'https://base.traceagro.test',
     client: api.client,
   ),
-  voice: Voice(engine: RecordingVoice()),
+  voice: Voice(engine: RecordingVoice(), autoByDefault: true),
   client: api.client,
 );
 

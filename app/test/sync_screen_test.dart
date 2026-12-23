@@ -53,11 +53,7 @@ void main() {
 
   Future<void> open(WidgetTester tester, {TextScaler? scaler}) async {
     await tester.pumpWidget(
-      appWith(
-        services,
-        const Scaffold(body: SyncScreen()),
-        textScaler: scaler,
-      ),
+      appWith(services, const Scaffold(body: SyncScreen()), textScaler: scaler),
     );
     await settle(tester);
   }
@@ -68,32 +64,37 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  testWidgets('tudo enviado, depois esperando; envio não muda a frase nem repete '
-      'a voz', (tester) async {
-    tall(tester);
-    await services.voice.setAuto(true);
-    await open(tester);
-    expect(find.text('Tudo enviado'), findsOneWidget);
-    expect(find.text('Pode desligar o celular.'), findsOneWidget);
-    expect(find.text('Tentar enviar'), findsNothing);
+  testWidgets(
+    'tudo enviado, depois esperando; envio não muda a frase nem repete '
+    'a voz',
+    (tester) async {
+      tall(tester);
+      await services.voice.setAuto(true);
+      await open(tester);
+      expect(find.text('Tudo enviado'), findsOneWidget);
+      expect(find.text('Pode desligar o celular.'), findsOneWidget);
+      expect(find.text('Tentar enviar'), findsNothing);
 
-    final entry = weigh('4127');
-    await settle(tester);
-    expect(find.text('registro esperando internet'), findsOneWidget);
-    expect(find.text('Tentar enviar'), findsOneWidget);
-    expect(find.text('Pesagem'), findsOneWidget);
-    expect(find.text('4127'), findsOneWidget);
+      final entry = weigh('4127');
+      await settle(tester);
+      expect(find.text('registro esperando internet'), findsOneWidget);
+      expect(find.text('Tentar enviar'), findsOneWidget);
+      expect(find.text('Pesagem'), findsOneWidget);
+      expect(find.text('4127'), findsOneWidget);
 
-    final spoken = voice.spoken.length;
-    services.outbox.markSyncing([entry]);
-    await settle(tester);
-    expect(find.text('registro esperando internet'), findsOneWidget);
-    services.outbox.requeue([entry]);
-    await settle(tester);
-    expect(voice.spoken.length, spoken);
-  });
+      final spoken = voice.spoken.length;
+      services.outbox.markSyncing([entry]);
+      await settle(tester);
+      expect(find.text('registro esperando internet'), findsOneWidget);
+      services.outbox.requeue([entry]);
+      await settle(tester);
+      expect(voice.spoken.length, spoken);
+    },
+  );
 
-  testWidgets('registro de outra pessoa não vira "Tudo enviado"', (tester) async {
+  testWidgets('registro de outra pessoa não vira "Tudo enviado"', (
+    tester,
+  ) async {
     tall(tester);
     weigh('4127');
     actAs('actor-2');
@@ -107,33 +108,35 @@ void main() {
     expect(find.text('Tentar enviar'), findsNothing);
   });
 
-  testWidgets('recusado: explica em português e só sai da lista com confirmação',
-      (tester) async {
-    tall(tester);
-    await seedHerd(services, animals: [testAnimal('3950')]);
-    final entry = weigh('3950');
-    services.outbox.applyVerdict(
-      entry.eventId,
-      state: SyncState.conflict,
-      code: 'IDENTIFIER_TAKEN',
-      detail: 'RFID ABC já ativo no animal 0190-uuid',
-    );
-    await open(tester);
+  testWidgets(
+    'recusado: explica em português e só sai da lista com confirmação',
+    (tester) async {
+      tall(tester);
+      await seedHerd(services, animals: [testAnimal('3950')]);
+      final entry = weigh('3950');
+      services.outbox.applyVerdict(
+        entry.eventId,
+        state: SyncState.conflict,
+        code: 'IDENTIFIER_TAKEN',
+        detail: 'RFID ABC já ativo no animal 0190-uuid',
+      );
+      await open(tester);
 
-    expect(find.text('registro precisa de você'), findsOneWidget);
-    expect(find.text('Esse chip já é de outro animal.'), findsOneWidget);
-    expect(find.text('Ver animal'), findsOneWidget);
-    expect(find.textContaining('uuid'), findsNothing);
-    expect(find.text('IDENTIFIER_TAKEN'), findsNothing);
+      expect(find.text('registro precisa de você'), findsOneWidget);
+      expect(find.text('Esse chip já é de outro animal.'), findsOneWidget);
+      expect(find.text('Ver animal'), findsOneWidget);
+      expect(find.textContaining('uuid'), findsNothing);
+      expect(find.text('IDENTIFIER_TAKEN'), findsNothing);
 
-    await tester.tap(find.text('Tirar da lista'));
-    await tester.pumpAndSettle();
-    expect(services.outbox.entries, hasLength(1));
-    await tester.tap(find.byKey(const ValueKey('sync-discard-confirm')));
-    await tester.pumpAndSettle();
-    expect(services.outbox.entries, isEmpty);
-    expect(find.text('Tudo enviado'), findsOneWidget);
-  });
+      await tester.tap(find.text('Tirar da lista'));
+      await tester.pumpAndSettle();
+      expect(services.outbox.entries, hasLength(1));
+      await tester.tap(find.byKey(const ValueKey('sync-discard-confirm')));
+      await tester.pumpAndSettle();
+      expect(services.outbox.entries, isEmpty);
+      expect(find.text('Tudo enviado'), findsOneWidget);
+    },
+  );
 
   testWidgets('tentar enviar sem servidor diz que continua guardado', (
     tester,

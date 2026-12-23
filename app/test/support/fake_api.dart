@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:traceagro_app/core/terms.dart';
 import 'package:traceagro_app/core/auth/auth_session.dart';
 import 'package:traceagro_app/core/services.dart';
 import 'package:traceagro_app/core/tracking/position_source.dart';
@@ -24,6 +25,9 @@ class FakeApi {
   /// Fazendas da pessoa; a primeira é a padrão.
   List<String> farms;
   bool offline = false;
+
+  /// Quem já aceitou os termos entra direto, sem a tela de boas-vindas.
+  bool termsAccepted = true;
   bool suspended = false;
 
   /// Perfil da pessoa, como o banco guarda.
@@ -110,6 +114,14 @@ class FakeApi {
     requests.add(request);
     if (offline) throw http.ClientException('Failed to fetch');
     final path = request.url.path;
+    if (path == '/v1/me/terms' && request.method == 'GET') {
+      return http.Response(
+        jsonEncode({
+          'data': termsAccepted ? {'version': termsVersion} : null,
+        }),
+        200,
+      );
+    }
     if (path.endsWith('/auth/config')) return _json({'mode': 'dev'});
     if (suspended) {
       return _json({'code': 'ERR-ORG-SUSPENDED', 'message': 'suspenso'}, 403);
@@ -246,7 +258,7 @@ Future<AppServices> appServices(
       baseUrl: 'https://base.traceagro.test',
       client: api.client,
     ),
-    voice: Voice(engine: voice ?? RecordingVoice()),
+    voice: Voice(engine: voice ?? RecordingVoice(), autoByDefault: true),
     client: api.client,
     positions: positions ?? FakePositions(),
   );

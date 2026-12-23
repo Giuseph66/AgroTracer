@@ -77,7 +77,7 @@ Future<AppServices> signedInServices(
   final session = await signedInSession(roles, permissions: permissions);
   final services = AppServices(
     session: session,
-    voice: Voice(engine: voice ?? RecordingVoice()),
+    voice: Voice(engine: voice ?? RecordingVoice(), autoByDefault: true),
   );
   await services.ui.init();
   if (style != null) await services.ui.setStyle(style);

@@ -29,33 +29,34 @@ void main() {
   ];
 
   Widget screenLike({required bool expand}) => MaterialApp(
-        home: MapThemeProvider(
-          theme: const MapTheme(),
-          child: Scaffold(
-            body: Stack(
-              fit: expand ? StackFit.expand : StackFit.loose,
-              children: [
-                Positioned.fill(
-                  child: AreaMapView(
-                    areas: areas,
-                    tileSource: TileSource.offline,
-                    onAreaSelected: (_) {},
-                  ),
-                ),
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: Container(height: 80, color: const Color(0xFF1A2E1D)),
-                ),
-              ],
+    home: MapThemeProvider(
+      theme: const MapTheme(),
+      child: Scaffold(
+        body: Stack(
+          fit: expand ? StackFit.expand : StackFit.loose,
+          children: [
+            Positioned.fill(
+              child: AreaMapView(
+                areas: areas,
+                tileSource: TileSource.offline,
+                onAreaSelected: (_) {},
+              ),
             ),
-          ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: Container(height: 80, color: const Color(0xFF1A2E1D)),
+            ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 
-  testWidgets('mapa ocupa a tela inteira, não a altura do cabeçalho',
-      (tester) async {
+  testWidgets('mapa ocupa a tela inteira, não a altura do cabeçalho', (
+    tester,
+  ) async {
     await tester.pumpWidget(screenLike(expand: true));
     await tester.pump(const Duration(milliseconds: 100));
 
@@ -66,8 +67,7 @@ void main() {
     expect(mapSize.width, screenSize.width);
   });
 
-  testWidgets('as áreas viram polígonos com todos os vértices',
-      (tester) async {
+  testWidgets('as áreas viram polígonos com todos os vértices', (tester) async {
     await tester.pumpWidget(screenLike(expand: true));
     await tester.pump(const Duration(milliseconds: 100));
 

@@ -19,20 +19,21 @@ const _oldChip = '900000000000111';
 const _otherChip = '900000000000222';
 const _newChip = '900000000000333';
 
-Map<String, Object?> _identifier(String id, String type, String key, String v) =>
-    {
-      'id': id,
-      'type': type,
-      key: v,
-      'active': true,
-      'linkedAt': '2026-01-10T10:00:00Z',
-    };
+Map<String, Object?> _identifier(
+  String id,
+  String type,
+  String key,
+  String v,
+) => {
+  'id': id,
+  'type': type,
+  key: v,
+  'active': true,
+  'linkedAt': '2026-01-10T10:00:00Z',
+};
 
 /// Serviços com o rebanho no aparelho; [online] responde os vínculos.
-Future<AppServices> _services(
-  List<String> roles, {
-  bool online = true,
-}) async {
+Future<AppServices> _services(List<String> roles, {bool online = true}) async {
   final services = await http.runWithClient(
     () => signedInServices(roles, style: UiStyle.guided),
     () => MockClient((request) async {
@@ -69,19 +70,16 @@ Future<void> _byKey(WidgetTester tester, String key) =>
 /// Toca no desenho: com letra grande o meio do cartão pode ficar sob o rodapé.
 Future<void> _picture(WidgetTester tester, String key) => _tap(
   tester,
-  find.descendant(
-    of: find.byKey(ValueKey(key)),
-    matching: find.byType(Icon),
-  ).first,
+  find
+      .descendant(of: find.byKey(ValueKey(key)), matching: find.byType(Icon))
+      .first,
 );
 
 Future<void> _next(WidgetTester tester) => _byKey(tester, 'guided-next');
 
 bool _canAdvance(WidgetTester tester) =>
     tester
-        .widget<ButtonStyleButton>(
-          find.byKey(const ValueKey('guided-next')),
-        )
+        .widget<ButtonStyleButton>(find.byKey(const ValueKey('guided-next')))
         .onPressed !=
     null;
 

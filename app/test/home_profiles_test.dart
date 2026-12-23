@@ -16,11 +16,54 @@ import 'support/test_session.dart';
 /// É a referência do teste: se o catálogo de ações mudar, isto tem que mudar
 /// junto, de propósito.
 const _allowedByRole = <String, Set<String>>{
-  'OPER': {'read', 'weighing', 'animals', 'alerts', 'birth', 'paddocks', 'shipments', 'pending', 'shortcuts', 'trough'},
+  'OPER': {
+    'read',
+    'weighing',
+    'animals',
+    'alerts',
+    'birth',
+    'paddocks',
+    'shipments',
+    'pending',
+    'shortcuts',
+    'trough',
+  },
   // D5: PROD tem field.operate, mas o Doc 7 não lhe dá "C" de pesagem.
-  'PROD': {'read', 'animals', 'alerts', 'vaccination', 'birth', 'paddocks', 'shipments', 'pending', 'death', 'shortcuts', 'trough'},
-  'TECN': {'read', 'weighing', 'animals', 'alerts', 'vaccination', 'birth', 'paddocks', 'shipments', 'pending', 'shortcuts', 'trough'},
-  'VETE': {'animals', 'alerts', 'vaccination', 'pending', 'death', 'shortcuts', 'trough'},
+  'PROD': {
+    'read',
+    'animals',
+    'alerts',
+    'vaccination',
+    'birth',
+    'paddocks',
+    'shipments',
+    'pending',
+    'death',
+    'shortcuts',
+    'trough',
+  },
+  'TECN': {
+    'read',
+    'weighing',
+    'animals',
+    'alerts',
+    'vaccination',
+    'birth',
+    'paddocks',
+    'shipments',
+    'pending',
+    'shortcuts',
+    'trough',
+  },
+  'VETE': {
+    'animals',
+    'alerts',
+    'vaccination',
+    'pending',
+    'death',
+    'shortcuts',
+    'trough',
+  },
   'CERT': {'animals', 'alerts', 'pending'},
   // Motorista: a viagem é o Início dele (`driverTripAction`); rebanho e avisos
   // a API recusa.
@@ -32,20 +75,27 @@ const _allowedByRole = <String, Set<String>>{
   'PUBL': {'pending'},
 };
 
-Set<String> _ids(Iterable<UiAction> actions) => actions.map((a) => a.id).toSet();
+Set<String> _ids(Iterable<UiAction> actions) =>
+    actions.map((a) => a.id).toSet();
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('filtro por permissão', () {
     test('nenhum perfil mostra ação que o papel não pode usar', () async {
-      for (final MapEntry(key: role, value: allowed) in _allowedByRole.entries) {
+      for (final MapEntry(key: role, value: allowed)
+          in _allowedByRole.entries) {
         final auth = await signedInSession([role]);
         final union = <String>{};
         for (final profile in UiProfile.values) {
-          final visible = _ids(homeActionsFor(homeActionCatalog, profile, auth));
-          expect(visible.difference(allowed), isEmpty,
-              reason: '$role no perfil ${profile.name}');
+          final visible = _ids(
+            homeActionsFor(homeActionCatalog, profile, auth),
+          );
+          expect(
+            visible.difference(allowed),
+            isEmpty,
+            reason: '$role no perfil ${profile.name}',
+          );
           union.addAll(visible);
         }
         // E o que é permitido aparece em algum perfil.
@@ -53,33 +103,47 @@ void main() {
       }
     });
 
-    test('OPER escolhendo Gestão não ganha administração nem vacinação',
-        () async {
-      final auth = await signedInSession(['OPER']);
-      final visible = _ids(
-        homeActionsFor(homeActionCatalog, UiProfile.management, auth),
-      );
-      expect(visible, isNot(contains('admin')));
-      expect(visible, isNot(contains('vaccination')));
-    });
+    test(
+      'OPER escolhendo Gestão não ganha administração nem vacinação',
+      () async {
+        final auth = await signedInSession(['OPER']);
+        final visible = _ids(
+          homeActionsFor(homeActionCatalog, UiProfile.management, auth),
+        );
+        expect(visible, isNot(contains('admin')));
+        expect(visible, isNot(contains('vaccination')));
+      },
+    );
 
-    test('OPER com delegação de vacina (health.apply) passa a ver Vacinar',
-        () async {
-      final auth = await signedInSession(
-        ['OPER'],
-        permissions: ['field.operate', 'health.apply'],
-      );
-      expect(
-        _ids(homeActionsFor(homeActionCatalog, UiProfile.operator, auth)),
-        contains('vaccination'),
-      );
-    });
+    test(
+      'OPER com delegação de vacina (health.apply) passa a ver Vacinar',
+      () async {
+        final auth = await signedInSession(
+          ['OPER'],
+          permissions: ['field.operate', 'health.apply'],
+        );
+        expect(
+          _ids(homeActionsFor(homeActionCatalog, UiProfile.operator, auth)),
+          contains('vaccination'),
+        );
+      },
+    );
 
     test('sessão antiga sem lista de permissões usa os papéis', () async {
       final oper = await signedInSession(['OPER'], permissions: const []);
       expect(
         _ids(homeActionsFor(homeActionCatalog, UiProfile.operator, oper)),
-        {'read', 'weighing', 'animals', 'birth', 'paddocks', 'shipments', 'pending', 'shortcuts', 'trough'},
+        {
+          'read',
+          'weighing',
+          'animals',
+          'birth',
+          'paddocks',
+          'shipments',
+          'pending',
+          'shortcuts',
+          'trough',
+        },
       );
       // Delegação de vacina não se presume: só quem já tem health.apply por
       // padrão no catálogo passa.
@@ -91,8 +155,9 @@ void main() {
       final noRole = await signedInSession(const [], permissions: const []);
       for (final profile in UiProfile.values) {
         expect(
-          _ids(homeActionsFor(homeActionCatalog, profile, noRole))
-              .difference({'pending'}),
+          _ids(
+            homeActionsFor(homeActionCatalog, profile, noRole),
+          ).difference({'pending'}),
           isEmpty,
         );
       }
@@ -109,8 +174,9 @@ void main() {
 
     test('no máximo dois destaques amarelos por perfil', () {
       for (final profile in UiProfile.values) {
-        final primaries =
-            homeActionCatalog.where((a) => a.primaryIn.contains(profile));
+        final primaries = homeActionCatalog.where(
+          (a) => a.primaryIn.contains(profile),
+        );
         expect(primaries.length, lessThanOrEqualTo(2), reason: profile.name);
       }
     });
@@ -125,12 +191,15 @@ void main() {
       addTearDown(tester.view.reset);
     }
 
-    testWidgets('Operador: blocos grandes das tarefas do curral',
-        (tester) async {
+    testWidgets('Operador: blocos grandes das tarefas do curral', (
+      tester,
+    ) async {
       tallView(tester);
       final services = await signedInServices(['OPER']);
       addTearDown(services.dispose);
-      await tester.pumpWidget(appWith(services, const Scaffold(body: HomeScreen())));
+      await tester.pumpWidget(
+        appWith(services, const Scaffold(body: HomeScreen())),
+      );
       await tester.pump();
 
       for (final label in [
@@ -149,16 +218,21 @@ void main() {
       expect(find.text('Registrar morte'), findsNothing);
       expect(find.textContaining('HOJE NA'), findsNothing);
 
-      final readTile = tester.getSize(find.byKey(const ValueKey('home-action-read')));
+      final readTile = tester.getSize(
+        find.byKey(const ValueKey('home-action-read')),
+      );
       expect(readTile.height, greaterThanOrEqualTo(120));
     });
 
-    testWidgets('Gestão do PROD: visão da fazenda, sem pesagem (D5)',
-        (tester) async {
+    testWidgets('Gestão do PROD: visão da fazenda, sem pesagem (D5)', (
+      tester,
+    ) async {
       tallView(tester);
       final services = await signedInServices(['PROD']);
       addTearDown(services.dispose);
-      await tester.pumpWidget(appWith(services, const Scaffold(body: HomeScreen())));
+      await tester.pumpWidget(
+        appWith(services, const Scaffold(body: HomeScreen())),
+      );
       await tester.pump();
 
       expect(find.text('Animais'), findsOneWidget);
@@ -169,11 +243,14 @@ void main() {
       expect(find.text('HOJE NA FAZENDA TESTE'), findsOneWidget);
     });
 
-    testWidgets('Técnico da VETE: sanidade primeiro, sem atos de campo',
-        (tester) async {
+    testWidgets('Técnico da VETE: sanidade primeiro, sem atos de campo', (
+      tester,
+    ) async {
       final services = await signedInServices(['VETE']);
       addTearDown(services.dispose);
-      await tester.pumpWidget(appWith(services, const Scaffold(body: HomeScreen())));
+      await tester.pumpWidget(
+        appWith(services, const Scaffold(body: HomeScreen())),
+      );
       await tester.pump();
 
       expect(find.text('Vacinação'), findsOneWidget);
@@ -207,7 +284,9 @@ void main() {
       await prefs.setString('traceagro.outbox.v1', jsonEncode(saved));
       await services.outbox.restore();
 
-      await tester.pumpWidget(appWith(services, const Scaffold(body: HomeScreen())));
+      await tester.pumpWidget(
+        appWith(services, const Scaffold(body: HomeScreen())),
+      );
       await tester.pump();
 
       expect(find.text('pesagem registrada hoje'), findsOneWidget);
@@ -217,7 +296,9 @@ void main() {
       tallView(tester);
       final services = await signedInServices(['OPER', 'AUDI']);
       addTearDown(services.dispose);
-      await tester.pumpWidget(appWith(services, const Scaffold(body: HomeScreen())));
+      await tester.pumpWidget(
+        appWith(services, const Scaffold(body: HomeScreen())),
+      );
       await services.ui.setPreference(UiProfile.operator);
       await tester.pump();
       expect(find.text('Pesar'), findsOneWidget);
@@ -238,21 +319,28 @@ void main() {
       addTearDown(services.dispose);
       for (final profile in UiProfile.values) {
         await services.ui.setPreference(profile);
-        await tester.pumpWidget(appWith(services, const Scaffold(body: HomeScreen())));
+        await tester.pumpWidget(
+          appWith(services, const Scaffold(body: HomeScreen())),
+        );
         await tester.pump();
         final horizontal = find.byWidgetPredicate(
-          (w) => w is Scrollable && axisDirectionIsReversed(w.axisDirection) == false
-              && axisDirectionToAxis(w.axisDirection) == Axis.horizontal,
+          (w) =>
+              w is Scrollable &&
+              axisDirectionIsReversed(w.axisDirection) == false &&
+              axisDirectionToAxis(w.axisDirection) == Axis.horizontal,
         );
         expect(horizontal, findsNothing, reason: profile.name);
       }
     });
 
-    testWidgets('blocos são botões com nome para leitor de tela',
-        (tester) async {
+    testWidgets('blocos são botões com nome para leitor de tela', (
+      tester,
+    ) async {
       final services = await signedInServices(['OPER']);
       addTearDown(services.dispose);
-      await tester.pumpWidget(appWith(services, const Scaffold(body: HomeScreen())));
+      await tester.pumpWidget(
+        appWith(services, const Scaffold(body: HomeScreen())),
+      );
       await tester.pump();
 
       for (final action in homeActionsFor(
@@ -289,20 +377,27 @@ void main() {
         for (final profile in UiProfile.values) {
           for (final scale in const [1.0, 1.6]) {
             await services.ui.setPreference(profile);
-            await tester.pumpWidget(appWith(
-              services,
-              const Scaffold(body: HomeScreen()),
-              textScaler: TextScaler.linear(scale),
-            ));
+            await tester.pumpWidget(
+              appWith(
+                services,
+                const Scaffold(body: HomeScreen()),
+                textScaler: TextScaler.linear(scale),
+              ),
+            );
             await tester.pump();
-            expect(tester.takeException(), isNull,
-                reason: '${profile.name} ×$scale');
+            expect(
+              tester.takeException(),
+              isNull,
+              reason: '${profile.name} ×$scale',
+            );
           }
         }
 
         // Colunas: 2 no telefone, 3 no tablet em pé, 4 em tela larga.
         await services.ui.setPreference(UiProfile.field);
-        await tester.pumpWidget(appWith(services, const Scaffold(body: HomeScreen())));
+        await tester.pumpWidget(
+          appWith(services, const Scaffold(body: HomeScreen())),
+        );
         await tester.pump();
         final tiles = homeActionsFor(
           homeActionCatalog,
@@ -320,38 +415,41 @@ void main() {
   });
 
   group('shell', () {
-    testWidgets('Operador vê "Pendências" e "Ler brinco"; Gestão, termos atuais',
-        (tester) async {
-      final services = await signedInServices(['OPER', 'AUDI']);
-      addTearDown(services.dispose);
-      await services.ui.setPreference(UiProfile.operator);
-      await tester.pumpWidget(appWith(services, const AppShell()));
-      await tester.pump();
+    testWidgets(
+      'Operador vê "Pendências" e "Ler brinco"; Gestão, termos atuais',
+      (tester) async {
+        final services = await signedInServices(['OPER', 'AUDI']);
+        addTearDown(services.dispose);
+        await services.ui.setPreference(UiProfile.operator);
+        await tester.pumpWidget(appWith(services, const AppShell()));
+        await tester.pump();
 
-      expect(find.byType(FloatingActionButton), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(FloatingActionButton),
-          matching: find.text('Ler brinco'),
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Sincronizar'), findsNothing);
+        expect(find.byType(FloatingActionButton), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(FloatingActionButton),
+            matching: find.text('Ler brinco'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Sincronizar'), findsNothing);
 
-      await services.ui.setPreference(UiProfile.management);
-      await tester.pump();
-      expect(find.text('Sincronizar'), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(FloatingActionButton),
-          matching: find.text('Ler'),
-        ),
-        findsOneWidget,
-      );
-    });
+        await services.ui.setPreference(UiProfile.management);
+        await tester.pump();
+        expect(find.text('Sincronizar'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(FloatingActionButton),
+            matching: find.text('Ler'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('sem permissão de leitura não há botão central',
-        (tester) async {
+    testWidgets('sem permissão de leitura não há botão central', (
+      tester,
+    ) async {
       final services = await signedInServices(['VETE']);
       addTearDown(services.dispose);
       await tester.pumpWidget(appWith(services, const AppShell()));
@@ -360,8 +458,9 @@ void main() {
       expect(find.byType(FloatingActionButton), findsNothing);
     });
 
-    testWidgets('bloco "Ver animal" leva à aba Animais sem empilhar tela',
-        (tester) async {
+    testWidgets('bloco "Ver animal" leva à aba Animais sem empilhar tela', (
+      tester,
+    ) async {
       final services = await signedInServices(['OPER']);
       addTearDown(services.dispose);
       await tester.pumpWidget(appWith(services, const AppShell()));
@@ -378,8 +477,10 @@ void main() {
             matching: find.byType(IndexedStack),
           )
           .first;
-      expect(tester.widget<IndexedStack>(shellStack).index,
-          ShellTab.animals.index);
+      expect(
+        tester.widget<IndexedStack>(shellStack).index,
+        ShellTab.animals.index,
+      );
     });
   });
 }

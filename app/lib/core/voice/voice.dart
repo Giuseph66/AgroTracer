@@ -67,15 +67,17 @@ class DeviceVoiceEngine implements VoiceEngine {
 /// Nunca atrapalha o trabalho: aparelho sem motor de voz, sem português ou no
 /// silencioso só fica mudo — nenhuma falha daqui chega à tela.
 class Voice extends ChangeNotifier {
-  Voice({VoiceEngine? engine}) : _engine = engine ?? DeviceVoiceEngine();
+  Voice({VoiceEngine? engine, this.autoByDefault = false})
+    : _engine = engine ?? DeviceVoiceEngine(),
+      _auto = autoByDefault;
 
-  static const storageKey = 'traceagro.voice.auto';
+  static const storageKey = 'traceagro.voice.read_screens';
 
   final VoiceEngine _engine;
 
-  /// Ligada até a pessoa dizer que não quer: quem não lê também não leria o
-  /// convite para ligar.
-  bool _auto = true;
+  /// Desligada até a pessoa ligar: o app só fala quando tocam em "Ouvir".
+  final bool autoByDefault;
+  bool _auto;
 
   /// Antes de ler a preferência não se fala: a pessoa pode ter desligado.
   bool _loaded = false;
@@ -121,7 +123,7 @@ class Voice extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     if (_loaded) return;
     _loaded = true;
-    _auto = prefs.getBool(storageKey) ?? true;
+    _auto = prefs.getBool(storageKey) ?? autoByDefault;
     if (!_auto) {
       notifyListeners();
     } else if (current.isNotEmpty) {
@@ -145,7 +147,9 @@ class Voice extends ChangeNotifier {
     if (_loaded && _auto) unawaited(speak(text));
   }
 
+  /// Sem [asked] só fala quem ligou a leitura sozinha.
   Future<void> speak(String text, {bool asked = false}) async {
+    if (!asked && !_auto) return;
     final turn = ++_turn;
     _asked = asked;
     _mark(speaking: true);

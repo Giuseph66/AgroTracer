@@ -202,7 +202,7 @@ Future<AppServices> _login(WidgetTester tester, double scale) async {
       baseUrl: 'https://base.traceagro.test',
       client: MockClient((_) async => http.Response('{}', 401)),
     ),
-    voice: Voice(engine: RecordingVoice()),
+    voice: Voice(engine: RecordingVoice(), autoByDefault: true),
   );
   addTearDown(services.dispose);
   await services.ui.init();
@@ -214,7 +214,7 @@ final Map<String, _Screen> _screens = {
   'entrada por código': (tester, style, scale) async {
     await _login(tester, scale);
     await _reachAll(tester, _pad);
-    await _reach(tester, _key('terms-check'));
+    await _reach(tester, find.text('Entrar'));
     await _reach(tester, find.text('Não tenho código'));
     // Recusado: o recado ocupa o brinco e o teclado continua lá.
     for (final digit in '11112222'.split('')) {
@@ -226,7 +226,7 @@ final Map<String, _Screen> _screens = {
     await _login(tester, scale);
     await _tap(tester, _key('login-driver'));
     await _reachAll(tester, _pad);
-    await _reach(tester, _key('terms-check'));
+    await _reach(tester, find.text('Entrar'));
     for (final digit in '11112222'.split('')) {
       await _tap(tester, _key('pad-$digit'));
     }
@@ -240,8 +240,6 @@ final Map<String, _Screen> _screens = {
     await _reach(tester, find.byTooltip('Mostrar senha'));
     await tester.enterText(_key('login-email'), 'a@b.test');
     await tester.enterText(_key('login-password'), 'errada');
-    // O campo com foco se ajeita na tela antes de a pessoa rolar até o botão.
-    await _settle(tester);
     await _tap(tester, find.text('Entrar'));
     await _reach(tester, find.text('Entrar'));
   },

@@ -19,6 +19,7 @@ import 'core/widgets/send_status_bar.dart';
 import 'core/widgets/guided.dart';
 import 'core/widgets/suspended_banner.dart';
 import 'core/widgets/ta_icons.dart';
+import 'features/terms/terms_screen.dart';
 import 'features/auth/driver_entry.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/new_password_screen.dart';
@@ -211,10 +212,9 @@ class _AuthGateState extends State<AuthGate> {
     if (!auth.isAuthenticated || _departure != null) return const LoginScreen();
     if (auth.mustChangePassword) return const NewPasswordScreen();
     final actorId = auth.identity.actorId;
-    return _FirstUseGate(
+    return TermsGate(
       key: ValueKey(actorId),
-      actorId: actorId,
-      skip: _straight,
+      child: _FirstUseGate(actorId: actorId, skip: _straight),
     );
   }
 }
@@ -222,7 +222,7 @@ class _AuthGateState extends State<AuthGate> {
 /// Na primeira entrada de cada pessoa, mostra como o app funciona antes do
 /// Início; depois disso só reabre por Ajustes.
 class _FirstUseGate extends StatefulWidget {
-  const _FirstUseGate({super.key, required this.actorId, required this.skip});
+  const _FirstUseGate({required this.actorId, required this.skip});
 
   final String actorId;
 
