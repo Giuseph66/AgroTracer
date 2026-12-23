@@ -47,6 +47,7 @@ import { eventName, matchesAll, pageSizeOf, searchWords } from '../database/sear
 import { assertRoom, lockOrganization } from '../plans/limits';
 import { insertProperty, needsApproval } from '../plans/properties';
 import { EventType } from '../events/event.dto';
+import { shownPayload } from '../tracking/tracking.service';
 
 type Scoped = { user: AuthPrincipal };
 
@@ -299,7 +300,7 @@ export class ManagementController {
               e.animal_id AS "animalId", e.subject_id AS "subjectId",
               e.occurred_at AS "occurredAt", e.recorded_at AS "recordedAt",
               e.source_system AS "sourceSystem", e.corrected,
-              e.payload_hash AS "payloadHash", p.canonical_json AS payload,
+              e.payload_hash AS "payloadHash", ${shownPayload('e', 'p.canonical_json')} AS payload,
               u.name AS "actorName", d.label AS "deviceLabel",
               visual.visual_tag_number AS "visualTagNumber",
               a.status AS "anchorStatus", count(*) OVER ()::int AS total

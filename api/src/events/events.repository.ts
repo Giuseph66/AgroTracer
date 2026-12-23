@@ -7,6 +7,7 @@ import { Area, writesAt } from '../auth/access';
 import { hiddenFor, PlanView } from '../plans/plan';
 import { PG_POOL } from '../database/database.module';
 import { EventEnvelopeDto, EventVerdict } from './event.dto';
+import { KEEP_DAYS } from '../tracking/tracking.service';
 
 export type DeviceRow = {
   id: string;
@@ -438,7 +439,12 @@ export class EventsRepository {
     user: AuthPrincipal, status: 'open' | 'resolved' | 'all', id?: string,
   ): Promise<Record<string, unknown>[]> {
     const { rows } = await this.pool.query(
-      `SELECT c.id, c.event_id, c.conflict_type, c.detail, c.created_at, v.code,
+      // Posição de aviso de viagem recusado também não fica à vista depois do prazo.
+      `SELECT c.id, c.event_id, c.conflict_type,
+              CASE WHEN c.detail->>'eventType' = 'SHIPMENT_CHECKPOINT'
+                    AND c.created_at < now() - make_interval(days => ${KEEP_DAYS})
+                   THEN c.detail #- '{payload,lat}' #- '{payload,lon}' ELSE c.detail END AS detail,
+              c.created_at, v.code,
               c.resolution_status AS status, c.resolved_at AS "resolvedAt",
               c.resolution_note AS note, r.name AS "resolvedByName",
               d.id AS "deviceId", d.label AS "deviceLabel", d.model AS "deviceModel", d.kind AS "deviceKind",

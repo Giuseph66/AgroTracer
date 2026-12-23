@@ -143,7 +143,7 @@ export class ReportsController {
         '',
         `${moment(event.occurredAt, zone)}  ${eventLabel(event.eventType)}${event.corrected ? ' (corrigido depois)' : ''}, por ${event.actorName}`,
         `Código do registro: ${event.payloadHash}`,
-        proofLine(event),
+        proofLine(event, dossier.network),
       ]),
     ];
     return new StreamableFile(buildPdf(lines), {
@@ -211,16 +211,18 @@ export class ReportsController {
 
 /** O que a rede desta instalação não é; vazio quando os códigos valem. */
 function networkWarning({ mode, laboratory }: ReturnType<typeof networkInfo>): string {
-  if (mode === 'simulated') return 'Atenção: a rede aqui é simulada. Os códigos abaixo não valem como prova.';
-  return laboratory ? 'Atenção: a rede aqui é de teste. Os códigos abaixo não valem como prova para terceiros.' : '';
+  if (mode === 'simulated') return 'Atenção: a rede aqui é simulada. Envios feitos nela não valem como prova.';
+  return laboratory ? 'Atenção: a rede aqui é de teste. O que passa por ela não vale como prova para terceiros.' : '';
 }
 
 /** Envio simulado nunca sai como prova (mesma regra da tela Blockchain). */
-function proofLine(event: Record<string, unknown>): string {
+function proofLine(event: Record<string, unknown>, { mode, laboratory }: ReturnType<typeof networkInfo>): string {
   if (event.proofStatus === 'FAILED') return 'Prova na rede: o envio falhou';
   if (event.proofStatus !== 'CONFIRMED') return 'Prova na rede: ainda não confirmada';
   if (event.simulated) return `Só em simulação, sem prova. Número do envio: ${event.txId}`;
-  return event.network === 'CURRENT_FABRIC' ? `Prova na rede: ${event.txId}` : `Confirmado em outra rede: ${event.txId}`;
+  // A mesma regra da tela: prova só com rede de verdade e endossada pelas organizações atuais.
+  if (mode !== 'real' || event.network !== 'CURRENT_FABRIC') return `Confirmado em outra rede: ${event.txId}`;
+  return `${laboratory ? 'Prova na rede de teste' : 'Prova na rede'}: ${event.txId}`;
 }
 
 /** O tipo vai junto do arquivo: posto na rota, a recusa sairia como erro 500. */

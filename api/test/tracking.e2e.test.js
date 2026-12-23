@@ -314,6 +314,12 @@ test('viagem encerrada só aceita o caminho atrasado e, 90 dias depois, as posi�
   await service.purge();
   assert.equal(await stored(), 0);
   assert.deepEqual(await notice(), { lat: null, lon: null, place: 'Balança' });
+  // Nem pela lista do que foi registrado.
+  const listed = ok(await call('/events?type=SHIPMENT_CHECKPOINT&pageSize=500', { token: boss }));
+  const mine = (listed.data ?? listed).find((row) => row.subjectId === trip);
+  assert.equal(mine.payload.place, 'Balança');
+  assert.equal(mine.payload.lat, undefined);
+  assert.equal(mine.payload.lon, undefined);
 });
 
 test('viagem inteira: trecho novo vence o antigo, parada com motivo e quem pode ver', async () => {

@@ -7,6 +7,16 @@ import { PG_POOL } from '../database/database.module';
 /** Por onde o caminhão passou é dado sensível: não se guarda para sempre. */
 export const KEEP_DAYS = 90;
 
+/**
+ * Conteúdo do registro `e` para mostrar em lista: a posição de um aviso de
+ * viagem encerrada há mais que o prazo não sai (o registro guardado não muda).
+ */
+export const shownPayload = (e: string, payload: string) =>
+  `CASE WHEN ${e}.event_type = 'SHIPMENT_CHECKPOINT' AND EXISTS (SELECT 1 FROM core.shipment old
+      WHERE old.id::text = COALESCE(${payload}->>'shipmentId', ${e}.subject_id::text)
+        AND COALESCE(old.received_at, old.cancelled_at) < now() - make_interval(days => ${KEEP_DAYS}))
+    THEN ${payload} - 'lat' - 'lon' ELSE ${payload} END`;
+
 @Injectable()
 export class TrackingService {
   private readonly log = new Logger('Tracking');

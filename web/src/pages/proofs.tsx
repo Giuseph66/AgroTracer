@@ -161,7 +161,7 @@ function Overview({ summary }: { summary: Summary }) {
     ? ['warn', ShieldAlert, `Não. O envio de ${records(failed)} falhou.`] as const
     // Na simulação nada fica comprovado, nem depois que a fila andar.
     : network.mode === 'simulated'
-      ? ['sim', ShieldAlert, 'Não. A rede aqui é simulada: nenhum registro tem prova de verdade.'] as const
+      ? ['sim', ShieldAlert, 'Não. A rede aqui é simulada e não vale como prova.'] as const
     : pending > 0
       ? ['wait', Clock, `Quase. ${records(pending)} ainda na fila.`] as const
       : proven === total

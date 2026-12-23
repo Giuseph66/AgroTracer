@@ -7,8 +7,8 @@
 /** Linha com o número que ela tem no Excel. */
 export type Line = { line: number; cells: string[] };
 export type Table = { name: string; header: string[]; lines: Line[] };
-/** `excel`: veio de `.xlsx`, onde uma data pode chegar como número. */
-export type Book = { excel: boolean; tables: Table[] };
+/** `excel`: veio de `.xlsx`, onde uma data pode chegar como número, contado de 1900 ou de 1904. */
+export type Book = { excel: boolean; since1904: boolean; tables: Table[] };
 
 export const MAX_BYTES = 8 * 1024 * 1024;
 /** Limite do que sai do zip: arquivo pequeno não pode virar memória sem fim. */
@@ -230,7 +230,7 @@ function resolve(target: string): string {
   return parts.join('/');
 }
 
-async function readXlsx(bytes: Uint8Array): Promise<Table[]> {
+async function readXlsx(bytes: Uint8Array): Promise<{ since1904: boolean; tables: Table[] }> {
   const entries = zipEntries(bytes);
   let budget = MAX_OPENED;
   const open = async (path: string): Promise<Document | null> => {
@@ -297,7 +297,7 @@ async function readXlsx(bytes: Uint8Array): Promise<Table[]> {
     });
     tables.push(table(sheet.getAttribute('name') ?? '', rows));
   }
-  return tables;
+  return { since1904, tables };
 }
 
 /** Abre o arquivo. Só volta aba com pelo menos uma linha abaixo dos títulos. */
@@ -308,7 +308,8 @@ export async function readBook(file: Blob): Promise<Book> {
   if (bytes[0] === 0xd0 && bytes[1] === 0xcf) throw new Error(OLD_EXCEL);
   const excel = bytes[0] === 0x50 && bytes[1] === 0x4b;
   let tables: Table[];
-  if (excel) tables = await readXlsx(bytes);
+  let since1904 = false;
+  if (excel) ({ tables, since1904 } = await readXlsx(bytes));
   else {
     const text = decode(bytes);
     // Foto, PDF e afins têm byte zero; texto não.
@@ -317,5 +318,5 @@ export async function readBook(file: Blob): Promise<Book> {
   }
   const filled = tables.filter((item) => item.lines.length > 0);
   if (filled.length === 0) throw new Error('A planilha não tem linhas de animais abaixo dos títulos.');
-  return { excel, tables: filled };
+  return { excel, since1904, tables: filled };
 }

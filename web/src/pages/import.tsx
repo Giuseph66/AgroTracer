@@ -36,7 +36,7 @@ type FieldId = (typeof FIELDS)[number]['id'];
 type Mapping = Partial<Record<FieldId, number>>;
 type BirthType = 'BORN_ON_PROPERTY' | 'PURCHASED' | 'IMPORTED_RECORD';
 /** A aba escolhida, com o id que cada linha leva para o cadastro. */
-type Sheet = { name: string; excel: boolean; header: string[]; lines: { line: number; animalId: string; cells: string[] }[] };
+type Sheet = { name: string; excel: boolean; since1904: boolean; header: string[]; lines: { line: number; animalId: string; cells: string[] }[] };
 type Row = {
   line: number;
   animalId: string;
@@ -62,6 +62,7 @@ function sheetOf(file: string, book: Book, table: Table): Sheet {
   return {
     name: file,
     excel: book.excel,
+    since1904: book.since1904,
     header: table.header,
     lines: table.lines.map((item) => ({ ...item, animalId: uuidv7() })),
   };
@@ -108,8 +109,9 @@ function check(sheet: Sheet, mapping: Mapping, birthType: BirthType | '', herd: 
     values.official = values.official.replace(/\s/g, '');
     // No Excel a data pode ter ficado sem formato: chega o número do dia (de 1990 para cá).
     const serial = Number(values.birth);
-    if (sheet.excel && /^\d{5}$/.test(values.birth) && serial >= 32874 && serialDay(serial, false)) {
-      values.birth = serialDay(serial, false);
+    if (sheet.excel && /^\d{5}$/.test(values.birth)) {
+      const day = serialDay(serial, sheet.since1904);
+      if (day && day.slice(6) >= '1990') values.birth = day;
     }
     return { line, animalId, cells, values };
   });
