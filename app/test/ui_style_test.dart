@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:traceagro_app/core/theme/tokens.dart';
@@ -224,15 +225,12 @@ void main() {
       services.dispose();
     });
 
-    testWidgets('estilo nunca concede ação: VETE não vê Ler brinco', (
-      tester,
-    ) async {
+    testWidgets('estilo nunca concede ação: VETE não vê Pesar', (tester) async {
       final services = await signedInServices(['VETE']);
       await services.ui.setStyle(UiStyle.guided);
       await tester.pumpWidget(appWith(services, const AppShell()));
       await tester.pump();
 
-      expect(find.byKey(const ValueKey('home-action-read')), findsNothing);
       expect(find.byKey(const ValueKey('home-action-weighing')), findsNothing);
       expect(
         find.byKey(const ValueKey('home-action-vaccination')),
@@ -339,6 +337,24 @@ void main() {
         services.dispose();
       },
     );
+  });
+
+  // Regressão (S20 FE): no estilo claro, hora e bateria brancas sumiam no papel.
+  testWidgets('hora e bateria aparecem em toda aba do estilo Padrão', (
+    tester,
+  ) async {
+    _phone(tester);
+    final services = await signedInServices(['OPER'], style: UiStyle.standard);
+    addTearDown(services.dispose);
+    await tester.pumpWidget(appWith(services, const AppShell()));
+    await tester.pumpAndSettle();
+    // Sem cor própria o Android pinta uma tarja cinza atrás da hora.
+    expect(SystemChrome.latestStyle!.statusBarColor, Colors.transparent);
+    expect(SystemChrome.latestStyle!.statusBarIconBrightness, Brightness.light);
+    await tester.tap(find.text('Ajustes'));
+    await tester.pumpAndSettle();
+    expect(SystemChrome.latestStyle!.statusBarColor, Colors.transparent);
+    expect(SystemChrome.latestStyle!.statusBarIconBrightness, Brightness.dark);
   });
 }
 

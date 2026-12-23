@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:traceagro_app/core/theme/tokens.dart';
 import 'package:traceagro_app/core/ui_profile/ui_action.dart';
 import 'package:traceagro_app/domain/models.dart';
 import 'package:traceagro_app/core/ui_profile/ui_profile.dart';
@@ -56,6 +57,7 @@ const _allowedByRole = <String, Set<String>>{
     'trough',
   },
   'VETE': {
+    'read',
     'animals',
     'alerts',
     'vaccination',
@@ -246,6 +248,7 @@ void main() {
     testWidgets('Técnico da VETE: sanidade primeiro, sem atos de campo', (
       tester,
     ) async {
+      tallView(tester);
       final services = await signedInServices(['VETE']);
       addTearDown(services.dispose);
       await tester.pumpWidget(
@@ -256,7 +259,7 @@ void main() {
       expect(find.text('Vacinação'), findsOneWidget);
       expect(find.text('Alertas'), findsOneWidget);
       expect(find.text('Animais'), findsOneWidget);
-      expect(find.text('Ler brinco'), findsNothing);
+      expect(find.text('Ler brinco'), findsOneWidget);
       expect(find.text('Pesagem'), findsNothing);
       expect(find.text('Nascimento'), findsNothing);
     });
@@ -450,12 +453,40 @@ void main() {
     testWidgets('sem permissão de leitura não há botão central', (
       tester,
     ) async {
-      final services = await signedInServices(['VETE']);
+      final services = await signedInServices(['AUDI']);
       addTearDown(services.dispose);
       await tester.pumpWidget(appWith(services, const AppShell()));
       await tester.pump();
 
       expect(find.byType(FloatingActionButton), findsNothing);
+    });
+
+    testWidgets('veterinário tem o botão de ler brinco no meio da barra', (
+      tester,
+    ) async {
+      tester.view.padding = const FakeViewPadding(top: 105, bottom: 60);
+      tester.view.viewPadding = const FakeViewPadding(top: 105, bottom: 60);
+      addTearDown(tester.view.reset);
+      final services = await signedInServices(['VETE']);
+      addTearDown(services.dispose);
+      await tester.pumpWidget(appWith(services, const AppShell()));
+      await tester.pump();
+
+      expect(find.byType(FloatingActionButton), findsOneWidget);
+
+      // Regressão: a barra guardava em cima o espaço da barra de status.
+      final bar = tester.getRect(find.byType(BottomAppBar));
+      final tab = find.descendant(
+        of: find.byType(BottomAppBar),
+        matching: find.text('Ajustes'),
+      );
+      final icon = find.descendant(
+        of: find.byType(BottomAppBar),
+        matching: find.byIcon(Icons.settings_outlined),
+      );
+      final middle =
+          (tester.getTopLeft(icon).dy + tester.getBottomLeft(tab).dy) / 2;
+      expect(middle, closeTo(bar.top + TaMetrics.navHeight / 2, 2));
     });
 
     testWidgets('bloco "Ver animal" leva à aba Animais sem empilhar tela', (

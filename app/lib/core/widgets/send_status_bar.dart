@@ -8,15 +8,18 @@ import '../theme/tokens.dart';
 import '../ui_profile/shell_tabs.dart';
 import '../ui_profile/ui_action.dart';
 
-/// O que falta enviar, em uma linha no pé da tela: sempre à vista (Doc 8 §5) e
-/// sem empurrar o trabalho para baixo. A altura não muda com o estado, e
+/// O que falta enviar, em uma linha no fim da rolagem de cada tela: não ocupa
+/// lugar fixo nem cobre o trabalho. A altura não muda com o estado, e
 /// tentar sozinho em segundo plano não mexe na frase; só o toque da pessoa
 /// mostra "Enviando" e no que deu.
 class SendStatusBar extends StatefulWidget {
-  const SendStatusBar({super.key, this.onDark = false});
+  const SendStatusBar({super.key});
 
-  /// Embaixo da barra de navegação, que é verde-escura.
-  final bool onDark;
+  /// Sobra no fim da rolagem para o botão redondo "Ler" não cobrir nada.
+  static double clearance(BuildContext context) =>
+      Scaffold.maybeOf(context)?.hasFloatingActionButton ?? false
+      ? TaMetrics.fab / 2 + TaSpace.sm
+      : 0;
 
   @override
   State<SendStatusBar> createState() => _SendStatusBarState();
@@ -68,7 +71,10 @@ class _SendStatusBarState extends State<SendStatusBar> {
           services.auth,
           services.mail,
         ]),
-        builder: (context, _) => _bar(context, services),
+        builder: (context, _) => Padding(
+          padding: EdgeInsets.only(bottom: SendStatusBar.clearance(context)),
+          child: _bar(context, services),
+        ),
       ),
     );
   }
@@ -83,8 +89,7 @@ class _SendStatusBarState extends State<SendStatusBar> {
     final conflicts = services.outbox.conflictCount;
     final suspended = services.auth.suspended;
     final online = services.sync.connectivity != ConnectivityState.offline;
-    final dark = widget.onDark;
-    final soft = dark ? TaColors.paperInkSoft : TaColors.inkSoft;
+    final soft = TaColors.inkSoft;
 
     final (IconData icon, String text) = _sending
         ? (Icons.cloud_upload_outlined, 'Enviando…')
@@ -127,11 +132,10 @@ class _SendStatusBarState extends State<SendStatusBar> {
         ? () => ShellTabs.maybeOf(context)?.select(ShellTab.pending)
         : (canSend ? _send : null);
     final fg = alert ? TaColors.clay : soft;
-    final strong = alert
-        ? TaColors.clay
-        : (dark ? TaColors.paperInk : TaColors.ink);
-    final style = Theme.of(context).textTheme.bodyMedium!
-        .copyWith(fontSize: 15, height: 1.2);
+    final strong = alert ? TaColors.clay : TaColors.ink;
+    final style = Theme.of(
+      context,
+    ).textTheme.bodyMedium!.copyWith(fontSize: 15, height: 1.2);
 
     return Semantics(
       container: true,
@@ -142,54 +146,48 @@ class _SendStatusBarState extends State<SendStatusBar> {
       excludeSemantics: true,
       child: Material(
         key: const ValueKey('send-status'),
-        color: alert
-            ? TaColors.clayBg
-            : (dark ? TaColors.pastureDeep : TaColors.paperDim),
-        shape: Border(
-          top: BorderSide(color: dark ? TaColors.pastureDeep : TaColors.line),
-        ),
+        color: alert ? TaColors.clayBg : Colors.transparent,
+        borderRadius: const BorderRadius.all(TaRadius.rMd),
         child: InkWell(
           onTap: onTap,
-          child: SafeArea(
-            top: false,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: TaSpace.md),
-                child: Row(
-                  children: [
-                    SizedBox.square(
-                      dimension: 20,
-                      child: _sending
-                          ? CircularProgressIndicator(
-                              strokeWidth: 2.4,
-                              color: strong,
-                            )
-                          : Icon(icon, size: 20, color: fg),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: TaSpace.md),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SizedBox.square(
+                    dimension: 20,
+                    child: _sending
+                        ? CircularProgressIndicator(
+                            strokeWidth: 2.4,
+                            color: strong,
+                          )
+                        : Icon(icon, size: 20, color: fg),
+                  ),
+                  const SizedBox(width: TaSpace.sm),
+                  Flexible(
+                    child: Text(
+                      text,
+                      style: style.copyWith(
+                        color: pending == 0 && !alert ? soft : strong,
+                      ),
                     ),
+                  ),
+                  if (action != null) ...[
                     const SizedBox(width: TaSpace.sm),
-                    Expanded(
-                      child: Text(
-                        text,
-                        style: style.copyWith(
-                          color: pending == 0 && !alert ? soft : strong,
-                        ),
+                    Text(
+                      action,
+                      style: style.copyWith(
+                        color: strong,
+                        fontWeight: FontWeight.w700,
+                        decoration: TextDecoration.underline,
+                        decorationColor: strong,
                       ),
                     ),
-                    if (action != null) ...[
-                      const SizedBox(width: TaSpace.sm),
-                      Text(
-                        action,
-                        style: style.copyWith(
-                          color: strong,
-                          fontWeight: FontWeight.w700,
-                          decoration: TextDecoration.underline,
-                          decorationColor: strong,
-                        ),
-                      ),
-                    ],
                   ],
-                ),
+                ],
               ),
             ),
           ),

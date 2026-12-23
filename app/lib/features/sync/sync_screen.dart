@@ -10,6 +10,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/ui_profile/ui_profile_config.dart';
 import '../../core/ui_profile/ui_profile_scope.dart';
 import '../../core/widgets/common.dart';
+import '../../core/widgets/send_status_bar.dart';
 import '../../domain/models.dart';
 import 'entry_words.dart';
 import 'guided_sync_view.dart';
@@ -37,7 +38,9 @@ class SyncScreen extends StatelessWidget {
           final others = services.outbox.heldForOthersCount;
 
           return ListView(
-            padding: const EdgeInsets.all(TaSpace.md),
+            padding: const EdgeInsets.all(
+              TaSpace.md,
+            ).copyWith(bottom: TaSpace.md + SendStatusBar.clearance(context)),
             children: [
               // Mesmo nome da aba que trouxe a pessoa até aqui.
               Text(

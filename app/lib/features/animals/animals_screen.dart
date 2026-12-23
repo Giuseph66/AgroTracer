@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/send_status_bar.dart';
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/ta_picker.dart';
@@ -255,6 +256,7 @@ class _AnimalsScreenState extends State<AnimalsScreen> {
                           itemBuilder: (_, i) => _AnimalRow(animal: animals[i]),
                         ),
                 ),
+                const SliverToBoxAdapter(child: SendStatusBar()),
               ],
             ),
           );
@@ -473,6 +475,7 @@ class _GuidedHerdState extends State<_GuidedHerd> {
                             ),
                           ),
                   ),
+                  const SliverToBoxAdapter(child: SendStatusBar()),
                 ],
               ),
             ),

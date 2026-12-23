@@ -73,15 +73,23 @@ const _field = UiProfile.field;
 const _operator = UiProfile.operator;
 const _technical = UiProfile.technical;
 
+/// Cadastrar o animal de um brinco desconhecido grava; ler, não.
+const registerTagAccess = UiAccess(
+  permissions: {'field.operate'},
+  roles: _fieldCreators,
+  legacyRoles: _fieldCreators,
+);
+
 /// Ler brinco — também usado pelo botão central do shell.
 final readAction = UiAction(
   id: 'read',
   label: 'Ler brinco',
   icon: TaIcons.tag,
   access: const UiAccess(
-    permissions: {'field.operate'},
-    roles: _fieldCreators,
-    legacyRoles: _fieldCreators,
+    // Quem atende o animal também o acha pelo brinco; ler não grava nada.
+    permissions: {'field.operate', 'health.apply'},
+    roles: {..._fieldCreators, 'VETE'},
+    legacyRoles: {..._fieldCreators, 'VETE'},
   ),
   screen: (_, _) => const ReadScreen(),
   homeOrder: const {_management: 2, _field: 0, _operator: 0, _technical: 3},

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/send_status_bar.dart';
 import '../../core/services.dart';
 import '../../core/sync/sync_service.dart';
 import '../../core/theme/tokens.dart';
@@ -183,6 +184,7 @@ class _GuidedSettings extends StatelessWidget {
                     ],
                   ),
                 ),
+                const SendStatusBar(),
               ],
             );
           },
@@ -509,6 +511,7 @@ class _FullSettings extends StatelessWidget {
                   style: TextButton.styleFrom(foregroundColor: TaColors.clay),
                 ),
               ),
+              const SendStatusBar(),
             ],
           );
         },

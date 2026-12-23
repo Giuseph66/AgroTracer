@@ -28,7 +28,8 @@ void main() {
     testWidgets('${style.name}: suspenso não sai, guarda e volta sozinho', (
       tester,
     ) async {
-      phone(tester, const Size(360, 740));
+      // Alta: a linha de envio fica no fim da rolagem.
+      phone(tester, const Size(360, 2400));
       final api = FakeApi(['OPER']);
       final voice = RecordingVoice();
       final services = await appServices(api, style: style, voice: voice);

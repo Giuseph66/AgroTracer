@@ -98,6 +98,20 @@ void main() {
     expect(services.outbox.entries, isEmpty);
   });
 
+  testWidgets('veterinário acha o animal, mas não cadastra brinco novo', (
+    tester,
+  ) async {
+    final services = await _services('VETE');
+    await _open(tester, services);
+    await _scan(tester, '111222333444555');
+    expect(_key('read-retry'), findsOneWidget);
+    expect(_key('read-register'), findsNothing);
+    await _tap(tester, 'read-retry');
+    await _scan(tester, _chip);
+    expect(_key('read-vaccinate'), findsOneWidget);
+    expect(_key('read-weigh'), findsNothing);
+  });
+
   testWidgets('chip desconhecido mostra o código e não grava', (tester) async {
     final services = await _services('OPER');
     await _open(tester, services);

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/widgets/send_status_bar.dart';
 import '../../core/services.dart';
 import '../../core/sync/outbox.dart';
 import '../../core/sync/sync_service.dart';
@@ -416,6 +417,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                       ],
                     ),
                   ),
+                  const SendStatusBar(),
                 ],
               ),
             ),

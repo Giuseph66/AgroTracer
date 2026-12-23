@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/send_status_bar.dart';
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/ui_profile/shell_tabs.dart';
@@ -163,6 +164,7 @@ class GuidedHomeScreen extends StatelessWidget {
                       ],
                     ),
                   ),
+                  const SendStatusBar(),
                 ],
               ),
             ),
@@ -269,6 +271,7 @@ class GuidedMoreScreen extends StatelessWidget {
               ),
           ],
         ),
+        const SendStatusBar(),
       ],
     );
   }

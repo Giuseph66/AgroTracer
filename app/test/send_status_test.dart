@@ -29,31 +29,68 @@ void main() {
   tearDown(UiStyle.standard.apply);
 
   for (final style in UiStyle.values) {
-    testWidgets('${style.name}: fica no pé, com a mesma altura, e não mexe no '
-        'Início', (tester) async {
-      // A letra dos testes é mais larga que a de verdade: tela larga para a
-      // frase caber em uma linha, como cabe no aparelho.
-      phone(tester, const Size(800, 900));
-      final api = FakeApi(['OPER']);
-      final services = await appServices(api, style: style);
+    testWidgets(
+      '${style.name}: fica no fim da rolagem, com a mesma altura, e não '
+      'mexe no Início',
+      (tester) async {
+        // A letra dos testes é mais larga que a de verdade: tela larga para a
+        // frase caber em uma linha, como cabe no aparelho.
+        phone(tester, const Size(800, 1800));
+        final api = FakeApi(['OPER']);
+        final services = await appServices(api, style: style);
+        addTearDown(services.dispose);
+        await tester.pumpWidget(appWith(services, const AppShell()));
+        await tester.pumpAndSettle();
+
+        expect(_says('Tudo enviado'), findsOneWidget);
+        expect(
+          find.ancestor(of: _bar, matching: find.byType(Scrollable)),
+          findsWidgets,
+          reason: 'rola com a tela, não fica preso no pé',
+        );
+        final height = tester.getSize(_bar).height;
+        expect(height, lessThanOrEqualTo(49));
+        final tile = find.byKey(const ValueKey('home-action-weighing'));
+        final place = tester.getTopLeft(tile);
+
+        api.offline = true;
+        _weigh(services);
+        await tester.pump(const Duration(seconds: 9));
+        await tester.pumpAndSettle();
+        expect(_says('1 registro esperando internet'), findsOneWidget);
+        expect(tester.getSize(_bar).height, height);
+        expect(tester.getTopLeft(tile), place);
+        services.sync.stop();
+      },
+    );
+  }
+
+  // Regressão (S20 FE): no fim da rolagem o botão redondo cobria a frase.
+  for (final style in [UiStyle.standard, UiStyle.cards]) {
+    testWidgets('${style.name}: o botão Ler não cobre a linha de envio', (
+      tester,
+    ) async {
+      phone(tester, const Size(412, 915));
+      final services = await appServices(FakeApi(['OPER']), style: style);
       addTearDown(services.dispose);
       await tester.pumpWidget(appWith(services, const AppShell()));
       await tester.pumpAndSettle();
-
-      expect(_says('Tudo enviado'), findsOneWidget);
-      expect(tester.getBottomLeft(_bar).dy, 900);
-      final height = tester.getSize(_bar).height;
-      expect(height, lessThanOrEqualTo(49));
-      final tile = find.byKey(const ValueKey('home-action-weighing'));
-      final place = tester.getTopLeft(tile);
-
-      api.offline = true;
-      _weigh(services);
-      await tester.pump(const Duration(seconds: 9));
-      await tester.pumpAndSettle();
-      expect(_says('1 registro esperando internet'), findsOneWidget);
-      expect(tester.getSize(_bar).height, height);
-      expect(tester.getTopLeft(tile), place);
+      for (final tab in ['Início', 'Ajustes']) {
+        await tester.tap(find.text(tab).last);
+        await tester.pumpAndSettle();
+        for (var i = 0; i < 12; i++) {
+          await tester.dragFrom(const Offset(20, 600), const Offset(0, -500));
+          await tester.pumpAndSettle();
+        }
+        expect(_bar, findsOneWidget, reason: tab);
+        expect(
+          tester.getBottomLeft(_bar).dy,
+          lessThanOrEqualTo(
+            tester.getTopLeft(find.byType(FloatingActionButton)).dy,
+          ),
+          reason: tab,
+        );
+      }
       services.sync.stop();
     });
   }
@@ -61,7 +98,7 @@ void main() {
   testWidgets('tentar sozinho sem internet não faz a frase piscar', (
     tester,
   ) async {
-    phone(tester);
+    phone(tester, const Size(412, 2400));
     final api = FakeApi(['OPER']);
     final services = await appServices(api);
     addTearDown(services.dispose);
@@ -99,7 +136,7 @@ void main() {
   });
 
   testWidgets('tocar mostra que está enviando e no que deu', (tester) async {
-    phone(tester);
+    phone(tester, const Size(412, 2400));
     final api = FakeApi(['OPER']);
     final services = await appServices(api);
     addTearDown(services.dispose);

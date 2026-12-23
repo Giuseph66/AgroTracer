@@ -16,7 +16,6 @@ import 'core/ui_profile/ui_action.dart';
 import 'core/ui_profile/ui_profile_config.dart';
 import 'core/ui_profile/ui_profile_scope.dart';
 import 'core/ui_profile/ui_style_host.dart';
-import 'core/widgets/send_status_bar.dart';
 import 'core/widgets/guided.dart';
 import 'core/widgets/suspended_banner.dart';
 import 'core/widgets/ta_icons.dart';
@@ -39,6 +38,13 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('pt_BR');
   unawaited(loadBrandFonts());
+  // Sem isto o Android pinta uma tarja cinza atrás da hora nas telas sem AppBar.
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemStatusBarContrastEnforced: false,
+    ),
+  );
   runApp(const SoberanoApp());
 }
 
@@ -327,67 +333,72 @@ class _AppShellState extends State<AppShell> {
 
     return ShellTabs(
       select: _select,
-      child: Scaffold(
-        body: _withNotice(
-          context,
-          IndexedStack(
-            index: index,
-            children: _screens(driving, guided: false),
+      // Só o Início e o aviso de parado têm o alto verde: nas outras abas, hora e bateria brancas
+      // sumiam no papel.
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value:
+            (index == ShellTab.home.index || services.auth.suspended
+                    ? SystemUiOverlayStyle.light
+                    : SystemUiOverlayStyle.dark)
+                .copyWith(statusBarColor: Colors.transparent),
+        child: Scaffold(
+          body: _withNotice(
+            context,
+            IndexedStack(
+              index: index,
+              children: _screens(driving, guided: false),
+            ),
           ),
-        ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-        floatingActionButton: !canRead
-            ? null
-            : Semantics(
-                button: true,
-                label: readAction.label,
-                excludeSemantics: true,
-                onTap: _openRead,
-                child: SizedBox(
-                  width: fab,
-                  height: fab,
-                  child: FloatingActionButton(
-                    backgroundColor: TaColors.tagYellow,
-                    foregroundColor: TaColors.stamp,
-                    shape: CircleBorder(
-                      side: BorderSide(color: TaColors.tagYellowDeep, width: 2),
-                    ),
-                    onPressed: _openRead,
-                    // O botão é redondo e fixo: com letra grande o conteúdo
-                    // encolhe em vez de vazar.
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(readAction.icon, size: TaMetrics.navIcon + 4),
-                          Text(
-                            config.readFabLabel,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: TaMetrics.navLabel,
-                              height: 1.1,
-                              fontWeight: FontWeight.w700,
+          floatingActionButtonLocation:
+              FloatingActionButtonLocation.centerDocked,
+          floatingActionButton: !canRead
+              ? null
+              : Semantics(
+                  button: true,
+                  label: readAction.label,
+                  excludeSemantics: true,
+                  onTap: _openRead,
+                  child: SizedBox(
+                    width: fab,
+                    height: fab,
+                    child: FloatingActionButton(
+                      backgroundColor: TaColors.tagYellow,
+                      foregroundColor: TaColors.stamp,
+                      shape: CircleBorder(
+                        side: BorderSide(
+                          color: TaColors.tagYellowDeep,
+                          width: 2,
+                        ),
+                      ),
+                      onPressed: _openRead,
+                      // O botão é redondo e fixo: com letra grande o conteúdo
+                      // encolhe em vez de vazar.
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(readAction.icon, size: TaMetrics.navIcon + 4),
+                            Text(
+                              config.readFabLabel,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: TaMetrics.navLabel,
+                                height: 1.1,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-        // A linha do envio fica abaixo da navegação: em cima dela o botão
-        // redondo a cobriria.
-        bottomNavigationBar: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            MediaQuery.removePadding(
-              context: context,
-              removeBottom: true,
-              child: _navBar(context, driving: driving, canRead: canRead),
-            ),
-            const SendStatusBar(onDark: true),
-          ],
+          bottomNavigationBar: _navBar(
+            context,
+            driving: driving,
+            canRead: canRead,
+          ),
         ),
       ),
     );
@@ -454,7 +465,6 @@ class _AppShellState extends State<AppShell> {
                     child: MediaQuery.removePadding(
                       context: context,
                       removeTop: !home,
-                      removeBottom: index != ShellTab.pending.index,
                       child: IndexedStack(
                         index: index,
                         children: _screens(
@@ -464,8 +474,6 @@ class _AppShellState extends State<AppShell> {
                       ),
                     ),
                   ),
-                  // Em Pendências a própria tela já diz isso, em grande.
-                  if (index != ShellTab.pending.index) const SendStatusBar(),
                 ],
               ),
             ),
@@ -507,14 +515,22 @@ class _AppShellState extends State<AppShell> {
                 ),
               ),
               const SizedBox(height: 2),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: TaMetrics.navLabel,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected ? TaColors.tagYellow : TaColors.paperInkSoft,
+              // Encolhe em vez de cortar a palavra ("Sincroni…").
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: TaMetrics.navLabel,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: selected
+                          ? TaColors.tagYellow
+                          : TaColors.paperInkSoft,
+                    ),
+                  ),
                 ),
               ),
             ],

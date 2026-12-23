@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/send_status_bar.dart';
 import '../../core/services.dart';
 import '../../core/sync/sync_service.dart';
 import '../../core/theme/tokens.dart';
@@ -57,7 +58,7 @@ class HomeScreen extends StatelessWidget {
             UiProfileScope.of(context),
           );
 
-          return CustomScrollView(
+          final scroll = CustomScrollView(
             slivers: [
               SliverToBoxAdapter(child: _Header(services: services)),
               SliverPadding(
@@ -105,6 +106,23 @@ class HomeScreen extends StatelessWidget {
                       ],
                     ),
                   ),
+                ),
+              ),
+              const SliverToBoxAdapter(child: SendStatusBar()),
+            ],
+          );
+          // O verde atrás da hora fica quando o cabeçalho rola para fora.
+          return Stack(
+            children: [
+              scroll,
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: ColoredBox(
+                  key: const ValueKey('home-status-strip'),
+                  color: TaColors.pasture,
+                  child: SizedBox(height: MediaQuery.paddingOf(context).top),
                 ),
               ),
             ],

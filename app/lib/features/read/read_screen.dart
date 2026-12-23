@@ -13,7 +13,7 @@ import '../../domain/models.dart';
 import '../animal/animal_screen.dart';
 import '../animals/new_animal_screen.dart';
 import '../areas/move_screen.dart';
-import '../home/home_actions.dart' show homeActionCatalog;
+import '../home/home_actions.dart' show homeActionCatalog, registerTagAccess;
 import '../identifier/reidentification_screen.dart';
 import '../vaccination/vaccination_screen.dart';
 import '../weighing/weighing_screen.dart';
@@ -186,13 +186,14 @@ class _ReadScreenState extends State<ReadScreen> {
 
   Widget _unknown(BuildContext context, String code) {
     final t = Theme.of(context).textTheme;
+    final canRegister = registerTagAccess.allows(Services.of(context).auth);
     return GuidedPage(
       key: const ValueKey('read-unknown'),
       title: 'Ler brinco',
       question: 'Brinco sem cadastro',
       speech:
           'Este brinco não está na sua lista. '
-          'Você pode ler de novo ou registrar o brinco.',
+          '${canRegister ? 'Você pode ler de novo ou registrar o brinco.' : 'Leia de novo ou avise a fazenda.'}',
       onBack: _restart,
       footer: _again('Ler outro'),
       children: [
@@ -212,12 +213,13 @@ class _ReadScreenState extends State<ReadScreen> {
                 _restart,
                 primary: true,
               ),
-              _action(
-                'register',
-                TaIcons.tag,
-                'Registrar brinco',
-                () => _register(code),
-              ),
+              if (canRegister)
+                _action(
+                  'register',
+                  TaIcons.tag,
+                  'Registrar brinco',
+                  () => _register(code),
+                ),
             ]),
           ],
         ),
