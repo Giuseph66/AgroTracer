@@ -295,7 +295,7 @@ export class EventsService {
     }
 
     // 7. Regras específicas por tipo.
-    const ruleFailure = await this.checkTypeRules(e);
+    const ruleFailure = await this.checkTypeRules(e) ?? await this.checkFarmInUse(e, ctx);
     if (ruleFailure) return this.reject(e, ctx, ruleFailure);
 
     // 8. Persistência transacional + projeções + âncora pendente.
@@ -964,6 +964,23 @@ export class EventsService {
       default:
         break;
     }
+  }
+
+  /**
+   * Fazenda desativada não ganha gado (como destino de embarque ela já é
+   * recusada). O que o celular anotou antes da desativação entra.
+   */
+  private async checkFarmInUse(
+    e: EventEnvelopeDto, ctx: IngestContext,
+  ): Promise<Omit<EventVerdict, 'eventId'> | undefined> {
+    const farm = e.eventType === EventType.REGISTER_ANIMAL || e.eventType === EventType.PROPERTY_ENTRY
+      ? e.propertyId : undefined;
+    if (!farm || !(await this.repo.farmClosed(farm, ctx.serverSigned ? null : e.occurredAt))) return undefined;
+    return {
+      status: 'CONFLICT',
+      code: 'PROPERTY_INACTIVE',
+      detail: 'esta fazenda está desativada',
+    };
   }
 
   private async reject(

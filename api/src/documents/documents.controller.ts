@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Controller,
+  ForbiddenException,
   Get,
   Inject,
   NotFoundException,
@@ -24,6 +25,8 @@ import { documentInFarms } from '../auth/farm-scope';
 import { FARM_STAFF, onlyDrives, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
+import { EventType } from '../events/event.dto';
+import { eventBlocked, planRefusal } from '../plans/plan';
 import { departed } from '../shipments/folder';
 import { Invoice, isXml, readInvoice } from './nfe';
 
@@ -86,6 +89,11 @@ class UploadQuery {
   @IsOptional()
   @IsUUID(undefined, { message: 'documento anterior inválido' })
   previousVersionId?: string;
+
+  /** Viagem a que o arquivo vai ser preso: na estrada, o plano não barra. */
+  @IsOptional()
+  @IsUUID(undefined, { message: 'viagem inválida' })
+  shipmentId?: string;
 }
 
 class ListQuery {
@@ -174,6 +182,9 @@ export class DocumentsController {
   async store(@Query() query: UploadQuery, @Req() request: Scoped & { body?: unknown }) {
     const { user } = request;
     requireRole(user, WRITERS);
+    const blocked = await eventBlocked(this.pool, user.plan, user.organizationId,
+      EventType.DOCUMENT_ATTACHED, { shipmentId: query.shipmentId });
+    if (blocked) throw new ForbiddenException(planRefusal(blocked, user.plan));
     const bytes = request.body;
     if (!Buffer.isBuffer(bytes) || bytes.length === 0) {
       throw new BadRequestException('o arquivo chegou vazio; escolha o arquivo de novo');
