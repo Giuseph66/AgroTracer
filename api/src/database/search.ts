@@ -22,3 +22,47 @@ export function pageSizeOf(value: unknown): number {
   const size = Number(value);
   return [15, 30, 50, 100, 150, 300, 500].includes(size) ? size : 50;
 }
+
+/** Nomes dos registros como o site os mostra (web/src/lib/labels.ts), para o diário achar por eles. */
+const EVENT_NAMES: Record<string, string> = {
+  REGISTER_ANIMAL: 'Cadastro do animal',
+  LINK_IDENTIFIER: 'Brinco ou chip colocado',
+  REIDENTIFICATION: 'Troca de brinco',
+  CORRECT_REGISTRATION: 'Correção do cadastro',
+  WEIGHING: 'Pesagem',
+  LOT_CHANGE: 'Troca de lote',
+  PADDOCK_CHANGE: 'Troca de pasto',
+  DIET_CHANGE: 'Troca de dieta',
+  BODY_SCORE: 'Escore corporal',
+  VACCINATION: 'Vacinação',
+  EXAM: 'Exame',
+  DIAGNOSIS: 'Diagnóstico',
+  TREATMENT: 'Tratamento',
+  WITHDRAWAL_PERIOD: 'Carência',
+  QUARANTINE: 'Quarentena',
+  RELEASE: 'Fim da quarentena',
+  BREEDING: 'Cobertura',
+  INSEMINATION: 'Inseminação',
+  PREGNANCY_CHECK: 'Exame de prenhez',
+  CALVING: 'Parto',
+  OFFSPRING_LINK: 'Vínculo mãe e cria',
+  PROPERTY_ENTRY: 'Entrada na propriedade',
+  PROPERTY_EXIT: 'Saída da propriedade',
+  SHIPMENT_DISPATCHED: 'Embarque',
+  SHIPMENT_RECEIVED: 'Recebimento de embarque',
+  SHIPMENT_CANCELLED: 'Embarque cancelado',
+  SHIPMENT_CHECKPOINT: 'Aviso da viagem',
+  FIELD_NOTICE: 'Aviso do campo',
+  TROUGH_READING: 'Leitura de cocho',
+  CUSTODY_TRANSFERRED: 'Troca de custódia',
+  GTA_REGISTERED: 'GTA informada',
+  SLAUGHTER: 'Abate',
+  DEATH: 'Morte',
+  CARCASS_CREATED: 'Carcaça',
+  CUT_LOT_CREATED: 'Lote de cortes',
+  DOCUMENT_ATTACHED: 'Documento anexado',
+  CORRECTED: 'Correção',
+};
+
+export const eventName = (column: string) =>
+  `CASE ${column} ${Object.entries(EVENT_NAMES).map(([code, name]) => `WHEN '${code}' THEN '${name}'`).join(' ')} END`;

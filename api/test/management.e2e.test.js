@@ -302,3 +302,13 @@ test('produto da fazenda entra no catálogo e pode ser desligado', async () => {
 test('animal de fora da organização não vaza na consulta', async () => {
   assert.equal((await call(`/animals/${randomUUID()}/timeline`)).status, 404);
 });
+
+test('o diário acha pelo nome do registro, sem acento, e respeita as linhas por página', async () => {
+  const named = await call(`/events?q=${encodeURIComponent('VACINACAO')}&pageSize=15`);
+  assert.equal(named.status, 200);
+  assert.equal(named.body.pageSize, 15);
+  assert.ok(named.body.data.length <= 15);
+  assert.ok(named.body.data.every((row) => row.eventType === 'VACCINATION' || JSON.stringify(row.payload ?? {}).includes('acina')));
+  const nothing = await call(`/events?q=${encodeURIComponent('pesagem zzqqxx')}`);
+  assert.equal(nothing.body.total, 0);
+});

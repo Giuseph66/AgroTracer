@@ -43,7 +43,7 @@ import { conflictInFarms, deviceInFarms, sameContent } from '../auth/farm-scope'
 import { FARM_STAFF, requireAllFarms, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
-import { matchesAll, pageSizeOf, searchWords } from '../database/search';
+import { eventName, matchesAll, pageSizeOf, searchWords } from '../database/search';
 import { EventType } from '../events/event.dto';
 
 type Scoped = { user: AuthPrincipal };
@@ -304,6 +304,10 @@ export class ManagementController {
          LEFT JOIN core.event_payload p ON p.event_id = e.id
          LEFT JOIN core.blockchain_anchor a
            ON a.subject_id = e.id AND a.subject_type = 'EVENT'
+         -- Só para a busca: o detalhe da linha mostra o nome do produto e do pasto.
+         LEFT JOIN core.vet_product product ON product.code = p.canonical_json->>'productRef'
+         LEFT JOIN core.paddock place
+           ON place.id::text = p.canonical_json->>'paddockId' AND place.property_id = e.property_id
          LEFT JOIN core.animal_identifier visual
            ON visual.animal_id = e.animal_id AND visual.active
           AND visual.identifier_type = 'VISUAL'
@@ -316,6 +320,7 @@ export class ManagementController {
           AND ${matchesAll('$6', [
             'visual.visual_tag_number', 'u.name', 'd.label', `p.canonical_json->>'note'`,
             `p.canonical_json->>'condition'`, `p.canonical_json->>'herdLot'`,
+            'product.name', 'place.name', eventName('e.event_type'),
           ])}
           AND ($9::uuid IS NULL OR e.actor_id = $9)
           AND NOT (e.event_type = ANY($10::text[]))
