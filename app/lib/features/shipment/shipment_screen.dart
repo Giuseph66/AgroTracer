@@ -18,7 +18,8 @@ import 'shipment_data.dart';
 import 'trip_status.dart';
 
 /// Doc 7 §3 "Movimentações — receber", cruzado com o catálogo da API (D5).
-const _receiveAccess = UiAccess(
+/// Receber fecha o que está aberto: plano nenhum tira.
+const receiveAccess = UiAccess(
   permissions: {'field.operate', 'shipment.receive'},
   roles: {'OPER', 'PROD', 'TECN', 'FRIG'},
   legacyRoles: {'OPER', 'PROD', 'TECN', 'FRIG'},
@@ -163,7 +164,7 @@ class _ShipmentScreenState extends State<ShipmentScreen> {
                       key: ValueKey('trip-${trip.id}'),
                       trip: trip,
                       queued: _queued(services, trip.id),
-                      canReceive: _receiveAccess.allows(services.auth),
+                      canReceive: receiveAccess.allows(services.auth),
                       canAlert: _alertAccess.allows(services.auth),
                       lastAlert: _lastAlert(services, trip.id),
                       onLoad:

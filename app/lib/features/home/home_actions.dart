@@ -44,6 +44,8 @@ const _shipmentsAccess = UiAccess(
   roles: _fieldCreators,
   legacyRoles: _fieldCreators,
   area: 'SHIPMENTS',
+  // Com embarque aberto o servidor manda "só consulta", e o bloco fica.
+  needs: 'SHIPMENTS',
 );
 
 /// Motorista: a viagem dele é o Início, e avisar é o que ele faz. Só vale

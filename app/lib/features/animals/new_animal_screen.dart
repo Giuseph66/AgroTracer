@@ -38,9 +38,9 @@ class _NewAnimalScreenState extends State<NewAnimalScreen> {
     _saved = true;
     final services = Services.of(context);
     final animalId = const Uuid().v7();
-    final rfid = services.auth.offers('CHIP')
-        ? widget.rfid?.replaceAll(' ', '')
-        : null;
+    // Chip lido no curral vai junto mesmo fora do plano: a API conta à parte
+    // (Doc 26), e apagar a leitura perderia o registro.
+    final rfid = widget.rfid?.replaceAll(' ', '');
     services.outbox.enqueue(
       kind: EventKind.registerAnimal,
       subjectId: animalId,
@@ -158,14 +158,6 @@ class _NewAnimalScreenState extends State<NewAnimalScreen> {
                   ),
                 ],
               ),
-              if (widget.rfid != null &&
-                  !Services.of(context).auth.offers('CHIP')) ...[
-                const SizedBox(height: TaSpace.md),
-                const Text(
-                  'O plano da fazenda não tem chip. Só o número será gravado.',
-                  textAlign: TextAlign.center,
-                ),
-              ],
             ],
           ),
         ),

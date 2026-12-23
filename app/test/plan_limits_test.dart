@@ -12,6 +12,7 @@ import 'package:traceagro_app/features/home/home_actions.dart';
 import 'package:traceagro_app/features/notice/notice_screen.dart';
 import 'package:traceagro_app/features/pass/pass_screen.dart';
 import 'package:traceagro_app/features/shipment/loading_screen.dart';
+import 'package:traceagro_app/features/shipment/shipment_screen.dart';
 import 'package:traceagro_app/features/shortcuts/shortcut_actions.dart';
 
 import 'support/test_session.dart';
@@ -74,6 +75,23 @@ void main() {
     expect(passAccess(PassService.weigh).allows(auth), isTrue);
     expect(passAccess(PassService.official).allows(auth), isTrue);
   });
+
+  test(
+    'embarques: com coisa aberta recebe; sem nada e "não aparece", some',
+    () async {
+      // O servidor troca "não aparece" por "só consulta" enquanto há embarque
+      // aberto na origem ou no destino.
+      final view = await signedInSession(['OPER'], plan: {'SHIPMENTS': 'VIEW'});
+      expect(_home(view), contains('shipments'));
+      expect(receiveAccess.allows(view), isTrue);
+      expect(loadingAccess.allows(view), isFalse);
+      final hidden = await signedInSession(
+        ['OPER'],
+        plan: {'SHIPMENTS': 'HIDE'},
+      );
+      expect(_home(hidden), isNot(contains('shipments')));
+    },
+  );
 
   test('pastos: só consulta mantém o bloco, não aparece tira', () async {
     final view = await signedInSession(['OPER'], plan: {'PADDOCKS': 'VIEW'});
