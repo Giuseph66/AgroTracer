@@ -9,7 +9,6 @@ class UiProfileConfig {
     required this.tileIconSize,
     required this.largeTileLabels,
     required this.showTodayCard,
-    required this.statusAlwaysVisible,
     required this.pendingTabLabel,
     required this.pendingScreenTitle,
     required this.readFabLabel,
@@ -28,7 +27,6 @@ class UiProfileConfig {
 
   /// Estado de envio sempre no topo, mesmo com tudo enviado: quem trabalha
   /// offline precisa ver "Tudo enviado" para confiar que pode desligar.
-  final bool statusAlwaysVisible;
 
   /// Aba da fila de envio. Para quem está no curral, a pergunta é "o que
   /// falta?", não "sincronizar".
@@ -45,7 +43,6 @@ extension UiProfileConfigs on UiProfile {
       tileIconSize: 32,
       largeTileLabels: false,
       showTodayCard: true,
-      statusAlwaysVisible: false,
       pendingTabLabel: 'Sincronizar',
       pendingScreenTitle: 'Sincronização',
       readFabLabel: 'Ler',
@@ -56,7 +53,6 @@ extension UiProfileConfigs on UiProfile {
       tileIconSize: 38,
       largeTileLabels: false,
       showTodayCard: false,
-      statusAlwaysVisible: true,
       pendingTabLabel: 'Pendências',
       pendingScreenTitle: 'Pendências',
       readFabLabel: 'Ler brinco',
@@ -67,7 +63,6 @@ extension UiProfileConfigs on UiProfile {
       tileIconSize: 46,
       largeTileLabels: true,
       showTodayCard: false,
-      statusAlwaysVisible: true,
       pendingTabLabel: 'Pendências',
       pendingScreenTitle: 'Pendências',
       readFabLabel: 'Ler brinco',
@@ -78,7 +73,6 @@ extension UiProfileConfigs on UiProfile {
       tileIconSize: 36,
       largeTileLabels: false,
       showTodayCard: true,
-      statusAlwaysVisible: false,
       pendingTabLabel: 'Sincronizar',
       pendingScreenTitle: 'Sincronização',
       readFabLabel: 'Ler',

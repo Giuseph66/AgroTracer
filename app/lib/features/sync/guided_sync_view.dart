@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/services.dart';
 import '../../core/sync/outbox.dart';
+import '../../core/sync/sync_service.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/voice/voice.dart';
 import '../../core/widgets/common.dart';
@@ -44,35 +45,21 @@ class _GuidedSyncViewState extends State<GuidedSyncView> {
   Future<void> _send() async {
     final services = Services.of(context);
     final outbox = services.outbox;
-    final ids = {
-      for (final e in outbox.entries)
-        if (e.isPending && _isMine(outbox, e)) e.eventId,
-    };
     setState(() {
       _sending = true;
       _result = null;
     });
 
-    Iterable<OutboxEntry> sent() =>
-        outbox.entries.where((e) => ids.contains(e.eventId));
-    await services.sync.sync();
-    // Com um envio automático já em curso, sync() volta na hora.
-    while (mounted && sent().any((e) => e.state == SyncState.syncing)) {
-      await outbox.changes.first;
-    }
+    final outcome = await services.sync.sendNow();
     if (!mounted) return;
-
-    final refused = sent().where((e) => e.needsAttention).length;
-    final left = sent().where((e) => e.isPending).length;
-    final text = refused > 0
-        ? (refused == 1
-              ? 'Um registro não foi aceito.'
-              : '$refused registros não foram aceitos.')
-        : left == ids.length
-        ? 'Não deu para enviar agora. Está guardado no celular.'
-        : left > 0
-        ? 'Só uma parte foi enviada.'
-        : 'Enviado!';
+    final text = switch (outcome) {
+      SendOutcome.sent => 'Enviado!',
+      SendOutcome.partly => 'Só uma parte foi enviada.',
+      SendOutcome.refused => 'Teve registro que não foi aceito.',
+      SendOutcome.noConnection =>
+        'Não deu para enviar agora. Está guardado no celular.',
+      SendOutcome.suspended => 'Guardado. Sobe quando liberarem o acesso.',
+    };
     setState(() {
       _sending = false;
       _result = (text: text, shown: _shown(outbox));

@@ -13,7 +13,6 @@ import '../../core/widgets/guided.dart' show GuidedWidth;
 import '../../core/widgets/common.dart';
 import '../../core/widgets/equal_height_grid.dart';
 import '../../core/widgets/profile_action_tile.dart';
-import '../../core/widgets/task_status_card.dart';
 import '../../domain/models.dart';
 import '../animal/animal_screen.dart';
 import '../alerts/alerts_screen.dart' show arrivingShipments;
@@ -50,7 +49,6 @@ class HomeScreen extends StatelessWidget {
           services.auth,
         ]),
         builder: (context, _) {
-          final pending = services.outbox.pendingCount;
           final conflicts = services.outbox.conflictCount;
           final actions = homeActions(
             profile,
@@ -68,21 +66,6 @@ class HomeScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (config.statusAlwaysVisible ||
-                            pending + conflicts > 0) ...[
-                          TaskStatusCard(
-                            pending: pending,
-                            conflicts: conflicts,
-                            online:
-                                services.sync.connectivity !=
-                                ConnectivityState.offline,
-                            suspended: services.auth.suspended,
-                            onSend: services.sync.sync,
-                            onResolve: () =>
-                                _openTab(context, ShellTab.pending),
-                          ),
-                          const SizedBox(height: TaSpace.lg),
-                        ],
                         SectionLabel(config.actionsTitle),
                         const SizedBox(height: TaSpace.sm),
                         if (actions.isEmpty)

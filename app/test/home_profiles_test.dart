@@ -147,8 +147,6 @@ void main() {
       expect(find.text('Vacinar'), findsNothing);
       // Doc 5: morte é de PROD e VETE.
       expect(find.text('Registrar morte'), findsNothing);
-      // Estado de envio sempre visível, em palavras de trabalho.
-      expect(find.text('Tudo enviado'), findsOneWidget);
       expect(find.textContaining('HOJE NA'), findsNothing);
 
       final readTile = tester.getSize(find.byKey(const ValueKey('home-action-read')));

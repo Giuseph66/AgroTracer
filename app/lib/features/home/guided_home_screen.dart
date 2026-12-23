@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../core/services.dart';
-import '../../core/sync/sync_service.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/ui_profile/shell_tabs.dart';
 import '../../core/ui_profile/ui_action.dart';
@@ -11,7 +10,6 @@ import '../../core/voice/voice.dart';
 import '../../core/widgets/adaptive.dart';
 import '../../core/widgets/equal_height_grid.dart';
 import '../../core/widgets/guided.dart';
-import '../../core/widgets/task_status_card.dart';
 import '../farm/farm_picker_screen.dart';
 import 'home_actions.dart';
 
@@ -20,7 +18,7 @@ import 'home_actions.dart';
 /// coisas" não existe; o que passa disso é o menos usado do perfil.
 const guidedHomeLimit = 6;
 
-/// Início do estilo Passo a passo: estado de envio, uma pergunta e as tarefas
+/// Início do estilo Passo a passo: uma pergunta e as tarefas
 /// em figuras grandes. Mesmas ações e mesma ordem do perfil (Doc 20 §7), já
 /// filtradas pela sessão — o estilo só muda quantas aparecem de uma vez.
 class GuidedHomeScreen extends StatelessWidget {
@@ -38,13 +36,8 @@ class GuidedHomeScreen extends StatelessWidget {
     return StreamBuilder<void>(
       stream: services.outbox.changes,
       builder: (context, _) => ListenableBuilder(
-        listenable: Listenable.merge([
-          services.herd,
-          services.sync,
-          services.auth,
-        ]),
+        listenable: Listenable.merge([services.herd, services.auth]),
         builder: (context, _) {
-          final pending = services.outbox.pendingCount;
           final conflicts = services.outbox.conflictCount;
           final all = homeActions(
             profile,
@@ -85,19 +78,6 @@ class GuidedHomeScreen extends StatelessWidget {
                       leadFlex: 2,
                       bodyFlex: 3,
                       lead: [
-                        TaskStatusCard(
-                          pending: pending,
-                          conflicts: conflicts,
-                          online:
-                              services.sync.connectivity !=
-                              ConnectivityState.offline,
-                          suspended: services.auth.suspended,
-                          onSend: services.sync.sync,
-                          onResolve: () => ShellTabs.maybeOf(
-                            context,
-                          )?.select(ShellTab.pending),
-                        ),
-                        const SizedBox(height: TaSpace.md),
                         if (canSwitchFarm(services.auth)) ...[
                           const FarmButton(),
                           const SizedBox(height: TaSpace.md),

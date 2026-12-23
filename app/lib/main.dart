@@ -25,6 +25,7 @@ import 'features/home/home_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/read/read_screen.dart';
 import 'features/settings/settings_screen.dart';
+import 'core/widgets/send_status_bar.dart';
 import 'features/sync/sync_screen.dart';
 
 Future<void> main() async {
@@ -284,7 +285,6 @@ class _AppShellState extends State<AppShell> {
   Widget _buildStandard(BuildContext context) {
     final services = Services.of(context);
     final driving = services.auth.onlyDrives;
-    final outbox = services.outbox;
     final config = UiProfileScope.profileOf(context).config;
     final canRead = readAction.access.allows(services.auth);
     final fab = TaMetrics.fab;
@@ -340,46 +340,58 @@ class _AppShellState extends State<AppShell> {
                   ),
                 ),
               ),
-        bottomNavigationBar: StreamBuilder<void>(
-          stream: outbox.changes,
-          builder: (context, _) => BottomAppBar(
-            color: TaColors.pasture,
-            shape: canRead ? const CircularNotchedRectangle() : null,
-            notchMargin: 8,
-            height: TaMetrics.navHeight,
-            padding: EdgeInsets.zero,
-            child: Row(
-              children: [
-                _navItem(
-                  ShellTab.home,
-                  Icons.home_outlined,
-                  Icons.home,
-                  'Início',
-                ),
-                if (!driving)
-                  _navItem(
-                    ShellTab.animals,
-                    TaIcons.cow,
-                    TaIcons.cow,
-                    'Animais',
-                  ),
-                if (canRead) SizedBox(width: fab), // vão do FAB
-                _navItem(
-                  ShellTab.pending,
-                  Icons.pending_actions_outlined,
-                  Icons.pending_actions,
-                  config.pendingTabLabel,
-                  badgeCount: outbox.conflictCount,
-                ),
-                _navItem(
-                  ShellTab.settings,
-                  Icons.settings_outlined,
-                  Icons.settings,
-                  'Ajustes',
-                ),
-              ],
+        // A linha do envio fica abaixo da navegação: em cima dela o botão
+        // redondo a cobriria.
+        bottomNavigationBar: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            MediaQuery.removePadding(
+              context: context,
+              removeBottom: true,
+              child: _navBar(context, driving: driving, canRead: canRead),
             ),
-          ),
+            const SendStatusBar(onDark: true),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _navBar(
+    BuildContext context, {
+    required bool driving,
+    required bool canRead,
+  }) {
+    final outbox = Services.of(context).outbox;
+    final config = UiProfileScope.profileOf(context).config;
+    return StreamBuilder<void>(
+      stream: outbox.changes,
+      builder: (context, _) => BottomAppBar(
+        color: TaColors.pasture,
+        shape: canRead ? const CircularNotchedRectangle() : null,
+        notchMargin: 8,
+        height: TaMetrics.navHeight,
+        padding: EdgeInsets.zero,
+        child: Row(
+          children: [
+            _navItem(ShellTab.home, Icons.home_outlined, Icons.home, 'Início'),
+            if (!driving)
+              _navItem(ShellTab.animals, TaIcons.cow, TaIcons.cow, 'Animais'),
+            if (canRead) SizedBox(width: TaMetrics.fab), // vão do FAB
+            _navItem(
+              ShellTab.pending,
+              Icons.pending_actions_outlined,
+              Icons.pending_actions,
+              config.pendingTabLabel,
+              badgeCount: outbox.conflictCount,
+            ),
+            _navItem(
+              ShellTab.settings,
+              Icons.settings_outlined,
+              Icons.settings,
+              'Ajustes',
+            ),
+          ],
         ),
       ),
     );
@@ -406,6 +418,7 @@ class _AppShellState extends State<AppShell> {
                     child: MediaQuery.removePadding(
                       context: context,
                       removeTop: !home,
+                      removeBottom: index != ShellTab.pending.index,
                       child: IndexedStack(
                         index: index,
                         children: _screens(
@@ -415,6 +428,8 @@ class _AppShellState extends State<AppShell> {
                       ),
                     ),
                   ),
+                  // Em Pendências a própria tela já diz isso, em grande.
+                  if (index != ShellTab.pending.index) const SendStatusBar(),
                 ],
               ),
             ),

@@ -12,7 +12,6 @@ import '../../core/ui_profile/ui_profile_scope.dart';
 import '../../core/voice/voice.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/guided.dart';
-import '../../core/widgets/task_status_card.dart';
 import '../driver/driver_data.dart';
 import '../driver/driver_pages.dart';
 import '../driver/trip_tracking.dart';
@@ -316,18 +315,6 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                           ),
                           const SizedBox(height: TaSpace.md),
                         ],
-                        TaskStatusCard(
-                          pending: services.outbox.pendingCount,
-                          conflicts: services.outbox.conflictCount,
-                          online:
-                              services.sync.connectivity !=
-                              ConnectivityState.offline,
-                          suspended: services.auth.suspended,
-                          onSend: services.sync.sync,
-                          onResolve: () => ShellTabs.maybeOf(
-                            context,
-                          )?.select(ShellTab.pending),
-                        ),
                         if (_book.info != null ||
                             _book.problem != DriverProblem.missing) ...[
                           const SizedBox(height: TaSpace.md),

@@ -27,6 +27,9 @@ const _backoff = [
 
 enum ConnectivityState { offline, online, syncing }
 
+/// Em que deu o envio pedido pela pessoa.
+enum SendOutcome { sent, partly, refused, noConnection, suspended }
+
 /// Cliente de sincronização: leva a fila local até `POST /v1/sync/batches` e
 /// aplica os veredictos de volta na fila.
 ///
@@ -62,7 +65,7 @@ class SyncService extends ChangeNotifier {
 
   int _failureStreak = 0;
   Timer? _retryTimer;
-  bool _inFlight = false;
+  Future<void>? _running;
 
   /// Desvio entre o relógio do aparelho e o do servidor (Doc 8 §9).
   int _clockSkewMs = 0;
@@ -72,15 +75,21 @@ class SyncService extends ChangeNotifier {
     _retryTimer?.cancel();
     unawaited(_bootstrap());
     _retryTimer = Timer.periodic(const Duration(seconds: 8), (_) {
-      if (outbox.pending.isNotEmpty) {
-        unawaited(sync());
-      } else {
-        unawaited(ping());
-      }
+      unawaited(_tick());
       // A âncora confirma segundos depois do aceite; sem esta repescagem o
       // evento ficaria eternamente exibido como "enviando" na tela.
       unawaited(refreshAnchors(_awaitingProof));
     });
+  }
+
+  /// Sem internet, primeiro pergunta se o servidor responde. Mandar a fila às
+  /// cegas a cada volta fazia a tela alternar entre "enviando" e "esperando".
+  Future<void> _tick() async {
+    if (outbox.pending.isEmpty || _connectivity == ConnectivityState.offline) {
+      await ping();
+      if (_connectivity == ConnectivityState.offline) return;
+    }
+    await sync();
   }
 
   void stop() {
@@ -95,8 +104,7 @@ class SyncService extends ChangeNotifier {
   /// ORDER_VIOLATION na primeira sincronização após reinstalar o app.
   Future<void> _bootstrap() async {
     await adoptServerSequence();
-    await ping();
-    await sync();
+    await _tick();
   }
 
   Future<void> adoptServerSequence() async {
@@ -171,19 +179,38 @@ class SyncService extends ChangeNotifier {
     super.dispose();
   }
 
+  /// Envio pedido pela pessoa: acompanha até o fim, inclusive um envio
+  /// automático que já estivesse em curso, e diz no que deu.
+  Future<SendOutcome> sendNow() async {
+    final wanted = outbox.pending.toList();
+    await sync();
+    // Pegou carona num envio que começou antes do último registro.
+    if (_connectivity != ConnectivityState.offline &&
+        wanted.any((e) => e.state == SyncState.pendingSync)) {
+      await sync();
+    }
+    if (_suspended) return SendOutcome.suspended;
+    if (wanted.any((e) => e.needsAttention)) return SendOutcome.refused;
+    final left = wanted.where((e) => e.isPending).length;
+    if (left == 0) return SendOutcome.sent;
+    return left < wanted.length ? SendOutcome.partly : SendOutcome.noConnection;
+  }
+
   /// Envia o que está pendente. Seguro chamar a qualquer momento: nunca há dois
-  /// envios simultâneos, e reenviar é inofensivo por idempotência (R23).
-  Future<void> sync() async {
-    if (_inFlight) return;
+  /// envios simultâneos (quem chama durante um espera por ele), e reenviar é
+  /// inofensivo por idempotência (R23).
+  Future<void> sync() =>
+      _running ??= _sync().whenComplete(() => _running = null);
+
+  Future<void> _sync() async {
     if (_suspended) {
       // Suspenso: a fila fica quieta até o servidor liberar.
       await ping();
-      if (_suspended || _inFlight) return;
+      if (_suspended) return;
     }
     final batch = outbox.pending.take(_batchSize).toList();
     if (batch.isEmpty) return;
 
-    _inFlight = true;
     _connectivity = ConnectivityState.syncing;
     outbox.markSyncing(batch);
     notifyListeners();
@@ -205,7 +232,6 @@ class SyncService extends ChangeNotifier {
       _lastError = _suspended ? null : err.toString();
       _connectivity = ConnectivityState.offline;
     } finally {
-      _inFlight = false;
       notifyListeners();
     }
   }
