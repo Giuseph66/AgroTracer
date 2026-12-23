@@ -12,6 +12,7 @@ apareceu, o que mudou e o que ficou pronto.
 | [5-pedidos-ouvidos.md](5-pedidos-ouvidos.md) | O que foi pedido em conversa, em ordem de urgência |
 | [6-teste-no-celular.md](6-teste-no-celular.md) | O que apareceu usando o aplicativo num celular de verdade |
 | [7-revisao-do-site.md](7-revisao-do-site.md) | O que apareceu ao percorrer o site tela por tela |
+| [8-viagens.md](8-viagens.md) | Viagens: rastreio, avisos e a tela da viagem |
 
 ## Como usar
 

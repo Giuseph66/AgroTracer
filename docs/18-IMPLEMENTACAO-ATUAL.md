@@ -250,6 +250,24 @@ implementação TS. Os testes Dart leem o mesmo arquivo. **Qualquer mudança na
 canonicalização exige regenerar os vetores e ver as duas suítes passarem** —
 divergência de um byte rejeita todo evento do campo com ERR-EVT-HASH.
 
+### Viagens na estrada (23/12/2026)
+
+- **Lista** (`/viagens`): uma ficha por caminhão, de todas as fazendas da pessoa
+  (`GET /v1/tracking/trips`), com onde está, há quanto tempo, quanto falta e o
+  último aviso; mapa de todos embaixo.
+- **Viagem** (`/viagens/:id`, `GET /v1/tracking/trips/:id`): mapa com linha
+  percorrida, trecho sem sinal tracejado, origem, destino, paradas com duração e
+  motivo, caminhão com direção e idade do sinal, tela toda; linha do tempo que
+  distingue aviso de automático; dados, animais e documentos. Atualiza a cada 10 s.
+  A organização de destino vê a viagem sem o caminho.
+- **Avisos automáticos** derivados na leitura (Doc 05): passou pela cidade,
+  parado (10 min num raio de 200 m), voltou a andar, sem sinal, chegando (15 km).
+- **Aplicativo do motorista**: Avisar da viagem só com Parei e Deu problema, com
+  motivo por figura (`reason`, migração 023); mostra há quanto tempo a posição
+  saiu e avisa quando ela está indo por outra viagem. Pede APK novo.
+- Estimativas (falta em linha reta, chegada pelo ritmo) são marcadas como tais:
+  não há roteirizador de estrada.
+
 ## 3. Como rodar
 
 Ver `README.md` (raiz). Resumo: compose (banco 5433) → `api: npm run build &&
@@ -316,6 +334,7 @@ produção.
 | 30 | O aplicativo dizia "A fazenda vê onde você está" sem mandar nenhum ponto | O pedido de posição pela biblioteca do Google Play morria sem erro, e a tela só olhava se o rastreio estava ligado | Pedido direto ao serviço de local do Android; GPS mudo aparece como "Procurando o GPS" e o pedido é refeito quando o app volta à tela | `trip_tracker_test.dart` "GPS mudo não passa por rastreio funcionando" |
 | 31 | Sem internet, o aviso de envio aumentava e diminuía sem parar | A cada 8 s a fila ia para "enviando" e voltava, e o cartão mudava de texto e altura | Pergunta se o servidor responde antes de mexer na fila; aviso de uma linha, no pé e de altura fixa | `send_status_test.dart` |
 | 32 | O operador podia pôr o app em Gestão ou Técnico | O seletor oferecia todos os modos a todos | Só os modos do papel, e o administrador pode fixar um | `ui_mode_test.dart`, `management.e2e.test.js` |
+| 33 | O caminhão aparecia parado em Goiás com o celular mandando posição de Mato Grosso | O filtro de salto impossível só trocava de lugar quando os pontos novos eram mais que os antigos | O caminho é dividido em trechos: três pontos coerentes confirmam o lugar novo; o salto não entra na distância e aparece tracejado | `track.test.js`, `tracking.e2e.test.js` "trecho novo vence o antigo" |
 
 Nenhum bug conhecido em aberto na data de referência. Pontos menores e o que
 depende de terceiros estão em `docs/afazeres/`.
