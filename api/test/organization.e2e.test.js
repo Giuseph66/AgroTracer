@@ -130,7 +130,7 @@ test('organização: entrada ruim é 400 e papel sem permissão é 403', async (
 test('propriedade: edita, guarda o ponto e não vaza para outra organização', async () => {
   const id = await farmFor(sessions.admin);
   const code = `COD-${stamp}`;
-  // Inscrição e código oficial só mudam com a plataforma (Doc 25).
+  // Inscrição e código oficial só mudam com a plataforma (Doc 26).
   const locked = await patch(`/properties/${id}`, sessions.admin, { officialPropertyCode: code });
   assert.equal(locked.body.code, 'ERR-PLAN-FARM-APPROVAL', locked.text);
   await db.query('UPDATE core.property SET state_registration = $2, official_property_code = $3 WHERE id = $1',

@@ -45,7 +45,7 @@ export type AuthPrincipal = {
   twoStep: boolean;
   /** `actorId` continua sendo o administrador; só a organização muda. */
   support: SupportContext | null;
-  /** Teto do plano do cliente (Doc 25). Não entra em `grants` nem em `areas`. */
+  /** Teto do plano do cliente (Doc 26). Não entra em `grants` nem em `areas`. */
   plan: PlanView;
 };
 

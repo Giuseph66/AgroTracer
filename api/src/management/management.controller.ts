@@ -395,7 +395,7 @@ export class ManagementController {
     return { data: rows };
   }
 
-  /** Fazenda nova passa pelo administrador do sistema (Doc 25): direto, só em suporte. */
+  /** Fazenda nova passa pelo administrador do sistema (Doc 26): direto, só em suporte. */
   @Post('properties')
   async createProperty(@Body() body: CreatePropertyDto, @Req() request: Scoped) {
     requireRole(request.user, ['PROD', 'ADMO']);

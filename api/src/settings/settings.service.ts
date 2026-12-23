@@ -58,7 +58,7 @@ export class SettingsService {
     const saved = Object.fromEntries(rows.filter((row) => row.key in DEFAULT_SETTINGS)
       .map((row) => [row.key, row.value]));
     const settings = { ...DEFAULT_SETTINGS, ...saved };
-    // Exigir o que o plano não deixa fazer travaria toda saída (Doc 25).
+    // Exigir o que o plano não deixa fazer travaria toda saída (Doc 26).
     const plan = await loadPlan(db, organizationId);
     if (stateOf(plan, 'FLEET') !== 'USE') settings['shipment.requireGta'] = 'WARN';
     if (stateOf(plan, 'DOCUMENTS') !== 'USE') settings['shipment.requireInvoice'] = 'OFF';
