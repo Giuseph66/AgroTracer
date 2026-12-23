@@ -45,6 +45,15 @@
   .paddock-alerts, .paddock-lots { justify-content: flex-end; }
 }
 
+/* Oito colunas: menos respiro lateral para caber sem rolar no computador. */
+@media (min-width: 961px) {
+  .paddock-table th, .paddock-table td { padding-inline: 6px; }
+  .paddock-table th:first-child, .paddock-table td:first-child { padding-left: 14px; }
+  .paddock-table th:last-child, .paddock-table td:last-child { padding-right: 14px; }
+  .paddock-table th { white-space: normal; }
+  .paddock-table .paddock-actions .btn { padding-inline: 8px; }
+  .paddock-table .paddock-name { overflow-wrap: anywhere; }
+}
 .paddock-picker { border: 0; margin: 0; padding: 0; min-width: 0; }
 .paddock-refused { margin: 6px 0 0; padding-left: 18px; }
 

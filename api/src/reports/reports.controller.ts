@@ -23,7 +23,7 @@ import { Column, csvFile, Period, TABLES } from './tables';
 export class ReportsController {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
-  /** Relatório para a tela: `stock`, `movements`, `gain`, `health`, `withdrawal`, `identification`. */
+  /** Relatório para a tela: `stock`, `movements`, `gain`, `health`, `withdrawal`, `brucellosis`, `packer`, `identification`. */
   @Get('tables/:report')
   @ApiKeyReadable()
   async table(
@@ -48,12 +48,17 @@ export class ReportsController {
   private build(report: string, query: Period, user: AuthPrincipal) {
     const make = Object.hasOwn(TABLES, report) ? TABLES[report] : undefined;
     if (!make) throw new NotFoundException('relatório não existe');
-    if (report === 'health') {
+    if (report === 'health' || report === 'brucellosis') {
       if (planHides(user.plan, 'HEALTH')) throw new ForbiddenException(planRefusal('HEALTH', user.plan));
       requireArea(user, 'HEALTH');
     } else {
       // Os demais são do rebanho.
       requireArea(user, 'HERD');
+      // A folha de um embarque também mostra a guia e os documentos dele.
+      if (query.shipment) {
+        if (planHides(user.plan, 'SHIPMENTS')) throw new ForbiddenException(planRefusal('SHIPMENTS', user.plan));
+        requireArea(user, 'SHIPMENTS');
+      }
     }
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: user.timeZone }).format(new Date());
     return make(this.pool, { user, today, hidden: hiddenParts(user) }, query);

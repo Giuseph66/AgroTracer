@@ -60,7 +60,7 @@ function describeRule(rule: Rule): string {
 }
 
 export function CalendarPage() {
-  const { allows, hasRole } = useAuth();
+  const { allows, can, hasRole, sees } = useAuth();
   const writes = hasRole(...WRITERS) && allows('HEALTH');
   const calendar = useList<ScheduledRule[]>(['health-calendar'], '/health/calendar');
   const rules = useList<Rule[]>(['health-protocols'], '/health/protocols');
@@ -76,6 +76,12 @@ export function CalendarPage() {
         Quem está atrasado e o que vence nos próximos 30 dias, pelas regras da fazenda.
       </PageHead>
       <div className="stack">
+        {can('reports.export') && sees('REPORTS') && (
+          <Notice>
+            Brucelose: comprove no órgão do estado até 10 de julho e até 10 de janeiro.{' '}
+            <Link to="/relatorios?relatorio=brucellosis">Abrir o comprovante</Link>
+          </Notice>
+        )}
         <Loaded query={calendar}>
           {(data) => data.length === 0
             ? (

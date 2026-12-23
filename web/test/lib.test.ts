@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { saleForecast } from '../src/lib/sale.ts';
+import { pnibGroup } from '../src/lib/pnib.ts';
 import { describe, loadedCount } from '../src/lib/describe.ts';
 import { age, completedMonths, date, dateTime, inBrucellosisAge, NONE, number, occurredAt, setFarmClock } from '../src/lib/format.ts';
 import { uuidv7 } from '../src/lib/uuid.ts';
@@ -61,4 +63,25 @@ test('um animal só não vira "1 animais"', () => {
   assert.equal(describe('SHIPMENT_RECEIVED', { readAnimalIds: ['a'] }), '1 animal na conferência');
   assert.equal(describe('SHIPMENT_RECEIVED', { readAnimalIds: ['a', 'b'] }), '2 animais na conferência');
   assert.equal(loadedCount({ loadedCount: 1, expectedCount: 1 }), '1 de 1 animal');
+});
+
+test('PNIB: vacinado contra brucelose tem o prazo de 2029, os demais o de 2032', () => {
+  assert.equal(pnibGroup({ brucellosisVaccinatedAt: '2026-11-10T12:00:00Z' }).deadline, '2029-12-31');
+  assert.equal(pnibGroup({ brucellosisVaccinatedAt: null }).deadline, '2032-12-31');
+});
+
+test('quando vender: a data sai do ganho medido, cada animal a partir do próprio peso', () => {
+  const animal = (kg: string, day: string, gain: string | null) =>
+    ({ lastWeightKg: kg, lastWeightAt: `${day}T12:00:00Z`, gmdKgDay: gain });
+  // Um com 390 em 01/12 e outro com 400 em 11/12, a 1 kg por dia: a média chega a 450 em 30/01.
+  const lot = [animal('390', '2026-12-01', '1'), animal('400', '2026-12-11', '1'), animal('300', '2026-12-11', null)];
+  const found = saleForecast(lot, 450, '2026-12-23');
+  assert.deepEqual([found.state, found.date, found.measured, found.total], ['DATE', '2027-01-30', 2, 3]);
+  assert.equal(saleForecast(lot, 380, '2026-12-23').state, 'READY');
+  // Pesado uma vez só e já acima do alvo: está no peso, não falta pesar.
+  assert.equal(saleForecast([animal('500', '2026-12-01', null)], 450, '2026-12-23').state, 'READY');
+  assert.equal(saleForecast(lot, 401, '2026-12-23').state, 'CHECK');
+  assert.equal(saleForecast([animal('300', '2026-12-01', '-0.2')], 450, '2026-12-23').state, 'NOT_GAINING');
+  assert.equal(saleForecast([animal('300', '2026-12-01', null)], 450, '2026-12-23').state, 'NO_GAIN');
+  assert.equal(saleForecast([animal('300', '2026-12-01', '0.01')], 450, '2026-12-23').state, 'FAR');
 });

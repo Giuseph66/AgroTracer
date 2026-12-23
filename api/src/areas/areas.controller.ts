@@ -242,6 +242,75 @@ export class AreasController {
   }
 
   /** Contornos anteriores deste piquete, do mais recente para o mais antigo. */
+  /**
+   * Rodízio: em cada pasto, desde quando há gado ou desde quando está vazio,
+   * pelas mudanças de pasto registradas. Sem registro que feche com o que está
+   * lá hoje, a data vem nula: o sistema não sabe.
+   */
+  @Get('rotation')
+  async rotation(
+    @Param('propertyId', new ParseUUIDPipe()) propertyId: string,
+    @Req() request: { user: AuthPrincipal },
+  ) {
+    await this.assertOwn(propertyId, request.user);
+    const { organizationId, timeZone } = request.user;
+    const [spans, now] = await Promise.all([
+      // Cada estada de um animal num pasto. Sai dele quem muda de pasto, embarca,
+      // entra em outra fazenda, morre ou é abatido.
+      this.pool.query<{ paddock: string; start: Date; finish: Date | null }>(
+        `WITH mine AS (
+           SELECT id::text AS id FROM core.paddock WHERE property_id = $1 AND active
+         ), changes AS (
+           SELECT e.animal_id, e.occurred_at AS at, p.canonical_json->>'paddockId' AS paddock
+             FROM core.event e JOIN core.event_payload p ON p.event_id = e.id
+            WHERE e.organization_id = $2 AND e.event_type = 'PADDOCK_CHANGE'
+         ), movers AS (
+           SELECT DISTINCT animal_id FROM changes WHERE paddock IN (SELECT id FROM mine)
+         ), moves AS (
+           SELECT * FROM changes WHERE animal_id IN (SELECT animal_id FROM movers)
+           UNION ALL
+           SELECT animal_id, occurred_at, NULL FROM core.event
+            WHERE animal_id IN (SELECT animal_id FROM movers)
+              AND event_type IN ('DEATH', 'SLAUGHTER', 'PROPERTY_ENTRY', 'PROPERTY_EXIT')
+           UNION ALL
+           SELECT sa.animal_id, s.dispatched_at, NULL
+             FROM core.shipment s JOIN core.shipment_animal sa ON sa.shipment_id = s.id
+            WHERE sa.animal_id IN (SELECT animal_id FROM movers) AND s.dispatched_at IS NOT NULL
+              AND s.status <> 'CANCELLED' AND sa.discrepancy IS DISTINCT FROM 'EXCESS'
+         ), span AS (
+           SELECT paddock, at AS start, lead(at) OVER (PARTITION BY animal_id ORDER BY at) AS finish
+             FROM moves
+         )
+         SELECT paddock, start, finish FROM span WHERE paddock IN (SELECT id FROM mine) ORDER BY paddock, start`,
+        [propertyId, organizationId]),
+      this.pool.query<{ paddock: string; occupied: boolean }>(
+        `SELECT p.id::text AS paddock, EXISTS (
+                  SELECT 1 FROM read_model.animal_state s
+                   WHERE s.current_paddock_id = p.id AND s.lifecycle_status IN ('ACTIVE', 'QUARANTINED')) AS occupied
+           FROM core.paddock p WHERE p.property_id = $1 AND p.active`,
+        [propertyId]),
+    ]);
+    // Último período seguido com gado: estadas que se encostam são um só.
+    const last = new Map<string, { since: number; until: number }>();
+    for (const { paddock, start, finish } of spans.rows) {
+      const from = start.getTime();
+      const to = finish?.getTime() ?? Infinity;
+      const open = last.get(paddock);
+      if (open && from <= open.until) open.until = Math.max(open.until, to);
+      else last.set(paddock, { since: from, until: to });
+    }
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone });
+    return {
+      data: now.rows.map(({ paddock, occupied }) => {
+        const found = last.get(paddock);
+        const at = !found ? null : occupied
+          ? found.until === Infinity ? found.since : null
+          : found.until === Infinity ? null : found.until;
+        return { paddockId: paddock, occupied, since: at === null ? null : day.format(at) };
+      }),
+    };
+  }
+
   @Get(':paddockId/history')
   async history(
     @Param('propertyId', new ParseUUIDPipe()) propertyId: string,

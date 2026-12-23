@@ -2,10 +2,13 @@
  * Relatórios em tabela. A mesma consulta alimenta a tela e a planilha, para as
  * duas nunca discordarem: as células já saem escritas em português.
  */
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Pool } from 'pg';
 
+import { Area } from '../auth/access';
 import { AuthPrincipal } from '../auth/auth.types';
+import { areaHidden } from '../plans/plan';
+import { FOLDER_DOCUMENTS } from '../shipments/folder';
 import { breedLabel, decimal, eventLabel, sexLabel, statusLabel } from './labels';
 
 /** `code` é número que identifica (chip, número oficial): a planilha não pode arredondar. */
@@ -18,9 +21,13 @@ export type Table = {
   /** Totais e contas que a tela mostra acima da tabela. */
   summary: { label: string; value: string }[];
   note: string;
+  /** Papéis que acompanham a folha, um por linha. */
+  attached?: { title: string; items: string[] };
 };
 
-export type Period = { from?: unknown; to?: unknown; date?: unknown };
+export type Period = {
+  from?: unknown; to?: unknown; date?: unknown; semester?: unknown; lot?: unknown; shipment?: unknown;
+};
 
 type Scope = {
   user: AuthPrincipal;
@@ -394,6 +401,228 @@ async function withdrawal(pool: Pool, scope: Scope): Promise<Table> {
   };
 }
 
+// ------------------------------------------------- comprovante da brucelose
+
+/** `AAAA-1` ou `AAAA-2`. Sem escolha, o semestre do próximo 10/07 ou 10/01. */
+function semester(value: unknown, today: string) {
+  const year = Number(today.slice(0, 4));
+  const monthDay = today.slice(5);
+  const chosen = value === undefined || value === ''
+    ? monthDay <= '01-10' ? `${year - 1}-2` : monthDay <= '07-10' ? `${year}-1` : `${year}-2`
+    : String(value);
+  const match = /^(20\d{2})-([12])$/.exec(chosen);
+  if (!match) throw new BadRequestException('semestre inválido: use o formato AAAA-1 ou AAAA-2');
+  const [y, half] = [Number(match[1]), match[2]];
+  return half === '1'
+    ? { from: `${y}-01-01`, to: `${y}-06-30`, deadline: `${y}-07-10`, name: `1º semestre de ${y}` }
+    : { from: `${y}-07-01`, to: `${y}-12-31`, deadline: `${y + 1}-01-10`, name: `2º semestre de ${y}` };
+}
+
+/** Meses completos entre o nascimento e o dia, como no site. */
+function months(birth: string, at: string): number {
+  const [by, bm, bd] = birth.split('-').map(Number);
+  const [y, m, d] = at.split('-').map(Number);
+  return (y! - by!) * 12 + m! - bm! - (d! < bd! ? 1 : 0);
+}
+
+/** PNCEBT: a vacina é das fêmeas dos 3 meses até completar 8. */
+const ofAge = (age: number) => age >= 3 && age < 8;
+
+/** A lista que o produtor leva ao órgão de defesa do estado. */
+async function brucellosis(pool: Pool, scope: Scope, query: Period): Promise<Table> {
+  const { from, to, deadline, name } = semester(query.semester, scope.today);
+  const { organizationId, propertyId, timeZone } = scope.user;
+  const [doses, missing] = await Promise.all([
+    // A fazenda é a do registro: bezerra vendida depois continua na lista.
+    pool.query(
+      `SELECT v.visual_tag_number AS tag, a.official_animal_id AS official,
+              to_char(a.birth_date, 'YYYY-MM-DD') AS birth,
+              to_char(h.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD') AS day, p.name AS product,
+              payload.canonical_json->>'batchNumber' AS batch, u.name AS who,
+              u.professional_credential AS credential,
+              EXISTS (SELECT 1 FROM core.user_role_binding r WHERE r.user_id = u.id AND r.organization_id = $1
+                       AND r.role_code = 'VETE' AND r.valid_from <= h.occurred_at
+                       AND (r.valid_to IS NULL OR r.valid_to > h.occurred_at)) AS vet
+         FROM read_model.health_record h
+         JOIN core.event e ON e.id = h.event_id
+         JOIN core.animal a ON a.id = h.animal_id
+         JOIN core.app_user u ON u.id = e.actor_id
+         JOIN core.vet_product p ON p.code = h.product_ref AND p.target = 'BRUCELLOSIS'
+         LEFT JOIN core.event_payload payload ON payload.event_id = e.id
+         ${identifier('v', 'VISUAL')}
+        WHERE h.record_type = 'VACCINATION' AND e.organization_id = $1 AND e.property_id = $2
+          AND (h.occurred_at AT TIME ZONE $3)::date BETWEEN $4::date AND $5::date
+        ORDER BY h.occurred_at, v.visual_tag_number`,
+      [organizationId, propertyId, timeZone, from, to]),
+    pool.query(
+      `SELECT to_char(a.birth_date, 'YYYY-MM-DD') AS birth
+         FROM read_model.animal_state s JOIN core.animal a ON a.id = s.animal_id
+        WHERE s.current_property_id = $1 AND s.lifecycle_status IN ('ACTIVE', 'QUARANTINED', 'IN_TRANSIT')
+          AND a.sex = 'F' AND a.birth_date IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM read_model.health_record h
+                JOIN core.vet_product p ON p.code = h.product_ref AND p.target = 'BRUCELLOSIS'
+               WHERE h.animal_id = a.id AND h.record_type = 'VACCINATION')`,
+      [propertyId]),
+  ]);
+
+  /** Quem registrou só é o veterinário quando o cadastro diz que é. */
+  const vet = ({ who, credential, vet }: Row) => credential?.type === 'CRMV'
+    ? `${who}, CRMV ${[credential.number, credential.uf].filter(Boolean).join('/')}`
+    : vet ? who : '';
+  const rows = (doses.rows as Row[]).map((row) => {
+    const age = row.birth ? months(row.birth, row.day) : null;
+    return [
+      text(row.tag), text(row.official), br(row.birth),
+      age === null ? 'Sem nascimento' : `${age} ${age === 1 ? 'mês' : 'meses'}${ofAge(age) ? '' : ' (fora da idade)'}`,
+      br(row.day), text(row.product), text(row.batch), vet(row), text(row.who),
+    ];
+  });
+  const calves = (missing.rows as Row[]).filter((row) => ofAge(months(row.birth, scope.today))).length;
+  return {
+    title: `Vacinação contra brucelose, ${name}`,
+    columns: [
+      { label: 'Brinco', kind: 'code' }, { label: 'Número oficial', kind: 'code' }, { label: 'Nascimento' },
+      { label: 'Idade na vacina' }, { label: 'Data da vacina' }, { label: 'Vacina' },
+      { label: 'Lote da vacina', kind: 'code' }, { label: 'Veterinário' }, { label: 'Quem registrou' },
+    ],
+    rows,
+    summary: [
+      { label: 'Doses no semestre', value: String(rows.length) },
+      { label: 'Comprovar até', value: br(deadline) },
+      { label: 'Sem veterinário informado', value: String(rows.filter((row) => !row[7]).length) },
+      { label: 'Sem lote da vacina', value: String(rows.filter((row) => !row[6]).length) },
+      { label: 'Bezerras na idade e sem vacina hoje', value: String(calves) },
+    ],
+    note: 'Confirme o prazo e os documentos no órgão de defesa agropecuária do seu estado: estado com campanha '
+      + 'própria pode ter outro prazo, e estado de risco A fica de fora. O sistema não envia nada ao órgão.',
+  };
+}
+
+// ---------------------------------------------------- folha do frigorífico
+
+const DOCUMENT_CLASSES: Record<string, string> = {
+  GTA: 'GTA', HEALTH_CERTIFICATE: 'Atestado', EXAM_REPORT: 'Laudo de exame', PRESCRIPTION: 'Receita',
+  INVOICE: 'Nota fiscal', PHOTO: 'Foto', LICENSE: 'Licença', SLAUGHTER_REPORT: 'Romaneio de abate',
+};
+
+/** Área que o papel próprio ou o plano escondem não aparece na folha. */
+const sees = (user: AuthPrincipal, area: Area) => user.areas[area] !== 'NONE' && !areaHidden(user.plan, area);
+
+/** Um embarque que sai desta fazenda: quem vai, o papel dele e a data que vale. */
+async function packerShipment(pool: Pool, { user }: Scope, id: string) {
+  if (!sees(user, 'SHIPMENTS') || !/^[0-9a-f-]{36}$/i.test(id)) throw new NotFoundException('embarque não encontrado');
+  const { rows } = await pool.query(
+    `SELECT s.dispatched_at AS "dispatchedAt", s.gta_number AS gta, s.gta_uf AS uf, s.vehicle_plate AS plate,
+            COALESCE(d.name, x.name) AS destination, to_char(g.valid_until, 'YYYY-MM-DD') AS "gtaUntil", g.document_id AS guide,
+            (SELECT COALESCE(array_agg(sa.animal_id), '{}') FROM core.shipment_animal sa
+              WHERE sa.shipment_id = s.id AND sa.discrepancy IS DISTINCT FROM 'EXCESS') AS animals
+       FROM core.shipment s
+       LEFT JOIN core.property d ON d.id = s.destination_property_id
+       LEFT JOIN core.partner x ON x.id = s.destination_partner_id
+       LEFT JOIN read_model.gta_record g ON g.shipment_id = s.id AND g.active
+      WHERE s.id = $1 AND s.origin_property_id = $2 AND s.status <> 'CANCELLED' LIMIT 1`,
+    [id, user.propertyId]);
+  const shipment = rows[0] as Row | undefined;
+  if (!shipment) throw new NotFoundException('embarque não encontrado');
+  const documents = !sees(user, 'DOCUMENTS') ? null : (await pool.query(
+    // Guia trocada não vale para quem compra: da GTA só sai a atual, na versão mais nova.
+    `WITH RECURSIVE guide AS (
+       SELECT d.id FROM core.document d WHERE d.id = $2
+       UNION SELECT n.id FROM guide g JOIN core.document n ON n.previous_version_id = g.id
+     )
+     SELECT f.document_class AS class, f.title FROM core.shipment s
+       CROSS JOIN LATERAL ${FOLDER_DOCUMENTS} f
+      WHERE s.id = $1 AND (f.document_class <> 'GTA' OR $2::uuid IS NULL OR f.id IN (SELECT id FROM guide))
+      ORDER BY 1, 2`, [id, shipment.guide])).rows as Row[];
+  return { shipment, animals: shipment.animals as string[], documents };
+}
+
+async function packerLot(pool: Pool, { user }: Scope, lot: string) {
+  const { rows } = await pool.query(
+    `SELECT animal_id AS id FROM read_model.animal_state
+      WHERE current_property_id = $1 AND current_herd_lot = $2
+        AND lifecycle_status IN ('ACTIVE', 'QUARANTINED', 'IN_TRANSIT')`,
+    [user.propertyId, lot]);
+  const animals = (rows as Row[]).map((row) => row.id as string);
+  if (animals.length === 0) throw new NotFoundException('nenhum animal neste lote');
+  // Só os papéis presos a um animal do lote; a versão mais nova de cada um.
+  const documents = !sees(user, 'DOCUMENTS') ? null : (await pool.query(
+    `SELECT DISTINCT d.document_class AS class, d.title
+       FROM read_model.document_link l JOIN core.document d ON d.id = l.document_id
+      WHERE l.subject_type = 'ANIMAL' AND l.subject_id = ANY($1::uuid[]) AND d.organization_id = $2
+        AND NOT EXISTS (SELECT 1 FROM core.document n WHERE n.previous_version_id = d.id)
+      ORDER BY 1, 2`, [animals, user.organizationId])).rows as Row[];
+  return { shipment: null, animals, documents };
+}
+
+/** Uma folha para mandar a quem compra: idade, carência, GTA e papéis. Sem nome de quem registrou. */
+async function packer(pool: Pool, scope: Scope, query: Period): Promise<Table> {
+  const id = typeof query.shipment === 'string' ? query.shipment : '';
+  const lot = typeof query.lot === 'string' ? query.lot : '';
+  if (!id && !lot) throw new BadRequestException('escolha um lote ou um embarque');
+  const { shipment, animals, documents } = id
+    ? await packerShipment(pool, scope, id) : await packerLot(pool, scope, lot);
+  const { propertyId, timeZone } = scope.user;
+  const left = shipment?.dispatchedAt ?? null;
+  // Embarque que já saiu vale a situação do dia da saída.
+  const at = left
+    ? new Intl.DateTimeFormat('en-CA', { timeZone }).format(left) : scope.today;
+  const [{ rows }, farm] = await Promise.all([
+    pool.query(
+      `SELECT v.visual_tag_number AS tag, a.official_animal_id AS official, chip.rfid_code AS chip, a.sex,
+              to_char(a.birth_date, 'YYYY-MM-DD') AS birth,
+              to_char(GREATEST(
+                (SELECT max(h.withdrawal_until) FROM read_model.health_record h
+                  WHERE h.animal_id = a.id AND h.occurred_at <= COALESCE($2::timestamptz, now())
+                    AND h.withdrawal_until > COALESCE($2::timestamptz, now())),
+                CASE WHEN $2::timestamptz IS NULL AND s.withdrawal_until > now() THEN s.withdrawal_until END
+              ) AT TIME ZONE $3, 'YYYY-MM-DD') AS until,
+              CASE WHEN $2::timestamptz IS NULL THEN s.quarantined ELSE (
+                SELECT e.event_type = 'QUARANTINE' FROM core.event e
+                 WHERE e.animal_id = a.id AND e.event_type IN ('QUARANTINE', 'RELEASE') AND e.occurred_at <= $2
+                 ORDER BY e.occurred_at DESC LIMIT 1) END AS quarantined
+         FROM core.animal a
+         LEFT JOIN read_model.animal_state s ON s.animal_id = a.id
+         ${identifier('v', 'VISUAL')}
+         ${identifier('chip', 'RFID')}
+        WHERE a.id = ANY($1::uuid[])
+        ORDER BY v.visual_tag_number, a.id`, [animals, left, timeZone]),
+    pool.query('SELECT name, official_property_code AS code, municipality, uf FROM core.property WHERE id = $1', [propertyId]),
+  ]);
+  const home = farm.rows[0] as Row;
+  const count = (test: (row: Row) => unknown) => String((rows as Row[]).filter(test).length);
+  return {
+    title: id ? `Folha do embarque${shipment!.destination ? ` para ${shipment!.destination}` : ''}` : `Folha do lote ${lot}`,
+    columns: [
+      { label: 'Brinco', kind: 'code' }, { label: 'Número oficial', kind: 'code' }, { label: 'Chip', kind: 'code' },
+      { label: 'Sexo' }, { label: 'Nascimento' }, { label: 'Idade (meses)', kind: 'number' },
+      { label: 'Carência de abate' }, { label: 'Quarentena' },
+    ],
+    rows: (rows as Row[]).map((row) => [
+      text(row.tag), text(row.official), text(row.chip), sexLabel(row.sex), br(row.birth),
+      row.birth ? String(months(row.birth, at)) : '',
+      row.until ? `Até ${br(row.until)}` : 'Sem carência', row.quarantined ? 'Em quarentena' : 'Não',
+    ]),
+    summary: [
+      { label: 'Animais', value: String(rows.length) },
+      { label: left ? `Em carência na saída (${br(at)})` : 'Em carência hoje', value: count((row) => row.until) },
+      { label: 'Em quarentena', value: count((row) => row.quarantined) },
+      { label: 'Fazenda de origem', value: [home.name, [home.municipality, home.uf].filter(Boolean).join('/')].filter(Boolean).join(', ') },
+      { label: 'Código oficial da fazenda', value: text(home.code) || 'Não informado' },
+      { label: 'GTA', value: !id ? 'Sai com o embarque' : [shipment!.gta, shipment!.uf].filter(Boolean).join(' ') || 'Falta informar' },
+      ...(shipment?.gtaUntil ? [{ label: 'GTA vale até', value: br(shipment.gtaUntil) }] : []),
+      ...(shipment?.plate ? [{ label: 'Placa', value: shipment.plate }] : []),
+    ],
+    attached: {
+      title: id ? 'Documentos da pasta do embarque' : 'Documentos presos aos animais do lote',
+      items: documents === null ? ['Seu acesso não inclui os documentos.']
+        : documents.length === 0 ? ['Nenhum documento anexado.']
+          : documents.map((item) => `${DOCUMENT_CLASSES[item.class] ?? 'Documento'}: ${item.title}`),
+    },
+    note: 'Carência e quarentena contam só o que foi registrado no sistema. Os arquivos não vão nesta folha: mande cada um junto.',
+  };
+}
+
 // ------------------------------------------------------- situação oficial
 
 /** Lista para levar à certificadora ou ao órgão estadual. */
@@ -436,7 +665,7 @@ async function identification(pool: Pool, scope: Scope): Promise<Table> {
 }
 
 export const TABLES: Record<string, (pool: Pool, scope: Scope, query: Period) => Promise<Table>> = {
-  stock, movements, gain, health, withdrawal, identification,
+  stock, movements, gain, health, withdrawal, brucellosis, packer, identification,
 };
 
 // ----------------------------------------------------------------- planilha

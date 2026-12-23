@@ -652,3 +652,29 @@ test('nota fiscal: rascunho e notas não saem da organização nem das fazendas 
   assert.equal((await call(`/invoices/prefill?shipmentId=${shipmentId}`, { token: limited })).status, 404);
   await db.query('UPDATE core.property SET active = false WHERE id = $1', [farm]);
 });
+
+test('o comprovante da brucelose não mostra bezerra de outra organização', async () => {
+  const mine = await read(a, '/reports/tables/brucellosis');
+  const theirs = await read(b, '/reports/tables/brucellosis');
+  const tags = new Set(mine.rows.map((row) => row[0]).filter(Boolean));
+  assert.ok(theirs.rows.every((row) => !tags.has(row[0])));
+  assert.equal(theirs.rows.length, 0);
+});
+
+test('a folha do frigorífico de uma organização não sai para outra', async () => {
+  const animalId = await newAnimal(a);
+  const lot = `Sigiloso ${uuidv7()}`;
+  assert.equal((await record(a, 'LOT_CHANGE', { animalId, payload: { toLot: lot } })).status, 'ACCEPTED');
+  const shipmentId = uuidv7();
+  assert.equal((await record(a, 'SHIPMENT_DISPATCHED', {
+    subjectId: shipmentId, payload: { animalIds: [animalId], destinationPropertyId: other.property, purpose: 'VENDA' },
+  })).status, 'ACCEPTED');
+  for (const query of [`lot=${encodeURIComponent(lot)}`, `shipment=${shipmentId}`]) {
+    // Nem o destino: a folha é de quem vende.
+    assert.equal((await call(`/reports/tables/packer?${query}`, { token: b.accessToken })).status, 404, query);
+  }
+});
+
+test('o rodízio de pasto de uma organização não abre para outra', async () => {
+  assert.equal((await call(`/properties/${PROPERTY_A}/paddocks/rotation`, { token: b.accessToken })).status, 404);
+});

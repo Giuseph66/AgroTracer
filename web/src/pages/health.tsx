@@ -423,6 +423,7 @@ export function RecordDialog({ kind, animalIds, productRef: initialProduct, onCl
   const [batchId] = useState(uuidv7);
   const [productRef, setProductRef] = useState(initialProduct ?? '');
   const [dosage, setDosage] = useState('');
+  const [vaccineLot, setVaccineLot] = useState('');
   const [condition, setCondition] = useState('');
   const [reason, setReason] = useState('');
   const [examType, setExamType] = useState('');
@@ -445,7 +446,7 @@ export function RecordDialog({ kind, animalIds, productRef: initialProduct, onCl
 
   const payload = () => {
     const extra = { note: note.trim() || undefined, documentId: documentId ?? undefined };
-    if (applies) return { productRef, dosage: dosage.trim(), batchId, ...extra };
+    if (applies) return { productRef, dosage: dosage.trim(), batchId, batchNumber: vaccineLot.trim() || undefined, ...extra };
     if (kind === 'DIAGNOSIS') return { condition: condition.trim(), ...extra };
     if (kind === 'EXAM') return { examType, result: 'PENDING', lab: lab.trim() || undefined, ...extra };
     return { reason: reason.trim() };
@@ -556,6 +557,11 @@ export function RecordDialog({ kind, animalIds, productRef: initialProduct, onCl
               {applies && (
                 <Field label="Dose">
                   <input required maxLength={40} value={dosage} onChange={(event) => setDosage(event.target.value)} />
+                </Field>
+              )}
+              {kind === 'VACCINATION' && (
+                <Field label="Lote da vacina" hint="Está no frasco">
+                  <input maxLength={40} value={vaccineLot} onChange={(event) => setVaccineLot(event.target.value)} />
                 </Field>
               )}
               <Field label={kind === 'EXAM' ? 'Dia da coleta' : applies ? 'Dia da aplicação' : 'Dia'}>

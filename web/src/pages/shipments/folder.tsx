@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, Check, CloudOff, LoaderCircle, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CloudOff, LoaderCircle, Trash2, FileText } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
@@ -36,7 +36,7 @@ export function ShipmentPage({ shipmentId }: { shipmentId: string }) {
 }
 
 function Opened({ shipment }: { shipment: ShipmentDetail }) {
-  const { user, canRecord } = useAuth();
+  const { user, canRecord, can, sees } = useAuth();
   const draft = useDraft(shipment.shipmentId);
   const [chosen, setChosen] = useState<StepKey | null>(null);
   const [opened] = useState(() => shipment.steps.length ? currentStep(shipment.steps) : null);
@@ -62,13 +62,17 @@ function Opened({ shipment }: { shipment: ShipmentDetail }) {
     if (road && road.getBoundingClientRect().top < 0) road.scrollIntoView({ block: 'start' });
   };
 
+  // Folha para quem compra: só a fazenda de onde o gado sai.
+  const sheet = shipment.originPropertyId === user.propertyId && can('reports.export') && sees('REPORTS')
+    && <Link className="btn" to={`/relatorios?relatorio=packer&embarque=${shipment.shipmentId}`}><FileText size={18} aria-hidden />Folha para o frigorífico</Link>;
+
   return (
     <>
       <PageHead
         title={shipment.destinationName ? `Embarque para ${shipment.destinationName}` : 'Embarque sem destino ainda'}
         actions={editing
-          ? <><SaveState draft={draft} /><Discard shipment={shipment} draft={draft} /></>
-          : !preparing && <TripActions shipment={shipment} />}
+          ? <><SaveState draft={draft} />{sheet}<Discard shipment={shipment} draft={draft} /></>
+          : <>{sheet}{!preparing && <TripActions shipment={shipment} />}</>}
       >
         {!preparing && <Badge tone={statusTone(shipment.status)}>{label(SHIPMENT_STATUS, shipment.status)}</Badge>}
         {!preparing && shipment.late && <Badge tone="warn">Atrasado</Badge>}
