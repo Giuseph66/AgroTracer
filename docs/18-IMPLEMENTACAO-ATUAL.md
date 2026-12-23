@@ -167,7 +167,7 @@ Estrutura em `app/lib/`:
 | `features/home/` | Início único para os 4 perfis de interface: cartão de envio, grade de blocos montada de `home_actions.dart` (filtrada por permissão ∩ Doc 7, Doc 20 §8), "Hoje na <propriedade>" em Gestão/Técnico. `guided_home_screen.dart`: Início do estilo Passo a passo (até 3 botões gigantes + "Mais coisas") |
 | `features/alerts/` | Alertas só com dados reais: carência ativa, registros recusados, embarques esperando recebimento |
 | `core/widgets/{guided,animal_finder,number_pad}.dart` | Peças das telas guiadas: pergunta por tela, busca de animal por chip ou número, teclado próprio que sempre cabe na tela |
-| `core/voice/` | Botão "Ouvir" e leitura automática pelo motor de voz do aparelho |
+| `core/voice/` | Botão "Ouvir" pelo motor de voz do aparelho; ler as telas sozinho só para quem ligar |
 | `features/auth/` | Entrada por código de 8 números; e-mail e senha como segunda opção. Os dois ficam sobre o brinco amarelo (`login_tag.dart`), que cabe sem rolar em 360×640 |
 | `features/profile/` | "Meu perfil", aberto pelo cartão de quem está usando em Ajustes: nome, o que faz, fazenda, telefone e e-mail; muda nome e telefone (`PATCH /v1/auth/me`), troca a senha de quem tem e sai. Mudar precisa de internet. Um 401 de pedido feito com o token anterior à troca de senha não encerra a sessão |
 | `features/onboarding/` | Treino do primeiro uso: som, tamanho da letra, digitar um brinco. Não grava nada |
@@ -420,9 +420,13 @@ receber, parto, morte e aviso ficam sempre. Migração 028.
 - A recusa é `ERR-DEV-001` (com `contact`), inclusive quando o código digitado já
   foi usado. Cada tentativa vira `DEVICE_REFUSED` no livro (uma a cada 10 minutos)
   e acende o aviso `blocked-phone`.
-- "Li e concordo" na entrada do site e do app, gravado depois do login em
-  `POST /v1/me/terms`; a API não recusa entrada por falta de aceite. O texto mora
-  em `web/src/lib/terms.ts` e `app/lib/core/terms.dart`; versão `2026-12-23.2`.
+- No site, "li e concordo" fica na entrada. No app, a tela "Antes de começar"
+  aparece uma vez por pessoa, depois de entrar (`features/terms/`); quem já
+  aceitou em outro aparelho não vê (`GET /v1/me/terms`). O aceite sobe em
+  `POST /v1/me/terms`; a API não recusa entrada por falta dele. O texto mora em
+  `web/src/lib/terms.ts` e `app/lib/core/terms.dart`; versão `2026-12-23.2`.
+- O app só fala quando tocam em "Ouvir". A leitura automática nasce desligada e
+  se liga em Ajustes ou na introdução (chave `traceagro.voice.read_screens`).
 
 ## 3. Como rodar
 

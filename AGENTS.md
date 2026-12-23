@@ -122,9 +122,10 @@ Espaço: 4/8/16/24/32/48 (`TaSpace.xs..xxl`). Raios: 10/16/24 (`TaRadius`).
 
 - **Passo a passo é o estilo inicial.** Tela nova nasce nele; os outros dois
   continuam funcionando.
-- Toda tela guiada fala: `GuidedSteps`/`GuidedPage`/`GuidedDoneScreen` já trazem
-  "Ouvir"; tela avulsa usa `AutoSpeak`. No passo de conferir, `speech` diz o que
-  vai ser gravado, com o brinco dígito a dígito.
+- Toda tela guiada sabe falar: `GuidedSteps`/`GuidedPage`/`GuidedDoneScreen` já
+  trazem "Ouvir"; tela avulsa usa `AutoSpeak`, que só fala para quem ligou a
+  leitura em Ajustes. Sem isso, som só no toque em "Ouvir". No passo de conferir,
+  `speech` diz o que vai ser gravado, com o brinco dígito a dígito.
 - Número entra por `NumberPad`, animal por `AnimalFinder`, escolha por
   `GuidedPicture`. Não abrir o teclado do sistema em tarefa de campo.
 - Figura do curral vem de `TaIcons`; não usar ícone abstrato de sistema.

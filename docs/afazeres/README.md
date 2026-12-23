@@ -23,9 +23,8 @@ tem o resto. (P) é pequeno, (M) médio, (G) grande.
 
 ### Primeiro: conferir o que acabou de sair ([10](10-rodada-23-12.md))
 
-- **No telefone:** entrar com código marcando "li e concordo"; bloquear o celular
-  e tentar voltar, inclusive reinstalando; trocar de fazenda; filtros do Rebanho.
-  Nada disso foi testado num aparelho.
+- **No telefone:** conferido em 23/12, inclusive o bloqueio. Falta só reinstalar
+  um celular bloqueado e ouvir o "Ouvir" com som.
 - **Animações:** estão no APK instalado, mas fora do GitHub até você autorizar.
 - **Pessoas:** falta você apontar o que ainda incomoda; decidir se quem já existe
   fica só na Santa Rita; tirar as pessoas de teste da base.
