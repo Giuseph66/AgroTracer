@@ -36,6 +36,17 @@ por tela ou comparar números, é do site.
   Android) acorda o app quando há rede e fila. O trabalho de fundo só lê a
   fila; o veredicto fica à parte e o app junta ao abrir, porque dois lados
   gravando a mesma fila apagariam registro. O sistema escolhe a hora.
+- **DECISÃO — rastreio da viagem em serviço nativo.** No Android quem lê o GPS,
+  guarda e envia é o `TripService` (Kotlin, `LocationManager` e SQLite do
+  sistema, sem dependência nova), e só ele; o `TripTracker` liga, desliga e
+  mostra. Assim a posição segue com o app fechado sem duas fontes de pontos. Aviso
+  fixo com "Parar de mandar", `stopWithTask=false` e `START_STICKY`. O serviço lê
+  a sessão gravada pelo app e nunca a renova nem apaga. Depois de "forçar
+  parada" nada volta sozinho: retoma ao abrir. Para o sistema recriar o serviço
+  depois de matá-lo por memória é preciso local "o tempo todo" (Android 14 recusa
+  sem ele), e a economia de bateria pode impedir mesmo assim. Aparelho reiniciado
+  só retoma ao abrir. HTTP sem TLS só é liberado quando o app é compilado para um
+  endereço `http://`.
 - **DECISÃO — textos do Flutter em português.** `flutter_localizations`, do
   próprio SDK, com pt-BR fixo em qualquer idioma do aparelho.
 - **DECISÃO — entrada por código.** Quem não tem e-mail entra com 8 números

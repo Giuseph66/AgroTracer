@@ -296,6 +296,10 @@ divergência de um byte rejeita todo evento do campo com ERR-EVT-HASH.
 - **Aplicativo do motorista**: Avisar da viagem só com Parei e Deu problema, com
   motivo por figura (`reason`, migração 023); mostra há quanto tempo a posição
   saiu e avisa quando ela está indo por outra viagem. Pede APK novo.
+- **Rastreio com o app fechado** (Android): serviço nativo com fila própria (Doc
+  21 §2); a tela pede "o tempo todo", aviso e bateria, um de cada vez. Viagem
+  nova com outra rastreada: o motorista é perguntado se quer trocar. Testado sem
+  aparelho (regras na JVM, envio contra a API de teste, controle em Dart).
 - Estimativas (falta em linha reta, chegada pelo ritmo) são marcadas como tais:
   não há roteirizador de estrada.
 
