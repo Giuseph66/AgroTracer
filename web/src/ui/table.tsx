@@ -120,6 +120,8 @@ export function DataTable<T>({ rows: given, columns, rowKey, onOpen, pageSize: f
                 className={onOpen ? 'link' : ''}
                 tabIndex={onOpen ? 0 : undefined}
                 onClick={onOpen && ((event) => {
+                  // Quem arrastou para copiar um texto não quis abrir a linha.
+                  if (window.getSelection()?.type === 'Range') return;
                   if (!(event.target as HTMLElement).closest('a, button, input, select, label')) onOpen(row);
                 })}
                 onKeyDown={onOpen && ((event) => {
