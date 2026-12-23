@@ -217,6 +217,12 @@ test('fazenda marcada limita documentos, aparelhos, pendências e abates', async
   assert.ok(theirsOnly.every((item) => item.detail.propertyId === retiro), JSON.stringify(theirsOnly));
   const sede = conflicts.find((item) => item.detail.propertyId === farm);
   assert.equal((await call(`/sync/conflicts/${sede.id}/resolve`, { token: limited.token, body: { outcome: 'DISCARDED', note: 'não é meu' } })).status, 404);
+  // Combinado anotado na sede não aparece para quem só trabalha no retiro.
+  const partner = ok(await call('/registry/partners', { token: owner.token, body: { kind: 'FARM', name: `Vizinho ${stamp}` } }), 201).id;
+  ok(await call(`/registry/partners/${partner}/notes`, { token: owner.token, property: farm,
+    body: { kind: 'CONVERSATION', happenedOn: '2026-01-02', note: 'só da sede' } }), 201);
+  const seen = await call(`/registry/partners/${partner}/history`, { token: limited.token });
+  assert.ok(seen.status === 403 || !JSON.stringify(seen.body).includes('só da sede'), JSON.stringify(seen.body));
   const board = ok(await call('/dashboard', { token: limited.token }));
   assert.ok(JSON.stringify(board).includes(`"conflicts":${theirsOnly.length}`), JSON.stringify(board));
   ok(await call('/slaughter', { token: limited.token }));

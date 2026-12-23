@@ -170,6 +170,15 @@ test('área que não vê recusa a leitura e some dos resumos', async () => {
   assert.ok(ok(await call('/sync/conflicts', { token: bia.token })).every((item) => item.id !== hidden.id));
   refused(await call(`/sync/conflicts/${hidden.id}`, { token: bia.token }), 404);
   refused(await call(`/sync/conflicts/${hidden.id}/resolve`, { token: bia.token, body: { outcome: 'DISCARDED', note: 'não vejo' } }), 404);
+  // Quem só lê o embarque escolhe o parceiro na lista, mas não abre o histórico dele.
+  const narrow = await role('Sem histórico de parceiro', ['PROD'], { REGISTRY: 'NONE' });
+  const caio = await person('Caio', { customRoleIds: [narrow.id] });
+  const partner = ok(await call('/registry/partners', { token: owner.token, body: { kind: 'OTHER', name: 'Vizinho' } }), 201).id;
+  ok(await call('/registry/partners', { token: caio.token }));
+  refused(await call(`/registry/partners/${partner}/history`, { token: caio.token }), 403, 'ERR-AUTH-AREA');
+  refused(await call(`/registry/partners/${partner}/notes`, { token: caio.token, body: { kind: 'OTHER', happenedOn: '2026-01-01', note: 'oi aí' } }), 403, 'ERR-AUTH-AREA');
+  const seen = ok(await call(`/registry/partners/${partner}/history`, { token: bia.token }));
+  assert.deepEqual(seen.shipments, [], 'sem a área de embarques, nenhum embarque sai');
   // Leva a conta inteira: quem não alcança tudo não baixa.
   refused(await call('/organization/backup', { token: bia.token }), 403, 'ERR-AUTH-AREA');
 });
