@@ -120,3 +120,11 @@ test('endereço parado além do prazo não aparece', async () => {
   assert.deepEqual((await call(`/devices/${device.id}`, a.token)).data.addresses, []);
 });
 
+test('aceite do termo: uma vez por versão, só da própria pessoa', async () => {
+  const first = await call('/me/terms', phone, { version: '2026-12-23', acceptedAt: '2026-12-01T10:00:00Z' });
+  assert.equal(first.status, 201);
+  const again = await call('/me/terms', phone, { version: '2026-12-23', acceptedAt: new Date().toISOString() });
+  assert.equal(again.data.acceptedAt, first.data.acceptedAt);
+  assert.equal((await call('/me/terms', a.token)).data, null);
+  assert.equal((await call('/me/terms', phone, { version: 'x', acceptedAt: 'ontem' })).status, 400);
+});

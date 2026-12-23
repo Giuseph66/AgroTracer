@@ -1,11 +1,12 @@
-import { BadRequestException, Body, Controller, Get, Inject, Patch, Req } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Inject, Patch, Post, Req } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsObject, Matches, Max, Min, ValidateIf, ValidateNested,
+  ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsObject, Matches, Max, Min, ValidateIf, ValidateNested,
 } from 'class-validator';
 import { Pool } from 'pg';
 
 import { AuthPrincipal } from '../auth/auth.types';
+import { refuseSupport } from '../auth/require-role';
 import { PG_POOL } from '../database/database.module';
 
 type Scoped = { user: AuthPrincipal };
@@ -58,10 +59,39 @@ class PreferencesDto {
   checklistHidden?: boolean;
 }
 
+class TermsDto {
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'versão do termo desconhecida' })
+  version: string;
+
+  /** Hora do toque em "Li e entendi", que pode ter sido sem internet. */
+  @IsISO8601({}, { message: 'hora inválida' })
+  acceptedAt: string;
+}
+
 /** O que é só da pessoa. Em suporte, `actorId` continua sendo o administrador. */
 @Controller('me')
 export class MeController {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+
+  @Get('terms')
+  async terms(@Req() { user }: Scoped) {
+    const { rows } = await this.pool.query(
+      `SELECT version, accepted_at AS "acceptedAt" FROM core.terms_acceptance
+        WHERE user_id = $1 ORDER BY version DESC LIMIT 1`, [user.actorId]);
+    return { data: rows[0] ?? null };
+  }
+
+  /** Repetir não muda nada: vale o primeiro toque daquela versão. */
+  @Post('terms')
+  async acceptTerms(@Body() body: TermsDto, @Req() { user }: Scoped) {
+    // Quem presta suporte não aceita no lugar de ninguém.
+    refuseSupport(user, 'aceitar o termo por alguém');
+    await this.pool.query(
+      `INSERT INTO core.terms_acceptance (user_id, version, accepted_at)
+       VALUES ($1, $2, LEAST($3::timestamptz, now())) ON CONFLICT DO NOTHING`,
+      [user.actorId, body.version, body.acceptedAt]);
+    return this.terms({ user });
+  }
 
   @Get('preferences')
   async preferences(@Req() { user }: Scoped) {
