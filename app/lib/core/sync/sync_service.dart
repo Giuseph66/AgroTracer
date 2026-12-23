@@ -196,6 +196,7 @@ class SyncService extends ChangeNotifier {
         wanted.any((e) => e.state == SyncState.pendingSync)) {
       await sync();
     }
+    unawaited(sendPhotos(now: true));
     if (_suspended) return SendOutcome.suspended;
     if (wanted.any((e) => e.needsAttention)) return SendOutcome.refused;
     final left = wanted.where((e) => e.isPending).length;
@@ -213,9 +214,11 @@ class SyncService extends ChangeNotifier {
       });
 
   /// As fotos dos avisos vão por fora: uma demorada não segura uma pesagem.
-  Future<void> sendPhotos() => _sendMail(photos: true);
+  /// [now] é o toque em "Enviar": não espera o intervalo de depois da falha.
+  Future<void> sendPhotos({bool now = false}) =>
+      _sendMail(photos: true, force: now);
 
-  Future<void> _sendMail({bool photos = false}) async {
+  Future<void> _sendMail({bool photos = false, bool force = false}) async {
     final box = mail;
     final actorId = outbox.identity.actorId;
     if (box == null || _suspended || box.waiting(actorId) == 0) return;
@@ -225,6 +228,7 @@ class SyncService extends ChangeNotifier {
       headers: _headers,
       actorId: actorId,
       photos: photos,
+      force: force,
       // O aviso que o servidor ainda não aceitou não tem onde receber.
       waits: (noticeId) => outbox.entries.any(
         (e) => e.eventId == noticeId && (e.isPending || e.needsAttention),

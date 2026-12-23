@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -7,11 +8,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:traceagro_app/core/auth/auth_session.dart';
 import 'package:traceagro_app/core/services.dart';
+import 'package:traceagro_app/core/sync/background_send.dart';
 import 'package:traceagro_app/core/sync/field_mail.dart';
 import 'package:traceagro_app/core/sync/outbox.dart';
 import 'package:traceagro_app/core/sync/sync_service.dart';
 import 'package:traceagro_app/core/ui_profile/ui_style.dart';
+import 'package:traceagro_app/domain/models.dart';
 import 'package:traceagro_app/features/notice/notice_screen.dart';
 
 import 'support/fake_api.dart';
@@ -84,7 +88,8 @@ class _Queue {
     body: {'file': photo.path},
   );
 
-  Future<void> flush({bool photos = true}) => mail.flush(
+  Future<void> flush({bool photos = true, bool force = false}) => mail.flush(
+    force: force,
     client: client,
     baseUrl: 'https://base.traceagro.test',
     headers: const {},
@@ -180,7 +185,8 @@ void main() {
     expect(queue.sent, isEmpty);
     expect(photo.existsSync(), isTrue);
 
-    await queue.flush();
+    // Depois de cair a rede a volta automática espera; o toque em Enviar não.
+    await queue.flush(force: true);
     await queue.flush();
     final request = queue.sent.single;
     expect(request.url.path, '/v1/notices/n1/photo');
@@ -220,28 +226,82 @@ void main() {
     expect(app.mail.of('actor-1'), isEmpty);
   });
 
-  test('o envio das fotos não segura o dos registros', () async {
-    final api = FakeApi(['OPER'], farms: ['A']);
+  test(
+    'depois de falhar espera para tentar de novo; o toque não espera',
+    () async {
+      final queue = _Queue()..status = 500;
+      await queue.add(_file());
+      await queue.flush();
+      await queue.flush();
+      expect(queue.sent, hasLength(1));
+      await queue.flush(force: true);
+      expect(queue.sent, hasLength(2));
+      // Foto nova também não fica esperando pela falha da outra.
+      queue.status = 200;
+      await queue.add(_file(), notice: 'n2');
+      await queue.flush();
+      expect(queue.mail.waiting('actor-1'), 0);
+    },
+  );
+
+  test('uma foto demorada não segura o registro seguinte', () async {
+    final hold = Completer<void>();
+    final paths = <String>[];
+    final client = MockClient((request) async {
+      paths.add(request.url.path);
+      if (request.url.path.endsWith('/photo')) await hold.future;
+      return http.Response(
+        request.url.path.endsWith('batches') ? '{"results":[]}' : '{}',
+        200,
+      );
+    });
     final mail = FieldMail();
-    final photo = _file();
     await mail.add(
       actorId: 'actor-1',
       noticeId: 'n1',
       path: 'photo',
-      body: {'file': photo.path},
+      body: {'file': _file().path},
     );
-    final outbox = Outbox();
     final session = await signedInSession(['OPER']);
-    outbox.setIdentity(session.identity);
+    final outbox = Outbox()..setIdentity(session.identity);
     final sync = SyncService(
       outbox: outbox,
       baseUrl: 'https://base.traceagro.test',
       mail: mail,
-      client: api.client,
+      client: client,
     );
     addTearDown(sync.dispose);
     await sync.sync();
+    await pumpEventQueue();
+    expect(paths, ['/v1/notices/n1/photo']);
+    outbox.enqueue(
+      kind: EventKind.fieldNotice,
+      subjectId: 'property-1',
+      subjectType: 'PROPERTY',
+      subjectLabel: 'Outra coisa',
+      payload: {'kind': 'OTHER'},
+    );
+    await sync.sync().timeout(const Duration(seconds: 5));
+    expect(paths.last, '/v1/sync/batches');
+    hold.complete();
     await sync.sendPhotos();
+    expect(mail.waiting('actor-1'), 0);
+  });
+
+  test('com o aplicativo fechado a foto sobe e sai do aparelho', () async {
+    final api = FakeApi(['OPER'], farms: ['A']);
+    // A sessão fica gravada, como depois de entrar no aplicativo.
+    final session = AuthSession(baseUrl: apiBaseUrl, client: api.client);
+    await session.login('pessoa@fazenda.test', 'senha');
+    final photo = _file();
+    await FieldMail().add(
+      actorId: session.identity.actorId,
+      noticeId: 'n1',
+      path: 'photo',
+      body: {'file': photo.path},
+    );
+    expect(await sendWithAppClosed(client: api.client), isTrue);
     expect(api.paths, contains('/v1/notices/n1/photo'));
+    expect(photo.existsSync(), isFalse);
   });
 }

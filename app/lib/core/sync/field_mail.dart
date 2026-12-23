@@ -94,6 +94,14 @@ class FieldMail extends ChangeNotifier {
   Future<void>? _sending;
   Future<void>? _sendingPhotos;
 
+  /// Foto pesa: depois de uma falha a próxima tentativa espera, cada vez mais,
+  /// para não gastar os dados do celular a cada volta.
+  DateTime? _photosAfter;
+  Duration _photoWait = Duration.zero;
+
+  static const _firstWait = Duration(seconds: 30);
+  static const _longestWait = Duration(minutes: 15);
+
   Future<void> restore() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -132,6 +140,8 @@ class FieldMail extends ChangeNotifier {
     String? label,
   }) {
     final id = const Uuid().v7();
+    // Foto nova não espera pela falha da anterior.
+    if (path == 'photo') _photosAfter = null;
     _items.add(
       MailItem(
         id: id,
@@ -185,7 +195,12 @@ class FieldMail extends ChangeNotifier {
     required String actorId,
     required bool Function(String noticeId) waits,
     bool photos = false,
+    bool force = false,
   }) {
+    // [force] é o pedido da pessoa: não espera o intervalo.
+    if (photos && !force && (_photosAfter?.isAfter(DateTime.now()) ?? false)) {
+      return _sendingPhotos ?? Future.value();
+    }
     Future<void> run() =>
         _flush(client, baseUrl, headers, actorId, waits, photos);
     return photos
@@ -241,9 +256,11 @@ class FieldMail extends ChangeNotifier {
             )
             .timeout(Duration(seconds: item.isPhoto ? 90 : 15));
       } catch (_) {
+        if (photos) _holdPhotos();
         return;
       }
       if (res.statusCode == 200 || res.statusCode == 201) {
+        if (photos) _photoWait = Duration.zero;
         await discard(item.id);
       } else if (const {
             400,
@@ -257,8 +274,15 @@ class FieldMail extends ChangeNotifier {
         item.refused = res.statusCode;
         await _changed();
       } else {
+        if (photos) _holdPhotos();
         return;
       }
     }
+  }
+
+  void _holdPhotos() {
+    final next = _photoWait == Duration.zero ? _firstWait : _photoWait * 2;
+    _photoWait = next > _longestWait ? _longestWait : next;
+    _photosAfter = DateTime.now().add(_photoWait);
   }
 }
