@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -5,6 +7,7 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/auth/auth_session.dart';
 import 'core/services.dart';
+import 'core/sync/background_send.dart';
 import 'core/theme/tokens.dart';
 import 'core/ui_profile/letter_size.dart';
 import 'core/ui_profile/shell_tabs.dart';
@@ -59,11 +62,24 @@ class _SoberanoAppState extends State<SoberanoApp> {
   void initState() {
     super.initState();
     services = AppServices()..start();
+    unawaited(_sendWithAppClosed());
     WidgetsBinding.instance.addPostFrameCallback((_) => _keepPhoneUpright());
+  }
+
+  BackgroundSend? _background;
+
+  Future<void> _sendWithAppClosed() async {
+    final background = await BackgroundSend.attach(services);
+    if (mounted) {
+      _background = background;
+    } else {
+      background?.dispose();
+    }
   }
 
   @override
   void dispose() {
+    _background?.dispose();
     services.dispose();
     super.dispose();
   }

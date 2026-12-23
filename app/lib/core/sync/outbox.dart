@@ -70,7 +70,13 @@ class EventDraft {
 /// SharedPreferences. O alvo de produção é Drift sobre SQLite com SQLCipher
 /// (Doc 8 §2); a interface abaixo permanece estável para telas e sincronização.
 class Outbox {
-  Outbox({int initialSequence = 0}) : _sequence = initialSequence;
+  Outbox({int initialSequence = 0, this.readOnly = false})
+    : _sequence = initialSequence;
+
+  /// Cópia usada com o aplicativo fechado: nunca grava a fila, só os
+  /// veredictos, à parte ([saveVerdicts]).
+  final bool readOnly;
+  final _verdicts = <String>{};
 
   final List<OutboxEntry> _entries = [];
   int _sequence;
@@ -78,6 +84,7 @@ class Outbox {
 
   final _controller = StreamController<void>.broadcast();
   static const _storageKey = 'traceagro.outbox.v1';
+  static const _verdictsKey = 'traceagro.outbox.verdicts';
 
   /// Restaura fila e contador antes do serviço de sync iniciar.
   Future<void> restore() async {
@@ -96,8 +103,61 @@ class Outbox {
       _controller.add(null);
     } catch (_) {
       // Captura nova continua possível se um dado local antigo corrompeu.
-      await prefs?.remove(_storageKey);
+      if (!readOnly) await prefs?.remove(_storageKey);
     }
+    if (!readOnly) await adoptVerdicts();
+  }
+
+  /// Deixa anotado o que o servidor respondeu com o aplicativo fechado. Se a
+  /// anotação se perder, o reenvio devolve o mesmo veredicto (R23).
+  Future<void> saveVerdicts() async {
+    if (_verdicts.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    await prefs.setString(
+      _verdictsKey,
+      jsonEncode({
+        ..._readVerdicts(prefs),
+        for (final id in _verdicts)
+          if (_byId(id) case final entry?)
+            id: {
+              'state': entry.state.name,
+              'code': entry.errorCode,
+              'detail': entry.errorDetail,
+            },
+      }),
+    );
+  }
+
+  /// Junta o que subiu com o aplicativo fechado.
+  Future<void> adoptVerdicts() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      final saved = _readVerdicts(prefs);
+      if (saved.isEmpty) return;
+      for (final MapEntry(key: id, value: raw) in saved.entries) {
+        // O que já foi respondido aqui vale mais que a anotação.
+        if (!(_byId(id)?.isPending ?? false)) continue;
+        final verdict = raw as Map;
+        applyVerdict(
+          id,
+          state: _syncStateFromName(verdict['state'] as String?),
+          code: verdict['code'] as String?,
+          detail: verdict['detail'] as String?,
+        );
+      }
+      // A fila precisa estar gravada antes de a anotação sumir.
+      await flush();
+      await prefs.remove(_verdictsKey);
+    } catch (_) {
+      // Sem a anotação, a fila sobe de novo e recebe a mesma resposta.
+    }
+  }
+
+  static Map<String, Object?> _readVerdicts(SharedPreferences prefs) {
+    final raw = prefs.getString(_verdictsKey);
+    return raw == null ? {} : (jsonDecode(raw) as Map).cast<String, Object?>();
   }
 
   /// Emite a cada mudança para que as telas reajam sem polling.
@@ -226,6 +286,7 @@ class Outbox {
   }) {
     final entry = _byId(eventId);
     if (entry == null) return;
+    if (readOnly && state != SyncState.pendingSync) _verdicts.add(eventId);
     entry.state = state;
     entry.errorCode = code;
     entry.errorDetail = detail;
@@ -290,6 +351,7 @@ class Outbox {
   void dispose() => _controller.close();
 
   Future<void> _persist() async {
+    if (readOnly) return;
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
