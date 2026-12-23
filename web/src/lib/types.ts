@@ -273,6 +273,8 @@ export type Dashboard = {
 };
 
 export type Conflict = {
+  /** De área que você não vê: o servidor manda só quem, quando e o tipo. */
+  restricted?: boolean;
   id: string;
   event_id: string;
   conflict_type: string;

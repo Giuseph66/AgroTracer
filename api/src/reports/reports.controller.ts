@@ -7,12 +7,13 @@ import { Pool } from 'pg';
 import { ApiKeyReadable } from '../auth/api-key';
 import { networkInfo, networkKind } from '../anchor/anchor.network';
 import { simulatedTxSql } from '../anchor/fabric.gateway';
+import { Area, rolesIn } from '../auth/access';
 import { AuthPrincipal } from '../auth/auth.types';
 import { farmZone } from '../auth/farm-zone';
 import { RequirePermission } from '../auth/permission.decorator';
 import { refuseSupport } from '../auth/require-role';
 import { PG_POOL } from '../database/database.module';
-import { planHides, planRefusal } from '../plans/plan';
+import { hiddenFor, planHides, planRefusal, Resource } from '../plans/plan';
 import { actorName } from '../events/events.repository';
 import { breedLabel, day, decimal, eventLabel, moment, sexLabel, statusLabel } from './labels';
 import { Column, csvFile, Period, TABLES } from './tables';
@@ -47,11 +48,15 @@ export class ReportsController {
   private build(report: string, query: Period, user: AuthPrincipal) {
     const make = Object.hasOwn(TABLES, report) ? TABLES[report] : undefined;
     if (!make) throw new NotFoundException('relatório não existe');
-    if (report === 'health' && planHides(user.plan, 'HEALTH')) {
-      throw new ForbiddenException(planRefusal('HEALTH', user.plan));
+    if (report === 'health') {
+      if (planHides(user.plan, 'HEALTH')) throw new ForbiddenException(planRefusal('HEALTH', user.plan));
+      requireArea(user, 'HEALTH');
+    } else {
+      // Os demais são do rebanho.
+      requireArea(user, 'HERD');
     }
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: user.timeZone }).format(new Date());
-    return make(this.pool, { user, today }, query);
+    return make(this.pool, { user, today, hidden: hiddenParts(user) }, query);
   }
 
   @Get('animals.csv')
@@ -59,7 +64,11 @@ export class ReportsController {
     @Query('propertyId') propertyId: string | undefined,
     @Req() request: { user?: AuthPrincipal },
   ) {
-    if (request.user) refuseSupport(request.user, 'baixar planilha');
+    if (request.user) {
+      refuseSupport(request.user, 'baixar planilha');
+      requireArea(request.user, 'HERD');
+    }
+    const hidden = request.user && hiddenParts(request.user);
     const scopedProperty = request.user?.propertyId ?? propertyId ?? null;
     const { rows } = await this.pool.query(
       `SELECT visual.visual_tag_number AS visual,
@@ -101,9 +110,11 @@ export class ReportsController {
       ['Ganho por dia (kg)', (row) => decimal(row.gmd_kg_day, 2)],
       ['Carência até', (row) => day(row.withdrawal_until, zone)],
     ];
+    const shown = columns.filter(([label]) =>
+      !(hidden?.lots && label === 'Lote') && !(hidden?.paddocks && label === 'Pasto'));
     return csv(csvFile(
-      columns.map(([label, , kind]) => ({ label, kind })),
-      rows.map((row) => columns.map(([, read]) => read(row))),
+      shown.map(([label, , kind]) => ({ label, kind })),
+      rows.map((row) => shown.map(([, read]) => read(row))),
     ));
   }
 
@@ -123,6 +134,7 @@ export class ReportsController {
     const dossier = await this.dossier(animalId, request.user!);
     const animal = dossier.animal as Record<string, unknown>;
     const or = (value: string, empty = 'não informado') => value || empty;
+    const lot = hiddenParts(request.user!).lots ? '' : `    Lote: ${animal.lot ?? 'sem lote'}`;
     const zone = request.user?.timeZone ?? farmZone(null);
     const lines = [
       'SOBERANO: DOSSIÊ DO ANIMAL',
@@ -132,7 +144,7 @@ export class ReportsController {
       `Chip: ${or(String(animal.rfid ?? ''))}`,
       `Número oficial: ${or(String(animal.official ?? ''))}`,
       `Sexo: ${or(sexLabel(animal.sex))}    Raça: ${or(breedLabel(animal.breed), 'não informada')}`,
-      `Situação: ${or(statusLabel(animal.status))}    Lote: ${animal.lot ?? 'sem lote'}`,
+      `Situação: ${or(statusLabel(animal.status))}${lot}`,
       `Peso: ${animal.weightKg === null ? 'sem pesagem' : `${decimal(animal.weightKg, 1)} kg`}    ` +
         `Ganho por dia: ${animal.gmdKgDay === null ? 'não calculado' : `${decimal(animal.gmdKgDay, 2)} kg`}`,
       `Carência até: ${or(day(animal.withdrawalUntil, zone), 'sem carência')}`,
@@ -153,6 +165,7 @@ export class ReportsController {
 
   private async dossier(animalId: string, user: AuthPrincipal) {
     refuseSupport(user, 'baixar dossiê');
+    requireArea(user, 'HERD');
     const animal = await this.pool.query(
       `SELECT visual.visual_tag_number AS visual,
               rfid.rfid_code AS rfid,
@@ -194,14 +207,16 @@ export class ReportsController {
             WHERE b.subject_id = e.id AND b.subject_type = 'EVENT'
             ORDER BY b.created_at DESC LIMIT 1) a ON true
         WHERE e.animal_id = $1
+          -- o que a pessoa não vê na ficha também não sai no dossiê
+          AND NOT (e.event_type = ANY($3::text[]))
         ORDER BY e.occurred_at ASC
         LIMIT 500`,
-      [animalId, user.organizationId],
+      [animalId, user.organizationId, hiddenFor(user)],
     );
     return {
       generatedAt: new Date().toISOString(),
       animalId,
-      animal: animal.rows[0],
+      animal: hiddenParts(user).lots ? { ...animal.rows[0], lot: undefined } : animal.rows[0],
       // Quem lê o arquivo precisa saber se a rede é de verdade.
       network: networkInfo(),
       events: events.rows.map(({ endorsingOrgs, ...event }) => ({ ...event, network: networkKind(endorsingOrgs) })),
@@ -224,6 +239,24 @@ function proofLine(event: Record<string, unknown>, { mode, laboratory }: ReturnT
   if (mode !== 'real' || event.network !== 'CURRENT_FABRIC') return `Confirmado em outra rede: ${event.txId}`;
   return `${laboratory ? 'Prova na rede de teste' : 'Prova na rede'}: ${event.txId}`;
 }
+
+/** A parte não aparece para esta pessoa: pelo plano ou pelo papel. */
+const unseen = (user: AuthPrincipal, area: Area, resource?: Resource) =>
+  planHides(user.plan, resource) || rolesIn(user.grants, area, 'READ').length === 0;
+
+function requireArea(user: AuthPrincipal, area: Area) {
+  if (rolesIn(user.grants, area, 'READ').length === 0) {
+    throw new ForbiddenException({ code: 'ERR-AUTH-AREA', message: 'seu papel não inclui esta parte' });
+  }
+}
+
+const hiddenParts = (user: AuthPrincipal) => ({
+  health: unseen(user, 'HEALTH', 'HEALTH'),
+  shipments: unseen(user, 'SHIPMENTS', 'SHIPMENTS'),
+  slaughter: unseen(user, 'SLAUGHTER', 'SLAUGHTER'),
+  lots: planHides(user.plan, 'LOTS'),
+  paddocks: planHides(user.plan, 'PADDOCKS'),
+});
 
 /** O tipo vai junto do arquivo: posto na rota, a recusa sairia como erro 500. */
 const csv = (text: string) =>

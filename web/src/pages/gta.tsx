@@ -115,7 +115,7 @@ export function GtaForm({ target, onClose, inline = false }: { target: GtaTarget
       {different && (
         <Notice tone="warn">A guia diz {number(Number(count))} e a viagem leva {number(target.shipmentAnimals)}. Confira antes de o caminhão seguir.</Notice>
       )}
-      <DocumentField label="Arquivo da guia (opcional)" documentClass="GTA" value={documentId} onChange={setDocument} />
+      <DocumentField label="Arquivo da guia (opcional)" documentClass="GTA" value={documentId} onChange={setDocument} shipmentId={target.shipmentId} />
       {inline && <div className="row">{save}{current && <Button onClick={onClose}>Deixar como está</Button>}</div>}
     </div>
   );

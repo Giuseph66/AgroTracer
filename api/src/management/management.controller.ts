@@ -37,7 +37,7 @@ import { Pool } from 'pg';
 
 import { ApiKeyReadable } from '../auth/api-key';
 import { rolesIn } from '../auth/access';
-import { hiddenFor, planHides } from '../plans/plan';
+import { conflictsHidden, hiddenFor, planHides } from '../plans/plan';
 import { AuthPrincipal } from '../auth/auth.types';
 import { conflictInFarms, deviceInFarms, sameContent } from '../auth/farm-scope';
 import { FARM_STAFF, requireAllFarms, requireRole } from '../auth/require-role';
@@ -251,7 +251,8 @@ export class ManagementController {
               JOIN core.ingestion_verdict v ON v.event_id = c.event_id
               JOIN core.device d ON d.id = v.device_id
              WHERE c.resolution_status = 'OPEN' AND d.organization_id = $1
-               AND ${conflictInFarms('$2', '$3')}) AS conflicts,
+               AND ${conflictInFarms('$2', '$3')}
+               AND NOT COALESCE(c.detail->>'eventType' = ANY($4::text[]), false)) AS conflicts,
            (SELECT count(*)::int FROM core.device d
              WHERE organization_id = $1 AND kind = 'MOBILE' AND status = 'ACTIVE'
                AND ${deviceInFarms('$2', '$3')}) AS devices,
@@ -259,7 +260,7 @@ export class ManagementController {
               JOIN core.event e ON e.id = a.subject_id
              WHERE e.organization_id = $1 AND a.status <> 'CONFIRMED'
                AND ($2::uuid[] IS NULL OR e.property_id = ANY($2::uuid[]))) AS "unprovenEvents"`,
-        [organizationId, request.user.propertyIds, request.user.actorId],
+        [organizationId, request.user.propertyIds, request.user.actorId, conflictsHidden(request.user)],
       ),
     ]);
     return {
@@ -550,7 +551,7 @@ export class ManagementController {
             -- o que a pessoa não vê também não encerra
             AND NOT COALESCE(c.detail->>'eventType' = ANY($5::text[]), false)
           FOR UPDATE OF c`,
-        [ids, user.organizationId, user.propertyIds, user.actorId, hiddenFor(user)],
+        [ids, user.organizationId, user.propertyIds, user.actorId, conflictsHidden(user)],
       );
       if (rows.length !== ids.length) throw new NotFoundException('pendência não encontrada ou já resolvida');
       if (rows.length > 1) {

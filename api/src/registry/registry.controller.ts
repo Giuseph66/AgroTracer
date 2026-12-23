@@ -363,7 +363,7 @@ export class RegistryController {
         const person = await admin.create(user, {
           name: driver.name, roles: ['TRAN'], driverId: id,
           phone: /^[1-9]\d{9,10}$/.test(phone) ? phone : null,
-        });
+        }, true);
         return { data: { userId: person.id, ...(await admin.pairingCode(user, person.id)) } };
       } catch (error) {
         // Dois cliques juntos: o outro ligou primeiro e a pessoa deste não sobrou.

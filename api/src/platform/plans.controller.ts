@@ -188,7 +188,9 @@ export class PlansController {
           if (data.active === true && !farm.active) await assertRoom(client, found.organizationId, 'farms');
           const columns: Record<string, unknown> = {
             uf: data.uf, state_registration: data.stateRegistration,
-            official_property_code: data.officialPropertyCode, active: data.active,
+            official_property_code: data.officialPropertyCode,
+            // Pedido só reativa: desativar confere gado e viagem, e é do cliente.
+            active: data.active === true ? true : undefined,
           };
           const changed = Object.entries(columns).filter(([, value]) => value !== undefined);
           await client.query(

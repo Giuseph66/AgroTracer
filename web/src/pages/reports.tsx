@@ -97,6 +97,7 @@ const REPORTS = [
 const daysAgo = (days: number) => new Date(Date.parse(today()) - days * 86_400_000).toISOString().slice(0, 10);
 
 function Report({ property, sheets }: { property: string; sheets: boolean }) {
+  const { sees } = useAuth();
   const [id, setId] = useState<string>(REPORTS[0].id);
   const [from, setFrom] = useState(() => daysAgo(29));
   const [to, setTo] = useState(today);
@@ -121,7 +122,7 @@ function Report({ property, sheets }: { property: string; sheets: boolean }) {
       <div className="filters">
         <Field label="Qual relatório" className="grow">
           <select value={id} onChange={(event) => setId(event.target.value)}>
-            {REPORTS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+            {REPORTS.filter((item) => item.id !== 'health' || sees('HEALTH')).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
           </select>
         </Field>
         {chosen.dates === 'period' && (

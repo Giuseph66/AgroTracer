@@ -197,6 +197,10 @@ export const PROBLEMS: Record<string, { title: string; fix: string }> = {
     title: 'Este brinco já está em outro animal',
     fix: 'Confira o número no animal. Se o brinco mudou de dono, registre a troca de brinco.',
   },
+  PROPERTY_INACTIVE: {
+    title: 'A fazenda está desativada',
+    fix: 'Confira em qual fazenda o fato aconteceu e registre lá. Para usar esta de novo, peça a reativação em Propriedades.',
+  },
   ORDER_VIOLATION: {
     title: 'Registro fora de ordem no aparelho',
     fix: 'O mesmo número de registro foi usado duas vezes neste aparelho. Registre de novo o que faltou.',

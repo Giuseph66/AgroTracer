@@ -22,7 +22,12 @@ export type Table = {
 
 export type Period = { from?: unknown; to?: unknown; date?: unknown };
 
-type Scope = { user: AuthPrincipal; today: string };
+type Scope = {
+  user: AuthPrincipal;
+  today: string;
+  /** O que não aparece para esta pessoa (plano ou papel). */
+  hidden: { health: boolean; shipments: boolean; slaughter: boolean; lots: boolean; paddocks: boolean };
+};
 
 type Row = Record<string, any>;
 
@@ -221,14 +226,19 @@ async function movements(pool: Pool, scope: Scope, query: Period): Promise<Table
   ]);
 
   const totals = new Map<string, number>();
-  const rows = (moved.rows as Row[]).map((row) => {
+  // Linha que muda o saldo nunca some (a conta deixaria de fechar): perde só o que foi.
+  const listed = (moved.rows as Row[]).filter((row) => !(scope.hidden.slaughter && row.effect === 0));
+  const rows = listed.map((row) => {
     let kind = KINDS[row.kind] ?? row.kind;
     let where = '';
+    const plain = row.effect > 0 ? 'Entrada' : 'Saída';
     if (row.kind === 'SHIPMENT') {
-      kind = row.effect > 0 ? 'Chegou de embarque' : 'Saiu em embarque';
-      where = text(row.effect > 0 ? row.origin : row.destination);
+      kind = scope.hidden.shipments ? plain : row.effect > 0 ? 'Chegou de embarque' : 'Saiu em embarque';
+      if (!scope.hidden.shipments) where = text(row.effect > 0 ? row.origin : row.destination);
     } else if (row.effect === 0) {
       kind = 'Abate de animal já entregue';
+    } else if (row.kind === 'SLAUGHTER' && scope.hidden.slaughter) {
+      kind = plain;
     }
     totals.set(kind, (totals.get(kind) ?? 0) + 1);
     return [
@@ -249,7 +259,7 @@ async function movements(pool: Pool, scope: Scope, query: Period): Promise<Table
       ...[...totals].map(([label, value]) => ({ label, value: String(value) })),
       { label: 'Animais no fim', value: String(after.rowCount) },
     ],
-    note: 'O embarque conta como saída no dia em que a chegada é conferida.',
+    note: scope.hidden.shipments ? '' : 'O embarque conta como saída no dia em que a chegada é conferida.',
   };
 }
 
@@ -271,18 +281,18 @@ async function gain(pool: Pool, scope: Scope, query: Period): Promise<Table> {
               max(day) - min(day) AS days
          FROM w GROUP BY animal_id
      )
-     SELECT CASE WHEN per.days > 0 THEN COALESCE(s.current_herd_lot, 'Sem lote') END AS lot,
+     SELECT CASE WHEN per.days > 0 THEN CASE WHEN $6 THEN 'Todos os animais' ELSE COALESCE(s.current_herd_lot, 'Sem lote') END END AS lot,
             count(*)::int AS animals, avg(per.first) AS first, avg(per.last) AS last,
             avg(per.last - per.first) AS gain,
             avg((per.last - per.first) / NULLIF(per.days, 0)) AS daily
        FROM per LEFT JOIN read_model.animal_state s ON s.animal_id = per.animal_id
       GROUP BY 1 ORDER BY 1`,
-    [scope.user.organizationId, scope.user.propertyId, scope.user.timeZone, from, to]);
+    [scope.user.organizationId, scope.user.propertyId, scope.user.timeZone, from, to, scope.hidden.lots]);
   const once = (rows as Row[]).find((row) => row.lot === null)?.animals ?? 0;
   return {
-    title: `Ganho de peso por lote de ${br(from)} a ${br(to)}`,
+    title: `Ganho de peso${scope.hidden.lots ? '' : ' por lote'} de ${br(from)} a ${br(to)}`,
     columns: [
-      { label: 'Lote' }, { label: 'Animais', kind: 'number' },
+      { label: scope.hidden.lots ? 'Grupo' : 'Lote' }, { label: 'Animais', kind: 'number' },
       { label: 'Peso no começo (kg)', kind: 'number' }, { label: 'Peso no fim (kg)', kind: 'number' },
       { label: 'Ganho por animal (kg)', kind: 'number' }, { label: 'Ganho por dia (kg)', kind: 'number' },
     ],
@@ -291,7 +301,7 @@ async function gain(pool: Pool, scope: Scope, query: Period): Promise<Table> {
       decimal(row.gain, 1), decimal(row.daily, 3),
     ]),
     summary: once ? [{ label: 'Animais com peso de um dia só (fora da conta)', value: String(once) }] : [],
-    note: 'Compara o primeiro e o último peso de cada animal no período. O lote é o de hoje.',
+    note: `Compara o primeiro e o último peso de cada animal no período.${scope.hidden.lots ? '' : ' O lote é o de hoje.'}`,
   };
 }
 
@@ -363,16 +373,22 @@ async function withdrawal(pool: Pool, scope: Scope): Promise<Table> {
         AND s.lifecycle_status IN ('ACTIVE', 'QUARANTINED', 'IN_TRANSIT')
       ORDER BY s.withdrawal_until, v.visual_tag_number`,
     [scope.user.propertyId, scope.user.timeZone]);
+  // Carência avisa sempre (é a situação do animal); o remédio, só para quem vê a sanidade.
+  const { lots, paddocks, health: noHealth } = scope.hidden;
+  const columns: (Column & { read: (row: Row) => string; off?: boolean })[] = [
+    { label: 'Brinco', kind: 'code', read: (row) => text(row.tag) },
+    { label: 'Sexo', read: (row) => sexLabel(row.sex) },
+    { label: 'Lote', off: lots, read: (row) => text(row.lot) },
+    { label: 'Pasto', off: paddocks, read: (row) => text(row.paddock) },
+    { label: 'Produto', off: noHealth, read: (row) => text(row.product) },
+    { label: 'Liberado em', read: (row) => br(row.until) },
+    { label: 'Faltam (dias)', kind: 'number', read: (row) => String(row.days) },
+  ];
+  const shown = columns.filter((column) => !column.off);
   return {
     title: `Animais em carência em ${br(scope.today)}`,
-    columns: [
-      { label: 'Brinco', kind: 'code' }, { label: 'Sexo' }, { label: 'Lote' }, { label: 'Pasto' },
-      { label: 'Produto' }, { label: 'Liberado em' }, { label: 'Faltam (dias)', kind: 'number' },
-    ],
-    rows: (rows as Row[]).map((row) => [
-      text(row.tag), sexLabel(row.sex), text(row.lot), text(row.paddock), text(row.product),
-      br(row.until), String(row.days),
-    ]),
+    columns: shown.map(({ label, kind }) => ({ label, kind })),
+    rows: (rows as Row[]).map((row) => shown.map((column) => column.read(row))),
     summary: [],
     note: 'Carência de abate. Não mande para o abate antes da data.',
   };

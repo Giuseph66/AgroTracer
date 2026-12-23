@@ -115,11 +115,10 @@ export class DeviceIdentityService {
   private async enroll(client: PoolClient, organizationId: string, userId: string, info: DeviceInfo) {
     const blocked = await this.blocked(client, info, organizationId);
     if (blocked) throw new BlockedDevice(blocked);
-    // Aparelho conhecido sempre entra; quem já tem vaga troca de aparelho.
-    const { rowCount } = await client.query(
-      'SELECT 1 FROM core.device WHERE organization_id = $1 AND installation_id = $2',
-      [organizationId, info.installationId]);
-    if (!rowCount && !(await hasPhone(client, userId))) await assertRoom(client, organizationId, 'phones');
+    // A vaga é da pessoa: quem já tem entra em qualquer aparelho, quem não tem
+    // precisa de vaga, mesmo num celular que a conta já usa.
+    if (!(await hasPhone(client, userId))) await assertRoom(client, organizationId, 'phones');
+    await client.query('UPDATE core.app_user SET phone_at = now() WHERE id = $1 AND phone_at IS NULL', [userId]);
     const { rows } = await client.query(
       `INSERT INTO core.device
          (id, organization_id, model, label, kind, installation_id,

@@ -12,7 +12,7 @@ import { Area, rolesIn } from '../auth/access';
 import { AuthPrincipal } from '../auth/auth.types';
 import { conflictInFarms, deviceInFarms, documentInFarms } from '../auth/farm-scope';
 import { onlyDrives } from '../auth/require-role';
-import { planHides, Resource, stateOf } from '../plans/plan';
+import { conflictsHidden, planHides, Resource, stateOf } from '../plans/plan';
 import { Settings } from '../settings/settings.service';
 
 export type Tone = 'urgent' | 'warn' | 'info';
@@ -390,7 +390,15 @@ const silenced = (plan: AuthPrincipal['plan'], key: string) => {
   return !!resource && (when === 'HIDE' ? planHides(plan, resource) : stateOf(plan, resource) !== 'USE');
 };
 
+/** Não acende pendência que a pessoa não abre. Os tipos são nomes fixos do catálogo. */
+function reachable(rule: Rule, hidden: string[]): Rule {
+  if (rule.key !== 'conflicts' || !hidden.length) return rule;
+  return { ...rule, sql: `${rule.sql}
+       AND NOT COALESCE(c.detail->>'eventType' IN (${hidden.map((type) => `'${type}'`).join(', ')}), false)` };
+}
+
 export function rulesOf({ grants, plan }: AuthPrincipal, settings: Settings): Rule[] {
+  const hidden = conflictsHidden({ grants, plan });
   // Peão sem embarque que também dirige é avisado das viagens dele, e do resto como peão.
   const drives = onlyDrives({ roles: rolesIn(grants, 'SHIPMENTS', 'READ') });
   return rulesFor(settings).filter((rule) => !silenced(plan, rule.key)).flatMap((rule) => {
@@ -399,6 +407,6 @@ export function rulesOf({ grants, plan }: AuthPrincipal, settings: Settings): Ru
     }
     const area = AREA[rule.to.split('?')[0]!];
     const roles = rolesIn(grants, area ?? 'FREE', 'READ');
-    return rule.roles.some((role) => roles.includes(role)) && !(drives && area === 'SHIPMENTS') ? [rule] : [];
+    return rule.roles.some((role) => roles.includes(role)) && !(drives && area === 'SHIPMENTS') ? [reachable(rule, hidden)] : [];
   });
 }

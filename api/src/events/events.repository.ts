@@ -4,7 +4,7 @@ import { Pool, PoolClient } from 'pg';
 import { AuthPrincipal } from '../auth/auth.types';
 import { conflictInFarms, sameContent } from '../auth/farm-scope';
 import { Area, writesAt } from '../auth/access';
-import { hiddenFor, PlanView } from '../plans/plan';
+import { closes, conflictsHidden, hiddenFor, PlanView } from '../plans/plan';
 import { PG_POOL } from '../database/database.module';
 import { EventEnvelopeDto, EventVerdict } from './event.dto';
 import { KEEP_DAYS } from '../tracking/tracking.service';
@@ -136,6 +136,26 @@ export class EventsRepository {
       [animalId],
     );
     return rowCount === 1;
+  }
+
+  /**
+   * A fazenda está desativada, e já estava em `at`? Sem `at` (site), basta
+   * estar agora. A hora da desativação é a do diário.
+   */
+  async farmClosed(propertyId: string, at: string | null): Promise<boolean> {
+    const { rows } = await this.pool.query(
+      `SELECT $2::timestamptz IS NULL OR $2::timestamptz >= COALESCE((
+                SELECT max(a.at) FROM core.audit_log a
+                 WHERE a.organization_id = p.organization_id AND a.action = 'PROPERTY_UPDATED'
+                   AND a.target_id = p.id::text AND a.detail->>'active' = 'false'), '-infinity') AS closed
+         FROM core.property p WHERE p.id::text = $1 AND NOT p.active`,
+      [propertyId, at]);
+    return rows[0]?.closed === true;
+  }
+
+  /** O registro termina algo que já estava em andamento? */
+  finishes(e: EventEnvelopeDto): Promise<boolean> {
+    return closes(this.pool, e.organizationId, e.eventType, e.payload, e.subjectId);
   }
 
   /** Animal que esta propriedade esperava e não chegou no embarque (R16). */
@@ -470,9 +490,21 @@ export class EventsRepository {
           AND ($6::uuid IS NULL OR c.id = $6)
         ORDER BY c.created_at DESC
         LIMIT 2000`,
-      [user.organizationId, user.propertyIds, user.actorId, hiddenFor(user), status, id ?? null],
+      [user.organizationId, user.propertyIds, user.actorId, conflictsHidden(user), status, id ?? null],
     );
-    return rows;
+    // De área que a administração não vê sai o mínimo: nada do que foi anotado.
+    const hidden = hiddenFor(user);
+    return rows.map((row) => {
+      const detail = row.detail as Record<string, unknown>;
+      if (!hidden.includes(String(detail.eventType))) return row;
+      return {
+        ...row,
+        restricted: true,
+        visualTagNumber: null,
+        sameKey: row.id,
+        detail: { eventType: detail.eventType, occurredAt: detail.occurredAt },
+      };
+    });
   }
 
   /** Como está hoje o que o registro recusado citou, só do que a pessoa alcança. */
