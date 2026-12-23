@@ -1,8 +1,9 @@
 import { FlaskConical } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { useAuth } from '../lib/auth';
+import { examIn, inPeriod, words, type ExamState } from '../lib/find';
 import { date, occurredAt, plural, today } from '../lib/format';
 import { EXAM_RESULTS, EXAM_TYPES, label } from '../lib/labels';
 import { useList } from '../lib/queries';
@@ -40,16 +41,23 @@ export function ExamsPage() {
   const longWait = useTerm('alerts.examDays', 15);
   const { canRecord } = useAuth();
   const exams = useList<Exam[]>(['health-exams'], '/health/exams');
-  const [type, setType] = useState('');
-  const [situation, setSituation] = useState('');
+  const [params, setParams] = useSearchParams();
+  const type = params.get('exame') ?? '';
+  const state = (params.get('situacao') ?? '') as ExamState | '';
+  const result = params.get('resultado') ?? '';
+  const from = params.get('de') ?? '';
+  const to = params.get('ate') ?? '';
+  const setParam = (key: string, value: string) => setParams((current) => {
+    const next = new URLSearchParams(current);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    return next;
+  }, { replace: true });
   const [collecting, setCollecting] = useState(false);
   const [answering, setAnswering] = useState<Exam | null>(null);
   const [isolating, setIsolating] = useState<string | null>(null);
-  const filtered = !!(type || situation);
-  const clear = () => {
-    setType('');
-    setSituation('');
-  };
+  const filtered = !!(type || state || result || from || to);
+  const clear = () => setParams({}, { replace: true });
   const action = (exam: Exam) => {
     if (exam.result === 'PENDING') {
       return canRecord('EXAM') && <Button small variant="primary" onClick={() => setAnswering(exam)}>Informar resultado</Button>;
@@ -70,16 +78,30 @@ export function ExamsPage() {
       <Card flush>
         <div className="filters">
           <Field label="Exame">
-            <select value={type} onChange={(event) => setType(event.target.value)}>
+            <select value={type} onChange={(event) => setParam('exame', event.target.value)}>
               <option value="">Todos</option>
               {Object.entries(EXAM_TYPES).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
             </select>
           </Field>
           <Field label="Situação">
-            <select value={situation} onChange={(event) => setSituation(event.target.value)}>
+            <select value={state} onChange={(event) => setParam('situacao', event.target.value)}>
               <option value="">Todas</option>
-              {Object.entries(EXAM_RESULTS).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+              <option value="esperando">Esperando resultado</option>
+              <option value="demorando">Esperando há {longWait} dias ou mais</option>
+              <option value="respondido">Com resultado</option>
             </select>
+          </Field>
+          <Field label="Resultado">
+            <select value={result} onChange={(event) => setParam('resultado', event.target.value)}>
+              <option value="">Todos</option>
+              {Object.entries(EXAM_RESULTS).filter(([code]) => code !== 'PENDING').map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+            </select>
+          </Field>
+          <Field label="Coleta de">
+            <input type="date" value={from} max={to || today()} onChange={(event) => setParam('de', event.target.value)} />
+          </Field>
+          <Field label="Coleta até">
+            <input type="date" value={to} min={from || undefined} max={today()} onChange={(event) => setParam('ate', event.target.value)} />
           </Field>
           {filtered && <Button variant="quiet" onClick={clear}>Limpar filtros</Button>}
         </div>
@@ -96,7 +118,8 @@ export function ExamsPage() {
             }
             // Quem espera vem primeiro, o mais antigo no topo; o resto do mais novo ao mais antigo.
             const rows = data
-              .filter((exam) => (!type || exam.examType === type) && (!situation || exam.result === situation))
+              .filter((exam) => (!type || exam.examType === type) && (!result || exam.result === result)
+                && examIn(state, exam.daysWaiting, longWait) && inPeriod(exam.collectedOn, from, to))
               .sort((a, b) => (b.daysWaiting ?? -1) - (a.daysWaiting ?? -1));
             const late = rows.filter((exam) => (exam.daysWaiting ?? 0) >= longWait).length;
             const positive = rows.filter((exam) => exam.result === 'POSITIVE').length;
@@ -121,6 +144,7 @@ export function ExamsPage() {
                     {
                       id: 'tag',
                       label: 'Brinco',
+                      sort: (exam) => exam.visualTagNumber,
                       render: (exam) => (
                         <Link to={`/rebanho/${exam.animalId}`} aria-label={`Abrir ficha do brinco ${exam.visualTagNumber ?? 'sem número'}`}>
                           <EarTag number={exam.visualTagNumber} size={38} />
@@ -130,6 +154,8 @@ export function ExamsPage() {
                     {
                       id: 'exam',
                       label: 'Exame',
+                      sort: (exam) => label(EXAM_TYPES, exam.examType),
+                      search: (exam) => words(exam.actorName, exam.resultActorName, date(exam.collectedOn)),
                       render: (exam) => (
                         <>
                           <strong style={{ whiteSpace: 'nowrap' }}>{label(EXAM_TYPES, exam.examType)}</strong>
@@ -141,6 +167,7 @@ export function ExamsPage() {
                     {
                       id: 'result',
                       label: 'Situação',
+                      sort: (exam) => EXAM_RESULTS[exam.result],
                       render: (exam) => (
                         <>
                           <Badge tone={(exam.daysWaiting ?? 0) >= longWait ? 'warn' : TONES[exam.result]}>{EXAM_RESULTS[exam.result]}</Badge>

@@ -1,11 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Syringe } from 'lucide-react';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { send } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { dueState, inPeriod, words, type DueState } from '../lib/find';
 import { date, NONE, plural } from '../lib/format';
+import { usePageSearch } from '../lib/page-search';
 import { useList, useProducts, useProperties } from '../lib/queries';
 import { Badge, Button, Card, Choice, Dialog, EarTag, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
 import { DataTable } from '../ui/table';
@@ -37,6 +39,14 @@ type Due = {
 type ScheduledRule = Rule & { animals: Due[] };
 
 const WRITERS = ['VETE', 'PROD', 'TECN'];
+
+const STATES: Record<DueState, string> = {
+  atrasado: 'Atrasado',
+  janela: 'Vence em 30 dias',
+  porvir: 'Por vir',
+  emdia: 'Em dia, sem próxima dose',
+  semdata: 'Sem data de nascimento',
+};
 
 function describeRule(rule: Rule): string {
   const who = rule.sex === 'F' ? 'Fêmeas' : rule.sex === 'M' ? 'Machos' : 'Machos e fêmeas';
@@ -77,14 +87,13 @@ export function CalendarPage() {
                 </Empty>
               </Card>
             )
-            : data.map((rule) => (
-              <RuleCard
-                key={rule.id}
-                rule={rule}
-                onEdit={writes ? () => setEditing(rule) : undefined}
-                onApply={(animalIds) => setApplying({ productRef: rule.productCode, animalIds })}
+            : (
+              <Schedule
+                rules={data}
+                onEdit={writes ? setEditing : undefined}
+                onApply={(productRef, animalIds) => setApplying({ productRef, animalIds })}
               />
-            ))}
+            )}
         </Loaded>
         {off.length > 0 && (
           <Card title="Regras desligadas" flush>
@@ -110,8 +119,99 @@ export function CalendarPage() {
   );
 }
 
-function RuleCard({ rule, onEdit, onApply }: {
+type Entry = { rule: ScheduledRule; animal: Due | null };
+
+/** A busca e os filtros valem para todas as regras juntas: regra sem ninguém achado some da tela. */
+function Schedule({ rules, onEdit, onApply }: {
+  rules: ScheduledRule[];
+  onEdit?: (rule: Rule) => void;
+  onApply: (productRef: string, animalIds: string[]) => void;
+}) {
+  const [params, setParams] = useSearchParams();
+  const state = params.get('situacao') ?? '';
+  const ruleId = params.get('regra') ?? '';
+  const from = params.get('de') ?? '';
+  const to = params.get('ate') ?? '';
+  const setParam = (key: string, value: string) => setParams((current) => {
+    const next = new URLSearchParams(current);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    return next;
+  }, { replace: true });
+  const entries = useMemo(() => rules.flatMap((rule): Entry[] => rule.animals.length === 0
+    ? [{ rule, animal: null }]
+    : rule.animals.map((animal) => ({ rule, animal }))), [rules]);
+  const chosen = useMemo(() => entries.filter(({ rule, animal }) =>
+    (!ruleId || rule.id === ruleId) &&
+    (!state || (!!animal && dueState(animal) === state)) &&
+    (!(from || to) || (!!animal && inPeriod(animal.dueOn, from, to)))), [entries, ruleId, state, from, to]);
+  const text = useCallback(({ rule, animal }: Entry) => words(
+    rule.name, rule.productName, animal && (animal.visualTagNumber ?? 'sem número'), animal && STATES[dueState(animal)],
+  ), []);
+  const { rows: found, query, clear } = usePageSearch(chosen, text);
+  const filtered = !!(state || ruleId || from || to);
+  const narrowed = !!(state || from || to || query);
+  const shown = rules.filter((rule) => found.some((entry) => entry.rule === rule));
+  const clearAll = () => {
+    clear();
+    setParams({}, { replace: true });
+  };
+  return (
+    <>
+      <Card flush>
+        <div className="filters">
+          <Field label="Situação">
+            <select value={state} onChange={(event) => setParam('situacao', event.target.value)}>
+              <option value="">Atrasados e vencendo</option>
+              {Object.entries(STATES).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          </Field>
+          <Field label="Regra">
+            <select value={ruleId} onChange={(event) => setParam('regra', event.target.value)}>
+              <option value="">Todas as regras</option>
+              {rules.map((rule) => <option key={rule.id} value={rule.id}>{rule.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Vence de">
+            <input type="date" value={from} max={to || undefined} onChange={(event) => setParam('de', event.target.value)} />
+          </Field>
+          <Field label="Vence até">
+            <input type="date" value={to} min={from || undefined} onChange={(event) => setParam('ate', event.target.value)} />
+          </Field>
+          {filtered && <Button variant="quiet" onClick={clearAll}>Limpar filtros</Button>}
+        </div>
+      </Card>
+      {shown.length === 0 && (
+        <Card>
+          <Empty
+            title={query ? `Nada com “${query}” no calendário` : 'Nada com esses filtros'}
+            action={<Button onClick={clearAll}>{query ? 'Limpar busca e filtros' : 'Limpar filtros'}</Button>}
+          />
+        </Card>
+      )}
+      {shown.map((rule) => {
+        const mine = found.flatMap((entry) => entry.rule === rule && entry.animal ? [entry.animal] : []);
+        return (
+          <RuleCard
+            key={rule.id}
+            rule={rule}
+            found={mine}
+            narrowed={narrowed}
+            onEdit={onEdit && (() => onEdit(rule))}
+            onApply={(animalIds) => onApply(rule.productCode, animalIds)}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+function RuleCard({ rule, found, narrowed, onEdit, onApply }: {
   rule: ScheduledRule;
+  /** Os animais que a busca e os filtros deixaram. */
+  found: Due[];
+  /** Procurando alguém: aparece também quem está em dia. */
+  narrowed: boolean;
   onEdit?: () => void;
   onApply: (animalIds: string[]) => void;
 }) {
@@ -121,7 +221,9 @@ function RuleCard({ rule, onEdit, onApply }: {
   const soon = of('SOON');
   const unknown = of('UNKNOWN');
   const ok = of('OK').length;
-  const pending = [...late, ...soon];
+  const listed = narrowed ? found : found.filter((animal) => animal.status === 'LATE' || animal.status === 'SOON');
+  // O botão só alcança quem está na tela: quem procurou três não pode vacinar cinquenta.
+  const applying = listed.filter((animal) => animal.status === 'LATE');
   return (
     <Card title={rule.name} action={onEdit && <Button small onClick={onEdit}>Mudar regra</Button>}>
       <div className="stack">
@@ -136,29 +238,32 @@ function RuleCard({ rule, onEdit, onApply }: {
               {unknown.length > 0 && <Badge>{unknown.length} sem data de nascimento</Badge>}
             </div>
           )}
-        {late.length > 0 && !rule.productActive && (
+        {applying.length > 0 && !rule.productActive && (
           <Notice tone="warn">O produto desta regra está desligado. Ligue em <Link to="/sanidade">Vacinas e remédios</Link> para registrar.</Notice>
         )}
-        {late.length > 0 && rule.productActive && canRecord('VACCINATION') && (
+        {applying.length > 0 && rule.productActive && canRecord('VACCINATION') && (
           <div>
-            <Button variant="primary" icon={Syringe} onClick={() => onApply(late.map((animal) => animal.animalId))}>
-              Registrar vacina nos {late.length === 1 ? 'atrasados (1)' : `${late.length} atrasados`}
+            <Button variant="primary" icon={Syringe} onClick={() => onApply(applying.map((animal) => animal.animalId))}>
+              Registrar vacina nos {applying.length === 1 ? 'atrasados (1)' : `${applying.length} atrasados`}
             </Button>
           </div>
         )}
-        {late.length > 0 && rule.productActive && !canRecord('VACCINATION') && (
+        {applying.length > 0 && rule.productActive && !canRecord('VACCINATION') && (
           <p className="soft">Quem registra vacina pelo site é o produtor, o técnico ou o veterinário. O operador registra pelo celular.</p>
         )}
-        {pending.length > 0 && (
+        {listed.length > 0 && (
           <DataTable
-            rows={pending}
+            rows={listed}
             rowKey={(animal) => animal.animalId}
+            searchable={false}
+            // Várias regras na mesma tela: cada cartão mostra pouco de cada vez.
             pageSize={10}
             noun={['animal', 'animais']}
             columns={[
               {
                 id: 'tag',
                 label: 'Brinco',
+                sort: (animal) => animal.visualTagNumber,
                 render: (animal) => (
                   <Link to={`/rebanho/${animal.animalId}`} aria-label={`Abrir ficha do brinco ${animal.visualTagNumber ?? 'sem número'}`}>
                     <EarTag number={animal.visualTagNumber} size={34} />
@@ -168,15 +273,20 @@ function RuleCard({ rule, onEdit, onApply }: {
               {
                 id: 'due',
                 label: 'Quando',
-                render: (animal) => animal.status === 'SOON'
-                  ? <Badge tone="tag">Vence {date(animal.dueOn)}</Badge>
-                  : <Badge tone="warn">{animal.lastOn ? `Venceu ${date(animal.dueOn)}` : 'Nunca tomou'}</Badge>,
+                sort: (animal) => animal.dueOn,
+                render: (animal) => {
+                  const state = dueState(animal);
+                  if (state === 'atrasado') return <Badge tone="warn">{animal.lastOn ? `Venceu ${date(animal.dueOn)}` : 'Nunca tomou'}</Badge>;
+                  if (state === 'janela') return <Badge tone="tag">Vence {date(animal.dueOn)}</Badge>;
+                  if (state === 'porvir') return <Badge tone="info">Vence {date(animal.dueOn)}</Badge>;
+                  return <Badge tone={state === 'emdia' ? 'ok' : 'plain'}>{STATES[state]}</Badge>;
+                },
               },
               { id: 'last', label: 'Última dose', render: (animal) => animal.lastOn ? date(animal.lastOn) : NONE },
             ]}
           />
         )}
-        {unknown.length > 0 && (
+        {!narrowed && unknown.length > 0 && (
           <details>
             <summary>Ver os {unknown.length} sem data de nascimento</summary>
             <p className="soft small">Sem a data de nascimento não dá para saber se é a vez deles.</p>
