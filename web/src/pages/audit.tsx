@@ -55,6 +55,10 @@ const ACTIONS: Record<string, string> = {
   FARM_DENIED: 'Pedido de fazenda recusado',
   CONFLICT_RESOLVED: 'Pendência resolvida',
   FIELD_NOTICE_RESOLVED: 'Aviso resolvido',
+  TASK_CREATED: 'Tarefa criada',
+  TASK_CHANGED: 'Mudança em tarefa',
+  TASK_CANCELLED: 'Tarefa cancelada',
+  TASK_DONE: 'Tarefa feita',
   DOCUMENT_READ: 'Documento aberto',
   CLIENT_CREATED: 'Cadastro de cliente',
   RELEASE_MARKED: 'Versão do aplicativo',
@@ -143,6 +147,7 @@ function sentence(entry: AuditEntry): string {
     ROLE: text(detail.name),
     ORGANIZATION: text(detail.name),
     API_KEY: text(detail.name),
+    TASK: text(detail.name),
     CONFLICT: PROBLEMS[text(detail.type)]?.title.toLowerCase() ?? '',
   }[entry.targetType ?? ''] ?? entry.targetName ?? text(detail.name);
   const separator = (notice || entry.targetType === 'CONFLICT') && target ? ': ' : ' ';

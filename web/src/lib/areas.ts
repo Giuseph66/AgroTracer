@@ -13,7 +13,7 @@ export const AREAS: { key: Area; label: string; covers: string }[] = [
   { key: 'TROUGH', label: 'Cocho', covers: 'Leitura de cocho e trato' },
   { key: 'SHIPMENTS', label: 'Embarques e viagens', covers: 'Embarque, viagem, GTA, caminhão e motorista' },
   { key: 'SLAUGHTER', label: 'Abate', covers: 'Abate, carcaça e cortes' },
-  { key: 'NOTICES', label: 'Avisos do campo', covers: 'Cerca quebrada, falta de água e pendências' },
+  { key: 'NOTICES', label: 'Avisos do campo', covers: 'Cerca quebrada, falta de água, tarefas e pendências' },
   { key: 'DOCUMENTS', label: 'Documentos', covers: 'Arquivos, fotos, notas e laudos' },
   { key: 'REGISTRY', label: 'Fazendas e parceiros', covers: 'Propriedades e com quem se negocia' },
   { key: 'REPORTS', label: 'Relatórios', covers: 'Relatórios, indicadores e provas' },
@@ -36,7 +36,7 @@ export const isFullAdmin = (grants: Grant[]) =>
   grants.some(({ role, limits }) => isAdmin([role]) && Object.keys(limits).length === 0);
 
 /** No site o operador vê o curral e a estrada; o resto do trabalho dele é no aplicativo. */
-const OPERATOR_PAGES = ['/', '/notificacoes', '/rebanho', '/pastos', '/ronda', '/lotes', '/cocho', '/embarques', '/viagens', '/avisos', '/registros'];
+const OPERATOR_PAGES = ['/', '/notificacoes', '/rebanho', '/pastos', '/ronda', '/lotes', '/cocho', '/embarques', '/viagens', '/avisos', '/tarefas', '/registros'];
 /** Só operador: quem acumula outro papel da fazenda vê o menu inteiro. */
 export const isOnlyOperator = (grants: Grant[]) => grants.some(({ role }) => role === 'OPER') &&
   grants.every(({ role }) => ['OPER', 'TRAN', 'PUBL'].includes(role));

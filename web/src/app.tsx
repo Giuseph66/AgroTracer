@@ -1,5 +1,5 @@
 import {
-  Bell, Boxes, Building2, CalendarDays, ChartColumn, ClipboardList, CloudRain, Drumstick, FileBarChart, FileSpreadsheet, FileText, FlaskConical, Handshake, History, KeyRound, Layers, LayoutDashboard, LogOut, MapPinned, Megaphone, Menu, Receipt, ScrollText, ShieldCheck, Smartphone, TriangleAlert, UserRoundCog, Users,
+  Bell, Boxes, Building2, CalendarDays, ChartColumn, ClipboardList, CloudRain, Drumstick, FileBarChart, FileSpreadsheet, FileText, FlaskConical, Handshake, History, KeyRound, Layers, LayoutDashboard, ListTodo, LogOut, MapPinned, Megaphone, Menu, Receipt, ScrollText, ShieldCheck, Smartphone, TriangleAlert, UserRoundCog, Users,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
@@ -42,6 +42,7 @@ const ShipmentsPage = page(() => import('./pages/shipments'), 'ShipmentsPage');
 const JournalPage = page(() => import('./pages/journal'), 'JournalPage');
 const ConflictsPage = page(() => import('./pages/conflicts'), 'ConflictsPage');
 const NoticesPage = page(() => import('./pages/notices'), 'NoticesPage');
+const TasksPage = page(() => import('./pages/tasks'), 'TasksPage');
 const InboxPage = page(() => import('./pages/inbox'), 'InboxPage');
 const PeoplePage = page(() => import('./pages/people'), 'PeoplePage');
 const DevicesPage = page(() => import('./pages/devices'), 'DevicesPage');
@@ -120,6 +121,7 @@ export const PAGES: Page[] = [
   { path: '/nota-fiscal', label: 'Nota fiscal', icon: Receipt, group: ROADS, roles: ['PROD', 'TECN', 'ADMO', 'ADMP', 'AUDI'], area: 'SHIPMENTS', screen: InvoicesPage, words: 'nf nfe danfe xml rascunho venda chave de acesso' },
   { path: '/frota', label: 'Frota', icon: Truck, group: ROADS, roles: STAFF, area: 'SHIPMENTS', screen: FleetPage, words: 'caminhão motorista placa cnh veículo transportadora código do motorista' },
   { path: '/avisos', label: 'Avisos do campo', short: 'Campo', icon: Megaphone, group: DAILY, roles: STAFF, area: 'NOTICES', screen: NoticesPage, words: 'cerca quebrada sem água doente sumiu' },
+  { path: '/tarefas', label: 'Tarefas', icon: ListTodo, group: DAILY, roles: ['OPER', 'PROD', 'TECN', 'VETE', 'AUDI', 'ADMO', 'ADMP'], area: 'NOTICES', screen: TasksPage, words: 'serviço fazer pedido equipe afazer pendente atrasado' },
   { path: '/pendencias', label: 'Pendências', icon: TriangleAlert, group: DAILY, roles: STAFF.filter((role) => role !== 'CERT'), area: 'NOTICES', screen: ConflictsPage, words: 'conflito recusado problema resolver erro' },
   { path: '/registros', label: 'Registros do campo', icon: ClipboardList, group: DAILY, roles: FARM, area: FACTS, screen: JournalPage, words: 'histórico o que foi feito diário' },
   { path: '/abate', label: 'Abate', icon: Drumstick, group: DAILY, roles: ['PROD', 'TECN', 'VETE', 'FRIG', 'CERT', 'AUDI', 'ADMO', 'ADMP'], area: 'SLAUGHTER', screen: SlaughterPage, words: 'frigorífico carcaça corte carne qr' },

@@ -34,7 +34,7 @@ export const SUBJECTS = {
 export type Subject = keyof typeof SUBJECTS;
 
 const SUBJECT_OF: Record<string, Subject> = {
-  'urgent-notices': 'campo', 'field-notices': 'campo',
+  'urgent-notices': 'campo', 'field-notices': 'campo', 'late-tasks': 'campo',
   'positive-exam': 'saude', 'pending-exam': 'saude', 'late-vaccine': 'saude', 'brucellosis-proof': 'saude', quarantine: 'saude', 'withdrawal-ending': 'saude',
   'truck-phone': 'viagem', 'late-shipment': 'viagem', 'no-gta': 'viagem', 'gta-expiring': 'viagem', 'missing-arrival': 'viagem',
   calving: 'cria',
@@ -45,7 +45,7 @@ export const subjectOf = (item: Pick<Notification, 'key'>): Subject => SUBJECT_O
 
 /** O que o botão diz que vai acontecer. */
 const ACTIONS: Record<string, string> = {
-  'urgent-notices': 'Ver os avisos', 'field-notices': 'Ver os avisos', 'positive-exam': 'Ver os exames',
+  'late-tasks': 'Ver as tarefas', 'urgent-notices': 'Ver os avisos', 'field-notices': 'Ver os avisos', 'positive-exam': 'Ver os exames',
   'truck-phone': 'Ver a viagem', 'late-shipment': 'Ver a viagem', 'no-gta': 'Informar a guia', 'gta-expiring': 'Ver as guias',
   'missing-arrival': 'Ver os embarques', conflicts: 'Resolver os envios', 'late-vaccine': 'Vacinar', 'brucellosis-proof': 'Imprimir o comprovante',
   'pending-exam': 'Informar resultado', quarantine: 'Ver os animais', calving: 'Ver os partos',

@@ -316,6 +316,24 @@ export type ConflictDetail = Conflict & {
 };
 
 /** Aviso mandado pelo campo (`GET /notices`). */
+/** Pedido de trabalho para a equipe; não é registro do rebanho. */
+export type Task = {
+  id: string;
+  title: string;
+  assigneeId: string | null;
+  /** Nulo = qualquer um da fazenda. */
+  assignee: string | null;
+  paddockId: string | null;
+  paddockName: string | null;
+  animalId: string | null;
+  visualTagNumber: string | null;
+  dueOn: string;
+  createdBy: string;
+  doneBy: string | null;
+  doneAt: string | null;
+  late: boolean;
+};
+
 export type FieldNotice = {
   id: string;
   kind: string;
