@@ -19,8 +19,8 @@ void main() {
       tester,
     ) async {
       phone(tester);
-      // A API de teste não tem a rota: é o mesmo que estar sem internet.
-      final services = await appServices(FakeApi(['OPER']), style: style);
+      final api = FakeApi(['OPER']);
+      final services = await appServices(api, style: style);
       addTearDown(services.dispose);
       await tester.pumpWidget(
         appWith(services, const Scaffold(body: SettingsScreen())),
@@ -36,14 +36,23 @@ void main() {
         400,
         scrollable: find.byType(Scrollable).last,
       );
+      api.offline = true;
       await tap(tester, _key('terms-accept'));
       expect(find.text('Você já marcou que leu.'), findsOneWidget);
       expect(tester.takeException(), isNull);
       final prefs = await SharedPreferences.getInstance();
-      expect(
-        prefs.getKeys().where((key) => key.startsWith('traceagro.terms.')),
-        hasLength(1),
+      final key = prefs.getKeys().singleWhere(
+        (key) => key.startsWith('traceagro.terms.'),
       );
+      expect(prefs.getString(key), isNot(endsWith('|sent')));
+
+      // A rede volta com a tela já fechada.
+      await tester.pumpWidget(const SizedBox());
+      api.offline = false;
+      await services.sync.ping();
+      await tester.pumpAndSettle();
+      expect(api.paths, contains('/v1/me/terms'));
+      expect(prefs.getString(key), endsWith('|sent'));
       services.sync.stop();
     });
   }

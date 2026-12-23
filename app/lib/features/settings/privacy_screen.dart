@@ -3,16 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/terms.dart';
+
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/voice/voice.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/guided.dart';
-
-/// Mesma versão e mesmas frases de `web/src/pages/privacy.tsx`: mudou a coleta
-/// ou o prazo, muda nos dois e no Doc 13. O texto está dentro do aplicativo
-/// para abrir sem internet.
-const termsVersion = '2026-12-23';
 
 const _sections = <(String, List<String>)>[
   (
@@ -79,9 +76,7 @@ const _sections = <(String, List<String>)>[
   ),
   (
     'O que o aplicativo não usa',
-    [
-      'Não usa o microfone, a câmera nem a sua lista de contatos.',
-    ],
+    ['Não usa o microfone, a câmera nem a sua lista de contatos.'],
   ),
   (
     'Para corrigir, pedir cópia ou pedir para apagar',
@@ -93,8 +88,7 @@ const _sections = <(String, List<String>)>[
   ),
 ];
 
-const _intro =
-    'O celular e o que você faz no sistema ficam registrados.';
+const _intro = 'O celular e o que você faz no sistema ficam registrados.';
 
 class PrivacyScreen extends StatefulWidget {
   const PrivacyScreen({super.key});
@@ -108,9 +102,6 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
   DateTime? _acceptedAt;
   bool _loaded = false;
 
-  String get _key =>
-      'traceagro.terms.${Services.of(context).auth.identity.actorId}';
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -121,35 +112,27 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
   }
 
   Future<void> _load() async {
-    final key = _key;
+    final services = Services.of(context);
+    final actor = services.auth.identity.actorId;
     final prefs = await SharedPreferences.getInstance();
-    // "versão|hora|enviado"
-    final saved = prefs.getString(key)?.split('|');
+    final saved = prefs.getString(termsKey(actor))?.split('|');
     if (saved == null || saved.first != termsVersion || !mounted) return;
     setState(() => _acceptedAt = DateTime.parse(saved[1]));
-    if (saved.length < 3) await _send(key, _acceptedAt!);
+    await sendPendingTerms(services.api, actor);
   }
 
+  /// Fica no aparelho na hora; sem internet vai quando a rede voltar.
   Future<void> _accept() async {
-    final key = _key;
+    final services = Services.of(context);
+    final actor = services.auth.identity.actorId;
     final now = DateTime.now();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(key, '$termsVersion|${now.toIso8601String()}');
-    if (!mounted) return;
-    setState(() => _acceptedAt = now);
-    await _send(key, now);
-  }
-
-  /// Sem internet fica guardado e vai na próxima vez que esta tela abrir.
-  /// Ninguém espera por isto.
-  Future<void> _send(String key, DateTime at) async {
-    try {
-      if (!await Services.of(context).api.acceptTerms(termsVersion, at)) return;
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(key, '$termsVersion|${at.toIso8601String()}|sent');
-    } catch (_) {
-      // Sem rede: continua guardado no aparelho.
-    }
+    await prefs.setString(
+      termsKey(actor),
+      '$termsVersion|${now.toIso8601String()}',
+    );
+    if (mounted) setState(() => _acceptedAt = now);
+    await sendPendingTerms(services.api, actor);
   }
 
   @override

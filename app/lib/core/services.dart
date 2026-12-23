@@ -8,6 +8,7 @@ import '../data/herd_repository.dart';
 import 'auth/auth_session.dart';
 import 'sync/outbox.dart';
 import 'sync/sync_service.dart';
+import 'terms.dart';
 import 'tracking/position_source.dart';
 import 'tracking/trip_tracker.dart';
 import 'ui_profile/ui_preferences.dart';
@@ -125,11 +126,27 @@ class AppServices {
       _operationalStarted = true;
       // A identidade vai antes: a fila começa a subir já em `start`.
       outbox.setIdentity(auth.identity);
+      sync.addListener(_sendTerms);
       sync.start();
     }
     final opening = _openFarm();
     unawaited(auth.loadFarms());
     await opening;
+  }
+
+  bool _sendingTerms = false;
+
+  /// O aceite do termo marcado sem internet sobe quando há rede, sem precisar
+  /// abrir a tela de novo.
+  Future<void> _sendTerms() async {
+    if (_sendingTerms || !auth.isAuthenticated) return;
+    if (sync.connectivity != ConnectivityState.online) return;
+    _sendingTerms = true;
+    try {
+      await sendPendingTerms(api, auth.identity.actorId);
+    } finally {
+      _sendingTerms = false;
+    }
   }
 
   /// O que se vê e o que se registrar daqui em diante é da fazenda em uso. O
