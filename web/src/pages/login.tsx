@@ -8,8 +8,8 @@ import { Herd } from '../ui/herd';
 import { Sunrise } from '../ui/sunrise';
 import { Button, Field, messageOf, Notice, PasswordInput } from '../ui/kit';
 
-/** Ombros do brinco: sobem da largura da placa até sumir atrás da cabeça. */
-const SHOULDERS = 'M1.5 122V108C1.5 92 10 84 30 79L150 48C176 41 264 41 290 48L410 79C430 84 438.5 92 438.5 108V122';
+/** Ombros do brinco: sobem da largura da placa, em curva, até o pescoço atrás da cabeça. */
+const SHOULDERS = 'M1.5 90V76C1.5 62 9 55 24 50C80 34 130 40 160 2H280C310 40 360 34 416 50C431 55 438.5 62 438.5 76V90';
 
 /** A cabeça redonda do brinco, com o pino preto que atravessa a orelha. */
 function TagHead() {
@@ -28,12 +28,12 @@ function TagHead() {
       </defs>
       <circle cx="60" cy="60" r="57" fill="url(#head-face)" stroke="#c79104" strokeWidth="3" />
       {/* degrau em volta do pino e a aba de travar */}
-      <circle cx="60" cy="58" r="37" fill="url(#head-face)" stroke="#b98503" strokeWidth="2.5" />
-      <path d="M22 71L46 99" fill="none" stroke="#b98503" strokeWidth="2.5" strokeLinecap="round" />
-      <circle cx="61" cy="59" r="25" fill="url(#head-pin)" stroke="#8a6402" strokeWidth="3" />
-      <circle cx="60" cy="58" r="16" fill="#17190f" stroke="#6b6e62" strokeWidth="3" />
-      <path d="M60 58V44M60 58L48 65M60 58L72 65" stroke="#6b6e62" strokeWidth="4" />
-      <circle cx="60" cy="58" r="5.5" fill="#05060a" stroke="#8b8e80" strokeWidth="2" />
+      <circle cx="60" cy="58" r="42" fill="url(#head-face)" stroke="#b98503" strokeWidth="2.5" />
+      <path d="M19 74L45 101" fill="none" stroke="#b98503" strokeWidth="2.5" strokeLinecap="round" />
+      <circle cx="61" cy="59" r="30" fill="url(#head-pin)" stroke="#8a6402" strokeWidth="3" />
+      <circle cx="60" cy="58" r="20" fill="#15160f" stroke="#55584d" strokeWidth="3.5" />
+      <path d="M60 58V41M60 58L45 67M60 58L75 67" stroke="#55584d" strokeWidth="5" />
+      <circle cx="60" cy="58" r="7" fill="#05060a" stroke="#7d8072" strokeWidth="2" />
     </svg>
   );
 }
@@ -101,7 +101,7 @@ export function LoginPage({ onDone }: { onDone: () => void }) {
       <div className="login-tag" data-jolt={refused ? 1 + (refused % 2) : undefined}>
         <TagHead />
         <div className="login-plate">
-          <svg viewBox="0 0 440 122" preserveAspectRatio="none" aria-hidden>
+          <svg viewBox="0 0 440 90" preserveAspectRatio="none" aria-hidden>
             <path d={`${SHOULDERS}Z`} />
             <path d={SHOULDERS} />
           </svg>
