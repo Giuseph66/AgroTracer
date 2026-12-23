@@ -32,6 +32,7 @@ import { MeModule } from './me/me.module';
 import { InsightsModule } from './insights/insights.module';
 import { PlansModule } from './plans/plans.module';
 import { LiveModule } from './live/live.module';
+import { TasksModule } from './tasks/tasks.module';
 
 @Module({
   imports: [
@@ -66,6 +67,7 @@ import { LiveModule } from './live/live.module';
     MeModule,
     InsightsModule,
     LiveModule,
+    TasksModule,
     PlansModule,
   ],
 })

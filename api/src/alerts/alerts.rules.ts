@@ -114,6 +114,15 @@ const rulesFor = (settings: Settings): Rule[] => [
     sql: notices("f.kind IN ('LOST_TAG', 'BROKEN_FENCE', 'OTHER')"),
   },
   {
+    // Só para quem cuida: a consulta não separa as tarefas de cada pessoa.
+    key: 'late-tasks', roles: ['PROD', 'TECN', 'ADMO', 'ADMP'], to: '/tarefas', tone: 'warn',
+    title: ['tarefa atrasada', 'tarefas atrasadas'],
+    detail: 'Passou do dia e ninguém marcou como feita.',
+    sql: things(`JOIN core.task t ON t.organization_id = p.org AND t.property_id = p.prop
+       AND t.done_at IS NULL AND t.cancelled_at IS NULL AND t.due_on < p.today`,
+    { item: `t.id || ':' || t.due_on`, day: 't.due_on', label: 't.title' }),
+  },
+  {
     key: 'positive-exam', roles: FARM, to: '/exames', tone: 'urgent',
     title: ['animal com exame positivo sem quarentena', 'animais com exame positivo sem quarentena'],
     detail: 'Separe o animal e fale com o veterinário.',
@@ -395,7 +404,7 @@ const rulesFor = (settings: Settings): Rule[] => [
 
 /** Área da página que cada aviso abre: quem não vê a página não recebe o aviso. */
 const AREA: Record<string, Area> = {
-  '/avisos': 'NOTICES', '/pendencias': 'NOTICES', '/exames': 'HEALTH', '/calendario': 'HEALTH',
+  '/avisos': 'NOTICES', '/tarefas': 'NOTICES', '/pendencias': 'NOTICES', '/exames': 'HEALTH', '/calendario': 'HEALTH',
   '/viagens': 'SHIPMENTS', '/gta': 'SHIPMENTS', '/embarques': 'SHIPMENTS', '/frota': 'SHIPMENTS',
   '/rebanho': 'HERD', '/reproducao': 'REPRODUCTION', '/aparelhos': 'PEOPLE',
   '/documentos': 'DOCUMENTS', '/parceiros': 'REGISTRY', '/relatorios': 'REPORTS',

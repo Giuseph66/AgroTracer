@@ -178,6 +178,8 @@ const ROUTES: Record<string, Rule> = {
   'slaughter': 'SLAUGHTER',
   'notices': 'NOTICES',
   'sync/conflicts': 'NOTICES',
+  // Pedido de trabalho do dia a dia: segue os avisos do campo.
+  'tasks': 'NOTICES',
   // Contagem, ronda e chuva; o telefone de quem responde qualquer um da equipe vê.
   'field': 'HERD',
   'field/contacts': 'FREE',

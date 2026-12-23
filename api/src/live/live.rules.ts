@@ -19,6 +19,7 @@ export type Change = {
   k?: string;
 };
 
+const TASK_ROLES = ['OPER', 'PROD', 'TECN', 'VETE', 'AUDI', 'ADMO', 'ADMP'];
 const DEVICE_ROLES = ['PROD', 'TECN', 'ADMO', 'ADMP', 'AUDI'];
 
 const areaOf = (kind: string | undefined): Area | 'FREE' =>
@@ -47,6 +48,8 @@ export function canKnow(user: AuthPrincipal, change: Change): boolean {
       return reads('SHIPMENTS', FARM_STAFF);
     case 'avisos':
       return reads('NOTICES', FARM_STAFF);
+    case 'tarefas':
+      return reads('NOTICES', TASK_ROLES);
     case 'pendencias':
       return reads('NOTICES', FARM_STAFF.filter((role) => role !== 'CERT'));
     case 'aparelhos':

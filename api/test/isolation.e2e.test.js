@@ -736,6 +736,22 @@ test('a folha do frigorífico de uma organização não sai para outra', async (
   }
 });
 
+test('tarefa de uma organização não aparece nem é mexida por outra', async () => {
+  const task = { title: `Sigilosa ${uuidv7()}`, dueOn: '2030-01-01' };
+  const created = await call('/tasks', { token: a.accessToken, body: task });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const { id } = created.body.data;
+  assert.ok(!JSON.stringify((await call('/tasks', { token: b.accessToken })).body).includes(task.title));
+  assert.ok(!JSON.stringify((await call('/tasks/mine', { token: b.accessToken })).body).includes(task.title));
+  for (const [path, method, body] of [[`/tasks/${id}/done`, 'POST', {}], [`/tasks/${id}/cancel`, 'POST'], [`/tasks/${id}`, 'PATCH', task]]) {
+    assert.equal((await call(path, { token: b.accessToken, method, body })).status, 404, path);
+  }
+  // O animal de A não entra numa tarefa de B.
+  const stolen = await call('/tasks', { token: b.accessToken, body: { ...task, animalId: await newAnimal(a) } });
+  assert.equal(stolen.body.code, 'ERR-TASK-001');
+  assert.equal((await call(`/tasks/${id}/cancel`, { token: a.accessToken, method: 'POST' })).status, 200);
+});
+
 test('o rodízio de pasto de uma organização não abre para outra', async () => {
   assert.equal((await call(`/properties/${PROPERTY_A}/paddocks/rotation`, { token: b.accessToken })).status, 404);
 });
