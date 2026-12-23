@@ -102,6 +102,7 @@ export function HelpPage() {
               <section>
                 <h2>Passeio pelas telas</h2>
                 <p className="soft">Eu abro a tela e mostro o que cada parte faz.</p>
+                <div><Button variant="primary" icon={Play} onClick={guide.startFull}>Ver o sistema inteiro</Button></div>
                 <div className="help-tours">
                   {guide.tours.map((tour) => {
                     const page = guide.pages.find((item) => moved(item.path) === tour.path);

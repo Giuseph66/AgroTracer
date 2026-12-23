@@ -47,7 +47,8 @@ export function Welcome() {
     const tour = guide.tours.find((item) => item.path === moved(page.path));
     return tour ? [{ id: tour.id, title: `Conhecer a tela ${page.label}`, icon: page.icon, open: () => guide.startTour(tour) }] : [];
   });
-  const choices = [...waiting, ...known.slice(0, 3 - waiting.length)];
+  const full: Choice = { id: 'sistema', title: 'Conhecer o sistema inteiro', icon: Compass, open: guide.startFull };
+  const choices = [...(known.length > 1 ? [full] : []), ...waiting, ...known.slice(0, 3 - waiting.length)];
   const name = user.name.split(' ')[0];
 
   return (

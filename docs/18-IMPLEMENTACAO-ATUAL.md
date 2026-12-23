@@ -214,6 +214,7 @@ Guia de escrita em `web/PAGES.md`. Estrutura em `web/src/`:
 
 No site, quem é só operador vê um menu curto: painel, animais, pastos, lotes, cocho, embarques, viagens, avisos e registros (`web/src/lib/areas.ts`). Quem acumula outro papel vê tudo; o aplicativo e o que a API aceita não mudam.
 Aviso do campo também se registra pelo site, em Avisos do campo ("Novo aviso"), por operador, produtor, técnico ou veterinário.
+Nas boas-vindas e na Ajuda há o passeio pelo sistema inteiro: percorre as telas do menu em sequência; fechar interrompe.
 
 ### 2.3.2 Marca (vetores)
 

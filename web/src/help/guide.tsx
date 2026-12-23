@@ -28,7 +28,8 @@ const only = (path: string) => path.split('?')[0]!;
 export const screenOf = (path: string) =>
   only(path).startsWith('/ajustes/') ? only(path) : `/${only(path).split('/')[1] ?? ''}`;
 
-type Running = { id: string; name?: string; path: string; stops: Stop[]; seen?: string };
+/** `queue`: as telas que faltam no passeio pelo sistema inteiro; ausente num passeio avulso. */
+type Running = { id: string; name?: string; path: string; stops: Stop[]; seen?: string; queue?: TourPlan[] };
 
 type Guide = {
   audience: Audience;
@@ -45,6 +46,8 @@ type Guide = {
   /** Vai até a tela e aponta o lugar. */
   show: (path: string, stops: Stop[]) => void;
   startTour: (tour: TourPlan) => void;
+  /** Todas as telas do menu, uma atrás da outra; fechar interrompe. */
+  startFull: () => void;
   touring: boolean;
   /** Conversa aberta, talvez já com uma pergunta escrita. */
   talk: { open: boolean; ask?: Question };
@@ -100,7 +103,9 @@ export function HelpProvider({ pages, children }: { pages: Page[]; children: Rea
     return need.can ? can(need.can) : hasRole(...need.roles);
   }, [canRecord, can, hasRole]);
 
+  const arrived = useRef(false);
   const run = useCallback((next: Omit<Running, 'id'>) => {
+    arrived.current = false;
     // O endereço antigo redireciona, e o passeio acaba quando o caminho muda.
     const path = moved(next.path);
     setTalk({ open: false });
@@ -112,18 +117,28 @@ export function HelpProvider({ pages, children }: { pages: Page[]; children: Rea
   }, [navigate, pathname]);
 
   // Voltar do navegador no meio do passeio: o que ele apontava ficou para trás.
-  const arrived = useRef(false);
   useEffect(() => {
     if (!running) arrived.current = false;
     else if (pathname === only(running.path)) arrived.current = true;
     else if (arrived.current) setRunning(null);
   }, [pathname, running]);
 
+  // A ordem é a do menu.
+  const follow = ([tour, ...queue]: TourPlan[]) => run({
+    path: tour!.path, stops: tour!.stops, seen: tour!.id, queue,
+    name: pages.find((page) => moved(page.path) === tour!.path)?.label ?? tour!.name,
+  });
+  const startFull = () => {
+    const all = pages.flatMap((page) => tours.filter((tour) => tour.path === moved(page.path)));
+    if (all.length) follow(all);
+  };
+
   const guide: Guide = {
     audience, pages, questions, search, tours, memory, canOpen, allowed,
     screen: screenOf(pathname),
     show: (path, stops) => run({ path, stops }),
     startTour: (tour) => run({ path: tour.path, stops: tour.stops, name: tour.name, seen: tour.id }),
+    startFull,
     touring: !!running,
     talk,
     openTalk: (ask) => setTalk({ open: true, ask }),
@@ -138,12 +153,16 @@ export function HelpProvider({ pages, children }: { pages: Page[]; children: Rea
       {guide.welcome && !running && <Welcome />}
       {running && pathname === only(running.path) && (
         <Tour
-          key={running.id} name={running.name} stops={running.stops}
+          key={running.id} name={running.name} stops={running.stops} more={!!running.queue?.length}
           onEnd={(how) => {
-            setRunning(null);
-            if (how === 'missing') toast('Não achei esse lugar na tela agora. Ele pode depender do seu acesso ou de já haver algum cadastro.');
+            const { queue } = running;
+            // Fechar no X para tudo; tela sem o que apontar não interrompe o passeio inteiro.
+            if (how !== 'skipped' && queue?.length) follow(queue);
+            else setRunning(null);
+            if (queue && !queue.length && how !== 'skipped') { toast('Você passou pelo sistema inteiro.'); navigate('/'); }
+            if (how === 'missing' && !queue) toast('Não achei esse lugar na tela agora. Ele pode depender do seu acesso ou de já haver algum cadastro.');
             // Passeio visto pode ser um passo da lista (certificadora e auditor).
-            else if (running.seen && how === 'seen') void memory.finishTour(running.seen).then(() => client.invalidateQueries({ queryKey: ['onboarding'] }));
+            if (running.seen && how === 'seen') void memory.finishTour(running.seen).then(() => client.invalidateQueries({ queryKey: ['onboarding'] }));
           }}
         />
       )}

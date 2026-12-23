@@ -52,8 +52,10 @@ function placeFor(hole: Box, balloon: { w: number; h: number }): Place {
   return { x: across, y: h - balloon.h - EDGE, arrow: 0, side: 'sheet' };
 }
 
-export function Tour({ name, stops, onEnd }: {
+export function Tour({ name, stops, more, onEnd }: {
   name?: string;
+  /** Há outra tela depois desta. */
+  more?: boolean;
   stops: Stop[];
   /** `seen`: foi até o fim. `missing`: nenhum alvo estava na tela. */
   onEnd: (how: 'seen' | 'skipped' | 'missing') => void;
@@ -132,7 +134,7 @@ export function Tour({ name, stops, onEnd }: {
   const last = step === live.length - 1;
   const forward = () => last ? onEnd('seen') : setStep(step + 1);
   const back = () => setStep(Math.max(0, step - 1));
-  const pressable = last && !!target.current?.matches('button:not(:disabled), a');
+  const pressable = last && !more && !!target.current?.matches('button:not(:disabled), a');
 
   const press = (event: React.MouseEvent) => {
     if (!hole || !pressable || balloon.current?.contains(event.target as Node)) return;
@@ -180,7 +182,7 @@ export function Tour({ name, stops, onEnd }: {
           )}
           {step > 0 && <Button small variant="quiet" icon={ArrowLeft} onClick={back}>Voltar</Button>}
           <button ref={next} type="button" className="btn primary small" onClick={forward}>
-            {last ? <Check size={18} aria-hidden /> : null}{last ? 'Entendi' : 'Próximo'}{last ? null : <ArrowRight size={18} aria-hidden />}
+            {last && !more ? <Check size={18} aria-hidden /> : null}{!last ? 'Próximo' : more ? 'Próxima tela' : 'Entendi'}{last && !more ? null : <ArrowRight size={18} aria-hidden />}
           </button>
         </div>
       </div>
