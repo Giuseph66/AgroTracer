@@ -15,12 +15,13 @@ import { CHECKPOINTS, label, reasonText } from '../lib/labels';
 import { useLiveOn } from '../lib/live';
 import { usePageSearch } from '../lib/page-search';
 import { useList } from '../lib/queries';
-import { inSupport } from '../lib/support';
 import { Bars } from '../ui/charts';
+import { AnyDriverCode, TripDriverCode, useGivesCode } from '../ui/driver-code';
 import { Truck } from '../ui/field-icons';
 import { Badge, Button, Card, Empty, Loaded, Notice, PageHead } from '../ui/kit';
 import { CheckpointForm } from './shipments';
 import { km, since, situation, TRIP_CLOCK_MS, TRIP_POLL_MS, tripKeys, useServerNow, type OpenTrip, type OpenTrips } from './shipments/journey';
+import { addBaseMap } from '../ui/base-map';
 
 type Stats = {
   byStatus: { status: string; count: number }[];
@@ -34,6 +35,7 @@ type Stats = {
 
 export function RoutesPage() {
   const drives = onlyDrives(useAuth().user.roles);
+  const givesCode = useGivesCode();
   const every = useLiveOn() ? TRIP_CLOCK_MS : TRIP_POLL_MS;
   const query = useQuery({
     queryKey: tripKeys.open,
@@ -42,7 +44,7 @@ export function RoutesPage() {
   });
   return (
     <>
-      <PageHead title="Viagens" actions={!drives && <Link className="btn" to="/embarques">Abrir embarques</Link>}>
+      <PageHead title="Viagens" actions={!drives && <>{givesCode && <AnyDriverCode />}<Link className="btn" to="/embarques">Abrir embarques</Link></>}>
         {drives
           ? 'Suas viagens abertas. Abra uma para ver o caminho ou avisar que parou.'
           : 'Onde está cada caminhão, pelo celular do motorista. Abra a viagem para ver tudo.'}
@@ -63,7 +65,8 @@ const wordsOf = (trip: OpenTrip) =>
 const rank = (trip: OpenTrip) => trip.live ? 0 : trip.last ? 1 : 2;
 
 function Open({ data, readAt, offline }: { data: OpenTrips; readAt: number; offline: boolean }) {
-  const { user, canRecord, can } = useAuth();
+  const { user, canRecord } = useAuth();
+  const givesCode = useGivesCode();
   const drives = onlyDrives(user.roles);
   const now = useServerNow(data.generatedAt, readAt);
   const navigate = useNavigate();
@@ -133,11 +136,11 @@ function Open({ data, readAt, offline }: { data: OpenTrips; readAt: number; offl
                 {trip.late && <Badge tone="warn">Atrasado</Badge>}
                 {!trip.gtaNumber && <Badge tone="warn">Sem GTA</Badge>}
               </div>
-              {trip.driverAccess === 'NO_ACCESS' && !last && can('users.manage') && !inSupport(user) && (
-                <Link className="routes-give" to="/frota?aba=motoristas">Dar acesso na tela Frota</Link>
-              )}
               <div className="routes-actions">
                 <Button variant="primary" icon={Maximize2} onClick={() => navigate(`/viagens/${trip.shipmentId}`)}>Abrir viagem</Button>
+                {givesCode && !!trip.driverId && !!trip.driverName && !!trip.driverAccess && (
+                  <TripDriverCode driver={{ id: trip.driverId, name: trip.driverName, phone: trip.driverPhone }} linked={trip.driverAccess === 'ACCESS'} />
+                )}
                 {(drives || trip.originPropertyId === user.propertyId || trip.destinationPropertyId === user.propertyId) && canRecord('SHIPMENT_CHECKPOINT') && (
                   <Button className={drives ? 'routes-notify' : ''} data-guia="viagens-avisar" icon={MapPin} onClick={() => setNotice(trip)}>
                     {drives ? 'Avisar da viagem' : 'Registrar aviso'}
@@ -175,10 +178,7 @@ function LiveMap({ trucks, onPick }: { trucks: TruckMark[]; onPick: (id: string)
 
   useEffect(() => {
     const map = L.map(element.current!, { center: [-14.2, -51.9], zoom: 4 });
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', maxZoom: 19 })
-      .on('tileerror', () => setNoTiles(true))
-      .on('tileload', () => setNoTiles(false))
-      .addTo(map);
+    addBaseMap(map, 'mapa', setNoTiles);
     layer.current.addTo(map);
     mapRef.current = map;
     return () => {

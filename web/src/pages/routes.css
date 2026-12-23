@@ -24,7 +24,6 @@
 .routes-signal.stop i { border: 0; background: var(--sky); }
 .routes-signal.old i { border: 0; background: var(--tag-deep); }
 @keyframes routes-blink { 50% { opacity: .25; } }
-.routes-give { align-self: flex-start; padding-block: 6px; font-weight: 700; }
 .routes-badges:empty { display: none; }
 .routes-badges, .routes-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .routes-actions { padding-top: 4px; margin-top: auto; }
