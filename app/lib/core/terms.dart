@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/api_client.dart';
 
 /// Versão do termo de uso; muda junto com o texto, aqui e no site.
-const termsVersion = '2026-12-23.2';
+const termsVersion = '2026-12-23.3';
 
 /// Onde o aceite fica no aparelho, por pessoa: "versão|hora|enviado".
 String termsKey(String actorId) => 'traceagro.terms.$actorId';
@@ -129,7 +129,7 @@ const termsSections = <(String, List<String>)>[
   (
     'Privacidade: Por quanto tempo',
     [
-      'Posição da viagem: apagada 90 dias depois que a viagem termina.',
+      'Posição da viagem: apagada 90 dias depois que a viagem termina. O lugar que foi junto em um aviso some das telas no mesmo prazo, mas continua no registro original e na cópia de segurança.',
       'Endereço de rede do aparelho: apagado 90 dias depois do último uso.',
       'Registros, entradas, "Quem mexeu" (com o endereço de rede anotado ali), tentativas de celular bloqueado e cadastro: hoje não são apagados sozinhos.',
     ],

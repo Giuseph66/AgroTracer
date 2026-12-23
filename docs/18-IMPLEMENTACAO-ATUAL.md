@@ -424,7 +424,7 @@ receber, parto, morte e aviso ficam sempre. Migração 028.
   aparece uma vez por pessoa, depois de entrar (`features/terms/`); quem já
   aceitou em outro aparelho não vê (`GET /v1/me/terms`). O aceite sobe em
   `POST /v1/me/terms`; a API não recusa entrada por falta dele. O texto mora em
-  `web/src/lib/terms.ts` e `app/lib/core/terms.dart`; versão `2026-12-23.2`.
+  `web/src/lib/terms.ts` e `app/lib/core/terms.dart`; versão `2026-12-23.3`.
 - O app só fala quando tocam em "Ouvir". A leitura automática nasce desligada e
   se liga em Ajustes ou na introdução (chave `traceagro.voice.read_screens`).
 
