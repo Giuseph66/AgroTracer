@@ -19,6 +19,7 @@ export function Picker({ label, value, options, onChange }: {
   /** Fechado, junto do botão (computador) ou pelo pé da tela (celular). */
   const [open, setOpen] = useState<'drop' | 'sheet' | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const drop = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const chosen = options.find((option) => option.value === value)?.label ?? '';
 
@@ -30,6 +31,8 @@ export function Picker({ label, value, options, onChange }: {
   useEffect(() => {
     if (open !== 'drop') return;
     root.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+    // Dentro de uma janela que rola, a lista pode nascer abaixo do que se vê.
+    drop.current?.scrollIntoView({ block: 'nearest' });
     const outside = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(null);
     };
@@ -75,7 +78,7 @@ export function Picker({ label, value, options, onChange }: {
       >
         <span>{chosen}</span><ChevronDown size={18} aria-hidden />
       </button>
-      {open === 'drop' && <div className="picker-drop" role="group" aria-label={label}>{list}</div>}
+      {open === 'drop' && <div ref={drop} className="picker-drop" role="group" aria-label={label}>{list}</div>}
       {open === 'sheet' && <Dialog title={label} onClose={close}>{list}</Dialog>}
     </div>
   );

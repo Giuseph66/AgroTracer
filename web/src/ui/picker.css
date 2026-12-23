@@ -18,6 +18,8 @@
   padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--paper); box-shadow: 0 12px 32px rgb(18 32 21 / 22%);
   transform-origin: top left; animation: picker-open 120ms ease-out;
 }
+/* na janela a lista cabe na parte que rola; animada, a medida para rolar sairia menor */
+.dialog-body .picker-drop { max-height: min(40vh, 280px); scroll-margin-bottom: 8px; animation: none; }
 @keyframes picker-open { from { opacity: 0; transform: scaleY(.9); } }
 @media (prefers-reduced-motion: reduce) { .picker-drop { animation: none; } }
 .picker-drop .picker-list { gap: 2px; }
