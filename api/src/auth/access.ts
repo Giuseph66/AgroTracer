@@ -90,6 +90,9 @@ export const EVENT_AREA: Record<EventType, Area> = {
   PADDOCK_COUNT: 'HERD',
   PADDOCK_ROUND: 'HERD',
   RAIN_READING: 'HERD',
+  HEAT_OBSERVED: 'REPRODUCTION',
+  WEANING: 'HERD',
+  SUPPLY_PLACED: 'HERD',
 };
 
 /** Permissão do catálogo que some quando nenhuma destas áreas é alcançada no nível. */

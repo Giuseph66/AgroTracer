@@ -81,7 +81,12 @@ export class OperationsRepository {
   hasReproduction(id: string) {
     return this.exists(
       `SELECT 1 FROM core.animal WHERE dam_id = $1
-        UNION ALL SELECT 1 FROM read_model.reproduction_record WHERE animal_id = $1 LIMIT 1`, [id]);
+        UNION ALL SELECT 1 FROM read_model.reproduction_record WHERE animal_id = $1
+        UNION ALL SELECT 1 FROM read_model.heat_observation WHERE animal_id = $1 LIMIT 1`, [id]);
+  }
+
+  weaned(id: string) {
+    return this.exists('SELECT 1 FROM read_model.weaning WHERE animal_id = $1', [id]);
   }
 
   pendingExam(id: string, animalId: string, type: string) {
@@ -269,6 +274,27 @@ export class OperationsRepository {
           `INSERT INTO read_model.rain_reading (event_id, property_id, mm, occurred_at)
            VALUES ($1,$2,$3,$4)`,
           [e.eventId, e.propertyId, num(p['mm']), e.occurredAt]);
+        return;
+
+      case EventType.HEAT_OBSERVED:
+        await client.query(
+          `INSERT INTO read_model.heat_observation (event_id, animal_id, sign, occurred_at)
+           VALUES ($1,$2,$3,$4)`,
+          [e.eventId, e.animalId, str(p['sign']) ?? null, e.occurredAt]);
+        return;
+
+      case EventType.WEANING:
+        await client.query(
+          `INSERT INTO read_model.weaning (event_id, animal_id, occurred_at) VALUES ($1,$2,$3)`,
+          [e.eventId, e.animalId, e.occurredAt]);
+        return;
+
+      case EventType.SUPPLY_PLACED:
+        await client.query(
+          `INSERT INTO read_model.supply_placed
+             (event_id, property_id, paddock_id, product, sacks, occurred_at)
+           VALUES ($1,$2,$3,$4,$5,$6)`,
+          [e.eventId, e.propertyId, p['paddockId'], p['product'], num(p['sacks']), e.occurredAt]);
         return;
 
       case EventType.TROUGH_READING:

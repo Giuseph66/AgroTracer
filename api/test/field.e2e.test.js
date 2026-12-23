@@ -187,7 +187,7 @@ test('contagem, ronda e chuva entram, são conferidas e aparecem', async () => {
   assert.deepEqual(board.rain.map((r) => r.mm), [12, 30]);
   // A leitura que ficou para trás aparece ao lado, sem somar.
   assert.deepEqual(board.rain.map((r) => r.earlier.map((item) => [item.mm, item.recordedBy])), [[[8, 'Peão']], []]);
-  const empty = { counts: [], rounds: [], rain: [] };
+  const empty = { counts: [], rounds: [], rain: [], supplies: [] };
   assert.deepEqual(ok(await call('/field/rounds', { token: stranger.token })), empty);
   assert.deepEqual(ok(await call('/field/rounds', { token: elsewhere.token })), empty);
   assert.equal((await call('/field/rounds', { token: driver.token })).status, 403);

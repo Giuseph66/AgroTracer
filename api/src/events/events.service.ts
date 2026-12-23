@@ -8,7 +8,9 @@ import { FARM_STAFF } from '../auth/require-role';
 import { payloadHash as computeHash } from './canonical';
 import { EventEnvelopeDto, EventType, EventVerdict } from './event.dto';
 import { CorrectionRace, EventsRepository, MovementRace, RecordingFarm, StoredVerdict } from './events.repository';
-import { checkDispatch, checkFolder, checkOperationRules, OFFICIAL_NUMBER, officialHint, SHIPMENT_PURPOSES } from './operation-rules';
+import {
+  checkDispatch, checkFolder, checkOperationRules, OFFICIAL_NUMBER, officialHint, SHIPMENT_PURPOSES, WEANED_ALREADY,
+} from './operation-rules';
 import { OperationsRepository } from './operations.repository';
 import { SettingsService } from '../settings/settings.service';
 
@@ -75,6 +77,9 @@ const EVENT_ROLES: Partial<Record<EventType, string[]>> = {
   PADDOCK_COUNT: HERD_ROLES,
   PADDOCK_ROUND: HERD_ROLES,
   RAIN_READING: HERD_ROLES,
+  HEAT_OBSERVED: HERD_ROLES,
+  WEANING: HERD_ROLES,
+  SUPPLY_PLACED: HERD_ROLES,
 };
 
 /** Fatos que não são de um animal só; todos os outros exigem `animalId`. */
@@ -92,6 +97,7 @@ const WITHOUT_ANIMAL = new Set<EventType>([
   EventType.PADDOCK_COUNT,
   EventType.PADDOCK_ROUND,
   EventType.RAIN_READING,
+  EventType.SUPPLY_PLACED,
 ]);
 
 /** Eventos aceitos mesmo com o ciclo do animal encerrado (R14). */
@@ -1110,6 +1116,10 @@ function takenHint(chip: string, owner: { id: string; organizationId: string | n
 /** Recusas permanentes do Postgres: dado inválido (22) ou restrição (23). */
 function dataFailure(error: unknown): Omit<EventVerdict, 'eventId'> | undefined {
   const { code, constraint } = (error ?? {}) as { code?: string; constraint?: string };
+  // Dois aparelhos desmamando o mesmo bezerro ao mesmo tempo.
+  if (code === '23505' && constraint === 'weaning_animal_uk') {
+    return { status: 'CONFLICT', code: 'ERR-MAN-002', detail: WEANED_ALREADY };
+  }
   if (code === '23505' && /identifier|official/.test(constraint ?? '')) {
     return {
       status: 'CONFLICT',

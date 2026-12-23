@@ -14,6 +14,8 @@ export type Settings = {
   'alerts.withdrawalDays': number;
   'alerts.silentDeviceDays': number;
   'alerts.examDays': number;
+  /** Em meses: idade a partir da qual se cobra o desmame. */
+  'alerts.weaningMonths': number;
   'herd.targetWeightKg': number | null;
   'shipment.requireGta': 'WARN' | 'BLOCK';
   'shipment.requireInvoice': 'OFF' | 'WARN' | 'BLOCK';
@@ -31,6 +33,8 @@ export const DEFAULT_SETTINGS: Settings = {
   'alerts.withdrawalDays': 3,
   'alerts.silentDeviceDays': 7,
   'alerts.examDays': 15,
+  // A fase "bezerro" do rebanho também vai até os 8 meses.
+  'alerts.weaningMonths': 8,
   'herd.targetWeightKg': null,
   'shipment.requireGta': 'WARN',
   'shipment.requireInvoice': 'WARN',

@@ -222,7 +222,7 @@ export const AREA_RESOURCE: Partial<Record<Area, Resource>> = {
 };
 
 const EXTRA: Partial<Record<EventType, Resource>> = {
-  PADDOCK_CHANGE: 'PADDOCKS', PADDOCK_COUNT: 'PADDOCKS', PADDOCK_ROUND: 'PADDOCKS', LOT_CHANGE: 'LOTS', GTA_REGISTERED: 'FLEET',
+  PADDOCK_CHANGE: 'PADDOCKS', PADDOCK_COUNT: 'PADDOCKS', PADDOCK_ROUND: 'PADDOCKS', SUPPLY_PLACED: 'PADDOCKS', LOT_CHANGE: 'LOTS', GTA_REGISTERED: 'FLEET',
 };
 
 const record = (value: unknown) => (value && typeof value === 'object' ? value as Record<string, unknown> : {});

@@ -1177,7 +1177,8 @@ export class EventsRepository {
               s.quarantined, s.last_weight_at AS "lastWeightAt",
               s.current_herd_lot AS "herdLot",
               s.current_paddock_id AS "paddockId",
-              a.dam_id AS "damId",
+              a.dam_id AS "damId", a.birth_type AS "birthType",
+              (SELECT w.occurred_at FROM read_model.weaning w WHERE w.animal_id = a.id) AS "weanedAt",
               s.last_weight_kg AS "lastWeightKg", s.gmd_kg_day AS "gmdKgDay",
               s.withdrawal_until AS "withdrawalUntil",
               (SELECT max(h.occurred_at) FROM read_model.health_record h
