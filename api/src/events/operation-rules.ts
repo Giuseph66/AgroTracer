@@ -30,6 +30,7 @@ export const NOTICE_KINDS = [
   'SICK', 'FOUND_DEAD', 'MISSING', 'LOST_TAG', 'NO_WATER', 'BROKEN_FENCE', 'OTHER',
 ];
 export const TROUGH_MOMENTS = ['MORNING', 'AFTERNOON', 'NIGHT'];
+export const COUNT_RESULTS = ['OK', 'MISSING', 'EXTRA'];
 export const PREGNANCY_RESULTS = ['PREGNANT', 'OPEN', 'UNCERTAIN'];
 
 /** Perda de processamento tolerada no balanço de massa (R34). */
@@ -37,6 +38,14 @@ const MASS_TOLERANCE = 1.02;
 
 const rejected = (code: string, detail: string): Failure => ({ status: 'REJECTED', code, detail });
 const conflict = (code: string, detail: string): Failure => ({ status: 'CONFLICT', code, detail });
+
+/** Contagem e ronda: o pasto é desta fazenda, e não há animal. */
+async function ownPaddock(e: EventEnvelopeDto, repo: OperationsRepository): Promise<Failure | undefined> {
+  if (e.animalId) return rejected('ERR-EVT-DATA', 'o registro é do pasto, sem animal');
+  if (!e.propertyId) return rejected('ERR-EVT-DATA', 'o pasto é de uma fazenda');
+  return (await repo.paddockOf(uuid(e.payload['paddockId']), e.propertyId))
+    ? undefined : rejected('ERR-EVT-DATA', 'pasto não encontrado nesta fazenda');
+}
 
 /** Regras dos fatos da operação (Doc 22). `undefined` = pode gravar. */
 export async function checkOperationRules(
@@ -72,6 +81,41 @@ export async function checkOperationRules(
       const paddock = e.payload['paddockId'];
       return paddock === undefined || await repo.paddockOf(uuid(paddock), e.propertyId)
         ? undefined : rejected('ERR-EVT-DATA', 'pasto não encontrado nesta fazenda');
+    }
+
+    // Contagem, ronda e chuva são do pasto ou da fazenda, nunca de um animal.
+    case EventType.PADDOCK_COUNT: {
+      const [counted, expected, result] = [e.payload['counted'], e.payload['expected'], e.payload['result']];
+      const heads = (value: unknown) => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 100_000;
+      if (!heads(counted) || (expected !== undefined && !heads(expected))) {
+        return rejected('ERR-EVT-DATA', 'informe quantos animais foram contados');
+      }
+      if (!COUNT_RESULTS.includes(str(result) ?? '')) {
+        return rejected('ERR-EVT-DATA', 'diga se bateu, faltou ou sobrou');
+      }
+      if (expected !== undefined) {
+        const [seen, known] = [counted as number, expected as number];
+        if (result !== (seen === known ? 'OK' : seen < known ? 'MISSING' : 'EXTRA')) {
+          return rejected('ERR-EVT-DATA', 'o resultado não bate com a contagem');
+        }
+      }
+      return ownPaddock(e, repo);
+    }
+
+    case EventType.PADDOCK_ROUND: {
+      if (!['water', 'trough', 'fence'].every((key) => ['GOOD', 'BAD'].includes(str(e.payload[key]) ?? ''))) {
+        return rejected('ERR-EVT-DATA', 'diga como estão a água, o cocho e a cerca');
+      }
+      return ownPaddock(e, repo);
+    }
+
+    case EventType.RAIN_READING: {
+      const mm = e.payload['mm'];
+      if (e.animalId) return rejected('ERR-EVT-DATA', 'a chuva é da fazenda, sem animal');
+      if (typeof mm !== 'number' || !Number.isInteger(mm) || mm < 0 || mm > 500) {
+        return rejected('ERR-EVT-DATA', 'a chuva vai de 0 a 500 milímetros, sem vírgula');
+      }
+      return e.propertyId ? undefined : rejected('ERR-EVT-DATA', 'a chuva é de uma fazenda');
     }
 
     // Nota do cocho: do curral, não de um animal. O que ela queria dizer vai junto.

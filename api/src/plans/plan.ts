@@ -194,6 +194,7 @@ export const BASE_ROUTES = [
   'GET admin/users', 'POST admin/users', 'PATCH admin/users/:userId', 'POST admin/users/:userId/pairing-code',
   'GET admin/drivers', 'GET devices', 'GET devices/:id', 'PATCH devices/:id', 'POST devices/status', 'GET me/terms', 'POST me/terms', 'GET notices', 'GET notices/mine', 'GET notices/people',
   'GET notices/:id', 'POST notices/:id/replies', 'POST notices/:id/resolve',
+  'POST notices/:id/place', 'GET field/rounds', 'GET field/contacts',
   'GET sync/conflicts', 'GET sync/conflicts/:id', 'POST sync/conflicts/:id/resolve',
   'POST sync/conflicts/resolve-many',
 ];
@@ -216,7 +217,7 @@ export const AREA_RESOURCE: Partial<Record<Area, Resource>> = {
 };
 
 const EXTRA: Partial<Record<EventType, Resource>> = {
-  PADDOCK_CHANGE: 'PADDOCKS', LOT_CHANGE: 'LOTS', GTA_REGISTERED: 'FLEET',
+  PADDOCK_CHANGE: 'PADDOCKS', PADDOCK_COUNT: 'PADDOCKS', PADDOCK_ROUND: 'PADDOCKS', LOT_CHANGE: 'LOTS', GTA_REGISTERED: 'FLEET',
 };
 
 const record = (value: unknown) => (value && typeof value === 'object' ? value as Record<string, unknown> : {});

@@ -1,6 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, Droplet, Fence, Megaphone, MessageCircle, Phone, Plus, SearchX, Send, Skull, Tag, Thermometer, type LucideIcon } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import 'leaflet/dist/leaflet.css';
+
+import L from 'leaflet';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { inHerd } from '../lib/animals';
@@ -14,6 +17,7 @@ import { usePageSearch } from '../lib/page-search';
 import { useAnimals, useList, useNotices, usePaddocks } from '../lib/queries';
 import { inSupport } from '../lib/support';
 import type { Animal, FieldNotice, NoticeDetail } from '../lib/types';
+import { addBaseMap } from '../ui/base-map';
 import { Badge, Button, Card, Dialog, EarTag, Empty, Field, Loaded, messageOf, Notice, PageHead, Tabs, useToast } from '../ui/kit';
 import './notices.css';
 
@@ -219,6 +223,7 @@ function Opened({ id, canResolve, onClose, onResolve }: {
                 </Link>
               )}
               {notice.note && <p className="field-notice-note">{notice.note}</p>}
+              {notice.place && <Place {...notice.place} />}
               <p className="soft small">
                 {notice.seenBy.length
                   ? `Visto por ${notice.seenBy.map((one) => one.name).join(', ')}`
@@ -274,6 +279,27 @@ function Opened({ id, canResolve, onClose, onResolve }: {
         )}
       </Loaded>
     </Dialog>
+  );
+}
+
+/** Onde a pessoa estava quando avisou. Só aparece quando ela mandou. */
+function Place({ lat, lon, accuracyM }: { lat: number; lon: number; accuracyM: number | null }) {
+  const element = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const map = L.map(element.current!, { center: [lat, lon], zoom: 16 });
+    addBaseMap(map, 'satelite');
+    L.circle([lat, lon], { radius: accuracyM ?? 0, className: 'notice-spot' }).addTo(map);
+    L.circleMarker([lat, lon], { radius: 8, className: 'notice-spot' }).addTo(map);
+    return () => { map.remove(); };
+  }, [lat, lon, accuracyM]);
+  return (
+    <figure className="notice-place">
+      <div ref={element} className="notice-map" role="img" aria-label="Mapa do lugar do aviso" />
+      <figcaption className="soft small">
+        Lugar mandado por quem avisou
+        {accuracyM !== null && `, com erro de até ${number(Math.round(accuracyM))} m`}
+      </figcaption>
+    </figure>
   );
 }
 

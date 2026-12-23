@@ -36,7 +36,7 @@ export const isFullAdmin = (grants: Grant[]) =>
   grants.some(({ role, limits }) => isAdmin([role]) && Object.keys(limits).length === 0);
 
 /** No site o operador vê o curral e a estrada; o resto do trabalho dele é no aplicativo. */
-const OPERATOR_PAGES = ['/', '/notificacoes', '/rebanho', '/pastos', '/lotes', '/cocho', '/embarques', '/viagens', '/avisos', '/registros'];
+const OPERATOR_PAGES = ['/', '/notificacoes', '/rebanho', '/pastos', '/ronda', '/lotes', '/cocho', '/embarques', '/viagens', '/avisos', '/registros'];
 /** Só operador: quem acumula outro papel da fazenda vê o menu inteiro. */
 export const isOnlyOperator = (grants: Grant[]) => grants.some(({ role }) => role === 'OPER') &&
   grants.every(({ role }) => ['OPER', 'TRAN', 'PUBL'].includes(role));

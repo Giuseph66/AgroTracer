@@ -81,6 +81,9 @@ const WEB_EVENTS: Partial<Record<EventType, Rule>> = {
   CARCASS_CREATED: SLAUGHTER,
   TROUGH_READING: HERD,
   FIELD_NOTICE: HERD,
+  PADDOCK_COUNT: HERD,
+  PADDOCK_ROUND: HERD,
+  RAIN_READING: HERD,
   CUT_LOT_CREATED: { roles: ['FRIG'], permission: 'slaughter.operate' },
 };
 
@@ -209,12 +212,13 @@ function offered(user: AuthPrincipal, type: EventType): boolean {
 function subjectType(body: WebEventDto): string {
   if (body.animalId) return 'ANIMAL';
   if (body.eventType === EventType.CUT_LOT_CREATED) return 'CUT_LOT';
-  if (body.eventType === EventType.TROUGH_READING) return 'PADDOCK';
+  if (body.eventType === EventType.TROUGH_READING || body.eventType === EventType.PADDOCK_COUNT ||
+      body.eventType === EventType.PADDOCK_ROUND) return 'PADDOCK';
   if (body.eventType === EventType.DOCUMENT_ATTACHED && body.payload['subjectType'] === 'PROPERTY') {
     return 'PROPERTY';
   }
   // Aviso sem animal é da fazenda, como o que chega do celular.
-  if (body.eventType === EventType.FIELD_NOTICE) return 'PROPERTY';
+  if (body.eventType === EventType.FIELD_NOTICE || body.eventType === EventType.RAIN_READING) return 'PROPERTY';
   return 'SHIPMENT';
 }
 

@@ -335,7 +335,15 @@ export type FieldNotice = {
 };
 
 /** Um aviso aberto: telefone só vem para quem cuida, e quem avisou não recebe o próprio. */
+type Recorded = { id: string; occurredAt: string; recordedBy: string };
+type AtPaddock = Recorded & { paddockId: string; paddockName: string };
+export type PaddockCount = AtPaddock & { counted: number; expected: number | null; result: 'OK' | 'MISSING' | 'EXTRA' };
+export type PaddockRound = AtPaddock & { waterOk: boolean; troughOk: boolean; fenceOk: boolean };
+export type RainDay = Recorded & { day: string; mm: number };
+export type FieldRounds = { counts: PaddockCount[]; rounds: PaddockRound[]; rain: RainDay[] };
+
 export type NoticeDetail = FieldNotice & {
+  place: { lat: number; lon: number; accuracyM: number | null } | null;
   propertyName: string;
   phone: string | null;
   mayCall: boolean;
