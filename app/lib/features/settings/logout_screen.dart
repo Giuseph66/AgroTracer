@@ -1,13 +1,155 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/guided.dart';
+import '../../core/widgets/ta_icons.dart';
+import '../shipment/shipment_data.dart';
 
 /// Única porta de saída da conta: toda entrada passa pelo aviso de pendências.
+/// Com viagem do motorista em andamento, a confirmação é mais forte.
 void confirmLogout(BuildContext context) => Navigator.of(
   context,
-).push(MaterialPageRoute(builder: (_) => const _LogoutScreen()));
+).push(MaterialPageRoute(builder: (_) => const _LogoutGate()));
+
+class _LogoutGate extends StatefulWidget {
+  const _LogoutGate();
+
+  @override
+  State<_LogoutGate> createState() => _LogoutGateState();
+}
+
+class _LogoutGateState extends State<_LogoutGate> {
+  Future<Trip?>? _trip;
+
+  /// Pela lista guardada, e não pelo rastreio: desligado, a viagem continua.
+  Future<Trip?> _open(AppServices services) async {
+    if (!services.auth.onlyDrives) return null;
+    final reader = TripReader(services);
+    try {
+      final list = await reader.cached();
+      return list.trips.where((t) => t.status == 'DISPATCHED').firstOrNull;
+    } finally {
+      reader.close();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Trip?>(
+    future: _trip ??= _open(Services.of(context)),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      }
+      final trip = snapshot.data;
+      return trip == null ? const _LogoutScreen() : _LeaveTripScreen(trip);
+    },
+  );
+}
+
+/// Sair com o caminhão na estrada: diz o que acontece e só sai deslizando.
+class _LeaveTripScreen extends StatefulWidget {
+  const _LeaveTripScreen(this.trip);
+
+  final Trip trip;
+
+  @override
+  State<_LeaveTripScreen> createState() => _LeaveTripScreenState();
+}
+
+class _LeaveTripScreenState extends State<_LeaveTripScreen> {
+  double _slid = 0;
+  bool _leaving = false;
+
+  Future<void> _leave() async {
+    if (_leaving) return;
+    setState(() => _leaving = true);
+    final services = Services.of(context);
+    final navigator = Navigator.of(context);
+    await services.tracker.leaving(widget.trip.id);
+    navigator.popUntil((route) => route.isFirst);
+    await services.logout();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final services = Services.of(context);
+    final t = Theme.of(context).textTheme;
+    final waiting =
+        services.outbox.pendingCount - services.outbox.heldForOthersCount;
+    // Quem entrou por código não tem e-mail; quem tem senha entra com ela.
+    final byCode = (services.auth.email ?? '').isEmpty;
+    final lines = [
+      'A viagem deixa de ser acompanhada.',
+      'A fazenda é avisada que você saiu. Sem internet, só quando você entrar '
+          'de novo.',
+      byCode
+          ? 'Para voltar, peça um código novo. O antigo não vale.'
+          : 'Para voltar, entre com seu e-mail e senha.',
+      if (waiting > 0) 'O que não foi enviado fica guardado neste celular.',
+    ];
+    return GuidedPage(
+      title: 'Sair',
+      question: 'Você está em viagem. Sair mesmo?',
+      speech:
+          'Você está em viagem. ${lines.join(' ')} Para sair, deslize o '
+          'controle até o fim.',
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FilledButton(
+            key: const ValueKey('logout-stay'),
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 88)),
+            onPressed: _leaving ? null : () => Navigator.of(context).pop(),
+            child: const Text('Ficar na viagem'),
+          ),
+          const SizedBox(height: TaSpace.md),
+          Text(
+            _leaving ? 'Saindo...' : 'Para sair, deslize até o fim',
+            textAlign: TextAlign.center,
+            style: t.titleMedium,
+          ),
+          Semantics(
+            label: 'Deslize até o fim para sair',
+            child: SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 40,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 28),
+                activeTrackColor: TaColors.clay,
+                inactiveTrackColor: TaColors.clayBg,
+                thumbColor: TaColors.clay,
+              ),
+              child: Slider(
+                key: const ValueKey('logout-slide'),
+                value: _slid,
+                // Tocar no fim não sai: tem de arrastar.
+                allowedInteraction: SliderInteraction.slideThumb,
+                onChanged: _leaving ? null : (v) => setState(() => _slid = v),
+                onChangeEnd: (v) {
+                  if (v >= 0.95) {
+                    unawaited(_leave());
+                  } else {
+                    setState(() => _slid = 0);
+                  }
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+      children: [
+        Icon(TaIcons.truck, size: 120, color: TaColors.clay),
+        for (final line in lines) ...[
+          const SizedBox(height: TaSpace.sm),
+          Text(line, textAlign: TextAlign.center, style: t.titleLarge),
+        ],
+      ],
+    );
+  }
+}
 
 class _LogoutScreen extends StatefulWidget {
   const _LogoutScreen();

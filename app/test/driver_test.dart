@@ -222,6 +222,27 @@ void main() {
     services.sync.stop();
   });
 
+  testWidgets('sair no meio da viagem só deslizando', (tester) async {
+    final api = FakeApi(['TRAN'])..shipments = [_trip()];
+    final services = await _open(tester, api);
+    api.offline = true;
+    await tap(tester, _key('driver-settings'));
+    await tap(tester, _key('settings-logout'));
+    expect(find.text('Você está em viagem. Sair mesmo?'), findsOneWidget);
+    expect(_key('logout-confirm'), findsNothing);
+
+    // Meio caminho volta para o começo.
+    await tester.drag(_key('logout-slide'), const Offset(60, 0));
+    await tester.pumpAndSettle();
+    expect(services.auth.isAuthenticated, isTrue);
+
+    final start = tester.getRect(_key('logout-slide')).centerLeft;
+    await tester.dragFrom(start + const Offset(28, 0), const Offset(600, 0));
+    await tester.pumpAndSettle();
+    expect(services.auth.isAuthenticated, isFalse);
+    services.sync.stop();
+  });
+
   testWidgets('sem viagem: diz isso, com figura', (tester) async {
     final services = await _open(tester, FakeApi(['TRAN']));
     expect(find.text('Nenhuma viagem agora.'), findsOneWidget);
