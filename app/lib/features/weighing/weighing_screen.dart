@@ -167,8 +167,8 @@ class _WeighAnimalState extends State<_WeighAnimal> {
           picture: Column(
             children: [
               if (animal.inWithdrawal) WithdrawalAlert(animal, large: true),
-              EarTag(number: animal.visualTagNumber, size: EarTagSize.large),
               WeightTrend(kg: kg, lastKg: before),
+              EarTag(number: animal.visualTagNumber),
             ],
           ),
           againLabel: 'Pesar outro',
@@ -205,16 +205,10 @@ class _WeighAnimalState extends State<_WeighAnimal> {
               ].join('. '),
               canAdvance: problem == null,
               blockedReason: problem,
-              builder: (context) => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (animal.inWithdrawal) WithdrawalAlert(animal),
-                  WeightEntry(
-                    animal: animal,
-                    value: _typed,
-                    onChanged: (value) => setState(() => _typed = value),
-                  ),
-                ],
+              builder: (context) => WeightEntry(
+                animal: animal,
+                value: _typed,
+                onChanged: (value) => setState(() => _typed = value),
               ),
             ),
             GuidedStep(
@@ -334,13 +328,19 @@ class WeightEntry extends StatelessWidget {
           ],
         ),
         const SizedBox(height: TaSpace.xs),
-        Text(
-          animal.lastWeightKg > 0
-              ? 'Última vez: ${formatKg(animal.lastWeightKg)} kg'
-              : 'Sem peso anterior',
-          textAlign: TextAlign.center,
-          style: t.titleMedium,
-        ),
+        // Em carência, o aviso toma o lugar da última vez: acima do teclado
+        // ele rolaria para fora em tela baixa. O último peso volta na
+        // conferência.
+        if (animal.inWithdrawal)
+          WithdrawalAlert(animal, strip: true)
+        else
+          Text(
+            animal.lastWeightKg > 0
+                ? 'Última vez: ${formatKg(animal.lastWeightKg)} kg'
+                : 'Sem peso anterior',
+            textAlign: TextAlign.center,
+            style: t.titleMedium,
+          ),
         const SizedBox(height: TaSpace.xs),
       ],
       body: [NumberPad(value: value, decimal: true, onChanged: onChanged)],
@@ -406,8 +406,9 @@ class _Alert extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: Theme.of(context).textTheme.titleMedium!
-                  .copyWith(color: TaColors.clay),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium!.copyWith(color: TaColors.clay),
             ),
           ),
         ],

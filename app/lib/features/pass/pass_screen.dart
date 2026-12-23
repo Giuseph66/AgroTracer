@@ -143,10 +143,9 @@ class _PassScreenState extends State<PassScreen> {
   String get _doseText =>
       _dose.endsWith(',') ? _dose.substring(0, _dose.length - 1) : _dose;
 
-  Paddock? get _destination =>
-      Services.of(context).herd.paddocks
-          .where((p) => p.id == _paddockId)
-          .firstOrNull;
+  Paddock? get _destination => Services.of(
+    context,
+  ).herd.paddocks.where((p) => p.id == _paddockId).firstOrNull;
 
   @override
   Widget build(BuildContext context) {
@@ -763,7 +762,9 @@ class _PassAnimalState extends State<_PassAnimal> {
             builder: (_) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ..._alertBoxes(alerts),
+                // A carência vai dentro do `WeightEntry`, junto do número.
+                for (final alert in alerts.skip(_animal.inWithdrawal ? 1 : 0))
+                  _Alert(alert),
                 // Sem a frase no rodapé, o número errado se explica aqui.
                 if (_footer(context, weightProblem(kg)) == null &&
                     _weight.isNotEmpty &&
@@ -1219,8 +1220,9 @@ class _Alert extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: Theme.of(context).textTheme.titleMedium!
-                  .copyWith(color: TaColors.clay),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium!.copyWith(color: TaColors.clay),
             ),
           ),
         ],

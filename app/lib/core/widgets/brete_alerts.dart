@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../domain/models.dart';
 import '../../features/vaccination/vaccination_screen.dart' show dateInWords;
@@ -8,19 +9,35 @@ import '../theme/tokens.dart';
 /// o animal está na balança e a fila não espera. [large] é a versão de tela
 /// cheia, depois que o serviço foi gravado ou o animal foi apartado.
 class WithdrawalAlert extends StatelessWidget {
-  const WithdrawalAlert(this.animal, {super.key, this.large = false});
+  const WithdrawalAlert(
+    this.animal, {
+    super.key,
+    this.large = false,
+    this.strip = false,
+  });
 
   /// Só com [Animal.inWithdrawal].
   final Animal animal;
   final bool large;
 
+  /// Faixa baixa, para dividir a tela com o teclado.
+  final bool strip;
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final until = 'até ${dateInWords(animal.withdrawalUntil!.toLocal())}';
+    final day = animal.withdrawalUntil!.toLocal();
+    // Na faixa, a data curta: por extenso ela quebraria em três linhas.
+    final until = strip
+        ? 'até ${DateFormat('dd/MM').format(day)}'
+        : 'até ${dateInWords(day)}';
     final icon = Icon(
       Icons.no_food_outlined,
-      size: large ? 88 : 40,
+      size: large
+          ? 88
+          : strip
+          ? 24
+          : 40,
       color: TaColors.onClay,
     );
     final words = large
@@ -52,8 +69,10 @@ class WithdrawalAlert extends StatelessWidget {
       child: Container(
         key: const ValueKey('withdrawal-alert'),
         width: double.infinity,
-        margin: const EdgeInsets.only(bottom: TaSpace.sm),
-        padding: EdgeInsets.all(large ? TaSpace.lg : TaSpace.sm),
+        margin: EdgeInsets.only(bottom: strip ? 0 : TaSpace.sm),
+        padding: strip
+            ? const EdgeInsets.symmetric(horizontal: TaSpace.sm, vertical: 2)
+            : EdgeInsets.all(large ? TaSpace.lg : TaSpace.sm),
         decoration: BoxDecoration(
           color: TaColors.clay,
           borderRadius: const BorderRadius.all(TaRadius.rLg),
