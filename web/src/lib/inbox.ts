@@ -39,7 +39,7 @@ const SUBJECT_OF: Record<string, Subject> = {
   'truck-phone': 'viagem', 'late-shipment': 'viagem', 'no-gta': 'viagem', 'gta-expiring': 'viagem', 'missing-arrival': 'viagem',
   calving: 'cria',
   documents: 'papel', 'driver-license': 'papel', 'vehicle-license': 'papel', rntrc: 'papel',
-  conflicts: 'aparelho', 'silent-devices': 'aparelho',
+  conflicts: 'aparelho', 'silent-devices': 'aparelho', 'blocked-phone': 'aparelho',
 };
 export const subjectOf = (item: Pick<Notification, 'key'>): Subject => SUBJECT_OF[ruleOf(item)] ?? 'rebanho';
 
@@ -49,7 +49,7 @@ const ACTIONS: Record<string, string> = {
   'truck-phone': 'Ver a viagem', 'late-shipment': 'Ver a viagem', 'no-gta': 'Informar a guia', 'gta-expiring': 'Ver as guias',
   'missing-arrival': 'Ver os embarques', conflicts: 'Resolver os envios', 'late-vaccine': 'Vacinar',
   'pending-exam': 'Informar resultado', quarantine: 'Ver os animais', calving: 'Ver os partos',
-  'withdrawal-ending': 'Ver os animais', 'silent-devices': 'Ver os celulares', documents: 'Ver os documentos',
+  'withdrawal-ending': 'Ver os animais', 'silent-devices': 'Ver os celulares', 'blocked-phone': 'Ver os celulares', documents: 'Ver os documentos',
   'driver-license': 'Ver os motoristas', 'vehicle-license': 'Ver os veículos', rntrc: 'Ver os parceiros',
   'no-chip': 'Ver os animais', 'no-official': 'Ver os animais', 'no-weight': 'Ver os animais', 'sale-weight': 'Ver os animais',
 };

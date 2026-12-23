@@ -125,7 +125,8 @@ button { cursor: pointer; }
 .side-search { position: relative; margin: 2px 12px 8px; }
 .side-search svg { position: absolute; left: 11px; top: 50%; translate: 0 -50%; color: var(--paper-ink-soft); pointer-events: none; }
 .side-search input[type='search'] {
-  width: 100%; min-height: 42px; padding: 8px 10px 8px 37px; border: 1px solid var(--pasture-line); border-radius: var(--radius-s);
+  width: 100%; min-height: 32px; padding: 3px 8px 3px 33px; border: 1px solid var(--pasture-line); border-radius: var(--radius-s);
+  font-size: calc(13px * var(--fs));
   background: var(--pasture-deep); color: var(--paper-ink);
 }
 .side-search input::-webkit-search-cancel-button { appearance: none; width: 18px; height: 18px; background: var(--paper-ink); clip-path: polygon(15% 5%, 50% 40%, 85% 5%, 95% 15%, 60% 50%, 95% 85%, 85% 95%, 50% 60%, 15% 95%, 5% 85%, 40% 50%, 5% 15%); cursor: pointer; }
@@ -168,8 +169,8 @@ button { cursor: pointer; }
   margin-left: auto; min-width: 24px; padding: 1px 7px; border-radius: 99px; text-align: center;
   background: var(--clay-bg); color: var(--clay-ink); font-size: calc(13px * var(--fs)); font-weight: 700;
 }
-.side-bottom { flex: none; padding: 8px 12px 10px; border-top: 1px solid var(--pasture-line); }
-.side-foot { padding: 8px 0 0; display: flex; align-items: center; gap: 4px; }
+.side-bottom { flex: none; padding: 4px 12px 6px; border-top: 1px solid var(--pasture-line); }
+.side-foot { padding: 2px 0 0; display: flex; align-items: center; gap: 4px; }
 .side-foot a { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 6px; border-radius: var(--radius-s); text-decoration: none; }
 .side-foot a:hover { background: var(--pasture-deep); }
 .side-foot a.active { background: var(--pasture-deep); }
@@ -317,6 +318,7 @@ input[type='file']::file-selector-button {
 }
 .choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
 .choice label {
+  position: relative;
   display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 8px 10px; text-align: center;
   border: 1px solid var(--field-line); border-radius: var(--radius-s); background: var(--field); font-weight: 600; cursor: pointer;
 }
@@ -356,12 +358,13 @@ dialog {
 }
 /* Só o meio rola; o título e os botões ficam parados. */
 dialog[open], dialog > form { display: flex; flex-direction: column; min-height: 0; }
-dialog[open] { overflow: hidden; }
+/* clip, não hidden: foco num campo não pode rolar o diálogo e sumir com o conteúdo. */
+dialog[open] { overflow: clip; }
 dialog.wide { width: min(820px, calc(100vw - 24px)); }
 dialog::backdrop { background: rgb(18 32 21 / 55%); }
 .dialog-head { display: flex; flex: none; align-items: center; gap: 12px; padding: 16px 22px 8px; }
 .dialog-head h2 { flex: 1; font: 400 calc(20px * var(--fs))/1.25 var(--display); }
-.dialog-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px 22px 12px; }
+.dialog-body { position: relative; flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px 22px 12px; }
 .dialog-foot { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 14px 22px 20px; background: var(--paper); }
 
 .toasts { position: fixed; right: 20px; bottom: 20px; z-index: 100; display: grid; gap: 8px; }
@@ -432,6 +435,7 @@ dialog::backdrop { background: rgb(18 32 21 / 55%); }
   .side-close { display: inline-flex; }
   .side-support { display: block; margin: 0 12px 6px; padding: 6px 10px; border-radius: var(--radius-s); background: var(--clay); color: #fff; font-weight: 700; overflow-wrap: anywhere; }
   .nav-link, .nav-group > button { min-height: 44px; }
+  .side-search input[type='search'] { min-height: 44px; font-size: max(16px, calc(14px * var(--fs))); }
   html:has(.side.open) { overflow: hidden; }
   .scrim { position: fixed; inset: 0; z-index: 50; background: rgb(18 32 21 / 55%); border: 0; touch-action: none; }
   .search .search-open { display: inline-flex; }

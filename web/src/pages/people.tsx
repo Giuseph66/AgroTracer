@@ -72,6 +72,7 @@ export function PeoplePage() {
   const platform = isPlatform(user);
   const support = inSupport(user);
   const manages = writes('PEOPLE');
+  const toast = useToast();
   const unlinked = useUnlinkedDrivers(manages && !platform);
   const [recording, setRecording] = useState<Member | null>(null);
   const full = isFullAdmin(user.grants);
@@ -83,6 +84,12 @@ export function PeoplePage() {
     if (person.propertyIds.length === 0 || seesAllFarms(person.readyRoles, person.customRoleIds, roles.data)) return '';
     const names = person.propertyIds.map((id) => properties.data?.find((item) => item.id === id)?.name);
     return names.length <= 2 && names.every(Boolean) ? `Só em ${names.join(' e ')}` : `Só em ${plural(names.length, 'fazenda', 'fazendas')}`;
+  };
+
+  const locked = (person: Member) => isAdmin(person.roles) && !full;
+  const open = (person: Member) => {
+    if (locked(person)) toast('Só um administrador com acesso completo muda esta conta.');
+    else setEditing(person);
   };
 
   return (
@@ -105,15 +112,16 @@ export function PeoplePage() {
                   rows={shown}
                   rowKey={(person) => person.id}
                   noun={['pessoa', 'pessoas']}
+                  onOpen={manages ? open : undefined}
                   columns={[
                     {
                       id: 'name',
                       label: 'Nome',
                       sort: (person) => person.name,
+                      search: (person) => `${person.email ?? ''} ${person.phone ?? ''} ${person.driver?.name ?? ''}`,
                       render: (person) => (
                         <>
-                          <strong>{person.name}</strong>
-                          {person.driver && person.driver.name !== person.name && <div className="soft small">Na frota: {person.driver.name}</div>}
+                          <strong data-guia="pessoa-mudar">{person.name}</strong>
                           {person.phone && <div className="soft small">{phoneText(person.phone)}</div>}
                         </>
                       ),
@@ -121,28 +129,28 @@ export function PeoplePage() {
                     {
                       id: 'roles',
                       label: 'Papéis',
+                      // A busca acha pelos papéis escondidos no "+N".
+                      search: (person) => person.roleNames.join(' '),
                       render: (person) => (
                         <>
-                          {person.roleNames.join(', ') || '—'}
+                          <span title={person.roleNames.join(', ')}>
+                            {person.roleNames[0] ?? '—'}
+                            {person.roleNames.length > 1 && <span className="soft"> +{person.roleNames.length - 1}</span>}
+                          </span>
                           {farms(person) && <div className="soft small">{farms(person)}</div>}
-                          {person.driver && !person.driver.active && <div className="soft small">Motorista desativado na frota</div>}
-                          {person.driver?.active && !person.roles.includes('TRAN') && <div className="soft small">Está na frota sem o papel Transportador</div>}
-                          {manages && !platform && missingInFleet(person) && (
-                            <div><Button small onClick={() => setRecording(person)}>Colocar na frota</Button></div>
-                          )}
+                          {manages && !platform && missingInFleet(person) && <div><Badge tone="warn">Fora da frota</Badge></div>}
                         </>
                       ),
                     },
                     {
                       id: 'access',
-                      label: 'Como entra',
+                      label: 'Entra pelo',
                       sort: (person) => person.email ?? '',
                       render: (person) => (
                         <>
-                          {person.email ?? 'Código no celular'}
-                          {person.twoStep && <div className="soft small">Com duas etapas</div>}
+                          {person.email ? 'Site e celular' : 'Celular'}
                           <div className="soft small">
-                            {person.deviceCount === 0 ? 'Nenhum celular ligado' : plural(person.deviceCount, 'celular ligado', 'celulares ligados')}
+                            {person.deviceCount === 0 ? 'Nenhum ligado' : plural(person.deviceCount, 'celular ligado', 'celulares ligados')}
                           </div>
                         </>
                       ),
@@ -153,21 +161,14 @@ export function PeoplePage() {
                       sort: (person) => person.status,
                       render: (person) => person.status === 'ACTIVE' ? <Badge tone="ok">Ativa</Badge> : <Badge tone="warn">Suspensa</Badge>,
                     },
-                    {
+                    ...(manages && !support ? [{
                       id: 'actions',
-                      label: 'Ações',
-                      render: (person) => !manages ? null : isAdmin(person.roles) && !full ? (
-                        <span className="soft small">Só um administrador com acesso completo muda esta conta.</span>
-                      ) : (
-                        <div className="row">
-                          {/* Com duas etapas a API não dá código: o celular entra com a senha. */}
-                          {person.status === 'ACTIVE' && !support && (person.twoStep
-                            ? <span className="soft small">No celular entra com e-mail, senha e o código do aplicativo.</span>
-                            : <Button small variant="primary" icon={KeyRound} onClick={() => void generate(person)}>Gerar código do celular</Button>)}
-                          <Button small onClick={() => setEditing(person)}>Mudar acesso</Button>
-                        </div>
-                      ),
-                    },
+                      label: '',
+                      // Com duas etapas a API não dá código: o celular entra com a senha.
+                      render: (person: Member) => person.status === 'ACTIVE' && !person.twoStep && !locked(person)
+                        ? <Button small icon={KeyRound} onClick={() => void generate(person)}>Gerar código</Button>
+                        : null,
+                    }] : []),
                   ]}
                 />
               )}</Filtered>
@@ -197,6 +198,7 @@ export function PeoplePage() {
           roles={roles}
           onClose={() => setEditing(null)}
           onSaved={() => setEditing(null)}
+          onFleet={!platform && missingInFleet(editing) ? () => { setEditing(null); setRecording(editing); } : undefined}
         />
       )}
       {issued && <CodeDialog issued={issued} onClose={closeCode} onRetry={() => void generate(issued.person)} />}
@@ -340,12 +342,14 @@ function NoAccessDrivers({ people, unlinked }: { people: Member[] | undefined; u
   );
 }
 
-export function PersonDialog({ person, self, roles, onClose, onSaved }: {
+export function PersonDialog({ person, self, roles, onClose, onSaved, onFleet }: {
   person?: Member;
   self?: boolean;
   roles: ReturnType<typeof useList<Role[]>>;
   onClose: () => void;
   onSaved: (person: Member) => void;
+  /** Motorista que ainda não tem cadastro na frota. */
+  onFleet?: () => void;
 }) {
   const { user } = useAuth();
   const platform = isPlatform(user);
@@ -548,6 +552,12 @@ export function PersonDialog({ person, self, roles, onClose, onSaved }: {
             </fieldset>
           );
         }}</Loaded>
+        {onFleet && !asksRecord && (
+          <div><Button small onClick={onFleet}>Colocar na frota</Button></div>
+        )}
+        {person?.driver && !person.driver.active && <p className="soft small">Motorista desativado na frota.</p>}
+        {person?.driver?.active && !person.roles.includes('TRAN') && <p className="soft small">Está na frota sem o papel Transportador.</p>}
+        {person?.driver && person.driver.name !== person.name && <p className="soft small">Na frota: {person.driver.name}.</p>}
         {asksRecord && <RecordField name={name} drivers={unlinked} value={record} onChange={setPicked} />}
         {!platform && !support && <p className="soft small">Nenhum serve? Crie o seu em <Link to="/papeis">Papéis e acessos</Link>.</p>}
         {locked && <p className="soft small">Só um administrador da plataforma muda os papéis desta pessoa.</p>}
@@ -690,7 +700,7 @@ function CodeDialog({ issued, onClose, onRetry }: { issued: Issued; onClose: () 
             Vale uma vez só e por 24 horas, até {dateTime(code.expiresAt)}. Gerar outro código cancela este.
             Entregue apenas a {person.name}.
           </Notice>
-          {!person.phone && <p className="soft small">Para mandar pelo WhatsApp, cadastre o telefone em Mudar acesso.</p>}
+          {!person.phone && <p className="soft small">Para mandar pelo WhatsApp, cadastre o telefone tocando na pessoa.</p>}
           {copied && <p className="soft small" role="status">{copied}</p>}
         </div>
       )}

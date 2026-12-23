@@ -2,6 +2,7 @@ import { ArrowBigUpDash } from 'lucide-react';
 import { useState } from 'react';
 
 import { ApiError, send, session } from '../lib/api';
+import { recordTerms } from '../lib/terms';
 import { Entrance } from '../ui/entrance';
 import { Herd } from '../ui/herd';
 import { Sunrise } from '../ui/sunrise';
@@ -28,6 +29,7 @@ export function LoginPage({ onDone }: { onDone: () => void }) {
   /** Quantas vezes foi recusado: a cada uma o brinco balança. */
   const [refused, setRefused] = useState(0);
   const [caps, setCaps] = useState(false);
+  const [agreed, setAgreed] = useState(false);
 
   const enter = async () => {
     setBusy(true);
@@ -39,6 +41,7 @@ export function LoginPage({ onDone }: { onDone: () => void }) {
       // Outra pessoa pode ter usado este navegador: começa sem fazenda nem suporte.
       session.close();
       session.open(result.accessToken);
+      await recordTerms();
       onDone();
     } catch (reason) {
       const { status, code: problem } = reason as ApiError;
@@ -115,6 +118,10 @@ export function LoginPage({ onDone }: { onDone: () => void }) {
                   />
                 </Field>
               )}
+              <label className="check">
+                <input type="checkbox" required checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
+                <span>Li e concordo com os <a href="/termos" target="_blank" rel="noreferrer">Termos de uso, privacidade e segurança</a>.</span>
+              </label>
               <Button type="submit" variant="primary" busy={busy}>Entrar</Button>
               {code !== null && <Button variant="quiet" onClick={again}>Usar outra conta</Button>}
             </form>

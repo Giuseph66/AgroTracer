@@ -29,7 +29,7 @@ export type Page = {
   words?: string;
 };
 
-/** Sempre no pé do menu, para todo mundo; a busca também acha. */
+/** Para todo mundo; a busca do menu acha. No pé do menu fica só Ajustes. */
 const FIXED = [
   { path: '/ajuda', label: 'Ajuda e primeiros passos', icon: CircleHelp, words: 'dúvida como fazer ensinar tutorial começar suporte' },
   { path: '/privacidade', label: 'Termo e privacidade', icon: ShieldQuestion, words: 'lgpd dados pessoais rastreio posição endereço ip termo de uso quem vê apagar corrigir' },
@@ -184,10 +184,10 @@ export function Sidebar({ pages, open, onClose }: { pages: Page[]; open: boolean
         })}
       </nav>
       <div className="side-bottom">
-        {FIXED.map((item) => <NavLink key={item.path} to={item.path} className="nav-link" onClick={onClose}><item.icon size={20} aria-hidden />{item.label}</NavLink>)}
+        {FIXED.filter((item) => item.path === '/ajustes').map((item) => <NavLink key={item.path} to={item.path} className="nav-link" onClick={onClose}><item.icon size={20} aria-hidden />{item.label}</NavLink>)}
         <div className="side-foot">
           <NavLink to="/perfil" onClick={onClose} title="Meu perfil">
-            <Avatar name={user.name} size={36} />
+            <Avatar name={user.name} size={30} />
             <strong>{user.name}</strong>
           </NavLink>
           <button type="button" onClick={signOut} aria-label="Sair" title="Sair"><LogOut size={20} aria-hidden /></button>

@@ -21,6 +21,7 @@ import { Entrance } from './ui/entrance';
 import { Barn, Calf, Cow, Fence, Needle, Trough, Truck } from './ui/field-icons';
 import { Avatar, Button, Card, Empty, messageOf } from './ui/kit';
 import { PasswordForm } from './ui/password';
+import { Picker } from './ui/picker';
 import { Sidebar, WaitingCount, type Page } from './ui/sidebar';
 import { TopSearch } from './ui/top-search';
 
@@ -65,6 +66,7 @@ const TroughPage = page(() => import('./pages/trough'), 'TroughPage');
 const RolesPage = page(() => import('./pages/roles'), 'RolesPage');
 const HelpPage = page(() => import('./pages/help'), 'HelpPage');
 const PrivacyPage = page(() => import('./pages/privacy'), 'PrivacyPage');
+const PublicTermsPage = page(() => import('./pages/privacy'), 'PublicTermsPage');
 const ProfilePage = page(() => import('./pages/profile'), 'ProfilePage');
 const SettingsPage = lazy(async () => ({ default: (await import('./pages/settings')).SettingsPage }));
 const ClientsPage = page(() => import('./pages/clients'), 'ClientsPage');
@@ -137,6 +139,7 @@ export function App() {
   return (
     <Routes>
       {/* Página do QR da carne: qualquer pessoa abre, sem entrar no sistema. */}
+      <Route path="/termos" element={<Suspense fallback={null}><PublicTermsPage /></Suspense>} />
       <Route path="/carne/:code" element={<Suspense fallback={null}><PublicLotPage /></Suspense>} />
       <Route path="*" element={<Private />} />
     </Routes>
@@ -308,8 +311,9 @@ function PropertySelect() {
   const properties = (useProperties().data ?? []).filter((item) => item.active || item.id === user.propertyId);
   if (properties.length < 2) return <strong className="topbar-name">{user.propertyName}</strong>;
   return (
-    <select aria-label="Propriedade" value={user.propertyId} onChange={(event) => chooseProperty(event.target.value)}>
-      {properties.map((property) => <option key={property.id} value={property.id}>{property.name}</option>)}
-    </select>
+    <Picker
+      label="Fazenda" value={user.propertyId} onChange={chooseProperty}
+      options={properties.map((property) => ({ value: property.id, label: property.name }))}
+    />
   );
 }

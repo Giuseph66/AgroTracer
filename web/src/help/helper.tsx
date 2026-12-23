@@ -1,5 +1,5 @@
 /** O ajudante no canto da tela: a pessoa pergunta do jeito dela e ele leva até o lugar. */
-import { BookOpen, EyeOff, Send, X } from 'lucide-react';
+import { BookOpen, CircleHelp, EyeOff, Send, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
@@ -125,6 +125,7 @@ function Panel({ turns, setTurns }: { turns: Turn[]; setTurns: React.Dispatch<Re
       <header>
         <Character pose={text ? 'think' : mood} size={44} />
         <div><h2>Qual é a dúvida?</h2><p>Escreva do seu jeito.</p></div>
+        <Link to="/ajuda" className="helper-more" aria-label="Abrir a página de ajuda" title="Página de ajuda" onClick={closeTalk}><CircleHelp size={22} aria-hidden /></Link>
         <button type="button" aria-label="Fechar a ajuda" onClick={closeTalk}><X size={22} aria-hidden /></button>
       </header>
       <div ref={log} className="helper-log" role="log" aria-live="polite" tabIndex={-1}>
@@ -154,7 +155,7 @@ function Panel({ turns, setTurns }: { turns: Turn[]; setTurns: React.Dispatch<Re
           <div className="helper-links">
             <Link className="btn quiet small" to="/ajuda" onClick={closeTalk}><BookOpen size={18} aria-hidden />Ver todas as perguntas</Link>
             {!memory.buttonHidden && (
-              <Button variant="quiet" small icon={EyeOff} onClick={() => { memory.keep({ buttonHidden: true }); closeTalk(); toast('Botão escondido. A ajuda continua no menu, em Ajuda.'); }}>Esconder o botão do canto</Button>
+              <Button variant="quiet" small icon={EyeOff} onClick={() => { memory.keep({ buttonHidden: true }); closeTalk(); toast('Botão escondido. A ajuda continua em Ajustes, no botão de interrogação.'); }}>Esconder o botão do canto</Button>
             )}
           </div>
         )}

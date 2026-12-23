@@ -19,8 +19,10 @@ const deviceName = (device: Device) => device.label ?? device.model ?? 'Celular 
 const silent = (device: Device, days: number) =>
   device.status === 'ACTIVE' && Date.now() - new Date(device.lastSeenAt ?? device.enrolledAt).getTime() >= days * 86_400_000;
 
-type Action = { kind: 'rename' | 'block' | 'unblock'; device: Device };
-type Detail = Device & {
+type Phone = Device & { blockedAt: string | null; blockedBy: string | null; blockNote: string | null; attempts: number };
+type Action = { kind: 'rename' | 'block' | 'unblock'; device: Phone };
+type Detail = Phone & {
+  refusedEntries: { name: string | null; at: string; ip: string | null }[];
   sent: number;
   refused: number;
   users: { name: string; firstAt: string; lastAt: string }[];
@@ -37,14 +39,14 @@ const statusBadge = (device: Device) => device.status === 'ACTIVE'
 
 export function DevicesPage() {
   const { can, hasRole } = useAuth();
-  const query = useList<Device[]>(['devices'], '/devices');
+  const query = useList<Phone[]>(['devices'], '/devices');
   const [params, setParams] = useSearchParams();
   const [action, setAction] = useState<Action | null>(null);
   const [marked, setMarked] = useState<string[]>([]);
   const [many, setMany] = useState<'BLOCKED' | 'ACTIVE' | null>(null);
   const quiet = useTerm('alerts.silentDeviceDays', 7);
   const manage = hasRole('ADMO') && can('devices.manage');
-  const status = params.get('situacao') ?? '';
+  const blockedTab = params.get('situacao') === 'BLOCKED';
   const signal = params.get('sinal') ?? '';
   const person = params.get('pessoa') ?? '';
   const opened = params.get('aparelho');
@@ -81,35 +83,33 @@ export function DevicesPage() {
           const users = [...new Map(phones.filter((device) => device.userId).map((device) => [device.userId!, device.userName!]))]
             .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
           const rows = phones.filter((device) =>
-            (!status || (status === 'ACTIVE' ? device.status === 'ACTIVE' : device.status !== 'ACTIVE')) &&
+            (device.status === 'ACTIVE') !== blockedTab &&
             (!signal || (device.status === 'ACTIVE' && silent(device, quiet) === (signal === 'sem'))) &&
             (!person || device.userId === person));
-          const filtered = !!(status || signal || person);
+          const filtered = !!(signal || person);
+          const blockedCount = phones.filter((device) => device.status !== 'ACTIVE').length;
           const chosen = rows.filter((device) => marked.includes(device.id));
           const clear = () => {
             setMarked([]);
-            setParams({}, { replace: true });
+            setParams(blockedTab ? { situacao: 'BLOCKED' } : {}, { replace: true });
           };
           const nameButton = (device: Device, text: string) => (
             <button type="button" className="linklike" onClick={() => set('aparelho', device.id)}>{text}</button>
           );
           return (
             <>
+              <div className="tabs device-tabs" role="tablist" aria-label="Situação dos aparelhos">
+                <button type="button" role="tab" aria-selected={!blockedTab} onClick={() => set('situacao', '')}>Em uso ({number(phones.length - blockedCount)})</button>
+                <button type="button" role="tab" aria-selected={blockedTab} onClick={() => set('situacao', 'BLOCKED')}>Bloqueados ({number(blockedCount)})</button>
+              </div>
               <div className="filters">
-                <Field label="Situação">
-                  <select value={status} onChange={(event) => set('situacao', event.target.value)}>
-                    <option value="">Todas</option>
-                    <option value="ACTIVE">Liberados</option>
-                    <option value="BLOCKED">Bloqueados</option>
-                  </select>
-                </Field>
-                <Field label="Sinal">
+                {!blockedTab && <Field label="Sinal">
                   <select value={signal} onChange={(event) => set('sinal', event.target.value)}>
                     <option value="">Todos</option>
                     <option value="sem">Sem sinal há {plural(quiet, 'dia', 'dias')} ou mais</option>
                     <option value="com">Com sinal recente</option>
                   </select>
-                </Field>
+                </Field>}
                 <Field label="Quem usa">
                   <select value={person} onChange={(event) => set('pessoa', event.target.value)}>
                     <option value="">Todos</option>
@@ -130,18 +130,22 @@ export function DevicesPage() {
                   </label>
                   {chosen.length > 0 && (
                     <>
-                      <Button small variant="danger" onClick={() => setMany('BLOCKED')}>Bloquear {plural(chosen.length, 'marcado', 'marcados')}</Button>
-                      <Button small onClick={() => setMany('ACTIVE')}>Liberar {plural(chosen.length, 'marcado', 'marcados')}</Button>
+                      {blockedTab
+                        ? <Button small onClick={() => setMany('ACTIVE')}>Liberar {plural(chosen.length, 'marcado', 'marcados')}</Button>
+                        : <Button small variant="danger" onClick={() => setMany('BLOCKED')}>Bloquear {plural(chosen.length, 'marcado', 'marcados')}</Button>}
                     </>
                   )}
                 </div>
               )}
-              {rows.length === 0 ? <Empty title="Nada com esses filtros" action={<Button onClick={clear}>Limpar filtros</Button>} /> : (
+              {rows.length === 0 ? (filtered
+                ? <Empty title="Nada com esses filtros" action={<Button onClick={clear}>Limpar filtros</Button>} />
+                : <Empty title={blockedTab ? 'Nenhum celular bloqueado' : 'Nenhum celular em uso'} />) : (
                 <div>
                   <DataTable
                     rows={rows}
                     rowKey={(device) => device.id}
                     noun={['aparelho', 'aparelhos']}
+                    onOpen={(device) => set('aparelho', device.id)}
                     columns={[
                       { id: 'name', label: 'Nome', sort: deviceName, render: (device) => <strong>{nameButton(device, deviceName(device))}</strong> },
                       {
@@ -151,22 +155,38 @@ export function DevicesPage() {
                         search: (device) => device.userName,
                         render: (device) => device.userName ? nameButton(device, device.userName) : '—',
                       },
-                      {
+                      ...(blockedTab ? [
+                        {
+                          id: 'blocked',
+                          label: 'Bloqueado',
+                          sort: (device: Phone) => device.blockedAt,
+                          render: (device: Phone) => (
+                            <span>{dateTime(device.blockedAt)} <span className="soft small">por {device.blockedBy ?? 'o sistema'}</span></span>
+                          ),
+                        },
+                        {
+                          id: 'attempts',
+                          label: 'Tentativas depois',
+                          sort: (device: Phone) => device.attempts,
+                          render: (device: Phone) => device.attempts > 0
+                            ? <Badge tone="warn">{plural(device.attempts, 'tentativa', 'tentativas')}</Badge>
+                            : <span className="soft">Nenhuma</span>,
+                        },
+                      ] : [{
                         id: 'seen',
                         label: 'Último sinal',
-                        sort: (device) => device.lastSeenAt,
-                        render: (device) => (
+                        sort: (device: Phone) => device.lastSeenAt,
+                        render: (device: Phone) => (
                           <span className="row">
                             <span title={dateTime(device.lastSeenAt)}>{ago(device.lastSeenAt)}</span>
                             {silent(device, quiet) && <Badge tone="warn">Sem sinal há {plural(quiet, 'dia', 'dias')} ou mais</Badge>}
                           </span>
                         ),
-                      },
-                      { id: 'status', label: 'Situação', sort: (device) => device.status, render: statusBadge },
+                      }]),
                       ...(manage ? [{
                         id: 'actions',
                         label: 'Ações',
-                        render: (device: Device) => (
+                        render: (device: Phone) => (
                           <div className="row">
                             <label className="check">
                               <input
@@ -279,6 +299,20 @@ function DetailDialog({ id, manage, quiet, onAction, onClose }: {
             {statusBadge(found)}
             {silent(found, quiet) && <Badge tone="warn">Sem sinal há {plural(quiet, 'dia', 'dias')} ou mais</Badge>}
           </div>
+          {found.status !== 'ACTIVE' && (
+            <section className="device-blocked">
+              <h3>Bloqueio</h3>
+              <p>Desde {dateTime(found.blockedAt)}, por {found.blockedBy ?? 'o sistema'}.</p>
+              {manage && <BlockNote device={found} />}
+              <h3>Tentativas depois do bloqueio</h3>
+              {found.refusedEntries.length === 0 ? <p className="soft">Ninguém tentou entrar por este celular.</p> : found.refusedEntries.map((item) => (
+                <p key={item.at}>
+                  {item.name ?? 'Alguém sem identificação'} <span className="soft small">{dateTime(item.at)}</span>
+                  {item.ip && <> <span className="mono small break">{item.ip}</span></>}
+                </p>
+              ))}
+            </section>
+          )}
           <dl className="device-facts">
             <div><dt>Quem usa</dt><dd>{found.userName ?? 'Ninguém'}</dd></div>
             <div><dt>Modelo</dt><dd>{found.model ?? 'Não informado'}</dd></div>
@@ -329,14 +363,40 @@ function DetailDialog({ id, manage, quiet, onAction, onClose }: {
   );
 }
 
+/** O que o celular bloqueado mostra, além de dizer que foi bloqueado. */
+function BlockNote({ device }: { device: Phone }) {
+  const client = useQueryClient();
+  const toast = useToast();
+  const [note, setNote] = useState(device.blockNote ?? '');
+  const save = useMutation({
+    mutationFn: () => send('PATCH', `/devices/${device.id}`, { blockNote: note.trim() }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['devices'] });
+      toast('Recado salvo.');
+    },
+  });
+
+  return (
+    <form className="device-note" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
+      {save.error && <Notice tone="warn">{messageOf(save.error)}</Notice>}
+      <Field label="Recado no celular" hint="Aparece depois de “Este celular foi bloqueado.” Em branco, pede para falar com quem cuida da fazenda.">
+        <textarea rows={2} maxLength={160} value={note} placeholder="Ex.: Ligue para a Maria, (66) 99999-0000." onChange={(event) => setNote(event.target.value)} />
+      </Field>
+      {note.trim() !== (device.blockNote ?? '') && <Button type="submit" variant="primary" small busy={save.isPending}>Salvar recado</Button>}
+    </form>
+  );
+}
+
 function DeviceDialog({ kind, device, onClose }: Action & { onClose: () => void }) {
   const client = useQueryClient();
   const toast = useToast();
   const [name, setName] = useState(device.label ?? device.model ?? '');
   const [invalid, setInvalid] = useState('');
+  const [note, setNote] = useState(device.blockNote ?? '');
   const save = useMutation({
     mutationFn: () => send('PATCH', `/devices/${device.id}`,
-      kind === 'rename' ? { label: name.trim() } : { status: kind === 'block' ? 'BLOCKED' : 'ACTIVE' }),
+      kind === 'rename' ? { label: name.trim() }
+        : kind === 'block' ? { status: 'BLOCKED', blockNote: note.trim() } : { status: 'ACTIVE' }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['devices'] });
       void client.invalidateQueries({ queryKey: ['audit'] });
@@ -375,6 +435,10 @@ function DeviceDialog({ kind, device, onClose }: Action & { onClose: () => void 
             <p>Use quando o celular foi perdido ou roubado. Ele para de funcionar na hora.</p>
             <p>Os registros que já foram enviados continuam guardados.</p>
             <p>Os registros que só estão nesse celular ficam perdidos para a fazenda, a não ser que você libere o aparelho.</p>
+            <p>O bloqueio vale para o telefone: reinstalar o aplicativo não libera.</p>
+            <Field label="Recado no celular (se quiser)" hint="Com quem a pessoa deve falar.">
+              <textarea rows={2} maxLength={160} value={note} onChange={(event) => setNote(event.target.value)} />
+            </Field>
           </>
         )}
         {kind === 'unblock' && <p>O celular volta a funcionar e pode enviar o que ficou guardado nele. Libere só se ele estiver em mãos de confiança.</p>}

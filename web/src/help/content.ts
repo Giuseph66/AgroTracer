@@ -86,9 +86,9 @@ export const QUESTIONS: Question[] = [
     ask: 'Esqueci a senha. O que eu faço?',
     words: 'perdi a senha nao lembro senha recuperar senha senha nova pessoa esqueceu',
     answer: 'Quem administra a conta cria uma senha provisória para você. Na primeira entrada o sistema pede para trocar.',
-    steps: ['Abra Pessoas e ache quem esqueceu.', 'Toque em Mudar acesso.', 'Escreva em Nova senha provisória e toque em Salvar acesso.', 'Passe a senha para a pessoa. Ela troca ao entrar.'],
+    steps: ['Abra Pessoas e ache quem esqueceu.', 'Toque na pessoa.', 'Escreva em Nova senha provisória e toque em Salvar acesso.', 'Passe a senha para a pessoa. Ela troca ao entrar.'],
     go: '/pessoas', need: ADMIN,
-    show: [{ on: ['guia:pessoa-mudar', 'botao:Mudar acesso'], title: 'Senha provisória', text: 'Em Mudar acesso, preencha Nova senha provisória e salve.' }],
+    show: [{ on: ['guia:pessoa-mudar'], title: 'Senha provisória', text: 'Tocando na pessoa, preencha Nova senha provisória e salve.' }],
     related: ['senha-trocar', 'nao-consigo-entrar'],
   },
   {
@@ -120,7 +120,7 @@ export const QUESTIONS: Question[] = [
     ask: 'Perdi o celular que dá o código de 6 números',
     words: 'autenticador perdido verificacao duas etapas tirar trocou de celular codigo verificacao',
     answer: 'Quem administra tira a verificação da sua conta. Você entra só com a senha e liga de novo no celular novo.',
-    steps: ['Abra Pessoas e toque em Mudar acesso.', 'Desça até Tirar a verificação em duas etapas.', 'Confirme.'],
+    steps: ['Abra Pessoas e toque na pessoa.', 'Desça até Tirar a verificação em duas etapas.', 'Confirme.'],
     go: '/pessoas', need: ADMIN, related: ['celular-perdi', 'duas-etapas'],
   },
   {
@@ -744,8 +744,8 @@ export const QUESTIONS: Question[] = [
     ask: 'Um funcionário saiu da fazenda. O que faço?',
     words: 'demitido saiu mandei embora tirar acesso remover pessoa suspender bloquear funcionario apagar pessoa',
     answer: 'Suspenda o acesso. Ele é barrado na próxima ação, e o que registrou continua com o nome dele.',
-    steps: ['Abra Pessoas e ache a pessoa.', 'Toque em Mudar acesso.', 'Em Situação, escolha Suspensa e salve.', 'Se o celular é da fazenda, bloqueie em Aparelhos ou gere um código para outra pessoa.'],
-    go: '/pessoas', need: ADMIN, show: [{ on: ['guia:pessoa-mudar', 'botao:Mudar acesso'], title: 'Suspenda aqui', text: 'Em Mudar acesso, troque a Situação para Suspensa. Dá para voltar atrás depois.' }],
+    steps: ['Abra Pessoas e ache a pessoa.', 'Toque na linha da pessoa.', 'Em Situação, escolha Suspensa e salve.', 'Se o celular é da fazenda, bloqueie em Aparelhos ou gere um código para outra pessoa.'],
+    go: '/pessoas', need: ADMIN, show: [{ on: ['guia:pessoa-mudar'], title: 'Suspenda aqui', text: 'Tocando na pessoa, troque a Situação para Suspensa. Dá para voltar atrás depois.' }],
     related: ['celular-perdi', 'pessoa-criar'],
   },
   {
@@ -753,7 +753,7 @@ export const QUESTIONS: Question[] = [
     ask: 'Como deixo a pessoa ver só uma fazenda?',
     words: 'limitar fazenda acesso so uma propriedade marcar fazendas duas fazendas gerente',
     answer: 'Marque as fazendas da pessoa. Ela só vê e só registra nelas. Administrador vê todas.',
-    steps: ['Abra Pessoas e toque em Mudar acesso.', 'Em Fazendas em que trabalha, marque só as dela.', 'Salve.'],
+    steps: ['Abra Pessoas e toque na pessoa.', 'Em Fazendas em que trabalha, marque só as dela.', 'Salve.'],
     go: '/pessoas', need: ADMIN, related: ['papeis-quais', 'pessoa-criar'],
   },
   {
@@ -924,7 +924,7 @@ export const QUESTIONS: Question[] = [
     words: 'outra fazenda mudar de fazenda escolher propriedade alternar numeros errados',
     answer: 'No alto da tela fica o nome da fazenda. Troque ali, e tudo passa a ser da outra.',
     steps: ['Toque no nome da fazenda, no alto.', 'Escolha a outra.'],
-    show: [{ on: ['.topbar select', '.topbar-name'], title: 'A fazenda da vez', text: 'Tudo o que você vê e registra é desta fazenda. Com uma só, não há o que trocar.' }],
+    show: [{ on: ['.topbar .picker', '.topbar-name'], title: 'A fazenda da vez', text: 'Tudo o que você vê e registra é desta fazenda. Com uma só, não há o que trocar.' }],
     related: ['fazenda-local', 'celular-nao-envia'],
   },
   {
@@ -1009,7 +1009,7 @@ export const QUESTIONS: Question[] = [
     id: 'ajudante', topic: 'fazenda', audience: everyone,
     ask: 'Como escondo ou chamo o ajudante?',
     words: 'esconder ajuda botao do canto tirar ajudante voltar chamar ajuda tutorial passeio de novo',
-    answer: 'O brinco do canto abre a ajuda. Dá para esconder no pé da conversa. A página Ajuda fica sempre no menu, e nela você traz o brinco de volta.',
+    answer: 'O brinco do canto abre a ajuda. Dá para esconder no pé da conversa. A página Ajuda abre pelo botão de interrogação em Ajustes e no seu perfil, e nela você traz o brinco de volta.',
     go: '/ajuda', related: ['ajustes-letra'],
   },
 
