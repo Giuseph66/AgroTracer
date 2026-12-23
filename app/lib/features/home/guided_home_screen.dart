@@ -44,14 +44,16 @@ class GuidedHomeScreen extends StatelessWidget {
             services.auth,
             UiProfileScope.of(context),
           );
-          // Os atalhos têm linha própria: não tomam o lugar de nenhuma das
-          // figuras nem se escondem em "Mais coisas".
-          final shortcuts = all
-              .where((a) => a.id == shortcutsActionId)
-              .firstOrNull;
-          final actions = all.where((a) => a != shortcuts).toList();
+          final actions = all.where((a) => a.id != shortcutsActionId).toList();
           final first = actions.take(guidedHomeLimit).toList();
-          final rest = actions.skip(guidedHomeLimit).toList();
+          final rest = [
+            ...actions.skip(guidedHomeLimit),
+            ...extraServices(
+              profile,
+              services.auth,
+              UiProfileScope.of(context),
+            ),
+          ];
 
           void openMore() {
             final tabs = ShellTabs.maybeOf(context);
@@ -68,7 +70,7 @@ class GuidedHomeScreen extends StatelessWidget {
           return AutoSpeak(
             text:
                 '$greeting O que você quer fazer? '
-                '${[...first, ?shortcuts].map((a) => a.shortLabel).join('. ')}.',
+                '${first.map((a) => a.shortLabel).join('. ')}. Mais coisas.',
             child: SafeArea(
               child: ListView(
                 padding: const EdgeInsets.all(TaSpace.md),
@@ -88,17 +90,23 @@ class GuidedHomeScreen extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    greeting,
-                                    style: t.titleMedium!.copyWith(
-                                      color: TaColors.inkSoft,
+                                  ReadAloud(
+                                    text: greeting,
+                                    child: Text(
+                                      greeting,
+                                      style: t.titleMedium!.copyWith(
+                                        color: TaColors.inkSoft,
+                                      ),
                                     ),
                                   ),
-                                  Text(
-                                    'O que você quer fazer?',
-                                    style: t.titleLarge!.copyWith(
-                                      fontSize: 24,
-                                      height: 1.15,
+                                  ReadAloud(
+                                    text: 'O que você quer fazer?',
+                                    child: Text(
+                                      'O que você quer fazer?',
+                                      style: t.titleLarge!.copyWith(
+                                        fontSize: 24,
+                                        height: 1.15,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -141,44 +149,15 @@ class GuidedHomeScreen extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 12),
-                        // Os atalhos dividem a linha de "Mais coisas": nada do
-                        // Início muda de lugar nem some para baixo da tela.
-                        if (shortcuts != null)
-                          EqualHeightGrid(
-                            columnsFor: (width) =>
-                                (width /
-                                        MediaQuery.textScalerOf(
-                                          context,
-                                        ).scale(150))
-                                    .floor()
-                                    .clamp(1, 2),
-                            spacing: 12,
-                            children: [
-                              GuidedFootButton(
-                                key: const ValueKey('home-action-shortcuts'),
-                                icon: shortcuts.icon,
-                                label: shortcuts.shortLabel,
-                                onPressed: () =>
-                                    openUiAction(context, shortcuts, profile),
-                              ),
-                              GuidedFootButton(
-                                key: const ValueKey('guided-more'),
-                                icon: Icons.more_horiz,
-                                label: 'Mais coisas',
-                                onPressed: openMore,
-                              ),
-                            ],
-                          )
-                        else
-                          GuidedRow(
-                            key: const ValueKey('guided-more'),
-                            icon: Icons.more_horiz,
-                            label: 'Mais coisas',
-                            detail: rest.isEmpty
-                                ? 'Pendências e ajustes'
-                                : null,
-                            onTap: openMore,
-                          ),
+                        GuidedRow(
+                          key: const ValueKey('guided-more'),
+                          icon: Icons.more_horiz,
+                          label: 'Mais coisas',
+                          detail: rest.isEmpty
+                              ? 'Pendências e ajustes'
+                              : 'Outros serviços, pendências e ajustes',
+                          onTap: openMore,
+                        ),
                       ],
                     ),
                   ),
@@ -192,8 +171,9 @@ class GuidedHomeScreen extends StatelessWidget {
   }
 }
 
-/// "Mais coisas": o resto das ações do perfil, uma por linha grande, mais
-/// Pendências e Ajustes — que no Passo a passo não têm barra inferior.
+/// "Mais coisas": tudo o que não coube no Início, no mesmo lugar e em figuras
+/// como as dele. Pendências e Ajustes ficam fixos no pé: no Passo a passo não há
+/// barra inferior, e é por aqui que se chega a eles.
 class GuidedMoreScreen extends StatelessWidget {
   const GuidedMoreScreen({
     super.key,
@@ -209,7 +189,8 @@ class GuidedMoreScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final profile = UiProfileScope.profileOf(context);
-    final hasPending = actions.any((a) => a.tab == ShellTab.pending);
+    final services = actions.where((a) => a.tab != ShellTab.pending).toList();
+    final conflicts = Services.of(context).outbox.conflictCount;
 
     void openTab(ShellTab tab) {
       Navigator.of(context).pop();
@@ -236,37 +217,55 @@ class GuidedMoreScreen extends StatelessWidget {
 
     return GuidedPage(
       title: 'Mais coisas',
-      question: 'Escolha o que fazer',
+      question: services.isEmpty ? 'Escolha embaixo' : 'Escolha o que fazer',
       speech:
-          'Escolha o que fazer. '
-          '${actions.map((a) => a.shortLabel).join('. ')}. '
+          '${services.isEmpty ? 'Escolha embaixo' : 'Escolha o que fazer'}. '
+          '${services.map((a) => '${a.shortLabel}. ').join()}'
           'Pendências. Ajustes.',
+      footer: Row(
+        children: [
+          Expanded(
+            child: Badge(
+              isLabelVisible: conflicts > 0,
+              backgroundColor: TaColors.clay,
+              textColor: TaColors.onClay,
+              label: Text('$conflicts'),
+              child: SizedBox(
+                width: double.infinity,
+                child: GuidedFootButton(
+                  key: const ValueKey('more-action-pending'),
+                  icon: Icons.pending_actions_outlined,
+                  label: 'Pendências',
+                  onPressed: () => openTab(ShellTab.pending),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: TaSpace.md),
+          Expanded(
+            child: GuidedFootButton(
+              key: const ValueKey('more-action-settings'),
+              icon: Icons.settings_outlined,
+              label: 'Ajustes',
+              onPressed: () => openTab(ShellTab.settings),
+            ),
+          ),
+        ],
+      ),
       children: [
-        for (final action in actions) ...[
-          GuidedRow(
-            key: ValueKey('more-action-${action.id}'),
-            icon: action.icon,
-            label: action.shortLabel,
-            onTap: () => open(action),
-          ),
-          const SizedBox(height: TaSpace.md),
-        ],
-        if (!hasPending) ...[
-          GuidedRow(
-            key: const ValueKey('more-action-pending'),
-            icon: Icons.pending_actions_outlined,
-            label: 'Pendências',
-            detail: 'O que falta enviar',
-            onTap: () => openTab(ShellTab.pending),
-          ),
-          const SizedBox(height: TaSpace.md),
-        ],
-        GuidedRow(
-          key: const ValueKey('more-action-settings'),
-          icon: Icons.settings_outlined,
-          label: 'Ajustes',
-          detail: 'Som, letra e sair',
-          onTap: () => openTab(ShellTab.settings),
+        EqualHeightGrid(
+          columnsFor: (width) =>
+              GuidedBigButton.columnsFor(context, width).clamp(1, 3),
+          spacing: 12,
+          children: [
+            for (final action in services)
+              GuidedBigButton(
+                key: ValueKey('more-action-${action.id}'),
+                icon: action.icon,
+                label: action.shortLabel,
+                onTap: () => open(action),
+              ),
+          ],
         ),
       ],
     );

@@ -42,7 +42,13 @@ const _byRole = <String, Set<String>>{
 
 Finder _key(String name) => find.byKey(ValueKey(name));
 
-final _entry = _key('home-action-shortcuts');
+/// "Mais coisas": bloco do Início nos estilos com barra, linha no guiado.
+Finder _entry(UiStyle style) =>
+    _key(style.isGuided ? 'guided-more' : 'home-action-shortcuts');
+
+/// Um serviço dentro de "Mais coisas".
+Finder _service(UiStyle style, String id) =>
+    _key(style.isGuided ? 'more-action-$id' : 'shortcut-$id');
 
 Future<AppServices> _shell(
   WidgetTester tester, {
@@ -147,17 +153,25 @@ void main() {
   });
 
   for (final style in UiStyle.values) {
-    testWidgets('uma entrada no Início abre os atalhos (${style.name})', (
-      tester,
-    ) async {
-      await _shell(tester, roles: ['VETE'], style: style);
-      expect(_entry, findsOneWidget);
-      await tap(tester, _entry);
-      expect(find.byType(ShortcutsScreen), findsOneWidget);
-      expect(find.text('Avisar o patrão'), findsOneWidget);
-      expect(find.text('Bezerras da brucelose'), findsOneWidget);
-      expect(find.text('Carregar o caminhão'), findsNothing);
-    });
+    testWidgets(
+      '"Mais coisas" junta tudo o que não está no Início (${style.name})',
+      (tester) async {
+        await _shell(tester, roles: ['VETE'], style: style);
+        expect(find.text('Atalhos'), findsNothing);
+        expect(find.text('Mais coisas'), findsOneWidget);
+        await tap(tester, _entry(style));
+        expect(_service(style, 'notice'), findsOneWidget);
+        expect(_service(style, 'brucellosis'), findsOneWidget);
+        expect(_service(style, 'loading'), findsNothing);
+        if (style.isGuided) {
+          expect(_key('more-action-pending'), findsOneWidget);
+          expect(_key('more-action-settings'), findsOneWidget);
+        }
+        // Cada serviço num lugar só: o cocho já tem bloco próprio.
+        final onHome = _key('home-action-trough').evaluate().isNotEmpty;
+        if (onHome) expect(_service(style, 'trough'), findsNothing);
+      },
+    );
 
     testWidgets('desligados todos a entrada some; Ajustes religa '
         '(${style.name})', (tester) async {
@@ -169,15 +183,15 @@ void main() {
       await tap(tester, _key('shortcut-toggle-trough'));
       expect(services.ui.shortcutsOff, {'notice', 'brucellosis', 'trough'});
       await _goHome(tester, style);
-      expect(_entry, findsNothing);
+      // No guiado a linha continua: é por ela que se chega a Ajustes.
+      if (!style.isGuided) expect(_entry(style), findsNothing);
 
       await _openShortcutSettings(tester, style);
       await tap(tester, _key('shortcut-toggle-notice'));
       await _goHome(tester, style);
-      expect(_entry, findsOneWidget);
-      await tap(tester, _entry);
-      expect(find.text('Avisar o patrão'), findsOneWidget);
-      expect(find.text('Bezerras da brucelose'), findsNothing);
+      await tap(tester, _entry(style));
+      expect(_service(style, 'notice'), findsOneWidget);
+      expect(_service(style, 'brucellosis'), findsNothing);
     });
 
     testWidgets('cabe em 360×640 com letra grande (${style.name})', (
@@ -192,14 +206,14 @@ void main() {
       expect(tester.takeException(), isNull);
       // A lista do Início comum só monta o que está perto de aparecer.
       await tester.scrollUntilVisible(
-        _entry,
+        _entry(style),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      await tap(tester, _entry);
+      await tap(tester, _entry(style));
       expect(tester.takeException(), isNull);
       await tester.scrollUntilVisible(
-        _key('shortcut-loading'),
+        _service(style, 'loading'),
         200,
         scrollable: find.byType(Scrollable).last,
       );
@@ -238,14 +252,14 @@ void main() {
     tester,
   ) async {
     await _shell(tester, roles: ['CERT'], style: UiStyle.standard);
-    expect(_entry, findsNothing);
+    expect(_entry(UiStyle.standard), findsNothing);
     await tap(tester, find.text('Ajustes'));
     expect(_key('settings-shortcuts'), findsNothing);
   });
 
   testWidgets('motorista não vê atalhos', (tester) async {
     await _shell(tester, roles: ['TRAN']);
-    expect(_entry, findsNothing);
-    expect(find.text('Atalhos'), findsNothing);
+    expect(_key('home-action-shortcuts'), findsNothing);
+    expect(find.text('Meus serviços'), findsNothing);
   });
 }

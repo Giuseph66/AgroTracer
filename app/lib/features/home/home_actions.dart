@@ -62,7 +62,7 @@ const driverTripAction = UiAction(
   tab: ShellTab.home,
 );
 
-/// Entrada única dos atalhos opcionais.
+/// Entrada única dos serviços que não têm bloco próprio no Início.
 const shortcutsActionId = 'shortcuts';
 const _shortcutRoles = {'OPER', 'PROD', 'TECN', 'VETE'};
 
@@ -229,8 +229,8 @@ final homeActionCatalog = <UiAction>[
   // desenha com algum atalho ligado e permitido (`homeActions`).
   UiAction(
     id: shortcutsActionId,
-    label: 'Atalhos',
-    icon: Icons.bolt,
+    label: 'Mais coisas',
+    icon: Icons.more_horiz,
     access: const UiAccess(
       permissions: {'field.operate', 'health.apply', 'health.private'},
       roles: _shortcutRoles,
@@ -253,9 +253,25 @@ List<UiAction> homeActions(
   AuthSession auth,
   UiPreferences ui,
 ) {
-  final shortcuts = visibleShortcuts(auth, ui).isNotEmpty;
+  final shortcuts = extraServices(profile, auth, ui).isNotEmpty;
   return [
     for (final a in homeActionsFor(homeActionCatalog, profile, auth))
       if (shortcuts || a.id != shortcutsActionId) a,
+  ];
+}
+
+/// Serviços ligados que ainda não estão no Início deste perfil: o mesmo
+/// serviço em dois lugares só confunde quem procura.
+List<UiAction> extraServices(
+  UiProfile profile,
+  AuthSession auth,
+  UiPreferences ui,
+) {
+  final home = {
+    for (final a in homeActionsFor(homeActionCatalog, profile, auth)) a.id,
+  };
+  return [
+    for (final a in visibleShortcuts(auth, ui))
+      if (!home.contains(a.id)) a,
   ];
 }

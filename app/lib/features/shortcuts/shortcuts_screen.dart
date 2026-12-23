@@ -5,9 +5,12 @@ import '../../core/theme/tokens.dart';
 import '../../core/ui_profile/ui_action.dart';
 import '../../core/ui_profile/ui_profile_scope.dart';
 import '../../core/widgets/guided.dart';
+import '../home/home_actions.dart' show extraServices;
 import 'shortcut_actions.dart';
 
-/// "Atalhos": os serviços que a pessoa ligou, um por linha grande.
+/// "Mais coisas" nos estilos com barra embaixo: os serviços que a pessoa ligou
+/// e que não estão no Início. No Passo a passo quem cumpre isso é o
+/// `GuidedMoreScreen`, junto de Pendências e Ajustes.
 class ShortcutsScreen extends StatelessWidget {
   const ShortcutsScreen({super.key});
 
@@ -15,7 +18,7 @@ class ShortcutsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final services = Services.of(context);
     final ui = UiProfileScope.of(context);
-    final actions = visibleShortcuts(services.auth, ui);
+    final actions = extraServices(ui.effective, services.auth, ui);
 
     void open(UiAction action) => Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -24,11 +27,11 @@ class ShortcutsScreen extends StatelessWidget {
     );
 
     return GuidedPage(
-      title: 'Atalhos',
-      question: actions.isEmpty ? 'Nenhum atalho ligado' : 'O que vai fazer?',
+      title: 'Mais coisas',
+      question: actions.isEmpty ? 'Nenhum serviço ligado' : 'O que vai fazer?',
       hint: actions.isEmpty ? 'Ligue em Ajustes.' : null,
       speech: actions.isEmpty
-          ? 'Nenhum atalho ligado. Ligue em Ajustes.'
+          ? 'Nenhum serviço ligado. Ligue em Ajustes.'
           : 'O que vai fazer? ${actions.map((a) => a.label).join('. ')}.',
       children: [
         for (final action in actions) ...[
@@ -45,7 +48,7 @@ class ShortcutsScreen extends StatelessWidget {
   }
 }
 
-/// Liga e desliga cada atalho, aberta por Ajustes. Vale na hora e fica
+/// Liga e desliga cada serviço, aberta por Ajustes. Vale na hora e fica
 /// gravado para quem está usando.
 class ShortcutSettingsScreen extends StatelessWidget {
   const ShortcutSettingsScreen({super.key});
@@ -55,9 +58,9 @@ class ShortcutSettingsScreen extends StatelessWidget {
     final auth = Services.of(context).auth;
     final ui = UiProfileScope.of(context);
     return GuidedPage(
-      title: 'Atalhos',
-      question: 'Quais você quer?',
-      speech: 'Quais atalhos você quer? Toque para ligar ou desligar.',
+      title: 'Meus serviços',
+      question: 'O que mostrar em Mais coisas?',
+      hint: 'Toque para ligar ou desligar.',
       children: [
         for (final action in allowedShortcuts(auth)) ...[
           GuidedChoice(

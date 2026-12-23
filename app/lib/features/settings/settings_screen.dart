@@ -140,8 +140,8 @@ class _GuidedSettings extends StatelessWidget {
                           if (shortcuts)
                             GuidedPicture(
                               key: const ValueKey('settings-shortcuts'),
-                              icon: Icons.bolt,
-                              label: 'Atalhos',
+                              icon: Icons.checklist,
+                              label: 'Meus serviços',
                               selected: false,
                               onTap: () => _chooseShortcuts(context),
                             ),
@@ -356,8 +356,8 @@ class _FullSettings extends StatelessWidget {
                           ListTile(
                             key: const ValueKey('settings-shortcuts'),
                             minTileHeight: TaMetrics.tap,
-                            leading: const Icon(Icons.bolt),
-                            title: const Text('Atalhos'),
+                            leading: const Icon(Icons.checklist),
+                            title: const Text('Meus serviços'),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () => _chooseShortcuts(context),
                           ),
