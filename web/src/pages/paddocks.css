@@ -68,3 +68,7 @@
   [data-theme='dark'] .leaflet-control-layers-toggle { background-color: #eeebdf; }
   [data-theme='dark'] .leaflet-tooltip.paddock-label { background: var(--paper); color: var(--ink); }
 }
+
+.paddock-next { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
+.paddock-next > div { flex: 1 1 16em; }
+.paddock-next strong { font-size: 1.2em; }

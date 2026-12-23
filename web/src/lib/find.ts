@@ -44,6 +44,35 @@ export function stockingOf(animals: number, areaHa: number | null): (typeof STOC
   return perHa <= 1 ? 'ate1' : perHa <= 2 ? 'de1a2' : 'mais2';
 }
 
+export type Resting = {
+  id: string; name: string; animals: number; areaHa: number | null;
+  /** Do rodízio: nulo ou ausente quando o sistema não sabe. */
+  turn?: { occupied: boolean; since: string | null };
+};
+
+/**
+ * Para onde levar o gado: o pasto vazio que descansa há mais tempo; no empate,
+ * o maior. Sem a data do descanso o pasto não entra, e desocupado hoje ainda
+ * não descansou.
+ */
+export function nextPaddock(paddocks: Resting[], today: string) {
+  const empty = paddocks.filter((item) => item.animals === 0 && !item.turn?.occupied);
+  const rested = empty.flatMap((item) => {
+    const since = item.turn?.since;
+    return since ? [{ ...item, days: Math.round((Date.parse(today) - Date.parse(since)) / 86_400_000) }] : [];
+  }).sort((a, b) => b.days - a.days || (b.areaHa ?? 0) - (a.areaHa ?? 0) || a.name.localeCompare(b.name, 'pt-BR', { numeric: true }));
+  const best = rested[0];
+  if (!best || best.days < 1) return null;
+  return {
+    id: best.id, name: best.name, days: best.days, areaHa: best.areaHa,
+    /** Outros vazios com data, para dizer com quem foi comparado. */
+    others: rested.length - 1,
+    tied: rested.slice(1).filter((item) => item.days === best.days).map((item) => item.name),
+    /** Vazios sem registro de descanso: ficaram de fora. */
+    unknown: empty.length - rested.length,
+  };
+}
+
 // -------------------------------------------------------------- calendário
 
 export type DueState = 'atrasado' | 'janela' | 'porvir' | 'emdia' | 'semdata';

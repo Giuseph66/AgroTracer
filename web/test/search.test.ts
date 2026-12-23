@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { dueState, examIn, findHits, hasWords, inPeriod, plate, shipmentIn, stockingOf, words } from '../src/lib/find.ts';
+import { dueState, examIn, findHits, hasWords, inPeriod, plate, shipmentIn, stockingOf, words, nextPaddock } from '../src/lib/find.ts';
 import { dayOf, setFarmClock } from '../src/lib/format.ts';
 
 test('cada palavra precisa aparecer, sem ligar para acento nem maiúscula', () => {
@@ -93,4 +93,23 @@ test('a busca do alto acha pasto, lote, embarque, pessoa e parceiro', () => {
   const went = (status: string) => findHits('boa vista', { shipments: [{ ...sent, status }] }).map((hit) => [hit.path, hit.busca]);
   assert.deepEqual(went('DISPATCHED'), [['/embarques?aba=viagem', '900118']]);
   assert.deepEqual(went('RECEIVED'), [['/embarques?aba=encerrados', '900118']]);
+});
+
+test('próximo pasto: o vazio que descansa há mais tempo, e nada sem a data', () => {
+  const paddock = (name: string, animals: number, since: string | null, areaHa: number | null = 10) =>
+    ({ id: name, name, animals, areaHa, turn: { occupied: animals > 0, since } });
+  const today = '2026-12-23';
+  const best = nextPaddock([
+    paddock('Cheio', 8, '2026-01-01'),
+    paddock('Novo', 0, '2026-12-13'),
+    paddock('Antigo', 0, '2026-11-23'),
+    paddock('Sem data', 0, null),
+  ], today)!;
+  assert.deepEqual([best.name, best.days, best.others, best.unknown], ['Antigo', 30, 1, 1]);
+  // Empate: o maior.
+  const tie = nextPaddock([paddock('A', 0, '2026-12-01', 5), paddock('B', 0, '2026-12-01', 9)], today)!;
+  assert.deepEqual([tie.name, tie.tied], ['B', ['A']]);
+  assert.equal(nextPaddock([paddock('Sem data', 0, null), paddock('Cheio', 3, '2026-01-01')], today), null);
+  assert.equal(nextPaddock([paddock('Saiu hoje', 0, today)], today), null);
+  assert.equal(nextPaddock([{ id: 'x', name: 'Sem rodízio', animals: 0, areaHa: 1 }], today), null);
 });
