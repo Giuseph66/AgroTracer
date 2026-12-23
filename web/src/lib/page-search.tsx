@@ -5,7 +5,7 @@
 import { createContext, isValidElement, useCallback, useContext, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 
-import { plain } from './text';
+import { hasWords } from './find.ts';
 
 type Search = {
   query: string;
@@ -46,14 +46,9 @@ export function usePageSearch<T>(rows: T[], text: (row: T) => string, enabled = 
   const id = useId();
   const { query: typed, setQuery, report } = useContext(Context);
   const query = enabled ? typed.trim() : '';
-  const found = useMemo(() => {
-    const words = plain(query).split(' ').filter(Boolean);
-    if (words.length === 0) return rows;
-    return rows.filter((row) => {
-      const all = plain(text(row));
-      return words.every((word) => all.includes(word));
-    });
-  }, [rows, text, query]);
+  const found = useMemo(
+    () => query ? rows.filter((row) => hasWords(text(row), query)) : rows,
+    [rows, text, query]);
 
   useEffect(() => { if (enabled) report(id, found.length); }, [enabled, id, found.length, report]);
   useEffect(() => () => report(id, null), [id, report]);
@@ -64,9 +59,10 @@ export function usePageSearch<T>(rows: T[], text: (row: T) => string, enabled = 
 export function textOf(node: ReactNode): string {
   if (typeof node === 'string' || typeof node === 'number') return String(node);
   if (Array.isArray(node)) return node.map(textOf).join(' ');
-  if (isValidElement<{ children?: ReactNode; title?: unknown }>(node)) {
-    const { children, title } = node.props;
-    return `${textOf(children)} ${typeof title === 'string' ? title : ''}`;
+  if (isValidElement<{ children?: ReactNode; title?: unknown; number?: unknown }>(node)) {
+    // `number` é o do brinco (EarTag): está escrito na tela, mas não é filho de ninguém.
+    const { children, title, number } = node.props;
+    return `${textOf(children)} ${typeof title === 'string' ? title : ''} ${typeof number === 'string' ? number : ''}`;
   }
   return '';
 }

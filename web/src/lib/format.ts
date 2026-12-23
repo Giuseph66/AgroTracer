@@ -55,6 +55,11 @@ export function today(): string {
   return isoDay.format(new Date());
 }
 
+/** O dia (AAAA-MM-DD) de um instante no relógio da fazenda, para comparar com campos de data. */
+export function dayOf(value: string | null | undefined): string | null {
+  return value ? isoDay.format(new Date(value)) : null;
+}
+
 export function ago(value: string | null | undefined): string {
   if (!value) return 'nunca';
   const minutes = Math.round((Date.now() - new Date(value).getTime()) / 60_000);
