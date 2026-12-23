@@ -72,9 +72,13 @@ const linkedTo = (document: StoredDocument, subjectType: SubjectType, subjectId:
 export function useStoreDocument() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ draft, previousVersionId }: { draft: Draft; previousVersionId?: string }) => {
+    mutationFn: async ({ draft, previousVersionId, shipmentId }: {
+      draft: Draft; previousVersionId?: string;
+      /** Arquivo de viagem na estrada entra mesmo com o plano vencido. */
+      shipmentId?: string;
+    }) => {
       const { file, ...fields } = draft;
-      const params = Object.fromEntries(Object.entries({ ...fields, fileName: file!.name, previousVersionId: previousVersionId ?? '' })
+      const params = Object.fromEntries(Object.entries({ ...fields, fileName: file!.name, previousVersionId: previousVersionId ?? '', shipmentId: shipmentId ?? '' })
         .filter(([, value]) => value)) as Record<string, string>;
       return (await upload<{ data: StoredDocument }>('/documents', file!, params)).data;
     },
@@ -399,7 +403,7 @@ function AttachDialog({ subjectType, subjectId, choices, onClose }: {
     if (problem) return;
     let document: StoredDocument;
     try {
-      document = await store.mutateAsync({ draft });
+      document = await store.mutateAsync({ draft, shipmentId: subjectType === 'SHIPMENT' ? subjectId : undefined });
     } catch {
       return; // o erro aparece no topo, por store.error
     }
@@ -454,7 +458,9 @@ const optionText = (document: StoredDocument) =>
   `${document.title} (${labelOf(DOCUMENT_CLASSES, document.documentClass)}, ${date(document.createdAt)})`;
 
 /** Campo de formulário: escolhe um documento guardado ou envia um novo. */
-export function DocumentField({ label, documentClass, value, onChange }: {
+export function DocumentField({ label, documentClass, value, onChange, shipmentId }: {
+  /** A viagem da guia ou do arquivo, quando houver. */
+  shipmentId?: string;
   label: string;
   documentClass: StoredDocument['documentClass'];
   value: string | null;
@@ -481,7 +487,7 @@ export function DocumentField({ label, documentClass, value, onChange }: {
     setError(problem);
     if (problem) return;
     try {
-      const document = await store.mutateAsync({ draft: draft! });
+      const document = await store.mutateAsync({ draft: draft!, shipmentId });
       setUploaded(document);
       onChange(document.id);
       close();

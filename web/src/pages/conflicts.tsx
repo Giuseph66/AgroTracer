@@ -258,6 +258,9 @@ function Detail({ item, same, names, onClose }: {
         {resolve.error && <Notice tone="warn">{messageOf(resolve.error)}</Notice>}
         <p><strong>{effect}</strong></p>
         <p>{fix}</p>
+        {item.restricted && (
+          <Notice tone="warn">Esta parte não aparece para você. O que foi anotado fica escondido; dá para ver quem, quando e encerrar.</Notice>
+        )}
         <div className="conflict-sides">
           <section>
             <h3>{item.deviceKind === 'WEB' ? 'O que foi enviado' : 'O que o celular mandou'}</h3>
@@ -283,7 +286,7 @@ function Detail({ item, same, names, onClose }: {
             {item.resolvedAt && ` em ${dateTime(item.resolvedAt)}`}. {item.note}
           </Notice>
         )}
-        {open && way && <p><Link className="btn" to={way.to}>{way.label}</Link></p>}
+        {open && way && !item.restricted && <p><Link className="btn" to={way.to}>{way.label}</Link></p>}
         {info.detail && <p className="soft small">Resposta do servidor: {info.detail.replace(ID, '').replace(/ {2,}/g, ' ')} <span className="mono">{code}</span></p>}
         {canResolve && (
           <>
