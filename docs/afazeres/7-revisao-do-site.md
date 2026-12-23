@@ -24,7 +24,8 @@ O que apareceu ao percorrer o site tela por tela. Tamanho: **P** pequeno, **M** 
 - [ ] **Administrador do sistema com planos:** o que cada cliente pode ver e quanto pode usar. Vale por cima dos papéis da fazenda. (G)
 - [ ] **Fazenda nova só com autorização do administrador do sistema.** (P)
 - [x] **Tela "Avisos"** com o sino, novo, visto, feito e adiar, filtros e busca. _(23/12/2026)_ (G)
-- [ ] **Avisos do campo:** filtros por pessoa e dia, ligar ou chamar no WhatsApp quem avisou e conversa no aviso. (M)
+- [x] **Avisos do campo:** filtros por pessoa e dia, ligar ou chamar no WhatsApp quem avisou e conversa no aviso. _(23/12/2026)_ (M)
+- [ ] **Foto e lugar no aviso do campo.** Hoje o aplicativo manda só tipo, pasto, animal e texto. (M)
 - [x] **Avisos e viagens em tempo real**, sem recarregar a página. _(23/12/2026)_ (G)
 - [ ] **Site trava ao selecionar texto.** (P)
 

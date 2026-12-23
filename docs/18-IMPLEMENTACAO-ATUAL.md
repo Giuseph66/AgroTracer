@@ -340,6 +340,14 @@ pode ser visto, feito ou adiado (`POST /v1/alerts/inbox`, `core.alert_state`, po
 Cada parceiro tem página (`/parceiros/:id`) com linha do tempo, somas do período,
 filtro por tipo e data, e **combinados** com prazo, valor, correção e
 encerramento (Doc 25, migração 025). A lista usa a busca do alto.
+### Avisos do campo: conversa
+
+`/avisos` filtra por tipo, quem avisou e dia (pessoa e dia no servidor) e pela busca do alto. O aviso aberto
+(`GET /v1/notices/:id`) mostra quem mandou, quem já viu, a conversa (`core.notice_reply`, só acrescenta) e, para quem
+cuida da fazenda, Ligar e Chamar no WhatsApp com o texto pronto; nada é enviado sozinho. O telefone só vai nessa
+rota. Abrir grava o "visto" (`core.notice_view`; suporte não grava). No site, resolver pede o que foi feito.
+`GET /v1/notices/mine` entrega a quem avisou a situação, o visto e a conversa. O aviso do campo não tem foto nem
+coordenada: mostra pasto, animal e texto.
 
 ### Busca e filtros no site (23/12/2026)
 
