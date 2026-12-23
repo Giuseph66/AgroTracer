@@ -99,6 +99,8 @@ test('localização desligada vale até ligar ou chegar posição; posição fal
   assert.equal(at([note(5, 'LOCATION_OFF')]), 'LOCATION_OFF');
   assert.equal(at([note(5, 'LOCATION_OFF'), note(8, 'LOCATION_ON')]), null);
   assert.equal(at([note(5, 'LOGOUT')], [...stay(0, 3), fix(20, -10, -50)]), null);
+  assert.equal(at([note(5, 'APP_CLOSED'), note(9, 'ALIVE')]), null);
+  assert.equal(at([note(5, 'LOCATION_OFF'), note(9, 'ALIVE')]), 'LOCATION_OFF');
   const told = journey([road(0, 30, -10, -50)], [], facts, START + 31 * 60_000, [note(10, 'MOCK_ON'), note(20, 'MOCK_OFF')]);
   assert.equal(told.lines.filter((line) => line.fake).length, 1);
 });

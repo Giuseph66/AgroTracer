@@ -27,6 +27,9 @@ export const NOTE_KINDS = [
   'TRACKING_OFF', 'LOGOUT',
 ];
 
+/** O que um sinal de vida desfaz: o app está lá de novo. GPS desligado e posição falsa, não. */
+const BACK_ALIVE = ['APP_CLOSED', 'TRACKING_OFF', 'LOGOUT', 'PHONE_OFF'];
+
 /** Problema que continua valendo: o que o desfaz. Uma posição nova também desfaz, menos a falsa. */
 const UNDONE: Record<string, string> = {
   LOCATION_OFF: 'LOCATION_ON', PERMISSION_OFF: 'PERMISSION_ON', PHONE_OFF: 'PHONE_ON',
@@ -35,7 +38,8 @@ const UNDONE: Record<string, string> = {
 
 export function trouble(notes: Note[], last: Fix | undefined): Note | null {
   const open = notes.filter((note) => note.kind in UNDONE &&
-    !notes.some((later) => later.kind === UNDONE[note.kind] && later.at >= note.at) &&
+    !notes.some((later) => later.at >= note.at &&
+      (later.kind === UNDONE[note.kind] || (later.kind === 'ALIVE' && later.at > note.at && BACK_ALIVE.includes(note.kind)))) &&
     (note.kind === 'MOCK_ON' || !last || last.recordedAt.getTime() <= note.at.getTime() + 60_000));
   return open.sort((a, b) => b.at.getTime() - a.at.getTime())[0] ?? null;
 }

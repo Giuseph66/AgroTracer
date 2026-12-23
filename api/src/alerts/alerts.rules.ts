@@ -144,6 +144,8 @@ const rulesFor = (settings: Settings): Rule[] => [
            AND NOT EXISTS (SELECT 1 FROM core.shipment_note u WHERE u.shipment_id = s.id AND u.at >= n.at
                  AND u.kind = CASE n.kind WHEN 'LOCATION_OFF' THEN 'LOCATION_ON' WHEN 'PERMISSION_OFF' THEN 'PERMISSION_ON'
                                           WHEN 'PHONE_OFF' THEN 'PHONE_ON' WHEN 'MOCK_ON' THEN 'MOCK_OFF' END)
+           AND NOT (n.kind IN ('APP_CLOSED', 'TRACKING_OFF', 'LOGOUT', 'PHONE_OFF') AND EXISTS (
+                 SELECT 1 FROM core.shipment_note a WHERE a.shipment_id = s.id AND a.kind = 'ALIVE' AND a.at > n.at))
            AND (n.kind = 'MOCK_ON' OR NOT EXISTS (SELECT 1 FROM core.shipment_position x
                  WHERE x.shipment_id = s.id AND x.recorded_at > n.at + interval '1 minute'))
          ORDER BY n.at DESC LIMIT 1) w ON true`, { item: `s.id || ':' || w.at`, day: local('w.at') }),

@@ -378,4 +378,14 @@ test('ocorrências do celular sobem mesmo sem ponto e avisam só a origem', asyn
   const alerts = async (token) => ok(await call('/alerts', { token })).find((item) => item.key === 'truck-phone');
   assert.ok((await alerts(boss))?.count >= 1);
   assert.equal(await alerts(chauffeur.token), undefined);
+
+  // O app reaberto dentro de casa dá sinal de vida: "aplicativo fechado" deixa de valer.
+  const before = (await alerts(boss)).count;
+  const say = (kind, ago) => call(`/shipments/${id}/positions`, { token: chauffeur.token, body:
+    { points: [], notes: [{ kind, at: new Date(Date.now() - ago).toISOString() }] } });
+  ok(await say('LOCATION_ON', 20_000));
+  ok(await say('APP_CLOSED', 15_000));
+  assert.equal((await alerts(boss)).count, before);
+  ok(await say('ALIVE', 5_000));
+  assert.equal((await alerts(boss))?.count ?? 0, before - 1);
 });
