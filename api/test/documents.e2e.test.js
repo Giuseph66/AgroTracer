@@ -384,6 +384,8 @@ test('o motorista abre a versão mais nova da guia que está levando', async () 
     assert.equal(sha(Buffer.from(await file.arrayBuffer())), sha(newer));
     assert.equal((await content(other.token, id)).status, 404);
   }
+  // O embarque aponta a que vale: é a que abre na tela e a que sai no papel.
+  assert.equal((await call(`/shipments/${shipmentId}`, farm)).body.gta.documentId, second.id);
   // Quem é da fazenda continua abrindo a anterior.
   assert.equal(sha(Buffer.from(await (await content(farm, first.id)).arrayBuffer())), first.sha256);
 
