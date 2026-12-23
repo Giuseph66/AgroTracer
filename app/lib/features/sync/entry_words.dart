@@ -113,6 +113,10 @@ const _callSupport = 'Chame quem cuida do site.';
           : 'O sistema não conhece esse animal.',
       todo: _callSupport,
     ),
+    'PROPERTY_INACTIVE' => (
+      why: 'Essa fazenda está desativada.',
+      todo: _callSupport,
+    ),
     'SUBJECT_CLOSED' => (
       why: 'Esse animal já saiu do rebanho.',
       todo: 'Confira o brinco. Se estiver certo, chame quem cuida do site.',

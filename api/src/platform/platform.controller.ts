@@ -5,7 +5,7 @@ import {
 import { Transform, Type } from 'class-transformer';
 import {
   IsDefined, IsEmail, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min,
-  MinLength, ValidateIf, ValidateNested,
+  MinLength, IsUUID, ValidateIf, ValidateNested,
 } from 'class-validator';
 import { randomInt } from 'node:crypto';
 import { Pool, PoolClient } from 'pg';
@@ -21,8 +21,15 @@ import { loadPlan, RESOURCE_KEYS, RESOURCES, sessionPlan, stateOf } from '../pla
 import { assignPlan } from '../plans/platform-plan';
 import { insertProperty } from '../plans/properties';
 import { Phone } from '../database/phone';
+import { billingView, currentBilling } from './billing';
+import { deviceVersion, isOutdated } from './release';
+import { SetupFacts, setupOf } from './setup';
+import { DEFAULT_SETTINGS } from '../settings/settings.service';
 
 type Scoped = { user: AuthPrincipal };
+
+/** Saúde do cliente: só contagem, sem aparelho, pessoa ou texto de registro. */
+type Health = { silentDays: number; idlePhones: number; openRefusals: number; outdatedPhones: number; storageBytes: number };
 
 const Trim = () => Transform(({ value }) =>
   typeof value === 'string' ? value.trim() || null : value);
@@ -132,6 +139,9 @@ class StartSupportDto {
 
   @IsOptional() @IsInt() @Min(15) @Max(240)
   minutes?: number;
+
+  @IsOptional() @IsUUID(undefined, { message: 'pedido inválido' })
+  helpRequestId?: string;
 }
 
 const COLUMNS = {
@@ -157,14 +167,43 @@ const CLIENTS = `
            WHERE p.organization_id = o.id
              AND s.lifecycle_status IN ('ACTIVE', 'QUARANTINED', 'IN_TRANSIT')) AS animals,
          (SELECT max(e.received_at) FROM core.event e
-           WHERE e.organization_id = o.id) AS "lastRecordAt"
+           WHERE e.organization_id = o.id) AS "lastRecordAt",
+         (SELECT count(*)::int FROM core.device d
+           WHERE d.organization_id = o.id AND d.kind = 'MOBILE' AND d.status = 'ACTIVE') AS phones,
+         EXISTS (SELECT 1 FROM core.event e
+           WHERE e.organization_id = o.id AND e.event_type = 'WEIGHING') AS weighed,
+         EXISTS (SELECT 1 FROM core.shipment s JOIN core.property p ON p.id = s.destination_property_id
+           WHERE p.organization_id = o.id AND s.received_at IS NOT NULL) AS received,
+         EXISTS (SELECT 1 FROM core.event e
+           WHERE e.organization_id = o.id AND e.event_type = 'SLAUGHTER') AS slaughtered,
+         (SELECT row_to_json(bill) FROM (${currentBilling('o.id')}) bill) AS billing,
+         silent.days AS "silentDays",
+         -- Mesma regra do aviso "aparelho sem dar sinal", com o prazo do cliente.
+         (SELECT count(*)::int FROM core.device d
+           WHERE d.organization_id = o.id AND d.kind = 'MOBILE' AND d.status = 'ACTIVE'
+             AND d.last_seen_at < now() - make_interval(days => silent.days)) AS "idlePhones",
+         -- Recusados que ninguém resolveu, como em Pendências.
+         (SELECT count(*)::int FROM core.sync_conflict c
+            JOIN core.ingestion_verdict v ON v.event_id = c.event_id
+            JOIN core.device d ON d.id = v.device_id
+           WHERE d.organization_id = o.id AND c.resolution_status = 'OPEN') AS "openRefusals",
+         (SELECT count(*)::int FROM core.device d
+           WHERE d.organization_id = o.id AND d.kind = 'MOBILE' AND d.status = 'ACTIVE'
+             AND ${isOutdated(deviceVersion('d'))}) AS "outdatedPhones",
+         (SELECT COALESCE(sum(f.size_bytes), 0)::float8 FROM core.document f
+           WHERE f.organization_id = o.id) AS "storageBytes"
     FROM core.organization o
+    CROSS JOIN LATERAL (SELECT COALESCE((
+      SELECT (value #>> '{}')::int FROM core.organization_setting
+       WHERE organization_id = o.id AND key = 'alerts.silentDeviceDays'),
+      ${DEFAULT_SETTINGS['alerts.silentDeviceDays']}) AS days) silent
    WHERE o.org_type <> 'FOUNDATION'`;
 
 const SESSIONS = `
   SELECT s.id, s.organization_id AS "organizationId",
          COALESCE(o.trade_name, o.legal_name) AS "organizationName",
          a.name AS "adminName", s.reason, s.started_at AS "startedAt",
+         s.help_request_id AS "helpRequestId",
          s.expires_at AS "expiresAt", s.ended_at AS "endedAt",
          (s.ended_at IS NULL AND s.expires_at > now()) AS open
     FROM core.support_session s
@@ -323,15 +362,22 @@ export class PlatformController {
           message: 'este cliente fechou o acesso do suporte; peça para ele abrir em Organização',
         });
       }
+      // O pedido só liga o acesso ao motivo: não abre porta que o cliente fechou.
+      if (body.helpRequestId) {
+        const { rowCount } = await client.query(
+          `SELECT 1 FROM core.help_request
+            WHERE id = $1 AND organization_id = $2 AND closed_at IS NULL`, [body.helpRequestId, id]);
+        if (!rowCount) throw new NotFoundException('pedido não encontrado ou já encerrado neste cliente');
+      }
       // Uma conta por vez: evita mexer no cliente errado.
       await client.query(
         `UPDATE core.support_session SET ended_at = now()
           WHERE admin_id = $1 AND ended_at IS NULL`, [request.user.actorId]);
       const sessionId = uuidv7();
       await client.query(
-        `INSERT INTO core.support_session (id, admin_id, organization_id, reason, expires_at)
-         VALUES ($1, $2, $3, $4, now() + make_interval(mins => $5))`,
-        [sessionId, request.user.actorId, id, body.reason, body.minutes ?? 60]);
+        `INSERT INTO core.support_session (id, admin_id, organization_id, reason, expires_at, help_request_id)
+         VALUES ($1, $2, $3, $4, now() + make_interval(mins => $5), $6)`,
+        [sessionId, request.user.actorId, id, body.reason, body.minutes ?? 60, body.helpRequestId ?? null]);
       await this.log(client, request.user, id, 'SUPPORT_STARTED',
         { name: target.legalName, reason: body.reason, support: sessionId });
       const { rows } = await client.query(`${SESSIONS} WHERE s.id = $1`, [sessionId]);
@@ -363,7 +409,11 @@ export class PlatformController {
   }
 
   /** Plano e uso de cada cliente: contagem, nunca o conteúdo. */
-  private async withPlan<T extends { id: string }>(client: T) {
+  private async withPlan<T extends { id: string } & SetupFacts>({
+    phones, weighed, received, slaughtered,
+    silentDays, idlePhones, openRefusals, outdatedPhones, storageBytes, billing, ...client
+  }: T & Health & { billing: Parameters<typeof billingView>[0] }) {
+    const setup = setupOf({ ...client, phones, weighed, received, slaughtered });
     const [plan, usage, extra] = await Promise.all([
       loadPlan(this.pool, client.id),
       usageOf(this.pool, client.id),
@@ -378,6 +428,9 @@ export class PlatformController {
       ...extra.rows[0],
       plan: { name: plan.name, expiresOn: plan.expiresOn, expired: plan.expired, limits: plan.limits },
       usage,
+      setup,
+      billing: billingView(billing),
+      health: { phones, silentDays, idlePhones, openRefusals, outdatedPhones, storageBytes },
     };
   }
 

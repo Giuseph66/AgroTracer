@@ -196,6 +196,43 @@ export function asOneRole(grants: Grant[]): { baseRoles: string[]; limits: Limit
   return { baseRoles: [...new Set(grants.map((grant) => grant.role))], limits: grants[0]!.limits };
 }
 
+/** O corte de um papel somado ao que se quer tirar agora: nunca devolve o que já estava tirado. */
+export const tighten = (limits: Limits, cap: Limits): Limits => Object.fromEntries(AREAS
+  .map(({ key }) => [key, lower(limits[key] ?? 'WRITE', cap[key] ?? 'WRITE')] as const)
+  .filter(([, level]) => level !== 'WRITE'));
+
+export const cutGrants = (grants: Grant[], cap: Limits): Grant[] =>
+  grants.map(({ role, limits }) => ({ role, limits: tighten(limits, cap) }));
+
+/**
+ * Tirar acesso de quem junta papéis com cortes diferentes: papel que o corte não
+ * alcança fica como está; os outros viram um papel reduzido por corte igual.
+ * `null` quando há papel que não se copia (plataforma ou público).
+ */
+export function splitCut(keys: string[], roles: Role[], cap: Limits) {
+  const ready = roles.filter((role) => !role.custom);
+  const kept: string[] = [];
+  const groups = new Map<string, { from: string[]; baseRoles: string[]; limits: Limits }>();
+  for (const key of keys) {
+    const grants = grantsOf([key], roles);
+    if (grants.some(({ role }) => role === 'ADMP' || role === 'PUBL')) return null;
+    const after = cutGrants(grants, cap);
+    if (AREAS.every(({ key: area }) => levelOf(grants, ready, area) === levelOf(after, ready, area))) {
+      kept.push(key);
+      continue;
+    }
+    // Papel que ficou sem ver nada não vira papel novo: só sai.
+    if (AREAS.every(({ key: area }) => levelOf(after, ready, area) === 'NONE')) continue;
+    const limits = after[0]!.limits;
+    const id = AREAS.map(({ key: area }) => limits[area] ?? '').join();
+    const group = groups.get(id) ?? { from: [], baseRoles: [], limits };
+    group.from.push(key);
+    group.baseRoles = [...new Set([...group.baseRoles, ...after.map(({ role }) => role)])];
+    groups.set(id, group);
+  }
+  return { kept, groups: [...groups.values()] };
+}
+
 export type RoleDraft = { name: string; description: string; baseRoles: string[]; limits: Limits };
 
 /** Pontos de partida de um toque. Tudo se ajusta antes de salvar. */

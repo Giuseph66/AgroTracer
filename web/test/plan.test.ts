@@ -9,6 +9,8 @@ test('sem plano tudo é "usa"; a página some só quando a parte não aparece', 
   assert.equal(stateOf(undefined, 'HEALTH'), 'USE');
   assert.equal(pageResource('/rebanho'), undefined, 'o básico do rebanho nunca some');
   assert.equal(pageResource('/cocho'), 'TROUGH');
+  // Os rascunhos são do embarque; a lista de notas guardadas confere Documentos sozinha.
+  assert.equal(pageResource('/nota-fiscal'), 'SHIPMENTS');
 });
 
 test('aviso de limite e de validade', () => {

@@ -22,21 +22,27 @@ type Picture = {
   bytes: Buffer;
 };
 
-/** Uma foto por página, no maior tamanho que cabe, em pé ou deitada como ela é. */
-export async function addImage(pdf: Pdf, mime: string, bytes: Buffer) {
+/** Guarda a imagem no PDF, sem pôr em página; o tamanho vem já em pé. */
+export async function embedImage(pdf: Pdf, mime: string, bytes: Buffer) {
   const picture = mime === 'image/jpeg' ? jpeg(bytes) : mime === 'image/png' ? await png(bytes) : undefined;
   if (!picture) throw new NotPrintable('este tipo de foto não entra no PDF');
-  const image = pdf.add({
+  const id = pdf.add({
     dictionary: `/Type /XObject /Subtype /Image /Width ${picture.width} /Height ${picture.height} ${picture.dictionary}`,
     bytes: picture.bytes,
   });
   const turned = picture.orientation > 4;
-  const [w, h] = turned ? [picture.height, picture.width] : [picture.width, picture.height];
+  const [width, height] = turned ? [picture.height, picture.width] : [picture.width, picture.height];
+  return { id, width, height, turn: TURN[picture.orientation] ?? TURN[1]! };
+}
+
+/** Uma foto por página, no maior tamanho que cabe, em pé ou deitada como ela é. */
+export async function addImage(pdf: Pdf, mime: string, bytes: Buffer) {
+  const { id, width: w, height: h, turn } = await embedImage(pdf, mime, bytes);
   const size = w > h ? { width: A4.height, height: A4.width } : A4;
   const scale = Math.min((size.width - 2 * MARGIN) / w, (size.height - 2 * MARGIN) / h);
   const [dw, dh] = [w * scale, h * scale];
   const place = [dw, 0, 0, dh, (size.width - dw) / 2, (size.height - dh) / 2].map((n) => n.toFixed(3)).join(' ');
-  pdf.addPage(`q ${place} cm ${TURN[picture.orientation] ?? TURN[1]} cm /I Do Q`, `/XObject << /I ${image} 0 R >>`, size);
+  pdf.addPage(`q ${place} cm ${turn} cm /I Do Q`, `/XObject << /I ${id} 0 R >>`, size);
 }
 
 /** Do quadrado da foto gravada para o quadrado da foto em pé. */

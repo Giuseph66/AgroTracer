@@ -12,11 +12,14 @@ export async function lockOrganization(client: PoolClient, organizationId: strin
 /**
  * Quem ocupa vaga de celular: pessoa ativa que já teve celular, mesmo
  * bloqueado. Assim trocar aparelho perdido é sempre livre, e bloquear não vira
- * truque para passar do limite. A vaga se libera suspendendo a pessoa.
+ * truque para passar do limite. A vaga se libera suspendendo a pessoa ou
+ * desligando o celular dela da conta (`devices/release.ts`).
  */
-const HAS_PHONE = `(EXISTS (SELECT 1 FROM core.device d WHERE d.assigned_user_id = u.id
-      AND d.organization_id = u.organization_id AND d.kind = 'MOBILE')
-    OR EXISTS (SELECT 1 FROM core.pairing_code c WHERE c.user_id = u.id AND c.used_at IS NOT NULL))`;
+export const HAS_PHONE = `(u.phone_at IS NOT NULL
+    OR EXISTS (SELECT 1 FROM core.device d WHERE d.assigned_user_id = u.id
+      AND d.organization_id = u.organization_id AND d.kind = 'MOBILE' AND d.released_at IS NULL)
+    OR EXISTS (SELECT 1 FROM core.pairing_code c WHERE c.user_id = u.id AND c.used_at IS NOT NULL
+      AND c.revoked_at IS NULL))`;
 
 export const USAGE = `
   SELECT (SELECT count(*)::int FROM core.app_user u
@@ -41,7 +44,7 @@ type Barred = Exclude<LimitKey, 'heads'>;
 
 const WORDS: Record<Barred, [string, string, string]> = {
   people: ['ERR-PLAN-PEOPLE', 'pessoas', 'suspenda alguém ou peça mais'],
-  phones: ['ERR-PLAN-PHONES', 'pessoas com celular', 'suspenda alguém ou peça mais'],
+  phones: ['ERR-PLAN-PHONES', 'pessoas com celular', 'libere o celular de quem não usa, em Aparelhos ou Pessoas, ou peça mais'],
   farms: ['ERR-PLAN-FARMS', 'fazendas', 'desative uma ou peça mais'],
 };
 

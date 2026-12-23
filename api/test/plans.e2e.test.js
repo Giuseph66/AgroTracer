@@ -327,6 +327,37 @@ test('fazenda autorizada não aparece sozinha para quem não foi marcado', async
   assert.deepEqual(ok(await call('/properties', { token: worker.token })).map((item) => item.id), [client.farm]);
 });
 
+test('desligar o celular devolve a vaga sem suspender ninguém', async () => {
+  const client = await newClient('vaga', (await newPlan('Um celular', {}, { phones: 1 })).id);
+  const first = await person(client, 'Primeiro', ['OPER']);
+  const second = await person(client, 'Segundo', ['OPER']);
+  const code = (who) => call(`/admin/users/${who.id}/pairing-code`, { token: client.token, method: 'POST' });
+  const held = await phone(client, first.id);
+  refused(await code(second), 409, 'ERR-PLAN-PHONES');
+
+  const devices = () => call('/devices', { token: client.token }).then((response) => ok(response));
+  const device = (await devices()).find((item) => item.userId === first.id);
+  const released = ok(await call(`/devices/${device.id}/release`, { token: client.token, method: 'POST' }), 201);
+  assert.equal(released.seatFreed, true);
+  assert.ok((await devices()).find((item) => item.id === device.id).releasedAt);
+  refused(await call('/properties', { token: held.token }), 401, 'ERR-DEV-002');
+  refused(await call(`/devices/${device.id}/release`, { token: client.token, method: 'POST' }), 404);
+
+  // A pessoa não foi suspensa e a vaga serve a outra.
+  const people = () => call('/admin/users', { token: client.token }).then((response) => ok(response));
+  const seen = (await people()).find((item) => item.id === first.id);
+  assert.deepEqual([seen.status, seen.deviceCount, seen.holdsPhone], ['ACTIVE', 0, false]);
+  await phone(client, second.id);
+  refused(await code(first), 409, 'ERR-PLAN-PHONES');
+
+  // Pela pessoa: solta o que ela usa, e o código já usado deixa de segurar a vaga.
+  ok(await call(`/admin/users/${second.id}/release-phone`, { token: client.token, method: 'POST' }), 201);
+  assert.equal((await people()).find((item) => item.id === second.id).holdsPhone, false);
+  await phone(client, first.id);
+  const actions = ok(await call('/audit?source=admin', { token: client.token })).map((entry) => entry.action);
+  assert.ok(actions.includes('DEVICE_RELEASED') && actions.includes('PHONE_RELEASED'), actions.join());
+});
+
 test('limites de pessoa e celular: trocar aparelho é livre; duas reativações não passam', async () => {
   const client = await newClient('limite', (await newPlan('Pequeno', {}, { people: 3, phones: 1 })).id);
   const worker = await person(client, 'Peão', ['OPER']);
@@ -370,4 +401,33 @@ test('integração desligada: a chave para de ler, e ainda se cancela', async ()
   await assign(client, (await newPlan('Sem integração', { API: 'HIDE' })).id);
   refused(await call('/animals', { token: made.key }), 403);
   ok(await call(`/organization/api-keys/${made.id}/revoke`, { token: client.token, method: 'POST' }));
+});
+
+test('inscrição estadual repetida é recusada com explicação, no pedido e na autorização', async () => {
+  const client = await newClient('inscricao');
+  const ie = `IE-${Date.now()}`;
+  const ask = (body) => call('/properties/requests', { token: client.token, body });
+  const decide = (id) => call(`/platform/property-requests/${id}/decide`, { token: platform, body: { approve: true } });
+  const farm = (name) => ({ name, municipality: 'Jataí', uf: 'GO', stateRegistration: ie });
+
+  ok(await decide(ok(await ask(farm('Primeira')), 201).id));
+  const again = ok(await ask(farm('Segunda')), 201);
+  refused(await decide(again.id), 400, 'ERR-PRO-001');
+  // Recusada pelo banco, o pedido continua esperando: dá para negar com o motivo.
+  const mine = ok(await call('/properties/requests', { token: client.token }));
+  assert.equal(mine.find((item) => item.id === again.id).status, 'PENDING');
+  // Mudar uma fazenda que já existe para a mesma inscrição.
+  const clash = ok(await ask({ propertyId: client.farm, stateRegistration: ie }), 201);
+  refused(await decide(clash.id), 409);
+  ok(await call(`/platform/property-requests/${clash.id}/decide`, { token: platform, body: { approve: false, note: 'inscrição de outra fazenda' } }));
+  // Autorizada a mudança, o livro do cliente diz o antes e o depois, sem o número da inscrição.
+  ok(await decide(ok(await ask({ propertyId: client.farm, uf: 'MT', stateRegistration: `${ie}-nova` }), 201).id));
+  const approved = ok(await call('/audit?action=FARM_APPROVED', { token: client.token }))
+    .find((row) => row.detail.fields);
+  assert.deepEqual([approved.detail.before, approved.detail.after], [{ uf: 'GO' }, { uf: 'MT' }]);
+  assert.ok(approved.detail.fields.includes('stateRegistration'));
+  assert.ok(!JSON.stringify(approved).includes(ie));
+  // A mesma inscrição em outro cliente não trava nem revela nada.
+  const elsewhere = await newClient('inscricao-vizinho');
+  ok(await decide(ok(await call('/properties/requests', { token: elsewhere.token, body: farm('Dele') }), 201).id));
 });

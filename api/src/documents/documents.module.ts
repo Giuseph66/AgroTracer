@@ -2,6 +2,7 @@ import { ArgumentsHost, Catch, HttpException, Module, PayloadTooLargeException }
 import { APP_FILTER, BaseExceptionFilter } from '@nestjs/core';
 
 import { DocumentsController } from './documents.controller';
+import { InvoicesController } from './invoices.controller';
 
 /**
  * Arquivo grande demais é recusado pelo leitor do corpo, antes do controller,
@@ -21,7 +22,7 @@ class TooLargeFilter extends BaseExceptionFilter {
 }
 
 @Module({
-  controllers: [DocumentsController],
+  controllers: [DocumentsController, InvoicesController],
   providers: [{ provide: APP_FILTER, useClass: TooLargeFilter }],
 })
 export class DocumentsModule {}

@@ -21,6 +21,9 @@ import { requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { changes } from '../database/changes';
 import { PG_POOL } from '../database/database.module';
+import { hasPhone, lockOrganization } from '../plans/limits';
+import { releasePhones } from './release';
+import { CURRENT_VERSION, deviceVersion, isOutdated } from '../platform/release';
 import { ADDRESS_KEEP_DAYS } from './device-address';
 
 const READERS = ['PROD', 'TECN', 'ADMO', 'ADMP', 'AUDI'];
@@ -60,13 +63,14 @@ const DEVICE = `
          d.last_sequence::int AS "lastSequence",
          d.enrolled_at AS "enrolledAt", d.last_seen_at AS "lastSeenAt",
          u.name AS "userName", u.id AS "userId",
-         d.revoked_at AS "blockedAt", d.block_note AS "blockNote",
+         d.revoked_at AS "blockedAt", d.block_note AS "blockNote", d.released_at AS "releasedAt",
          (SELECT b.name FROM core.app_user b WHERE b.id = d.blocked_by) AS "blockedBy",
          (SELECT count(*)::int FROM core.audit_log a
            WHERE a.device_id = d.id AND a.action = 'DEVICE_REFUSED'
              AND a.at >= d.revoked_at) AS attempts,
-         (SELECT e.app_version FROM core.event e
-           WHERE e.device_id = d.id ORDER BY e.occurred_at DESC LIMIT 1) AS "appVersion"
+         ${deviceVersion('d')} AS "appVersion",
+         ${CURRENT_VERSION} AS "currentVersion",
+         (d.kind = 'MOBILE' AND d.status = 'ACTIVE' AND ${isOutdated(deviceVersion('d'))}) AS outdated
     FROM core.device d
     LEFT JOIN core.app_user u ON u.id = d.assigned_user_id
    WHERE d.organization_id = $1 AND ${deviceInFarms('$2', '$3')}`;
@@ -220,6 +224,30 @@ export class DevicesController {
     await audit(this.pool, user, 'DEVICE_UPDATED', 'DEVICE', id,
       { ...body, ...changes(before, rows[0], ['label', 'status', 'blockNote']) });
     return rows[0];
+  }
+
+  /** Desliga o celular da conta e devolve a vaga do plano, sem suspender ninguém. */
+  @Post(':id/release')
+  @RequirePermission('devices.manage')
+  async release(@Param('id', new ParseUUIDPipe()) id: string, @Req() request: { user: AuthPrincipal }) {
+    const { user } = request;
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await lockOrganization(client, user.organizationId);
+      const released = await releasePhones(client, user.organizationId, { deviceId: id });
+      const mine = released.find((row) => row.id === id);
+      if (!mine) throw new NotFoundException('aparelho não encontrado ou já desligado');
+      await audit(client, user, 'DEVICE_RELEASED', 'DEVICE', id, { name: mine.name });
+      const seatFreed = !!mine.owner && !(await hasPhone(client, mine.owner));
+      await client.query('COMMIT');
+      return { data: { id, seatFreed } };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   /**

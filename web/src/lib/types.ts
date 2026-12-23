@@ -273,6 +273,8 @@ export type Dashboard = {
 };
 
 export type Conflict = {
+  /** De área que você não vê: o servidor manda só quem, quando e o tipo. */
+  restricted?: boolean;
   id: string;
   event_id: string;
   conflict_type: string;
@@ -404,8 +406,13 @@ export type Device = {
   lastSeenAt: string | null;
   userName: string | null;
   userId: string | null;
+  /** Desligado da conta: não conta no plano e precisa entrar de novo. */
+  releasedAt: string | null;
   /** Versão do aplicativo no último registro enviado; nula antes do primeiro. */
   appVersion: string | null;
+  /** A versão que a plataforma marcou como atual; nula se ainda não marcou. */
+  currentVersion: string | null;
+  outdated: boolean;
 };
 
 export type AuditEntry = {
@@ -436,6 +443,8 @@ export type Anchor = {
   simulated?: boolean;
   /** O que está guardado ainda dá o mesmo código; só na conferência. */
   intact?: boolean | null;
+  /** Qual registro é; vem na lista dos últimos. */
+  eventType?: string;
 };
 
 export type Verdict = {
@@ -551,6 +560,10 @@ export type Client = {
   lastRecordAt: string | null;
   planId: string | null;
   pendingFarms: number;
+  /** O que falta para o cliente usar de verdade; vem pronto da API. */
+  setup: { key: string; label: string; done: boolean }[];
+  billing: { dueOn: string | null; days: number | null; noticeDays: number; note: string | null; state: 'NONE' | 'OK' | 'DUE_SOON' | 'OVERDUE' };
+  health: { phones: number; silentDays: number; idlePhones: number; openRefusals: number; outdatedPhones: number; storageBytes: number };
   plan: { name: string | null; expiresOn: string | null; expired: boolean; limits: PlanLimits };
   usage: Record<LimitKey, number>;
 };

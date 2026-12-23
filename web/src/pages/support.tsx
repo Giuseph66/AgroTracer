@@ -5,6 +5,7 @@ import { useList } from '../lib/queries';
 import type { SupportSession } from '../lib/types';
 import { Badge, Card, Empty, Loaded, PageHead } from '../ui/kit';
 import { DataTable, type Column } from '../ui/table';
+import { HelpList, type HelpRequest } from './help-requests';
 
 const columns: Column<SupportSession>[] = [
   { id: 'start', label: 'Entrou', render: (row) => dateTime(row.startedAt), sort: (row) => row.startedAt },
@@ -34,16 +35,25 @@ export function SupportSessions({ rows, byClient }: { rows: SupportSession[]; by
 }
 
 export function SupportPage() {
+  const requests = useList<HelpRequest[]>(['platform', 'help'], '/platform/help-requests');
   const query = useList<SupportSession[]>(['platform', 'support'], '/platform/support');
   return (
     <>
-      <PageHead title="Acessos do suporte">Quem entrou na conta de qual cliente, quando e por quê.</PageHead>
-      <Card flush>
+      <PageHead title="Suporte">Os pedidos de ajuda dos clientes e quem entrou na conta de cada um.</PageHead>
+      <div className="stack">
+      <Card title="Pedidos de ajuda" flush>
+        <Loaded query={requests}>{(rows) => rows.length === 0
+          ? <Empty title="Nenhum pedido de ajuda">Quando um cliente pedir ajuda, o pedido aparece aqui.</Empty>
+          : <HelpList rows={rows} platform />}
+        </Loaded>
+      </Card>
+      <Card title="Acessos do suporte" flush>
         <Loaded query={query}>{(rows) => rows.length === 0
           ? <Empty title="Nenhum acesso ainda">Para entrar na conta de um cliente, abra o cliente em Clientes.</Empty>
           : <SupportSessions rows={rows} byClient />}
         </Loaded>
       </Card>
+      </div>
     </>
   );
 }

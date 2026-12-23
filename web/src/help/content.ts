@@ -595,7 +595,7 @@ export const QUESTIONS: Question[] = [
     id: 'nota-fiscal', topic: 'embarque',
     ask: 'O sistema faz a nota fiscal?',
     words: 'nf nfe emitir nota fiscal danfe anexar nota sefaz guardar nota',
-    answer: 'Não. O sistema não emite nota. Ele guarda a nota que você já tem, junto do embarque.',
+    answer: 'Não. O sistema não emite nota. Ele guarda a nota que você já tem, junto do embarque. Na aba Nota fiscal você acha as notas guardadas e monta um rascunho para conferir, sem validade fiscal.',
     steps: ['Abra o embarque e vá na etapa Nota.', 'Escolha o arquivo: PDF, foto ou XML, até 8 MB.', 'Toque em Guardar nota na pasta.'],
     go: '/embarques', related: ['nota-xml', 'gta-anotar', 'documento-enviar'],
   },

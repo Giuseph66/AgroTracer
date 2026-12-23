@@ -83,7 +83,7 @@ function heads(products: (Node | undefined)[]): number | null {
 }
 
 /** Módulo 11; desde 2026 o CNPJ dentro da chave pode ter letra (código ASCII menos 48). */
-function validKey(key: string): boolean {
+export function validKey(key: string): boolean {
   if (!/^\d{6}[0-9A-Z]{12}\d{26}$/.test(key)) return false;
   let sum = 0;
   for (let i = 42, weight = 2; i >= 0; i--, weight = weight === 9 ? 2 : weight + 1) {

@@ -37,7 +37,7 @@ import { Pool } from 'pg';
 
 import { ApiKeyReadable } from '../auth/api-key';
 import { rolesIn } from '../auth/access';
-import { hiddenFor, planHides } from '../plans/plan';
+import { conflictsHidden, hiddenFor, planHides } from '../plans/plan';
 import { AuthPrincipal } from '../auth/auth.types';
 import { conflictInFarms, deviceInFarms, sameContent } from '../auth/farm-scope';
 import { FARM_STAFF, requireAllFarms, requireRole } from '../auth/require-role';
@@ -45,8 +45,10 @@ import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
 import { eventName, matchesAll, pageSizeOf, searchWords } from '../database/search';
 import { assertRoom, lockOrganization } from '../plans/limits';
+import { changes } from '../database/changes';
 import { insertProperty, needsApproval } from '../plans/properties';
 import { EventType } from '../events/event.dto';
+import { shownPayload } from '../tracking/tracking.service';
 
 type Scoped = { user: AuthPrincipal };
 
@@ -250,15 +252,16 @@ export class ManagementController {
               JOIN core.ingestion_verdict v ON v.event_id = c.event_id
               JOIN core.device d ON d.id = v.device_id
              WHERE c.resolution_status = 'OPEN' AND d.organization_id = $1
-               AND ${conflictInFarms('$2', '$3')}) AS conflicts,
+               AND ${conflictInFarms('$2', '$3')}
+               AND NOT COALESCE(c.detail->>'eventType' = ANY($4::text[]), false)) AS conflicts,
            (SELECT count(*)::int FROM core.device d
-             WHERE organization_id = $1 AND kind = 'MOBILE' AND status = 'ACTIVE'
+             WHERE organization_id = $1 AND kind = 'MOBILE' AND status = 'ACTIVE' AND released_at IS NULL
                AND ${deviceInFarms('$2', '$3')}) AS devices,
            (SELECT count(*)::int FROM core.blockchain_anchor a
               JOIN core.event e ON e.id = a.subject_id
              WHERE e.organization_id = $1 AND a.status <> 'CONFIRMED'
                AND ($2::uuid[] IS NULL OR e.property_id = ANY($2::uuid[]))) AS "unprovenEvents"`,
-        [organizationId, request.user.propertyIds, request.user.actorId],
+        [organizationId, request.user.propertyIds, request.user.actorId, conflictsHidden(request.user)],
       ),
     ]);
     return {
@@ -299,7 +302,7 @@ export class ManagementController {
               e.animal_id AS "animalId", e.subject_id AS "subjectId",
               e.occurred_at AS "occurredAt", e.recorded_at AS "recordedAt",
               e.source_system AS "sourceSystem", e.corrected,
-              e.payload_hash AS "payloadHash", p.canonical_json AS payload,
+              e.payload_hash AS "payloadHash", ${shownPayload('e', 'p.canonical_json')} AS payload,
               u.name AS "actorName", d.label AS "deviceLabel",
               visual.visual_tag_number AS "visualTagNumber",
               a.status AS "anchorStatus", count(*) OVER ()::int AS total
@@ -445,8 +448,8 @@ export class ManagementController {
       // Trava as fazendas da organização: duas desativações ao mesmo tempo
       // não podem deixá-la sem nenhuma.
       const { rows: mine } = await client.query(
-        `SELECT id, name, active, uf, state_registration AS "stateRegistration",
-                official_property_code AS "officialPropertyCode"
+        `SELECT id, name, municipality, active, uf, state_registration AS "stateRegistration",
+                official_property_code AS "officialPropertyCode", lat, lon
            FROM core.property WHERE organization_id = $1 ORDER BY id FOR UPDATE`,
         [request.user.organizationId],
       );
@@ -491,11 +494,21 @@ export class ManagementController {
           WHERE id = $1`,
         [id, ...fields.map((key) => body[key])],
       );
-      // Só o nome dos campos: coordenada não vai para a auditoria (P3).
-      await audit(client, request.user, 'PROPERTY_UPDATED', 'PROPERTY', id, {
-        name: body.name ?? target.name, fields,
-        ...(body.active !== undefined && { active: body.active }),
-      });
+      const { rows: [saved] } = await client.query(
+        `SELECT name, municipality, active, uf, state_registration AS "stateRegistration",
+                official_property_code AS "officialPropertyCode", lat, lon
+           FROM core.property WHERE id = $1`, [id]);
+      // Inscrições e posição (P3) aparecem só como "mudou".
+      const moved = fields.filter((key) =>
+        String(target[key] ?? '') !== String((saved as Record<string, unknown>)[key] ?? ''));
+      if (moved.length) {
+        await audit(client, request.user, 'PROPERTY_UPDATED', 'PROPERTY', id, {
+          name: saved.name, fields: moved,
+          // `farmClosed` procura aqui quando a fazenda foi desativada.
+          ...(moved.includes('active') && { active: saved.active }),
+          ...changes(target, saved, ['name', 'municipality', 'uf', 'active']),
+        });
+      }
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');
@@ -549,7 +562,7 @@ export class ManagementController {
             -- o que a pessoa não vê também não encerra
             AND NOT COALESCE(c.detail->>'eventType' = ANY($5::text[]), false)
           FOR UPDATE OF c`,
-        [ids, user.organizationId, user.propertyIds, user.actorId, hiddenFor(user)],
+        [ids, user.organizationId, user.propertyIds, user.actorId, conflictsHidden(user)],
       );
       if (rows.length !== ids.length) throw new NotFoundException('pendência não encontrada ou já resolvida');
       if (rows.length > 1) {

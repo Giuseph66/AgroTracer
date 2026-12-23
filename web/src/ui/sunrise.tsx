@@ -63,6 +63,8 @@ void main(){
 const SHARPNESS = [1.5, 1, 0.6];
 /** Quadros medidos antes de decidir se a máquina dá conta. */
 const SAMPLE = 20;
+/** Tão lenta que não dá para esperar os vinte: com este tempo somado já se decide. */
+const PATIENCE_MS = 2000;
 
 function prepare(canvas: HTMLCanvasElement) {
   const options = { antialias: false, powerPreference: 'low-power' } as const;
@@ -97,7 +99,10 @@ export function Sunrise() {
     const canvas = ref.current!;
     const brand = document.querySelector<HTMLElement>('.login-brand')!;
     const ready = prepare(canvas);
+    // Sem folga para desenhar: o gado em volta também para, senão a tela segue pesada.
+    const rest = () => canvas.parentElement?.setAttribute('data-still', '');
     if (!ready) {
+      rest();
       setPlain(true);
       return;
     }
@@ -122,21 +127,28 @@ export function Sunrise() {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
 
+    if (!fast) rest();
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
     let still = !fast || calm.matches;
-    let frame = 0, last = 0, spent = 0, count = 0;
+    let frame = 0, last = 0, spent = 0, count = 0, measuring = false;
+    const hidden = () => { measuring = false; };
+    document.addEventListener('visibilitychange', hidden);
     const loop = (now: number) => {
       if (still) return;
       const gap = now - last;
       if (gap > 40) {
         last = now;
         draw(now);
-        // Intervalo enorme é aba escondida, não máquina lenta.
-        if (gap < 1000) { spent += gap; count += 1; }
-        if (count === SAMPLE) {
+        // O primeiro quadro (e o da volta de uma aba escondida) não mede nada.
+        if (measuring) { spent += gap; count += 1; }
+        measuring = true;
+        if (count === SAMPLE || (count >= 3 && spent > PATIENCE_MS)) {
           if (spent / count > 90) {
             if (level < SHARPNESS.length - 1) level += 1;
-            else still = true;
+            else {
+              still = true;
+              rest();
+            }
           }
           spent = count = 0;
         }
@@ -161,6 +173,7 @@ export function Sunrise() {
       cancelAnimationFrame(frame);
       fit.disconnect();
       calm.removeEventListener('change', settle);
+      document.removeEventListener('visibilitychange', hidden);
       canvas.removeEventListener('webglcontextlost', lost);
     };
   }, []);

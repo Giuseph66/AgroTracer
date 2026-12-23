@@ -290,6 +290,11 @@ test('trajeto muito longo chega resumido, com o primeiro e o último ponto', asy
 
 test('viagem encerrada só aceita o caminho atrasado e, 90 dias depois, as posições são apagadas', async () => {
   const { rows } = await db.query('SELECT animal_id FROM core.shipment_animal WHERE shipment_id = $1', [trip]);
+  await record(boss, 'SHIPMENT_CHECKPOINT', {
+    subjectId: trip, payload: { shipmentId: trip, kind: 'PASSED', place: 'Balança', lat: -17.9, lon: -51.2 },
+  });
+  const notice = async () => (await db.query(
+    'SELECT lat, lon, place FROM read_model.shipment_checkpoint WHERE shipment_id = $1', [trip])).rows[0];
   await record(receiver, 'SHIPMENT_RECEIVED', {
     subjectId: trip, payload: { shipmentId: trip, readAnimalIds: rows.map((row) => row.animal_id) },
   });
@@ -304,9 +309,17 @@ test('viagem encerrada só aceita o caminho atrasado e, 90 dias depois, as posi�
   const service = new TrackingService(db);
   await service.purge();
   assert.ok(await stored() > 0);
+  assert.notEqual((await notice()).lat, null);
   await db.query(`UPDATE core.shipment SET received_at = now() - interval '91 days' WHERE id = $1`, [trip]);
   await service.purge();
   assert.equal(await stored(), 0);
+  assert.deepEqual(await notice(), { lat: null, lon: null, place: 'Balança' });
+  // Nem pela lista do que foi registrado.
+  const listed = ok(await call('/events?type=SHIPMENT_CHECKPOINT&pageSize=500', { token: boss }));
+  const mine = (listed.data ?? listed).find((row) => row.subjectId === trip);
+  assert.equal(mine.payload.place, 'Balança');
+  assert.equal(mine.payload.lat, undefined);
+  assert.equal(mine.payload.lon, undefined);
 });
 
 test('viagem inteira: trecho novo vence o antigo, parada com motivo e quem pode ver', async () => {

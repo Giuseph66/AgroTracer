@@ -27,7 +27,7 @@ export function TermsText() {
           </div>
         </section>
       ))}
-      <p className="soft small">Versão de {date(TERMS_VERSION.slice(0, 10))}, a segunda. Este texto ainda vai passar pela revisão de um advogado.</p>
+      <p className="soft small">Versão de {date(TERMS_VERSION.slice(0, 10))}, a terceira. Este texto ainda vai passar pela revisão de um advogado.</p>
     </div>
   );
 }

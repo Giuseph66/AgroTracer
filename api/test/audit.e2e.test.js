@@ -123,3 +123,36 @@ test('cada organização vê só o seu livro, e quem não administra não abre',
   assert.equal((await call('/audit', accessToken)).status, 403);
   assert.equal((await call('/audit/options', accessToken)).status, 403);
 });
+
+test('fazenda, organização, papel e calendário guardam antes e depois; entrada no site aparece', async () => {
+  const property = uuidv7();
+  await db.query(
+    `INSERT INTO core.property (id, organization_id, name, municipality, uf)
+     VALUES ($1, $2, 'Sítio Um', 'Jataí', 'GO')`, [property, a.org]);
+  // Regra de calendário é de quem cuida do gado, não só de quem administra.
+  await db.query(
+    `INSERT INTO core.user_role_binding (id, user_id, organization_id, role_code, valid_from)
+     VALUES (gen_random_uuid(), $1, $2, 'PROD', now() - interval '1 day')`, [a.admin, a.org]);
+  ok(await call(`/properties/${property}`, a.token, { name: 'Sítio Dois', lat: -17.5, lon: -51.5 }, 'PATCH'));
+  ok(await call('/organization', a.token, { tradeName: 'Livro A', phone: '64912345678' }, 'PATCH'));
+  const role = ok(await call('/admin/roles', a.token, { name: 'Só olha', baseRoles: ['OPER'], limits: {} }), 201);
+  ok(await call(`/admin/roles/${role.id}`, a.token, { limits: { HERD: 'READ' } }, 'PATCH'));
+  const [product] = ok(await call('/catalog/vet-products', a.token));
+  const rule = ok(await call('/health/protocols', a.token, { name: 'Regra', productCode: product.code, repeatDays: 180 }), 201);
+  ok(await call(`/health/protocols/${rule.id}`, a.token, { repeatDays: 365, sex: 'F' }, 'PATCH'));
+
+  const rows = (await book(a.token)).data;
+  const of = (action) => rows.find((row) => row.action === action).detail;
+  assert.deepEqual(of('PROPERTY_UPDATED').after, { name: 'Sítio Dois' });
+  assert.deepEqual(of('PROPERTY_UPDATED').before, { name: 'Sítio Um' });
+  assert.ok(of('PROPERTY_UPDATED').fields.includes('lat'));
+  assert.deepEqual(of('ORGANIZATION_UPDATED').after, { tradeName: 'Livro A' });
+  assert.deepEqual([of('ROLE_UPDATED').before, of('ROLE_UPDATED').after],
+    [{ 'area.HERD': 'vê e registra' }, { 'area.HERD': 'só vê' }]);
+  assert.deepEqual(of('HEALTH_PROTOCOL_UPDATED').after, { sex: 'fêmeas', repeatDays: 365 });
+  for (const secret of ['17.5', '51.5', '912345678']) assert.ok(!JSON.stringify(rows).includes(secret), secret);
+
+  const entries = (await book(a.token, `&source=entry&actor=${a.admin}`)).data;
+  assert.equal(entries.length, 1);
+  assert.deepEqual([entries[0].action, entries[0].origin, entries[0].detail.how], ['SITE_ENTERED', 'site', 'password']);
+});

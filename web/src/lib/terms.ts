@@ -5,7 +5,7 @@
  */
 import { send } from './api';
 
-export const TERMS_VERSION = '2026-12-23.2';
+export const TERMS_VERSION = '2026-12-23.3';
 
 export const TERMS: { title: string; parts: { title: string; lines: string[] }[] }[] = [
   { title: 'Termos de uso', parts: [
@@ -77,7 +77,7 @@ export const TERMS: { title: string; parts: { title: string; lines: string[] }[]
       'O aplicativo pode baixar as letras da tela do Google.',
     ] },
     { title: 'Por quanto tempo', lines: [
-      'Posição da viagem: apagada 90 dias depois que a viagem termina.',
+      'Posição da viagem: apagada 90 dias depois que a viagem termina. O lugar que foi junto em um aviso some das telas no mesmo prazo, mas continua no registro original e na cópia de segurança.',
       'Endereço de rede do aparelho: apagado 90 dias depois do último uso.',
       'Registros, entradas, "Quem mexeu" (com o endereço de rede anotado ali), tentativas de celular bloqueado e cadastro: hoje não são apagados sozinhos.',
     ] },

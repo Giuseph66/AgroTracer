@@ -154,6 +154,11 @@ class VehicleDto {
   active?: boolean;
 }
 
+class MergeDto {
+  @IsUUID(undefined, say('escolha o cadastro repetido'))
+  duplicateId!: string;
+}
+
 class DriverDto {
   @clean() @Sent(Text('nome', 120, 2))
   name?: string;
@@ -201,6 +206,8 @@ type Resource = {
   columns: Record<string, string>;
   select: string;
   order: string;
+  /** Cadastro que já foi juntado a outro some das listas e não se edita. */
+  hide?: string;
 };
 
 /** A viagem em andamento que usa este veículo ou motorista. */
@@ -266,6 +273,7 @@ const DRIVERS: Resource = {
     FROM core.driver t LEFT JOIN core.partner c ON c.id = t.carrier_partner_id
     LEFT JOIN core.app_user person ON person.id = t.user_id`,
   order: 'lower(t.name), t.id',
+  hide: 't.merged_into IS NULL',
 };
 
 /** O que o "Quem mexeu" pode mostrar com o valor. Telefone, posição, RNTRC e observação não. */
@@ -337,6 +345,77 @@ export class RegistryController {
     return this.save(DRIVERS, request.user, body, id);
   }
 
+  /**
+   * Junta dois cadastros do mesmo motorista. As viagens passam para o que fica;
+   * o outro fica desativado e apontando para ele, porque os registros antigos
+   * (imutáveis) continuam citando o código dele.
+   */
+  @Post('drivers/:id/merge')
+  async mergeDrivers(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: MergeDto, @Req() request: Scoped,
+  ) {
+    const { user } = request;
+    requireRole(user, WRITERS);
+    const duplicateId = body.duplicateId.toLowerCase();
+    const keptId = id.toLowerCase();
+    if (duplicateId === keptId) throw new BadRequestException('escolha outro cadastro para juntar');
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query(
+        `SELECT * FROM core.driver
+          WHERE id = ANY($1::uuid[]) AND organization_id = $2 AND merged_into IS NULL
+          ORDER BY id FOR UPDATE`,
+        [[keptId, duplicateId], user.organizationId]);
+      const kept = rows.find((row) => row.id === keptId);
+      const duplicate = rows.find((row) => row.id === duplicateId);
+      if (!kept || !duplicate) throw new NotFoundException(DRIVERS.missing);
+      if (!kept.active) throw new BadRequestException('reative o cadastro que vai ficar antes de juntar');
+      if (kept.user_id && duplicate.user_id) {
+        throw new ConflictException(
+          'os dois cadastros estão ligados a pessoas. Desligue um deles da pessoa antes de juntar');
+      }
+
+      const moved = await client.query(
+        'UPDATE core.shipment SET driver_id = $1, updated_at = now() WHERE driver_id = $2',
+        [keptId, duplicateId]);
+      // Sai primeiro do repetido: uma pessoa só pode estar em um motorista.
+      await client.query(
+        `UPDATE core.driver SET active = false, merged_into = $1, user_id = NULL, updated_at = now()
+          WHERE id = $2`, [keptId, duplicateId]);
+      await client.query('UPDATE core.driver SET merged_into = $1 WHERE merged_into = $2', [keptId, duplicateId]);
+      // Só preenche o que está vazio no que fica: nada escrito nele se perde.
+      await client.query(
+        `UPDATE core.driver k SET
+            user_id = COALESCE(k.user_id, $3),
+            name = COALESCE(person.name, k.name),
+            phone = COALESCE(person.phone, k.phone, d.phone),
+            license_category = COALESCE(k.license_category, d.license_category),
+            license_valid_until = COALESCE(k.license_valid_until, d.license_valid_until),
+            rntrc = CASE WHEN k.autonomous THEN COALESCE(k.rntrc, d.rntrc) ELSE k.rntrc END,
+            rntrc_valid_until = CASE WHEN k.autonomous
+              THEN COALESCE(k.rntrc_valid_until, d.rntrc_valid_until) ELSE k.rntrc_valid_until END,
+            carrier_partner_id = COALESCE(k.carrier_partner_id, d.carrier_partner_id),
+            notes = COALESCE(k.notes, d.notes),
+            updated_at = now()
+           FROM core.driver d
+           LEFT JOIN core.app_user person ON person.id = $3
+          WHERE k.id = $1 AND d.id = $2`,
+        [keptId, duplicateId, duplicate.user_id]);
+      const saved = (await client.query(`${DRIVERS.select} WHERE t.id = $1`, [keptId])).rows[0];
+      await audit(client, user, 'DRIVER_MERGED', 'DRIVER', keptId,
+        { name: saved.name, other: duplicate.name, trips: moved.rowCount ?? 0 });
+      await client.query('COMMIT');
+      return { data: { ...saved, trips: moved.rowCount ?? 0 } };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   /** Liga o motorista a uma pessoa Transportador e gera o código de entrada no aplicativo. */
   @Post('drivers/:id/access')
   @RequirePermission('users.manage')
@@ -363,7 +442,7 @@ export class RegistryController {
         const person = await admin.create(user, {
           name: driver.name, roles: ['TRAN'], driverId: id,
           phone: /^[1-9]\d{9,10}$/.test(phone) ? phone : null,
-        });
+        }, true);
         return { data: { userId: person.id, ...(await admin.pairingCode(user, person.id)) } };
       } catch (error) {
         // Dois cliques juntos: o outro ligou primeiro e a pessoa deste não sobrou.
@@ -387,7 +466,7 @@ export class RegistryController {
     requireRole(user, READERS);
     const { rows } = await this.pool.query(
       `${resource.select}
-        WHERE t.organization_id = $1 AND (t.active OR $2)
+        WHERE t.organization_id = $1 AND (t.active OR $2) AND ${resource.hide ?? 'true'}
         ORDER BY ${resource.order}`,
       [user.organizationId, active === 'all'],
     );
@@ -406,7 +485,7 @@ export class RegistryController {
       let current: Row = {};
       if (id) {
         const found = await client.query(
-          `${resource.select} WHERE t.id = $1 AND t.organization_id = $2 FOR UPDATE OF t`,
+          `${resource.select} WHERE t.id = $1 AND t.organization_id = $2 AND ${resource.hide ?? 'true'} FOR UPDATE OF t`,
           [id, user.organizationId]);
         if (!found.rows[0]) throw new NotFoundException(resource.missing);
         current = found.rows[0];

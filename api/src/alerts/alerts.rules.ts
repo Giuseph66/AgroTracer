@@ -12,7 +12,7 @@ import { Area, rolesIn } from '../auth/access';
 import { AuthPrincipal } from '../auth/auth.types';
 import { conflictInFarms, deviceInFarms, documentInFarms } from '../auth/farm-scope';
 import { onlyDrives } from '../auth/require-role';
-import { planHides, Resource, stateOf } from '../plans/plan';
+import { conflictsHidden, planHides, Resource, stateOf } from '../plans/plan';
 import { Settings } from '../settings/settings.service';
 
 export type Tone = 'urgent' | 'warn' | 'info';
@@ -274,7 +274,7 @@ const rulesFor = (settings: Settings): Rule[] => [
     detail: 'Pode haver registro guardado só no celular.',
     wide: true,
     sql: things(`JOIN core.device d ON d.organization_id = p.org AND d.kind = 'MOBILE'
-      AND d.status = 'ACTIVE' AND d.last_seen_at < now() - make_interval(days => p.silent_days)
+      AND d.status = 'ACTIVE' AND d.released_at IS NULL AND d.last_seen_at < now() - make_interval(days => p.silent_days)
       AND ${deviceInFarms('p.farms', 'p.actor')}`, {
       item: `d.id || ':' || ${local('d.last_seen_at')}`, day: local('d.last_seen_at'),
       label: `COALESCE(d.label, d.model, 'Celular')`,
@@ -350,6 +350,34 @@ const rulesFor = (settings: Settings): Rule[] => [
     sql: animals(`${HERD} AND (s.last_weight_at IS NULL OR s.last_weight_at < now() - make_interval(days => p.no_weight_days))`,
       { item: `a.id || ':' || COALESCE(${local('s.last_weight_at')}::text, 'nunca')`, day: local('s.last_weight_at') }),
   },
+  {
+    // Um mês antes de 10/07 e de 10/01. O sistema não sabe se o papel já foi entregue.
+    key: 'brucellosis-proof', roles: ['PROD', 'TECN', 'VETE', 'ADMO', 'ADMP'],
+    to: '/relatorios?relatorio=brucellosis', tone: 'warn',
+    title: ['bezerra vacinada contra brucelose para comprovar no órgão',
+      'bezerras vacinadas contra brucelose para comprovar no órgão'],
+    detail: 'Imprima o comprovante e confirme o prazo no órgão do seu estado.',
+    open: toAnimal,
+    sql: `SELECT w.deadline::text, 'até ' || to_char(w.deadline, 'DD/MM/YYYY'), (a.id || ':' || w.deadline)::text,
+        w.deadline, false, ${tag('a.id')}, a.id::text
+      FROM p
+      JOIN LATERAL (
+        SELECT d AS deadline, (d - 9) AS finish, ((d - 9) - interval '6 months')::date AS start
+          FROM (SELECT make_date(y, m, 10) AS d
+                  FROM generate_series(extract(year FROM p.today)::int, extract(year FROM p.today)::int + 1) y,
+                       unnest(ARRAY[1, 7]) m) days
+         WHERE p.today BETWEEN d - 30 AND d
+      ) w ON true
+      JOIN LATERAL (
+        SELECT DISTINCT h.animal_id AS id
+          FROM core.event e
+          JOIN read_model.health_record h ON h.event_id = e.id AND h.record_type = 'VACCINATION'
+          JOIN core.vet_product v ON v.code = h.product_ref AND v.target = 'BRUCELLOSIS'
+         WHERE e.organization_id = p.org AND e.property_id = p.prop
+           AND (e.occurred_at AT TIME ZONE p.tz)::date >= w.start
+           AND (e.occurred_at AT TIME ZONE p.tz)::date < w.finish
+      ) a ON true`,
+  },
   // Sem peso de venda escolhido não há o que avisar.
   ...(settings['herd.targetWeightKg'] === null ? [] : [{
     key: 'sale-weight', roles: FARM, to: '/rebanho', tone: 'info' as const,
@@ -367,7 +395,7 @@ const AREA: Record<string, Area> = {
   '/avisos': 'NOTICES', '/pendencias': 'NOTICES', '/exames': 'HEALTH', '/calendario': 'HEALTH',
   '/viagens': 'SHIPMENTS', '/gta': 'SHIPMENTS', '/embarques': 'SHIPMENTS', '/frota': 'SHIPMENTS',
   '/rebanho': 'HERD', '/reproducao': 'REPRODUCTION', '/aparelhos': 'PEOPLE',
-  '/documentos': 'DOCUMENTS', '/parceiros': 'REGISTRY',
+  '/documentos': 'DOCUMENTS', '/parceiros': 'REGISTRY', '/relatorios': 'REPORTS',
 };
 
 /** As regras que esta pessoa recebe. */
@@ -383,6 +411,7 @@ const BY_PLAN: Record<string, [Resource, 'HIDE' | 'NOT_USE']> = {
   'driver-license': ['FLEET', 'NOT_USE'], 'vehicle-license': ['FLEET', 'NOT_USE'], rntrc: ['FLEET', 'NOT_USE'],
   documents: ['DOCUMENTS', 'NOT_USE'], calving: ['REPRODUCTION', 'HIDE'],
   'no-chip': ['CHIP', 'NOT_USE'], 'no-official': ['REPORTS', 'NOT_USE'],
+  'brucellosis-proof': ['REPORTS', 'HIDE'],
 };
 
 const silenced = (plan: AuthPrincipal['plan'], key: string) => {
@@ -390,15 +419,25 @@ const silenced = (plan: AuthPrincipal['plan'], key: string) => {
   return !!resource && (when === 'HIDE' ? planHides(plan, resource) : stateOf(plan, resource) !== 'USE');
 };
 
+/** Não acende pendência que a pessoa não abre. Os tipos são nomes fixos do catálogo. */
+function reachable(rule: Rule, hidden: string[]): Rule {
+  if (rule.key !== 'conflicts' || !hidden.length) return rule;
+  return { ...rule, sql: `${rule.sql}
+       AND NOT COALESCE(c.detail->>'eventType' IN (${hidden.map((type) => `'${type}'`).join(', ')}), false)` };
+}
+
 export function rulesOf({ grants, plan }: AuthPrincipal, settings: Settings): Rule[] {
+  const hidden = conflictsHidden({ grants, plan });
   // Peão sem embarque que também dirige é avisado das viagens dele, e do resto como peão.
   const drives = onlyDrives({ roles: rolesIn(grants, 'SHIPMENTS', 'READ') });
-  return rulesFor(settings).filter((rule) => !silenced(plan, rule.key)).flatMap((rule) => {
+  // O comprovante é de sanidade: plano que esconde a sanidade não abre o relatório.
+  return rulesFor(settings).filter((rule) => !silenced(plan, rule.key)
+    && !(rule.key === 'brucellosis-proof' && planHides(plan, 'HEALTH'))).flatMap((rule) => {
     if (drives && DRIVER_RULES.includes(rule.key)) {
       return [{ ...rule, sql: rule.sql.replace(SHIPMENTS, DRIVES), open: (ref: string) => `/viagens/${ref}` }];
     }
     const area = AREA[rule.to.split('?')[0]!];
     const roles = rolesIn(grants, area ?? 'FREE', 'READ');
-    return rule.roles.some((role) => roles.includes(role)) && !(drives && area === 'SHIPMENTS') ? [rule] : [];
+    return rule.roles.some((role) => roles.includes(role)) && !(drives && area === 'SHIPMENTS') ? [reachable(rule, hidden)] : [];
   });
 }

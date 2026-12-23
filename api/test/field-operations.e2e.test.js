@@ -161,6 +161,8 @@ test('embarque fecha ciclo de expedição, GTA e recebimento', async () => {
   assert.equal(created.body.status, 'ACCEPTED', JSON.stringify(created.body));
 
   const shipmentId = uuidv7();
+  // Guia não se repete entre embarques: número fixo só passaria uma vez no mesmo banco.
+  const gtaNumber = String(Date.now()).slice(-9);
   const dispatched = await json('/v1/events', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -185,7 +187,7 @@ test('embarque fecha ciclo de expedição, GTA e recebimento', async () => {
       eventType: 'GTA_REGISTERED',
       subjectType: 'SHIPMENT',
       subjectId: shipmentId,
-      payload: { shipmentId, gtaNumber: '123456', gtaUf: 'MT' },
+      payload: { shipmentId, gtaNumber, gtaUf: 'MT' },
     })),
   });
   assert.equal(gta.body.status, 'ACCEPTED', JSON.stringify(gta.body));
@@ -205,7 +207,7 @@ test('embarque fecha ciclo de expedição, GTA e recebimento', async () => {
   const detail = await json(`/v1/shipments/${shipmentId}`);
   assert.equal(detail.response.status, 200);
   assert.equal(detail.body.status, 'RECEIVED');
-  assert.equal(detail.body.gtaNumber, '123456');
+  assert.equal(detail.body.gtaNumber, gtaNumber);
   assert.equal(detail.body.animals[0].received, true);
 
   const missing = await json(`/v1/shipments/${uuidv7()}`);

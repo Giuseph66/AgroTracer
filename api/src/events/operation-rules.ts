@@ -93,6 +93,12 @@ export async function checkOperationRules(
       if (!COUNT_RESULTS.includes(str(result) ?? '')) {
         return rejected('ERR-EVT-DATA', 'diga se bateu, faltou ou sobrou');
       }
+      if (expected !== undefined) {
+        const [seen, known] = [counted as number, expected as number];
+        if (result !== (seen === known ? 'OK' : seen < known ? 'MISSING' : 'EXTRA')) {
+          return rejected('ERR-EVT-DATA', 'o resultado não bate com a contagem');
+        }
+      }
       return ownPaddock(e, repo);
     }
 

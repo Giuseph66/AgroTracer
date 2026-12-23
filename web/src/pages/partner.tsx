@@ -10,6 +10,7 @@ import { PARTNER_KINDS } from '../lib/labels';
 import { useList, usePartners } from '../lib/queries';
 import type { Partner } from '../lib/types';
 import { Badge, Button, Card, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
+import { PickerField } from '../ui/picker';
 import { DataTable } from '../ui/table';
 import { KINDS, NOTE_KINDS, timeline, totals, versions, type History, type Item, type Kind, type Note } from './partner.data';
 import { ActiveButton, cnpjText, FormDialog, PartnerDialog, Phone, useCanEdit } from './partners';
@@ -107,7 +108,7 @@ function Timeline({ history, partnerId, onCorrect }: { history: History; partner
   const rows = inPeriod.filter((item) => !kind || item.kind === kind);
   const sum = totals(inPeriod);
   const stats: [string, number][] = [
-    ['Cabeças vendidas', sum.sold], ['Enviadas para abate', sum.sentToSlaughter], ['Abatidas', sum.slaughtered],
+    ['Cabeças compradas', sum.bought], ['Cabeças vendidas', sum.sold], ['Enviadas para abate', sum.sentToSlaughter], ['Abatidas', sum.slaughtered],
     ['Viagens como transportador', sum.carried],
   ];
   const openDue = (history.notes ?? []).filter((note) => !note.correctedBy && !note.closedAt);
@@ -138,19 +139,19 @@ function Timeline({ history, partnerId, onCorrect }: { history: History; partner
         {all.length === 0
           ? (
             <Empty title="Nada registrado com este parceiro">
-              Os embarques para ele, o transporte, os abates e os combinados aparecem aqui.
+              As compras dele, os embarques para ele, o transporte, os abates e os combinados aparecem aqui.
             </Empty>
           )
           : (
             <>
               <div className="filters">
-                <Field label="Tipo">
-                  <select value={kind} onChange={(event) => setParam('tipo', event.target.value)}>
-                    <option value="">Tudo</option>
-                    {(Object.keys(KINDS) as Kind[]).filter((id) => all.some((item) => item.kind === id))
-                      .map((id) => <option key={id} value={id}>{KINDS[id]}</option>)}
-                  </select>
-                </Field>
+                <PickerField
+                  label="Tipo" value={kind} onChange={(value) => setParam('tipo', value)}
+                  options={[
+                    { value: '', label: 'Tudo' },
+                    ...(Object.keys(KINDS) as Kind[]).filter((id) => all.some((item) => item.kind === id)).map((id) => ({ value: id, label: KINDS[id] })),
+                  ]}
+                />
                 <Field label="De"><input type="date" value={from} max={to || undefined} onChange={(event) => setParam('de', event.target.value)} /></Field>
                 <Field label="Até"><input type="date" value={to} min={from} onChange={(event) => setParam('ate', event.target.value)} /></Field>
               </div>
@@ -185,7 +186,7 @@ function Timeline({ history, partnerId, onCorrect }: { history: History; partner
           )}
       </Card>
       <p className="soft small">
-        Compra de gado ainda não fica ligada ao parceiro, por isso não aparece aqui. Anote como combinado.
+        A compra aparece quando o vendedor é escolhido no cadastro do animal, pelo site.
       </p>
       {open && (
         <NoteView

@@ -31,7 +31,7 @@ const PAGE_RESOURCE: Record<string, Resource> = {
   '/pastos': 'PADDOCKS', '/lotes': 'LOTS', '/cocho': 'TROUGH', '/reproducao': 'REPRODUCTION',
   '/sanidade': 'HEALTH', '/calendario': 'HEALTH', '/exames': 'HEALTH',
   '/embarques': 'SHIPMENTS', '/viagens': 'SHIPMENTS', '/gta': 'FLEET', '/frota': 'FLEET',
-  '/abate': 'SLAUGHTER', '/documentos': 'DOCUMENTS', '/relatorios': 'REPORTS', '/indicadores': 'REPORTS',
+  '/abate': 'SLAUGHTER', '/documentos': 'DOCUMENTS', '/nota-fiscal': 'SHIPMENTS', '/relatorios': 'REPORTS', '/indicadores': 'REPORTS',
 };
 
 export const pageResource = (path: string) => PAGE_RESOURCE[path];

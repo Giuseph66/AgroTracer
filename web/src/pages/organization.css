@@ -2,3 +2,5 @@
 .org-list > li { display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 /* comandos e chaves quebram dentro da caixa, nunca empurram a página */
 .org-code { display: block; padding: 10px 12px; border: 1px dashed var(--field-line); border-radius: var(--radius-s); overflow-wrap: anywhere; user-select: all; }
+.org-logo { display: block; max-width: 100%; max-height: 90px; padding: 8px; background: white; border: 1px solid var(--line); border-radius: var(--radius-s); object-fit: contain; }
+.org-logo-pick:focus-within { outline: 2px solid var(--tag-deep, currentColor); outline-offset: 2px; }

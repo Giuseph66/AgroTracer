@@ -5,7 +5,7 @@
  */
 import { Pool, PoolClient } from 'pg';
 
-import { Area, EVENT_AREA, hiddenEvents, Grant } from '../auth/access';
+import { Area, EVENT_AREA, hiddenEvents, Grant, isFullAdmin } from '../auth/access';
 import { EventType } from '../events/event.dto';
 
 export const STATES = ['USE', 'VIEW', 'HIDE'] as const;
@@ -108,6 +108,7 @@ export const ROUTE_RESOURCE: Record<string, [Resource, Need]> = {
   'GET trough/today': ['TROUGH', 'SEE'],
   'GET properties/:propertyId/paddocks/:paddockId/animals': ['PADDOCKS', 'SEE'],
   'GET properties/:propertyId/paddocks/:paddockId/history': ['PADDOCKS', 'SEE'],
+  'GET properties/:propertyId/paddocks/rotation': ['PADDOCKS', 'SEE'],
   'POST properties/:propertyId/paddocks': ['PADDOCKS', 'USE'],
   'PUT properties/:propertyId/paddocks/:paddockId/boundary': ['PADDOCKS', 'USE'],
   'GET shipments': ['SHIPMENTS', 'SEE'],
@@ -128,10 +129,16 @@ export const ROUTE_RESOURCE: Record<string, [Resource, Need]> = {
   'PATCH registry/vehicles/:id': ['FLEET', 'USE'],
   'POST registry/drivers': ['FLEET', 'USE'],
   'PATCH registry/drivers/:id': ['FLEET', 'USE'],
+  'POST registry/drivers/:id/merge': ['FLEET', 'USE'],
   'GET slaughter': ['SLAUGHTER', 'SEE'],
   'POST admin/users/:userId/driver': ['FLEET', 'USE'],
   'GET documents': ['DOCUMENTS', 'SEE'],
-  'POST documents': ['DOCUMENTS', 'USE'],
+  'GET invoices': ['DOCUMENTS', 'SEE'],
+  'GET invoices/prefill': ['SHIPMENTS', 'SEE'],
+  'GET invoices/drafts': ['SHIPMENTS', 'SEE'],
+  'GET invoices/drafts/:id': ['SHIPMENTS', 'SEE'],
+  'POST invoices/drafts': ['SHIPMENTS', 'USE'],
+  'PATCH invoices/drafts/:id': ['SHIPMENTS', 'USE'],
   'GET reports/tables/:report': ['REPORTS', 'SEE'],
   'GET reports/sheets/:report': ['REPORTS', 'USE'],
   'POST organization/api-keys': ['API', 'USE'],
@@ -149,6 +156,14 @@ export const BASE_ROUTES = [
   'GET platform/plans', 'POST platform/plans', 'PATCH platform/plans/:planId',
   'POST platform/plans/:planId/archive', 'PUT platform/clients/:id/plan',
   'GET platform/property-requests', 'POST platform/property-requests/:requestId/decide',
+  'GET platform/release', 'PUT platform/release',
+  'GET organization/logo', 'POST organization/logo', 'DELETE organization/logo',
+  'GET platform/announcements', 'POST platform/announcements', 'POST platform/announcements/:id/withdraw',
+  'GET announcements', 'POST announcements/:id/dismiss',
+  'GET help-requests', 'GET help-requests/:id', 'POST help-requests', 'POST help-requests/:id/messages',
+  'POST help-requests/:id/close', 'GET platform/help-requests', 'GET platform/help-requests/:id',
+  'POST platform/help-requests/:id/messages', 'POST platform/help-requests/:id/close',
+  'GET platform/clients/:id/billing', 'PUT platform/clients/:id/billing', 'GET billing/notice',
   // Conferem cada registro pelo tipo.
   'GET events/web/types', 'POST events/web', 'POST events', 'POST sync/batches', 'GET devices/:id/sync-state',
   'GET events', 'GET alerts', 'GET alerts/kinds', 'GET alerts/inbox', 'POST alerts/inbox', 'GET live', 'GET dashboard', 'GET audit', 'GET audit/options', 'GET onboarding',
@@ -167,8 +182,10 @@ export const BASE_ROUTES = [
   // Acesso de quem dirige: celular perdido no meio da viagem se troca sempre.
   'POST registry/drivers/:id/access',
   // Fecham o que já está aberto.
-  'DELETE shipments/drafts/:shipmentId', 'POST shipments/:shipmentId/positions', 'GET driver/me',
+  'DELETE shipments/drafts/:shipmentId', 'DELETE invoices/drafts/:id', 'POST shipments/:shipmentId/positions', 'GET driver/me',
   'GET documents/:id/content',
+  // Confere na rota: guardar arquivo de viagem na estrada sempre pode.
+  'POST documents',
   'GET reports/animals.csv', 'GET reports/animals/:animalId.json', 'GET reports/animals/:animalId.pdf',
   'GET anchors', 'GET anchors/recent', 'GET anchors/animals', 'GET anchors/:subjectId/proof',
   'GET anchors/subjects/shipments/:id', 'GET anchors/subjects/lots/:lot', 'GET anchors/subjects/animals/:id',
@@ -176,7 +193,8 @@ export const BASE_ROUTES = [
   'GET anchors/subjects/animals/:id/events/:eventId',
   'GET admin/roles', 'POST admin/roles', 'PATCH admin/roles/:roleId', 'POST admin/roles/:roleId/archive',
   'GET admin/users', 'POST admin/users', 'PATCH admin/users/:userId', 'POST admin/users/:userId/pairing-code',
-  'GET admin/drivers', 'GET devices', 'GET devices/:id', 'PATCH devices/:id', 'POST devices/status', 'GET me/terms', 'POST me/terms', 'GET notices', 'GET notices/mine', 'GET notices/people',
+  'GET admin/drivers', 'GET devices', 'GET devices/:id', 'PATCH devices/:id', 'POST devices/status', 'POST devices/:id/release',
+  'POST admin/users/:userId/release-phone', 'GET me/terms', 'POST me/terms', 'GET notices', 'GET notices/mine', 'GET notices/people',
   'GET notices/:id', 'POST notices/:id/replies', 'POST notices/:id/resolve',
   'POST notices/:id/place', 'GET field/rounds', 'GET field/contacts',
   'GET sync/conflicts', 'GET sync/conflicts/:id', 'POST sync/conflicts/:id/resolve',
@@ -245,8 +263,10 @@ export async function closes(
   if (type !== EventType.GTA_REGISTERED && type !== EventType.DOCUMENT_ATTACHED) return false;
   const shipment = String(payload.shipmentId ?? subjectId ?? '');
   if (!/^[0-9a-f-]{36}$/i.test(shipment)) return false;
+  // Quem recebe também junta papel; a guia segue sendo só de quem enviou (regra do tipo).
   const { rowCount } = await db.query(
-    `SELECT 1 FROM core.shipment s JOIN core.property p ON p.id = s.origin_property_id
+    `SELECT 1 FROM core.shipment s JOIN core.property p
+         ON p.id IN (s.origin_property_id, s.destination_property_id)
       WHERE s.id = $1 AND p.organization_id = $2 AND s.status = 'DISPATCHED'`, [shipment, organizationId]);
   return !!rowCount;
 }
@@ -289,15 +309,32 @@ export const hiddenFor = ({ grants, plan }: Viewer): string[] => [...new Set([
     planHides(plan, AREA_RESOURCE[EVENT_AREA[type]]) || planHides(plan, EXTRA[type])),
 ])];
 
+/**
+ * Tipos que somem das pendências e da contagem delas. A administração sem corte
+ * não perde nenhum: registro recusado não some sem ninguém ver.
+ */
+export const conflictsHidden = (viewer: Viewer): string[] => (isFullAdmin(viewer.grants) ? [] : hiddenFor(viewer));
+
 // ------------------------------------------------------------------ leitura
 
 export const PLAN_ZONE = 'America/Sao_Paulo';
 
 /** O que ainda está aberto, para o "não aparece" não trancar ninguém no meio. */
 const OPEN: Partial<Record<Resource, string>> = {
+  // Rascunho é só de quem montou; viagem na estrada é dos dois lados.
   SHIPMENTS: `SELECT 1 FROM core.shipment s JOIN core.property p
                   ON p.id IN (s.origin_property_id, s.destination_property_id)
-                WHERE p.organization_id = $1 AND s.status IN ('DRAFT', 'DISPATCHED')`,
+                WHERE p.organization_id = $1
+                  AND (s.status = 'DISPATCHED' OR (s.status = 'DRAFT' AND p.id = s.origin_property_id))
+              UNION ALL
+              -- quem faltou na chegada ainda está sendo procurado
+              SELECT 1 FROM core.shipment s
+                JOIN core.shipment_animal sa ON sa.shipment_id = s.id AND sa.discrepancy = 'MISSING'
+                JOIN read_model.animal_state st
+                  ON st.animal_id = sa.animal_id AND st.lifecycle_status = 'IN_TRANSIT'
+                JOIN core.property p ON p.id IN (s.origin_property_id, s.destination_property_id)
+               WHERE p.organization_id = $1 AND s.status = 'RECEIVED_WITH_DISCREPANCY'
+                 AND st.current_property_id = s.origin_property_id`,
   FLEET: `SELECT 1 FROM core.shipment s JOIN core.property p ON p.id = s.origin_property_id
            WHERE p.organization_id = $1 AND s.status = 'DISPATCHED' AND s.gta_number IS NULL`,
   TRACKING: `SELECT 1 FROM core.shipment s JOIN core.property p ON p.id = s.origin_property_id
@@ -313,7 +350,12 @@ const OPEN: Partial<Record<Resource, string>> = {
                WHERE e.organization_id = $1 AND e.event_type = 'SLAUGHTER'
                  AND e.occurred_at > now() - interval '90 days'
                  AND NOT EXISTS (SELECT 1 FROM core.event c
-                                  WHERE c.animal_id = e.animal_id AND c.event_type = 'CARCASS_CREATED')`,
+                                  WHERE c.animal_id = e.animal_id AND c.event_type = 'CARCASS_CREATED')
+              UNION ALL
+              -- carcaça sem corte; o mesmo prazo, para quem não registra corte não ficar aberto para sempre
+              SELECT 1 FROM read_model.carcass k JOIN core.event e ON e.id = k.event_id
+               WHERE k.organization_id = $1 AND e.occurred_at > now() - interval '90 days'
+                 AND NOT EXISTS (SELECT 1 FROM read_model.cut_lot_carcass l WHERE l.carcass_id = k.id)`,
 };
 
 /** Plano em vigor (ou o de um instante: o rastreio vale o da saída). */

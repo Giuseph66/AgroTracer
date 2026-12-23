@@ -15,9 +15,10 @@ import { refuseSupport } from '../auth/require-role';
 import { roleName } from '../auth/policy.service';
 import { audit } from '../database/audit';
 import { changes } from '../database/changes';
-import { assertRoom, hasPhone, lockOrganization } from '../plans/limits';
+import { assertRoom, HAS_PHONE, hasPhone, lockOrganization } from '../plans/limits';
 import { PG_POOL } from '../database/database.module';
 import { DeviceIdentityService } from '../devices/device-identity.service';
+import { releasePhones } from '../devices/release';
 import { ensureDriver } from './driver-link';
 import { RolesService } from './roles.service';
 
@@ -57,7 +58,9 @@ const PEOPLE = `
          -- celulares ligados hoje: bloqueado não conta
          (SELECT count(*)::int FROM core.device d
            WHERE d.organization_id = u.organization_id AND d.assigned_user_id = u.id
-             AND d.kind = 'MOBILE' AND d.status = 'ACTIVE') AS "deviceCount",
+             AND d.kind = 'MOBILE' AND d.status = 'ACTIVE' AND d.released_at IS NULL) AS "deviceCount",
+         -- ocupa vaga de celular do plano
+         ${HAS_PHONE} AS "holdsPhone",
          held.roles, held."readyRoles", held."customRoles",
          ARRAY(SELECT f.property_id FROM core.user_property_binding f
                 WHERE f.user_id = u.id AND f.organization_id = u.organization_id
@@ -108,12 +111,14 @@ export class AdminService {
     return rows.map(present);
   }
 
-  async create(principal: AuthPrincipal, input: CreateUserInput) {
+  /** `withPhone`: a pessoa nasce para entrar por código; sem vaga, nem é criada. */
+  async create(principal: AuthPrincipal, input: CreateUserInput, withPhone = false) {
     if (input.password !== undefined) refuseSupport(principal, 'criar a senha de alguém');
     return this.access.transaction(async (client) => {
       const id = uuidv7();
       await lockOrganization(client, principal.organizationId);
       await assertRoom(client, principal.organizationId, 'people');
+      if (withPhone) await assertRoom(client, principal.organizationId, 'phones');
       try {
         await client.query(
           `INSERT INTO core.app_user
@@ -376,6 +381,20 @@ export class AdminService {
     await this.access.transaction((client) =>
       audit(client, principal, 'PAIRING_CODE_CREATED', 'USER', userId));
     return code;
+  }
+
+  /** Desliga os celulares da pessoa e devolve a vaga; ela continua podendo entrar. */
+  async releasePhone(principal: AuthPrincipal, userId: string) {
+    return this.access.transaction(async (client) => {
+      await lockOrganization(client, principal.organizationId);
+      const target = await this.user(client, principal.organizationId, userId);
+      if (!target) throw new NotFoundException('pessoa não encontrada nesta organização');
+      // Quem não mexe na conta não derruba o celular dela.
+      this.access.assertReaches(principal, await this.access.accessOf(client, principal.organizationId, userId));
+      const released = await releasePhones(client, principal.organizationId, { userId });
+      await audit(client, principal, 'PHONE_RELEASED', 'USER', userId);
+      return { devices: released.length };
+    });
   }
 
   /** Papel pronto ou próprio que parte de Transportador. */

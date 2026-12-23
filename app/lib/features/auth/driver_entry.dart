@@ -80,9 +80,9 @@ class DriverSignState extends State<DriverSign> with TickerProviderStateMixin {
   }
 
   @override
-  void didUpdateWidget(DriverSign old) {
-    super.didUpdateWidget(old);
-    if (widget.leaving && !old.leaving) _go.forward();
+  void didUpdateWidget(DriverSign oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.leaving && !oldWidget.leaving) _go.forward();
   }
 
   /// A ré, antes de a tela virar.

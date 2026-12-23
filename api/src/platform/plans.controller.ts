@@ -2,6 +2,7 @@ import {
   BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Inject,
   NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req,
 } from '@nestjs/common';
+import { changes } from '../database/changes';
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsOptional, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import { Pool, PoolClient } from 'pg';
@@ -175,25 +176,34 @@ export class PlansController {
       const data = pending.data as PropertyData & { active?: boolean };
       let property: string | null = pending.propertyId;
       let name = data.name;
+      let diff = {};
       if (body.approve) {
         if (pending.kind === 'NEW') {
           await assertRoom(client, found.organizationId, 'farms');
           property = (await insertProperty(client, found.organizationId, data, pending.requestedBy)).id;
         } else {
           const { rows: [farm] } = await client.query(
-            'SELECT name, active FROM core.property WHERE id = $1 AND organization_id = $2 FOR UPDATE',
+            `SELECT name, active, uf, state_registration AS "stateRegistration",
+                    official_property_code AS "officialPropertyCode"
+               FROM core.property WHERE id = $1 AND organization_id = $2 FOR UPDATE`,
             [property, found.organizationId]);
           if (!farm) throw new NotFoundException('fazenda não encontrada');
           name = farm.name;
           if (data.active === true && !farm.active) await assertRoom(client, found.organizationId, 'farms');
           const columns: Record<string, unknown> = {
             uf: data.uf, state_registration: data.stateRegistration,
-            official_property_code: data.officialPropertyCode, active: data.active,
+            official_property_code: data.officialPropertyCode,
+            // Pedido só reativa: desativar confere gado e viagem, e é do cliente.
+            active: data.active === true ? true : undefined,
           };
           const changed = Object.entries(columns).filter(([, value]) => value !== undefined);
           await client.query(
             `UPDATE core.property SET ${changed.map(([column], index) => `${column} = $${index + 2}`).join(', ')}
               WHERE id = $1`, [property, ...changed.map(([, value]) => value)]);
+          // Inscrição e código oficial aparecem só como "mudou".
+          const asked = (['uf', 'active', 'stateRegistration', 'officialPropertyCode'] as const)
+            .filter((key) => data[key] !== undefined && data[key] !== farm[key]);
+          diff = { fields: asked, ...changes(farm, { ...farm, ...data }, ['uf', 'active']) };
         }
       }
       await client.query(
@@ -202,7 +212,7 @@ export class PlansController {
           WHERE id = $1`,
         [id, body.approve ? 'APPROVED' : 'DENIED', request.user.actorId, body.note ?? null, property]);
       await planLog(client, request.user, found.organizationId,
-        body.approve ? 'FARM_APPROVED' : 'FARM_DENIED', id, { name, note: body.note ?? undefined });
+        body.approve ? 'FARM_APPROVED' : 'FARM_DENIED', id, { name, note: body.note ?? undefined, ...diff });
       return { data: { status: body.approve ? 'APPROVED' : 'DENIED' } };
     }));
   }

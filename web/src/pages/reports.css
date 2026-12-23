@@ -10,8 +10,10 @@
   .rep-official .rep-more, .rep .rep-hidden { display: none !important; }
 }
 @media print {
-  .rep-downloads, .rep .page-head p { display: none; }
+  .rep-downloads, .rep .page-head p, .rep-screen { display: none; }
   html[data-print='table'] .rep-official, html[data-print='official'] .rep-table { display: none; }
+  /* A folha vai para fora: sai só o relatório, sem o cabeçalho da tela. */
+  html[data-print='table'] .rep .page-head, html[data-print='table'] .rep-table .card-head { display: none; }
   .rep .table-wrap { overflow: visible; }
   .rep table { font-size: 11px; }
   .rep th { white-space: normal; }
@@ -21,3 +23,4 @@
 @media screen and (max-width: 640px) {
   .rep-head, .rep-summary, .rep-note { padding-inline: 16px; }
 }
+.rep-pnib { padding-inline: 0; }

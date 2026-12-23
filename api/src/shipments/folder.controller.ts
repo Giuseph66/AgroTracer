@@ -6,6 +6,7 @@ import { Pool } from 'pg';
 import { AuthPrincipal } from '../auth/auth.types';
 import { FARM_STAFF, refuseSupport, requireRole } from '../auth/require-role';
 import { PG_POOL } from '../database/database.module';
+import { brandOf } from '../organization/logo';
 import { buildFolder, FolderFile } from './folder-pdf';
 import { FOLDER_DOCUMENTS } from './folder';
 import { shipmentIdPipe } from './shipments.controller';
@@ -51,7 +52,9 @@ export class FolderController {
       throw new ConflictException(
         'confira o carregamento antes de imprimir: se um animal ficar para trás, o papel teria que ser refeito');
     }
-    return buildFolder(shipment, user, await this.files(id, shipment.gta?.documentId ?? null));
+    // A origem é a fazenda em foco, conferida acima: a marca é a de quem embarca.
+    return buildFolder(shipment, user, await this.files(id, shipment.gta?.documentId ?? null),
+      await brandOf(this.pool, user.organizationId));
   }
 
   private async files(id: string, guide: string | null): Promise<FolderFile[]> {

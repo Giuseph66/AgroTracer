@@ -93,6 +93,10 @@ export class AuthService {
     const deviceId = await this.devices.deviceFor(
       principal.organizationId, principal.actorId, { ...device, ip: ip || undefined },
     );
+    // Só a entrada com senha no site: renovar a sessão não é entrar de novo.
+    if (device.web) {
+      await audit(this.pool, principal, 'SITE_ENTERED', 'USER', principal.actorId, { how: 'password' });
+    }
     // Sessão do site não é aparelho: bloquear um celular não pode derrubá-la.
     return this.session(principal, device.web ? null : deviceId ?? null);
   }

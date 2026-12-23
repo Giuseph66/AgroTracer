@@ -3,7 +3,8 @@ import type { PoolClient } from 'pg';
 /**
  * Chame na mesma transação, ANTES de inserir uma fazenda nova. Quem via todas só
  * porque ninguém marcou nada fica nas que já existem; a nova aparece quando quem
- * administra marcar. De fora: quem escolheu "todas", quem administra a conta,
+ * administra marcar. De fora: quem escolheu "todas", quem administra a conta
+ * sem nenhum corte (papel próprio limitado não conta, como em `isFullAdmin`),
  * quem só dirige (vê as próprias viagens) e quem está cadastrando.
  */
 export async function keepFarmsApart(client: PoolClient, organizationId: string, actorId: string) {
@@ -19,7 +20,11 @@ export async function keepFarmsApart(client: PoolClient, organizationId: string,
                      WHERE b.user_id = u.id AND b.valid_to IS NULL
                        AND b.role_code NOT IN ('TRAN', 'PUBL'))
         AND NOT EXISTS (SELECT 1 FROM core.user_role_binding b
-                         WHERE b.user_id = u.id AND b.valid_to IS NULL AND b.role_code = 'ADMO')
+                          LEFT JOIN core.custom_role_version v
+                            ON v.custom_role_id = b.custom_role_id AND v.valid_to IS NULL
+                         WHERE b.user_id = u.id AND b.valid_to IS NULL AND b.role_code = 'ADMO'
+                           AND (b.custom_role_id IS NULL OR b.role_code = ANY(v.base_roles))
+                           AND COALESCE(v.limits, '{}'::jsonb) = '{}'::jsonb)
      ON CONFLICT (user_id, property_id) WHERE valid_to IS NULL DO NOTHING`,
     [organizationId, actorId]);
 }

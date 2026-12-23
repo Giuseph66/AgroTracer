@@ -13,7 +13,7 @@ import { useAuth } from '../lib/auth';
 import { plural } from '../lib/format';
 import { usePageSearch } from '../lib/page-search';
 import { useList, useProperties } from '../lib/queries';
-import { asOneRole, DEEDS, draftGrants, keyOf } from '../lib/roles';
+import { asOneRole, DEEDS, draftGrants, keyOf, splitCut } from '../lib/roles';
 import { inSupport } from '../lib/support';
 import type { Role } from '../lib/types';
 import { Avatar, Badge, Button, Card, Dialog, Empty, Loaded, messageOf, Notice, PageHead, Tabs, useToast } from '../ui/kit';
@@ -180,7 +180,8 @@ function PersonSheet({ person, crew, manages, barred, onCut, onChange }: {
   const limited = crew.limited(person);
   const access = crew.access(grants, limited);
   const locked = barred(person.roles);
-  const one = asOneRole(grants);
+  // Cortes diferentes também se tiram; só papel da plataforma ou público não se copia.
+  const cuttable = !!asOneRole(grants) || !!splitCut([...person.readyRoles, ...person.customRoleIds], crew.roles, {});
   const names = person.propertyIds.map((id) => properties.data?.find((item) => item.id === id)?.name);
   const farms = !limited ? 'Trabalha em todas as fazendas'
     : names.every(Boolean) ? `Só em ${names.join(' e ')}` : `Só em ${plural(names.length, 'fazenda', 'fazendas')}`;
@@ -199,14 +200,14 @@ function PersonSheet({ person, crew, manages, barred, onCut, onChange }: {
       {person.status !== 'ACTIVE' && <Notice tone="warn">Acesso suspenso: hoje não entra. Abaixo, o que teria se voltasse.</Notice>}
       {manages && !locked && (
         <div className="row sheet-actions">
-          {one && <Button variant="primary" icon={Scissors} data-guia="papeis-tirar" onClick={() => onCut(person)}>Tirar algum acesso</Button>}
+          {cuttable && <Button variant="primary" icon={Scissors} data-guia="papeis-tirar" onClick={() => onCut(person)}>Tirar algum acesso</Button>}
           <Button icon={UserRoundCog} onClick={() => onChange(person)}>Mudar o papel</Button>
         </div>
       )}
       {manages && locked && <p className="soft small"><Lock size={14} aria-hidden /> Só um administrador com acesso completo muda esta conta.</p>}
       {person.roleNames.length > 1 && (
         <p className="soft small">
-          Vale a soma dos {person.roleNames.length} papéis.{manages && !locked && !one && ' Para tirar algo, use Mudar o papel.'}
+          Vale a soma dos {person.roleNames.length} papéis.{manages && !locked && !cuttable && ' Para tirar algo, use Mudar o papel.'}
         </p>
       )}
       {driverOnly && <p className="soft small">Só vê as viagens em que é motorista.</p>}

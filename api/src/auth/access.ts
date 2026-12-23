@@ -116,6 +116,12 @@ const PERMISSION_AREAS: Record<string, [Level, readonly Area[]]> = {
 const ROUTES: Record<string, Rule> = {
   'auth': 'FREE',
   'me': 'FREE',
+  // Vale para qualquer pessoa da conta, inclusive o motorista.
+  'announcements': 'FREE',
+  // Aviso de vencimento: a rota só responde a quem manda na conta.
+  'billing': 'FREE',
+  // Falar com o suporte não depende de área: confere sozinha quem vê o quê.
+  'help-requests': 'FREE',
   // É de quem cuida da plataforma, que não tem papel próprio.
   'platform': 'FREE',
   // Cada registro é conferido pelo tipo, na data em que aconteceu.
@@ -137,6 +143,7 @@ const ROUTES: Record<string, Rule> = {
   'animals': 'HERD',
   'dashboard': 'HERD',
   'properties/:propertyId/paddocks': 'HERD',
+  'GET properties/:propertyId/paddocks/rotation': 'HERD',
   'GET properties/:propertyId/paddocks': { any: ['HERD', 'TROUGH'] },
   'health': 'HEALTH',
   'catalog': 'HEALTH',
@@ -147,6 +154,10 @@ const ROUTES: Record<string, Rule> = {
   'shipments/:shipmentId/folder': { all: ['SHIPMENTS', 'DOCUMENTS'] },
   'shipments/:shipmentId/folder.pdf': { all: ['SHIPMENTS', 'DOCUMENTS'] },
   'gta': 'SHIPMENTS',
+  // As notas guardadas são documento de embarque; o rascunho é só do embarque.
+  'invoices': { all: ['SHIPMENTS', 'DOCUMENTS'] },
+  'invoices/drafts': 'SHIPMENTS',
+  'invoices/prefill': 'SHIPMENTS',
   'driver': 'SHIPMENTS',
   'tracking': 'SHIPMENTS',
   // Cada bloco confere a sua área; o painel usa um deles sem abrir os indicadores.
@@ -176,6 +187,8 @@ const ROUTES: Record<string, Rule> = {
   'admin': 'PEOPLE',
   'devices': 'PEOPLE',
   'organization': 'ORGANIZATION',
+  // Cabeçalho dos impressos: veterinário, certificadora e motorista também imprimem.
+  'GET organization/logo': 'FREE',
   'settings': 'ORGANIZATION',
   'audit': 'ORGANIZATION',
   // Levam ou abrem os dados da conta inteira: só quem alcança tudo.

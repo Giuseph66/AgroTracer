@@ -8,6 +8,9 @@ const { payloadHash } = require('../dist/events/canonical.js');
 
 /** Uma organização não alcança o gado, o embarque nem os avisos de outra. */
 const BASE = process.env.TRACEAGRO_API ?? 'http://localhost:3999';
+const { newFarm } = require('./helpers/farm.js');
+const { nfe } = require('./helpers/nfe.js');
+const ORG = '22222222-2222-4222-8222-222222222222';
 const PROPERTY_A = '66666666-6666-4666-8666-666666666666';
 
 // Não existe rota para criar organização: a segunda nasce direto no banco de
@@ -155,6 +158,12 @@ test('planilha e dossiê saem em português e com acento', async () => {
   assert.ok(pdf.includes('DOSSIÊ DO ANIMAL'));
   assert.ok(pdf.includes('Cadastro do animal'));
   assert.ok(!pdf.includes('REGISTER_ANIMAL'));
+  // Com a rede simulada, o envio nunca sai escrito como prova.
+  assert.ok(pdf.includes('a rede aqui é simulada'));
+  assert.ok(!/Prova na rede: [0-9a-f]{64}/.test(pdf));
+  const data = JSON.parse((await file(`/reports/animals/${animalId}.json`)).toString('utf8'));
+  assert.equal(data.network.mode, 'simulated');
+  assert.ok(data.events.every((event) => event.proofStatus !== 'CONFIRMED' || event.simulated));
 });
 
 test('animal morto não embarca (R14)', async () => {
@@ -209,6 +218,58 @@ test('o app aberto não esconde quem digita no telefone bloqueado', async () => 
     `SELECT detail->>'how' AS how FROM core.audit_log
       WHERE device_id = $1 AND action = 'DEVICE_REFUSED' ORDER BY at`, [device.id]);
   assert.deepEqual(rows.map((row) => row.how), ['session', 'entry']);
+});
+
+test('celular e vaga de outra organização não se desligam', async () => {
+  const phone = { installationId: randomUUID() };
+  await login('carla@vet.example', 'campo-carla', phone);
+  const { rows: [device] } = await db.query(
+    'SELECT id, assigned_user_id AS owner FROM core.device WHERE installation_id = $1', [phone.installationId]);
+  // Mesmo quem administra a outra conta não alcança.
+  await db.query(
+    `INSERT INTO core.user_role_binding (user_id, organization_id, role_code, valid_from)
+     VALUES ($1, $2, 'ADMO', now())`, [other.user, other.org]);
+  const release = await call(`/devices/${device.id}/release`, { token: b.accessToken, method: 'POST' });
+  assert.equal(release.status, 404, JSON.stringify(release.body));
+  const person = await call(`/admin/users/${device.owner}/release-phone`, { token: b.accessToken, method: 'POST' });
+  assert.equal(person.status, 404, JSON.stringify(person.body));
+  const { rows: [after] } = await db.query('SELECT released_at FROM core.device WHERE id = $1', [device.id]);
+  assert.equal(after.released_at, null);
+});
+
+test('motoristas repetidos se juntam sem perder viagem, e só na própria organização', async () => {
+  const token = a.accessToken;
+  const make = async (body) => (await call('/registry/drivers', { token, body })).body.data.id;
+  const kept = await make({ name: `Zeca Junta ${Date.now()}` });
+  const duplicate = await make({ name: `Zeca J ${Date.now()}`, licenseCategory: 'E' });
+  const partner = (await call('/registry/partners', { token, body: { kind: 'FARM', name: `Destino ${Date.now()}` } })).body.data.id;
+  const trip = async (driverId) => {
+    const id = uuidv7();
+    const verdict = await record(a, 'SHIPMENT_DISPATCHED', { subjectId: id, payload: {
+      animalIds: [await newAnimal(a)], destinationPartnerId: partner, purpose: 'VENDA', driverId } });
+    assert.equal(verdict.status, 'ACCEPTED', JSON.stringify(verdict));
+    return (await db.query('SELECT driver_id FROM core.shipment WHERE id = $1', [id])).rows[0].driver_id;
+  };
+  assert.equal(await trip(duplicate), duplicate);
+
+  const merge = (session) => call(`/registry/drivers/${kept}/merge`, {
+    token: session.accessToken, body: { duplicateId: duplicate } });
+  assert.equal((await merge(b)).status, 404);
+  const theirs = (await call('/registry/drivers', { token: b.accessToken, body: { name: 'Motorista de B' } })).body.data.id;
+  assert.equal((await call(`/registry/drivers/${kept}/merge`, { token, body: { duplicateId: theirs } })).status, 404);
+
+  const done = await merge(a);
+  assert.equal(done.status, 201, JSON.stringify(done.body));
+  assert.deepEqual([done.body.data.trips, done.body.data.licenseCategory], [1, 'E']);
+  const listed = (await call('/registry/drivers?active=all', { token })).body.data.map((row) => row.id);
+  assert.ok(listed.includes(kept) && !listed.includes(duplicate));
+  assert.equal((await call(`/registry/drivers/${duplicate}`, { token, method: 'PATCH', body: { active: true } })).status, 404);
+  assert.equal((await merge(a)).status, 404);
+  // Celular com a lista velha ainda manda o código do repetido.
+  assert.equal(await trip(duplicate), kept);
+  const { rows } = await db.query(
+    `SELECT detail FROM core.audit_log WHERE action = 'DRIVER_MERGED' AND target_id = $1`, [kept]);
+  assert.equal(rows[0].detail.trips, 1);
 });
 
 test('finalidade de embarque é lista fechada (R18)', async () => {
@@ -584,9 +645,97 @@ test('histórico e combinados do parceiro: só da própria organização, e nada
   assert.deepEqual([old.note, old.correctedBy], ['emprestou um touro', fixed.body.data.id]);
   assert.equal(history.notes.find((n) => n.id === fixed.body.data.id).closingNote, 'devolveu');
 
+  // Compra: a entrada do gado guarda o vendedor, e ele é conferido como destino de embarque.
+  const buy = (session, payload) => record(session, 'REGISTER_ANIMAL', {
+    animalId: uuidv7(), payload: { speciesCode: 'BOVINE', sex: 'F', birthType: 'PURCHASED', ...payload } });
+  assert.equal((await buy(a, { sellerPartnerId: partner })).status, 'ACCEPTED');
+  assert.equal((await buy(b, { sellerPartnerId: partner })).status, 'REJECTED');
+  assert.equal((await buy(a, { birthType: 'BORN', sellerPartnerId: partner })).status, 'REJECTED');
+  const bought = (await call(`${base}/history`, { token })).body.data.purchases;
+  assert.deepEqual(bought.map((entry) => entry.heads), [1]);
+
   // "Quem mexeu" diz que houve combinado, sem repetir texto nem valor.
   const { rows } = await db.query(
     `SELECT detail::text AS detail FROM core.audit_log WHERE target_id = $1 AND action LIKE 'PARTNER_NOTE%'`, [partner]);
   assert.equal(rows.length, 3);
   assert.ok(rows.every((row) => !row.detail.includes('touro') && !row.detail.includes('150.5')));
+});
+
+test('nota fiscal: rascunho e notas não saem da organização nem das fazendas da pessoa', async () => {
+  const data = { recipient: { name: 'Comprador reservado' } };
+  const made = await call('/invoices/drafts', { token: a.accessToken, body: { data } });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  const path = `/invoices/drafts/${made.body.data.id}`;
+  assert.equal((await call(path, { token: b.accessToken })).status, 404);
+  assert.equal((await call(path, { token: b.accessToken, method: 'DELETE' })).status, 404);
+
+  // A mesma conta, com acesso só a outra fazenda.
+  const farm = await newFarm(db, ORG, { name: 'Fazenda só da nota' });
+  const id = randomUUID();
+  const email = `nota-fazenda-${id}@teste.example`;
+  await db.query(
+    `INSERT INTO core.app_user (id, organization_id, name, email, oidc_subject, password_hash)
+     SELECT $1::uuid, $2, 'De uma fazenda', $3::text, $3::text, password_hash
+       FROM core.app_user WHERE email = 'joao@santarita.example'`, [id, ORG, email]);
+  await db.query(
+    `INSERT INTO core.user_role_binding (id, user_id, organization_id, role_code, valid_from)
+     VALUES (gen_random_uuid(), $1, $2, 'PROD', now() - interval '1 day')`, [id, ORG]);
+  await db.query(
+    'INSERT INTO core.user_property_binding (user_id, organization_id, property_id) VALUES ($1, $2, $3)',
+    [id, ORG, farm]);
+  const limited = (await login(email, 'campo-joao', { web: true })).accessToken;
+  assert.equal((await call(path, { token: limited })).status, 404);
+  const list = (await call('/invoices/drafts', { token: limited })).body.data;
+  assert.ok(!list.some((row) => row.id === made.body.data.id));
+
+  // Nota presa a um embarque da primeira fazenda, guardada por quem alcança todas.
+  const shipmentId = uuidv7();
+  assert.equal((await record(a, 'SHIPMENT_DISPATCHED', {
+    subjectId: shipmentId,
+    payload: { animalIds: [await newAnimal(a)], destinationPropertyId: other.property, purpose: 'VENDA' },
+  })).status, 'ACCEPTED');
+  const stored = await (await fetch(`${BASE}/v1/documents?documentClass=INVOICE&title=Nota`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${a.accessToken}`, 'content-type': 'application/octet-stream' },
+    body: nfe({ number: 9100 }),
+  })).json();
+  assert.equal((await record(a, 'DOCUMENT_ATTACHED', {
+    subjectId: shipmentId,
+    payload: {
+      documentId: stored.data.id, subjectType: 'SHIPMENT', subjectId: shipmentId,
+      documentClass: 'INVOICE', sha256: stored.data.sha256,
+    },
+  })).status, 'ACCEPTED');
+  const sees = async (token) => (await call('/invoices', { token })).body.data.some((row) => row.id === stored.data.id);
+  assert.equal(await sees(a.accessToken), true);
+  assert.equal(await sees(limited), false);
+  assert.equal(await sees(b.accessToken), false);
+  assert.equal((await call(`/invoices/prefill?shipmentId=${shipmentId}`, { token: limited })).status, 404);
+  await db.query('UPDATE core.property SET active = false WHERE id = $1', [farm]);
+});
+
+test('o comprovante da brucelose não mostra bezerra de outra organização', async () => {
+  const mine = await read(a, '/reports/tables/brucellosis');
+  const theirs = await read(b, '/reports/tables/brucellosis');
+  const tags = new Set(mine.rows.map((row) => row[0]).filter(Boolean));
+  assert.ok(theirs.rows.every((row) => !tags.has(row[0])));
+  assert.equal(theirs.rows.length, 0);
+});
+
+test('a folha do frigorífico de uma organização não sai para outra', async () => {
+  const animalId = await newAnimal(a);
+  const lot = `Sigiloso ${uuidv7()}`;
+  assert.equal((await record(a, 'LOT_CHANGE', { animalId, payload: { toLot: lot } })).status, 'ACCEPTED');
+  const shipmentId = uuidv7();
+  assert.equal((await record(a, 'SHIPMENT_DISPATCHED', {
+    subjectId: shipmentId, payload: { animalIds: [animalId], destinationPropertyId: other.property, purpose: 'VENDA' },
+  })).status, 'ACCEPTED');
+  for (const query of [`lot=${encodeURIComponent(lot)}`, `shipment=${shipmentId}`]) {
+    // Nem o destino: a folha é de quem vende.
+    assert.equal((await call(`/reports/tables/packer?${query}`, { token: b.accessToken })).status, 404, query);
+  }
+});
+
+test('o rodízio de pasto de uma organização não abre para outra', async () => {
+  assert.equal((await call(`/properties/${PROPERTY_A}/paddocks/rotation`, { token: b.accessToken })).status, 404);
 });

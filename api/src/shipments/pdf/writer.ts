@@ -172,6 +172,11 @@ export class Canvas {
     this.parts.push(`0 G 0.8 w ${x} ${A4.height - y - height} ${width} ${height} re S`);
   }
 
+  /** `turn` põe em pé a foto gravada deitada; a imagem vai nos recursos da página como `/name`. */
+  image(name: string, x: number, y: number, width: number, height: number, turn: string) {
+    this.parts.push(`q ${width.toFixed(3)} 0 0 ${height.toFixed(3)} ${x.toFixed(3)} ${(A4.height - y - height).toFixed(3)} cm ${turn} cm /${name} Do Q`);
+  }
+
   toString() {
     return this.parts.join('\n');
   }

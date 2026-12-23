@@ -8,7 +8,7 @@ import { ApiError, get, send } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { date, NONE, number, occurredAt, plural, today } from '../lib/format';
 import { EXAM_TYPES, label, PRODUCT_KINDS } from '../lib/labels';
-import { useSearchBox } from '../lib/page-search';
+import { useFoundElsewhere, useSearchBox } from '../lib/page-search';
 import { useAnimals, usePaddocks, useProducts } from '../lib/queries';
 import { useRecord, type Fact } from '../lib/record';
 import type { Animal, Paddock, Product } from '../lib/types';
@@ -17,6 +17,8 @@ import { AnimalPicker } from '../ui/animal-picker';
 import { DocumentField } from '../ui/documents';
 import { Badge, Button, Card, Choice, Dialog, EarTag, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
 import { PageSizeSelect, usePageSize } from '../ui/page-size';
+import { Elsewhere } from '../ui/elsewhere';
+import { PickerField } from '../ui/picker';
 import { DataTable, type Column } from '../ui/table';
 
 const DAY_MS = 86_400_000;
@@ -64,18 +66,14 @@ export function HealthPage() {
       <div className="stack">
         <Card flush>
           <div className="filters">
-            <Field label="Lote">
-              <select value={lot} onChange={(event) => setParam({ lote: event.target.value })}>
-                <option value="">Todos os lotes</option>
-                {lots.map((name) => <option key={name} value={name}>{name}</option>)}
-              </select>
-            </Field>
-            <Field label="Pasto">
-              <select value={paddockId} onChange={(event) => setParam({ pasto: event.target.value })}>
-                <option value="">Todos os pastos</option>
-                {places?.map((paddock) => <option key={paddock.id} value={paddock.id}>{paddock.name}</option>)}
-              </select>
-            </Field>
+            <PickerField
+              label="Lote" value={lot} onChange={(value) => setParam({ lote: value })}
+              options={[{ value: '', label: 'Todos os lotes' }, ...lots.map((name) => ({ value: name, label: name }))]}
+            />
+            <PickerField
+              label="Pasto" value={paddockId} onChange={(value) => setParam({ pasto: value })}
+              options={[{ value: '', label: 'Todos os pastos' }, ...(places?.map((paddock) => ({ value: paddock.id, label: paddock.name })) ?? [])]}
+            />
             {(lot || paddockId) && <Button variant="quiet" onClick={() => setParam({ lote: '', pasto: '' })}>Limpar filtros</Button>}
           </div>
         </Card>
@@ -204,6 +202,7 @@ function History({ params, setParam, lot, paddockId }: { params: URLSearchParams
     queryFn: () => get<{ data: HealthRecord[]; total: number; page: number; pageSize: number }>(`/health/records?${asked}&page=${page}`),
   });
   const id = useId();
+  const elsewhere = useFoundElsewhere(id);
   const total = query.data?.total;
   useEffect(() => { if (total !== undefined) report(id, total); }, [id, total, report]);
   useEffect(() => () => report(id, null), [id, report]);
@@ -215,18 +214,14 @@ function History({ params, setParam, lot, paddockId }: { params: URLSearchParams
   return (
     <>
       <div className="filters">
-        <Field label="Tipo">
-          <select value={type} onChange={(event) => setParam({ tipo: event.target.value })}>
-            <option value="">Todos</option>
-            {Object.entries(HISTORY_TYPES).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-          </select>
-        </Field>
-        <Field label="Produto">
-          <select value={product} onChange={(event) => setParam({ produto: event.target.value })}>
-            <option value="">Todos os produtos</option>
-            {products?.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
-          </select>
-        </Field>
+        <PickerField
+          label="Tipo" value={type} onChange={(value) => setParam({ tipo: value })}
+          options={[{ value: '', label: 'Todos' }, ...Object.entries(HISTORY_TYPES).map(([code, name]) => ({ value: code, label: name }))]}
+        />
+        <PickerField
+          label="Produto" value={product} onChange={(value) => setParam({ produto: value })}
+          options={[{ value: '', label: 'Todos os produtos' }, ...(products?.map((item) => ({ value: item.code, label: item.name })) ?? [])]}
+        />
         <Field label="De">
           <input type="date" value={from} max={to || today()} onChange={(event) => setParam({ de: event.target.value })} />
         </Field>
@@ -242,6 +237,7 @@ function History({ params, setParam, lot, paddockId }: { params: URLSearchParams
       <Loaded query={query}>
         {(result) => {
           if (result.data.length === 0) {
+            if (q && elsewhere && !(type || product || from || to || waiting)) return <Elsewhere />;
             return filtered || q || lot || paddockId
               ? <Empty title={q ? `Nada com “${q}” no histórico` : 'Nada com estes filtros'} action={<Button onClick={clear}>Limpar busca e filtros</Button>} />
               : <Empty title="Nada registrado ainda">Vacinas, tratamentos e diagnósticos aparecem aqui.</Empty>;
@@ -423,6 +419,7 @@ export function RecordDialog({ kind, animalIds, productRef: initialProduct, onCl
   const [batchId] = useState(uuidv7);
   const [productRef, setProductRef] = useState(initialProduct ?? '');
   const [dosage, setDosage] = useState('');
+  const [vaccineLot, setVaccineLot] = useState('');
   const [condition, setCondition] = useState('');
   const [reason, setReason] = useState('');
   const [examType, setExamType] = useState('');
@@ -445,7 +442,7 @@ export function RecordDialog({ kind, animalIds, productRef: initialProduct, onCl
 
   const payload = () => {
     const extra = { note: note.trim() || undefined, documentId: documentId ?? undefined };
-    if (applies) return { productRef, dosage: dosage.trim(), batchId, ...extra };
+    if (applies) return { productRef, dosage: dosage.trim(), batchId, batchNumber: vaccineLot.trim() || undefined, ...extra };
     if (kind === 'DIAGNOSIS') return { condition: condition.trim(), ...extra };
     if (kind === 'EXAM') return { examType, result: 'PENDING', lab: lab.trim() || undefined, ...extra };
     return { reason: reason.trim() };
@@ -556,6 +553,11 @@ export function RecordDialog({ kind, animalIds, productRef: initialProduct, onCl
               {applies && (
                 <Field label="Dose">
                   <input required maxLength={40} value={dosage} onChange={(event) => setDosage(event.target.value)} />
+                </Field>
+              )}
+              {kind === 'VACCINATION' && (
+                <Field label="Lote da vacina" hint="Está no frasco">
+                  <input maxLength={40} value={vaccineLot} onChange={(event) => setVaccineLot(event.target.value)} />
                 </Field>
               )}
               <Field label={kind === 'EXAM' ? 'Dia da coleta' : applies ? 'Dia da aplicação' : 'Dia'}>

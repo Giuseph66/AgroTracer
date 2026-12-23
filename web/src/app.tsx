@@ -1,5 +1,5 @@
 import {
-  Bell, Boxes, Building2, CalendarDays, ChartColumn, CloudRain, ClipboardList, Drumstick, FileBarChart, FileSpreadsheet, FileText, FlaskConical, Handshake, History, KeyRound, Layers, LayoutDashboard, LogOut, MapPinned, Megaphone, Menu, ScrollText, ShieldCheck, Smartphone, TriangleAlert, UserRoundCog, Users,
+  Bell, Boxes, Building2, CalendarDays, ChartColumn, ClipboardList, CloudRain, Drumstick, FileBarChart, FileSpreadsheet, FileText, FlaskConical, Handshake, History, KeyRound, Layers, LayoutDashboard, LogOut, MapPinned, Megaphone, Menu, Receipt, ScrollText, ShieldCheck, Smartphone, TriangleAlert, UserRoundCog, Users,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
@@ -20,6 +20,9 @@ import { NoticeBell } from './ui/attention';
 import { Entrance } from './ui/entrance';
 import { Barn, Calf, Cow, Fence, Needle, Trough, Truck } from './ui/field-icons';
 import { Avatar, Button, Card, Empty, messageOf } from './ui/kit';
+import { Announcements } from './ui/announcements';
+import { BillingNotice } from './ui/billing-notice';
+import { PrintBrand } from './ui/print-brand';
 import { PasswordForm } from './ui/password';
 import { Picker } from './ui/picker';
 import { Sidebar, WaitingCount, type Page } from './ui/sidebar';
@@ -52,6 +55,8 @@ const PartnerPage = page(() => import('./pages/partner'), 'PartnerPage');
 const PartnersPage = page(() => import('./pages/partners'), 'PartnersPage');
 const FleetPage = page(() => import('./pages/fleet'), 'FleetPage');
 const GtaPage = page(() => import('./pages/gta'), 'GtaPage');
+const InvoicesPage = page(() => import('./pages/invoices'), 'InvoicesPage');
+const InvoiceDraftPage = page(() => import('./pages/invoice-draft'), 'InvoiceDraftPage');
 const RoutesPage = page(() => import('./pages/routes'), 'RoutesPage');
 const JourneyPage = page(() => import('./pages/shipments/journey-page'), 'JourneyPage');
 const ExamsPage = page(() => import('./pages/exams'), 'ExamsPage');
@@ -75,6 +80,10 @@ const ClientPage = page(() => import('./pages/clients'), 'ClientPage');
 const PlansPage = page(() => import('./pages/plans'), 'PlansPage');
 const FarmRequestsPage = page(() => import('./pages/plans'), 'FarmRequestsPage');
 const SupportPage = page(() => import('./pages/support'), 'SupportPage');
+const HelpRequestsPage = page(() => import('./pages/help-requests'), 'HelpRequestsPage');
+const HelpRequestPage = page(() => import('./pages/help-requests'), 'HelpRequestPage');
+const PlatformHelpRequestPage = page(() => import('./pages/help-requests'), 'PlatformHelpRequestPage');
+const AnnouncementsPage = page(() => import('./pages/announcements'), 'AnnouncementsPage');
 
 const HERD = 'Rebanho';
 const CARE = 'Sanidade';
@@ -107,6 +116,8 @@ export const PAGES: Page[] = [
   { path: '/embarques', label: 'Embarques', icon: Truck, group: ROADS, roles: STAFF, area: 'SHIPMENTS', screen: ShipmentsPage, words: 'pasta do embarque carregar venda saída nota fiscal imprimir motorista caminhão' },
   { path: '/viagens', label: 'Viagens', icon: MapPinned, group: ROADS, roles: ROAD, area: 'SHIPMENTS', screen: RoutesPage, words: 'rastrear mapa onde está caminhão ao vivo tempo real chegada' },
   { path: '/gta', label: 'GTA', icon: ScrollText, group: ROADS, roles: ROAD, area: 'SHIPMENTS', screen: GtaPage, words: 'guia de trânsito animal documento validade' },
+  // Nota é venda, com valor: o mesmo recorte dos combinados.
+  { path: '/nota-fiscal', label: 'Nota fiscal', icon: Receipt, group: ROADS, roles: ['PROD', 'TECN', 'ADMO', 'ADMP', 'AUDI'], area: 'SHIPMENTS', screen: InvoicesPage, words: 'nf nfe danfe xml rascunho venda chave de acesso' },
   { path: '/frota', label: 'Frota', icon: Truck, group: ROADS, roles: STAFF, area: 'SHIPMENTS', screen: FleetPage, words: 'caminhão motorista placa cnh veículo transportadora código do motorista' },
   { path: '/avisos', label: 'Avisos do campo', short: 'Campo', icon: Megaphone, group: DAILY, roles: STAFF, area: 'NOTICES', screen: NoticesPage, words: 'cerca quebrada sem água doente sumiu' },
   { path: '/pendencias', label: 'Pendências', icon: TriangleAlert, group: DAILY, roles: STAFF.filter((role) => role !== 'CERT'), area: 'NOTICES', screen: ConflictsPage, words: 'conflito recusado problema resolver erro' },
@@ -129,7 +140,8 @@ const PLATFORM_PAGES: Page[] = [
   { path: '/clientes', label: 'Clientes', icon: Building2, group: '', roles: ['ADMP'], area: 'ORGANIZATION', screen: ClientsPage },
   { path: '/planos', label: 'Planos', icon: Layers, group: '', roles: ['ADMP'], area: 'ORGANIZATION', screen: PlansPage },
   { path: '/pedidos', label: 'Pedidos de fazenda', short: 'Pedidos', icon: Barn, group: '', roles: ['ADMP'], area: 'ORGANIZATION', screen: FarmRequestsPage },
-  { path: '/suporte', label: 'Acessos do suporte', short: 'Suporte', icon: History, group: '', roles: ['ADMP'], area: 'ORGANIZATION', screen: SupportPage },
+  { path: '/suporte', label: 'Suporte', icon: History, group: '', roles: ['ADMP'], area: 'ORGANIZATION', screen: SupportPage },
+  { path: '/comunicados', label: 'Comunicados', icon: Megaphone, group: '', roles: ['ADMP'], area: 'ORGANIZATION', screen: AnnouncementsPage },
   { path: '/pessoas', label: 'Equipe', icon: Users, group: '', roles: ['ADMO', 'ADMP'], area: 'PEOPLE', screen: PeoplePage },
   { path: '/auditoria', label: 'Quem mexeu', short: 'Mudanças', icon: UserRoundCog, group: '', roles: ['PROD', 'AUDI', 'ADMO', 'ADMP'], area: 'ORGANIZATION', screen: AuditPage },
 ];
@@ -248,6 +260,9 @@ function Shell() {
           </div>
         </div>
         <main className="page">
+          {!platform && <PrintBrand />}
+          {!platform && !user.support && <Announcements />}
+          {!platform && <BillingNotice />}
           <Suspense fallback={<div className="skeleton"><i /><i /></div>}>
             <Routes>
               {start !== null && <Route path="/" element={start ? <Navigate to={start} replace /> : <div className="skeleton"><i /><i /></div>} />}
@@ -261,9 +276,13 @@ function Shell() {
               <Route path="/organizacao" element={<Navigate to="/ajustes/organizacao" replace />} />
               <Route path="/ajustes/:tab?" element={<SettingsPage pages={pages} />} />
               <Route path="/ajuda" element={<HelpPage />} />
+              {!platform && !driver && <Route path="/ajuda/pedidos" element={<HelpRequestsPage />} />}
+              {!platform && !driver && <Route path="/ajuda/pedidos/:requestId" element={<HelpRequestPage />} />}
+              {has('/suporte') && <Route path="/suporte/pedidos/:requestId" element={<PlatformHelpRequestPage />} />}
               {has('/parceiros') && <Route path="/parceiros/:partnerId" element={<PageArea value="REGISTRY"><PartnerPage /></PageArea>} />}
               <Route path="/privacidade" element={<PrivacyPage />} />
               {has('/rebanho') && <Route path="/rebanho/:animalId" element={<PageArea value="HERD"><AnimalPage /></PageArea>} />}
+              {has('/nota-fiscal') && <Route path="/nota-fiscal/rascunho/:draftId" element={<PageArea value="SHIPMENTS"><InvoiceDraftPage /></PageArea>} />}
               {has('/viagens') && <Route path="/viagens/:shipmentId" element={<PageArea value="SHIPMENTS"><JourneyPage /></PageArea>} />}
               {has('/clientes') && <Route path="/clientes/:id" element={<ClientPage />} />}
               <Route path="*" element={(

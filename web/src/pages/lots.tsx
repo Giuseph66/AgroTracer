@@ -1,7 +1,7 @@
 import './lots.css';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Boxes, Download, Plus, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Boxes, Download, FileText, Plus, ShieldCheck } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
@@ -13,6 +13,8 @@ import { usePageSearch, useSearchBox } from '../lib/page-search';
 import { age, kg, NONE, number, plural, today } from '../lib/format';
 import { useAnimals, usePaddocks } from '../lib/queries';
 import { useRecord } from '../lib/record';
+import { saleForecast, saleText } from '../lib/sale';
+import { useSettings } from '../lib/settings';
 import type { Animal, Paddock } from '../lib/types';
 import { AnimalPicker } from '../ui/animal-picker';
 import { Badge, Button, Card, Dialog, EarTag, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
@@ -72,7 +74,7 @@ function lotsOf(herd: Animal[], paddocks: Paddock[] | undefined): Lot[] {
   }).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true }));
 }
 
-function exportSheet(lots: Lot[]) {
+function exportSheet(lots: Lot[], target: number | null) {
   const decimal = (value: number | null, digits: number) => value === null ? '' : value.toFixed(digits).replace('.', ',');
   const cell = (value: string) => {
     // Nome começado por = + - @ viraria fórmula na planilha.
@@ -80,7 +82,8 @@ function exportSheet(lots: Lot[]) {
     return /[";\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
   const lines = [
-    ['Lote', 'Animais', 'Fêmeas', 'Machos', 'Fase predominante', 'Peso médio (kg)', 'Ganho por dia (kg)', 'Pastos', 'Alertas'],
+    ['Lote', 'Animais', 'Fêmeas', 'Machos', 'Fase predominante', 'Peso médio (kg)', 'Ganho por dia (kg)', 'Pastos', 'Alertas',
+      ...(target === null ? [] : [`Quando chega em ${target} kg (estimativa)`])],
     ...lots.map((lot) => [
       lot.name,
       String(lot.animals.length),
@@ -91,6 +94,7 @@ function exportSheet(lots: Lot[]) {
       decimal(lot.gain, 2),
       lot.paddocks,
       String(lot.alerts),
+      ...(target === null ? [] : [saleText(saleForecast(lot.animals, target, today())).main]),
     ]),
   ];
   const content = lines.map((line) => line.map(cell).join(';')).join('\r\n');
@@ -106,6 +110,8 @@ function Content() {
   const { user, can, canRecord, sees } = useAuth();
   const animals = useAnimals();
   const paddocks = usePaddocks().data;
+  const settings = useSettings().data;
+  const target = settings?.values['herd.targetWeightKg'] ?? null;
   const [params, setParams] = useSearchParams();
   const [action, setAction] = useState<Action | null>(null);
   const openName = params.get('lote');
@@ -154,6 +160,15 @@ function Content() {
     { id: 'phase', label: 'Fase predominante', render: (lot) => lot.phase ?? <span className="soft">Não informada</span> },
     { id: 'weight', label: 'Peso médio', numeric: true, sort: (lot) => lot.weight, render: (lot) => kg(lot.weight) },
     { id: 'gain', label: 'Ganho por dia', numeric: true, sort: (lot) => lot.gain, render: (lot) => kg(lot.gain, 2) },
+    ...(target === null ? [] : [{
+      id: 'sale',
+      label: `Chega em ${number(target)} kg`,
+      sort: (lot: Lot) => saleForecast(lot.animals, target, today()).date,
+      render: (lot: Lot) => {
+        const forecast = saleForecast(lot.animals, target, today());
+        return <>{saleText(forecast).main}<div className="soft small">{forecast.measured} de {forecast.total} com ganho</div></>;
+      },
+    }]),
     { id: 'paddocks', label: 'Pastos', render: (lot) => <div className="lot-paddocks">{lot.paddocks}</div> },
     {
       id: 'alerts',
@@ -183,11 +198,13 @@ function Content() {
         <PageHead title={`Lote ${openName}`} actions={opened && (
           <>
             {sees('REPORTS') && <Link className="btn" to={`/provas?lote=${encodeURIComponent(opened.name)}`}><ShieldCheck size={18} aria-hidden />Ver as provas</Link>}
+            {can('reports.export') && sees('REPORTS') && <Link className="btn" to={`/relatorios?relatorio=packer&lote=${encodeURIComponent(opened.name)}`}><FileText size={18} aria-hidden />Folha para o frigorífico</Link>}
             {lotButtons(opened.name)}
           </>
         )}>
           <Link to="/lotes" className="row" style={{ gap: 6 }}><ArrowLeft size={16} aria-hidden />Todos os lotes</Link>
         </PageHead>
+        {opened && settings && <div className="lot-sale-block"><SaleCard animals={opened.animals} target={target} /></div>}
         <Card flush>
           <Loaded query={animals}>
             {() => opened
@@ -209,7 +226,7 @@ function Content() {
         title="Lotes"
         actions={(
           <>
-            {can('reports.export') && !user.support && <Button icon={Download} disabled={rows.length === 0} onClick={() => exportSheet(rows)}>Baixar planilha</Button>}
+            {can('reports.export') && !user.support && <Button icon={Download} disabled={rows.length === 0} onClick={() => exportSheet(rows, target)}>Baixar planilha</Button>}
             {create}
           </>
         )}
@@ -244,11 +261,36 @@ function Content() {
                 </>
               )}
             </Card>
+            {settings && target === null && lots.length > 0 && <NoTarget />}
+            {target !== null && lots.length > 0 && <p className="soft small">{ESTIMATE}</p>}
           </div>
         )}
       </Loaded>
       {dialog}
     </>
+  );
+}
+
+const ESTIMATE = 'A data é uma estimativa pelo ganho entre as últimas pesagens: chuva, pasto e trato mudam o ganho.';
+
+function NoTarget() {
+  return (
+    <p className="soft">
+      Para saber quando cada lote chega no peso, escolha o peso de venda em <Link to="/ajustes/avisos">Ajustes</Link>.
+    </p>
+  );
+}
+
+/** Quando o lote chega no peso de venda escolhido em Ajustes. */
+function SaleCard({ animals, target }: { animals: Animal[]; target: number | null }) {
+  if (target === null) return <NoTarget />;
+  const { main, basis } = saleText(saleForecast(animals, target, today()));
+  return (
+    <Card title={`Quando chega em ${number(target)} kg`}>
+      <p><strong className="lot-sale">{main}</strong></p>
+      <p className="soft">{basis}</p>
+      <p className="soft small">{ESTIMATE}</p>
+    </Card>
   );
 }
 

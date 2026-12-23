@@ -5,12 +5,15 @@ import {
 import { Pool } from 'pg';
 
 import { ApiKeyReadable } from '../auth/api-key';
+import { networkInfo, networkKind } from '../anchor/anchor.network';
+import { simulatedTxSql } from '../anchor/fabric.gateway';
+import { Area, rolesIn } from '../auth/access';
 import { AuthPrincipal } from '../auth/auth.types';
 import { farmZone } from '../auth/farm-zone';
 import { RequirePermission } from '../auth/permission.decorator';
 import { refuseSupport } from '../auth/require-role';
 import { PG_POOL } from '../database/database.module';
-import { planHides, planRefusal } from '../plans/plan';
+import { hiddenFor, planHides, planRefusal, Resource } from '../plans/plan';
 import { actorName } from '../events/events.repository';
 import { breedLabel, day, decimal, eventLabel, moment, sexLabel, statusLabel } from './labels';
 import { Column, csvFile, Period, TABLES } from './tables';
@@ -20,7 +23,7 @@ import { Column, csvFile, Period, TABLES } from './tables';
 export class ReportsController {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
-  /** Relatório para a tela: `stock`, `movements`, `gain`, `health`, `withdrawal`, `identification`. */
+  /** Relatório para a tela: `stock`, `movements`, `gain`, `health`, `withdrawal`, `brucellosis`, `packer`, `identification`. */
   @Get('tables/:report')
   @ApiKeyReadable()
   async table(
@@ -45,11 +48,20 @@ export class ReportsController {
   private build(report: string, query: Period, user: AuthPrincipal) {
     const make = Object.hasOwn(TABLES, report) ? TABLES[report] : undefined;
     if (!make) throw new NotFoundException('relatório não existe');
-    if (report === 'health' && planHides(user.plan, 'HEALTH')) {
-      throw new ForbiddenException(planRefusal('HEALTH', user.plan));
+    if (report === 'health' || report === 'brucellosis') {
+      if (planHides(user.plan, 'HEALTH')) throw new ForbiddenException(planRefusal('HEALTH', user.plan));
+      requireArea(user, 'HEALTH');
+    } else {
+      // Os demais são do rebanho.
+      requireArea(user, 'HERD');
+      // A folha de um embarque também mostra a guia e os documentos dele.
+      if (query.shipment) {
+        if (planHides(user.plan, 'SHIPMENTS')) throw new ForbiddenException(planRefusal('SHIPMENTS', user.plan));
+        requireArea(user, 'SHIPMENTS');
+      }
     }
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: user.timeZone }).format(new Date());
-    return make(this.pool, { user, today }, query);
+    return make(this.pool, { user, today, hidden: hiddenParts(user) }, query);
   }
 
   @Get('animals.csv')
@@ -57,7 +69,11 @@ export class ReportsController {
     @Query('propertyId') propertyId: string | undefined,
     @Req() request: { user?: AuthPrincipal },
   ) {
-    if (request.user) refuseSupport(request.user, 'baixar planilha');
+    if (request.user) {
+      refuseSupport(request.user, 'baixar planilha');
+      requireArea(request.user, 'HERD');
+    }
+    const hidden = request.user && hiddenParts(request.user);
     const scopedProperty = request.user?.propertyId ?? propertyId ?? null;
     const { rows } = await this.pool.query(
       `SELECT visual.visual_tag_number AS visual,
@@ -99,9 +115,11 @@ export class ReportsController {
       ['Ganho por dia (kg)', (row) => decimal(row.gmd_kg_day, 2)],
       ['Carência até', (row) => day(row.withdrawal_until, zone)],
     ];
+    const shown = columns.filter(([label]) =>
+      !(hidden?.lots && label === 'Lote') && !(hidden?.paddocks && label === 'Pasto'));
     return csv(csvFile(
-      columns.map(([label, , kind]) => ({ label, kind })),
-      rows.map((row) => columns.map(([, read]) => read(row))),
+      shown.map(([label, , kind]) => ({ label, kind })),
+      rows.map((row) => shown.map(([, read]) => read(row))),
     ));
   }
 
@@ -121,6 +139,7 @@ export class ReportsController {
     const dossier = await this.dossier(animalId, request.user!);
     const animal = dossier.animal as Record<string, unknown>;
     const or = (value: string, empty = 'não informado') => value || empty;
+    const lot = hiddenParts(request.user!).lots ? '' : `    Lote: ${animal.lot ?? 'sem lote'}`;
     const zone = request.user?.timeZone ?? farmZone(null);
     const lines = [
       'SOBERANO: DOSSIÊ DO ANIMAL',
@@ -130,17 +149,18 @@ export class ReportsController {
       `Chip: ${or(String(animal.rfid ?? ''))}`,
       `Número oficial: ${or(String(animal.official ?? ''))}`,
       `Sexo: ${or(sexLabel(animal.sex))}    Raça: ${or(breedLabel(animal.breed), 'não informada')}`,
-      `Situação: ${or(statusLabel(animal.status))}    Lote: ${animal.lot ?? 'sem lote'}`,
+      `Situação: ${or(statusLabel(animal.status))}${lot}`,
       `Peso: ${animal.weightKg === null ? 'sem pesagem' : `${decimal(animal.weightKg, 1)} kg`}    ` +
         `Ganho por dia: ${animal.gmdKgDay === null ? 'não calculado' : `${decimal(animal.gmdKgDay, 2)} kg`}`,
       `Carência até: ${or(day(animal.withdrawalUntil, zone), 'sem carência')}`,
       '',
       'HISTÓRICO E PROVA DE CADA REGISTRO',
+      ...(networkWarning(dossier.network) ? [networkWarning(dossier.network)] : []),
       ...(dossier.events as Array<Record<string, unknown>>).flatMap((event) => [
         '',
         `${moment(event.occurredAt, zone)}  ${eventLabel(event.eventType)}${event.corrected ? ' (corrigido depois)' : ''}, por ${event.actorName}`,
         `Código do registro: ${event.payloadHash}`,
-        `Prova na rede: ${event.txId ?? 'ainda não confirmada'}`,
+        proofLine(event, dossier.network),
       ]),
     ];
     return new StreamableFile(buildPdf(lines), {
@@ -150,6 +170,7 @@ export class ReportsController {
 
   private async dossier(animalId: string, user: AuthPrincipal) {
     refuseSupport(user, 'baixar dossiê');
+    requireArea(user, 'HERD');
     const animal = await this.pool.query(
       `SELECT visual.visual_tag_number AS visual,
               rfid.rfid_code AS rfid,
@@ -179,26 +200,68 @@ export class ReportsController {
               e.payload_hash AS "payloadHash", e.sync_status AS "syncStatus",
               e.corrected, ${actorName('$2')} AS "actorName",
               a.tx_id AS "txId", a.block_number AS "blockNumber",
+              a.status AS "proofStatus", a.endorsing_orgs AS "endorsingOrgs",
+              ${simulatedTxSql('a')} AS simulated,
               p.canonical_json AS payload
          FROM core.event e
          JOIN core.app_user u ON u.id = e.actor_id
          JOIN core.organization o ON o.id = e.organization_id
          LEFT JOIN core.event_payload p ON p.event_id = e.id
-         LEFT JOIN core.blockchain_anchor a
-           ON a.subject_id = e.id AND a.subject_type = 'EVENT'
+         LEFT JOIN LATERAL (
+           SELECT * FROM core.blockchain_anchor b
+            WHERE b.subject_id = e.id AND b.subject_type = 'EVENT'
+            ORDER BY b.created_at DESC LIMIT 1) a ON true
         WHERE e.animal_id = $1
+          -- o que a pessoa não vê na ficha também não sai no dossiê
+          AND NOT (e.event_type = ANY($3::text[]))
         ORDER BY e.occurred_at ASC
         LIMIT 500`,
-      [animalId, user.organizationId],
+      [animalId, user.organizationId, hiddenFor(user)],
     );
     return {
       generatedAt: new Date().toISOString(),
       animalId,
-      animal: animal.rows[0],
-      events: events.rows,
+      animal: hiddenParts(user).lots ? { ...animal.rows[0], lot: undefined } : animal.rows[0],
+      // Quem lê o arquivo precisa saber se a rede é de verdade.
+      network: networkInfo(),
+      events: events.rows.map(({ endorsingOrgs, ...event }) => ({ ...event, network: networkKind(endorsingOrgs) })),
     };
   }
 }
+
+/** O que a rede desta instalação não é; vazio quando os códigos valem. */
+function networkWarning({ mode, laboratory }: ReturnType<typeof networkInfo>): string {
+  if (mode === 'simulated') return 'Atenção: a rede aqui é simulada. Envios feitos nela não valem como prova.';
+  return laboratory ? 'Atenção: a rede aqui é de teste. O que passa por ela não vale como prova para terceiros.' : '';
+}
+
+/** Envio simulado nunca sai como prova (mesma regra da tela Blockchain). */
+function proofLine(event: Record<string, unknown>, { mode, laboratory }: ReturnType<typeof networkInfo>): string {
+  if (event.proofStatus === 'FAILED') return 'Prova na rede: o envio falhou';
+  if (event.proofStatus !== 'CONFIRMED') return 'Prova na rede: ainda não confirmada';
+  if (event.simulated) return `Só em simulação, sem prova. Número do envio: ${event.txId}`;
+  // A mesma regra da tela: prova só com rede de verdade e endossada pelas organizações atuais.
+  if (mode !== 'real' || event.network !== 'CURRENT_FABRIC') return `Confirmado em outra rede: ${event.txId}`;
+  return `${laboratory ? 'Prova na rede de teste' : 'Prova na rede'}: ${event.txId}`;
+}
+
+/** A parte não aparece para esta pessoa: pelo plano ou pelo papel. */
+const unseen = (user: AuthPrincipal, area: Area, resource?: Resource) =>
+  planHides(user.plan, resource) || rolesIn(user.grants, area, 'READ').length === 0;
+
+function requireArea(user: AuthPrincipal, area: Area) {
+  if (rolesIn(user.grants, area, 'READ').length === 0) {
+    throw new ForbiddenException({ code: 'ERR-AUTH-AREA', message: 'seu papel não inclui esta parte' });
+  }
+}
+
+const hiddenParts = (user: AuthPrincipal) => ({
+  health: unseen(user, 'HEALTH', 'HEALTH'),
+  shipments: unseen(user, 'SHIPMENTS', 'SHIPMENTS'),
+  slaughter: unseen(user, 'SLAUGHTER', 'SLAUGHTER'),
+  lots: planHides(user.plan, 'LOTS'),
+  paddocks: planHides(user.plan, 'PADDOCKS'),
+});
 
 /** O tipo vai junto do arquivo: posto na rota, a recusa sairia como erro 500. */
 const csv = (text: string) =>

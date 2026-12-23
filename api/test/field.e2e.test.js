@@ -172,6 +172,7 @@ test('contagem, ronda e chuva entram, são conferidas e aparecem', async () => {
   for (const [type, payload] of [
     ['PADDOCK_COUNT', { paddockId: paddock, counted: -1, result: 'OK' }],
     ['PADDOCK_COUNT', { paddockId: paddock, counted: 3, result: 'TALVEZ' }],
+    ['PADDOCK_COUNT', { paddockId: paddock, counted: 14, expected: 12, result: 'MISSING' }],
     ['PADDOCK_COUNT', { paddockId: strangePaddock, counted: 3, result: 'OK' }],
     ['PADDOCK_ROUND', { paddockId: paddock, water: 'GOOD', trough: 'GOOD' }],
     ['RAIN_READING', { mm: 12.5 }],

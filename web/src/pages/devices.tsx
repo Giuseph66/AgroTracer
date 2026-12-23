@@ -12,15 +12,16 @@ import { useList } from '../lib/queries';
 import { useTerm } from '../lib/settings';
 import type { Device } from '../lib/types';
 import { Badge, Button, Card, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
+import { PickerField } from '../ui/picker';
 import { DataTable } from '../ui/table';
 
 const deviceName = (device: Device) => device.label ?? device.model ?? 'Celular sem nome';
 
 const silent = (device: Device, days: number) =>
-  device.status === 'ACTIVE' && Date.now() - new Date(device.lastSeenAt ?? device.enrolledAt).getTime() >= days * 86_400_000;
+  device.status === 'ACTIVE' && !device.releasedAt && Date.now() - new Date(device.lastSeenAt ?? device.enrolledAt).getTime() >= days * 86_400_000;
 
 type Phone = Device & { blockedAt: string | null; blockedBy: string | null; blockNote: string | null; attempts: number };
-type Action = { kind: 'rename' | 'block' | 'unblock'; device: Phone };
+type Action = { kind: 'rename' | 'block' | 'unblock' | 'release'; device: Phone };
 type Detail = Phone & {
   refusedEntries: { name: string | null; at: string; ip: string | null }[];
   sent: number;
@@ -34,7 +35,7 @@ type Detail = Phone & {
 };
 
 const statusBadge = (device: Device) => device.status === 'ACTIVE'
-  ? <Badge tone="ok">Liberado</Badge>
+  ? device.releasedAt ? <Badge>Desligado da conta</Badge> : <Badge tone="ok">Liberado</Badge>
   : <Badge tone="warn">{device.status === 'BLOCKED' ? 'Bloqueado' : 'Desativado'}</Badge>;
 
 export function DevicesPage() {
@@ -47,6 +48,7 @@ export function DevicesPage() {
   const quiet = useTerm('alerts.silentDeviceDays', 7);
   const manage = hasRole('ADMO') && can('devices.manage');
   const blockedTab = params.get('situacao') === 'BLOCKED';
+  const releasedTab = params.get('situacao') === 'RELEASED';
   const signal = params.get('sinal') ?? '';
   const person = params.get('pessoa') ?? '';
   const opened = params.get('aparelho');
@@ -82,16 +84,20 @@ export function DevicesPage() {
           }
           const users = [...new Map(phones.filter((device) => device.userId).map((device) => [device.userId!, device.userName!]))]
             .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+          const tabOf = (device: Phone) => device.status !== 'ACTIVE' ? 'BLOCKED' : device.releasedAt ? 'RELEASED' : '';
+          const tab = blockedTab ? 'BLOCKED' : releasedTab ? 'RELEASED' : '';
           const rows = phones.filter((device) =>
-            (device.status === 'ACTIVE') !== blockedTab &&
+            tabOf(device) === tab &&
             (!signal || (device.status === 'ACTIVE' && silent(device, quiet) === (signal === 'sem'))) &&
             (!person || device.userId === person));
           const filtered = !!(signal || person);
-          const blockedCount = phones.filter((device) => device.status !== 'ACTIVE').length;
+          const blockedCount = phones.filter((device) => tabOf(device) === 'BLOCKED').length;
+          const releasedCount = phones.filter((device) => tabOf(device) === 'RELEASED').length;
           const chosen = rows.filter((device) => marked.includes(device.id));
+          const behind = phones.filter((device) => device.outdated);
           const clear = () => {
             setMarked([]);
-            setParams(blockedTab ? { situacao: 'BLOCKED' } : {}, { replace: true });
+            setParams(tab ? { situacao: tab } : {}, { replace: true });
           };
           const nameButton = (device: Device, text: string) => (
             <button type="button" className="linklike" onClick={() => set('aparelho', device.id)}>{text}</button>
@@ -99,23 +105,33 @@ export function DevicesPage() {
           return (
             <>
               <div className="tabs device-tabs" role="tablist" aria-label="Situação dos aparelhos">
-                <button type="button" role="tab" aria-selected={!blockedTab} onClick={() => set('situacao', '')}>Em uso ({number(phones.length - blockedCount)})</button>
+                <button type="button" role="tab" aria-selected={!tab} onClick={() => set('situacao', '')}>Em uso ({number(phones.length - blockedCount - releasedCount)})</button>
                 <button type="button" role="tab" aria-selected={blockedTab} onClick={() => set('situacao', 'BLOCKED')}>Bloqueados ({number(blockedCount)})</button>
+                {(releasedCount > 0 || releasedTab) && (
+                  <button type="button" role="tab" aria-selected={releasedTab} onClick={() => set('situacao', 'RELEASED')}>Desligados ({number(releasedCount)})</button>
+                )}
               </div>
+              {!blockedTab && behind.length > 0 && (
+                <div className="device-behind">
+                  <Notice tone="warn">
+                    {plural(behind.length, 'celular está', 'celulares estão')} com o aplicativo antigo. A versão atual é {behind[0].currentVersion}: atualize {behind.length === 1 ? 'o aparelho marcado' : 'os aparelhos marcados'} na lista.
+                  </Notice>
+                </div>
+              )}
               <div className="filters">
-                {!blockedTab && <Field label="Sinal">
-                  <select value={signal} onChange={(event) => set('sinal', event.target.value)}>
-                    <option value="">Todos</option>
-                    <option value="sem">Sem sinal há {plural(quiet, 'dia', 'dias')} ou mais</option>
-                    <option value="com">Com sinal recente</option>
-                  </select>
-                </Field>}
-                <Field label="Quem usa">
-                  <select value={person} onChange={(event) => set('pessoa', event.target.value)}>
-                    <option value="">Todos</option>
-                    {users.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-                  </select>
-                </Field>
+                {!tab && (
+                  <PickerField
+                    label="Sinal" value={signal} onChange={(value) => set('sinal', value)}
+                    options={[
+                      { value: '', label: 'Todos' }, { value: 'sem', label: `Sem sinal há ${plural(quiet, 'dia', 'dias')} ou mais` },
+                      { value: 'com', label: 'Com sinal recente' },
+                    ]}
+                  />
+                )}
+                <PickerField
+                  label="Quem usa" value={person} onChange={(value) => set('pessoa', value)}
+                  options={[{ value: '', label: 'Todos' }, ...users.map(([id, name]) => ({ value: id, label: name }))]}
+                />
                 {filtered && rows.length > 0 && <Button onClick={clear}>Limpar filtros</Button>}
               </div>
               {manage && rows.length > 0 && (
@@ -139,7 +155,7 @@ export function DevicesPage() {
               )}
               {rows.length === 0 ? (filtered
                 ? <Empty title="Nada com esses filtros" action={<Button onClick={clear}>Limpar filtros</Button>} />
-                : <Empty title={blockedTab ? 'Nenhum celular bloqueado' : 'Nenhum celular em uso'} />) : (
+                : <Empty title={blockedTab ? 'Nenhum celular bloqueado' : releasedTab ? 'Nenhum celular desligado' : 'Nenhum celular em uso'} />) : (
                 <div>
                   <DataTable
                     rows={rows}
@@ -147,7 +163,17 @@ export function DevicesPage() {
                     noun={['aparelho', 'aparelhos']}
                     onOpen={(device) => set('aparelho', device.id)}
                     columns={[
-                      { id: 'name', label: 'Nome', sort: deviceName, render: (device) => <strong>{nameButton(device, deviceName(device))}</strong> },
+                      {
+                        id: 'name',
+                        label: 'Nome',
+                        sort: deviceName,
+                        render: (device) => (
+                          <span className="row">
+                            <strong>{nameButton(device, deviceName(device))}</strong>
+                            {device.outdated && <Badge tone="warn">Atualizar o aplicativo</Badge>}
+                          </span>
+                        ),
+                      },
                       {
                         id: 'user',
                         label: 'Quem usa',
@@ -288,6 +314,7 @@ function DetailDialog({ id, manage, quiet, onAction, onClose }: {
             <Link className="btn" to={`/auditoria?aparelho=${id}`}>Ver tudo deste aparelho</Link>
           )}
           {device && manage && <Button onClick={() => onAction({ kind: 'rename', device })}>Mudar nome</Button>}
+          {device && manage && !device.releasedAt && <Button onClick={() => onAction({ kind: 'release', device })}>Desligar da conta</Button>}
           {device && manage && device.status === 'ACTIVE' && <Button variant="danger" onClick={() => onAction({ kind: 'block', device })}>Bloquear</Button>}
           {device && manage && device.status === 'BLOCKED' && <Button variant="primary" onClick={() => onAction({ kind: 'unblock', device })}>Liberar</Button>}
         </>
@@ -295,9 +322,11 @@ function DetailDialog({ id, manage, quiet, onAction, onClose }: {
     >
       <Loaded query={query}>{(found) => (
         <div className="stack">
+          {found.releasedAt && <p className="soft">Desligado da conta em {dateTime(found.releasedAt)}. Não conta no plano até alguém entrar de novo por ele.</p>}
           <div className="row">
             {statusBadge(found)}
             {silent(found, quiet) && <Badge tone="warn">Sem sinal há {plural(quiet, 'dia', 'dias')} ou mais</Badge>}
+            {found.outdated && <Badge tone="warn">Atualizar o aplicativo: a atual é {found.currentVersion}</Badge>}
           </div>
           {found.status !== 'ACTIVE' && (
             <section className="device-blocked">
@@ -394,17 +423,18 @@ function DeviceDialog({ kind, device, onClose }: Action & { onClose: () => void 
   const [invalid, setInvalid] = useState('');
   const [note, setNote] = useState(device.blockNote ?? '');
   const save = useMutation({
-    mutationFn: () => send('PATCH', `/devices/${device.id}`,
+    mutationFn: () => kind === 'release' ? send('POST', `/devices/${device.id}/release`) : send('PATCH', `/devices/${device.id}`,
       kind === 'rename' ? { label: name.trim() }
         : kind === 'block' ? { status: 'BLOCKED', blockNote: note.trim() } : { status: 'ACTIVE' }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['devices'] });
       void client.invalidateQueries({ queryKey: ['audit'] });
-      toast(kind === 'rename' ? 'Nome salvo.' : kind === 'block' ? 'Aparelho bloqueado.' : 'Aparelho liberado.');
+      void client.invalidateQueries({ queryKey: ['people'] });
+      toast(kind === 'release' ? 'Aparelho desligado da conta.' : kind === 'rename' ? 'Nome salvo.' : kind === 'block' ? 'Aparelho bloqueado.' : 'Aparelho liberado.');
       onClose();
     },
   });
-  const verb = kind === 'rename' ? 'Salvar nome' : kind === 'block' ? 'Bloquear aparelho' : 'Liberar aparelho';
+  const verb = kind === 'release' ? 'Desligar da conta' : kind === 'rename' ? 'Salvar nome' : kind === 'block' ? 'Bloquear aparelho' : 'Liberar aparelho';
 
   return (
     <Dialog
@@ -439,6 +469,14 @@ function DeviceDialog({ kind, device, onClose }: Action & { onClose: () => void 
             <Field label="Recado no celular (se quiser)" hint="Com quem a pessoa deve falar.">
               <textarea rows={2} maxLength={160} value={note} onChange={(event) => setNote(event.target.value)} />
             </Field>
+          </>
+        )}
+        {kind === 'release' && (
+          <>
+            <p>Use quando a pessoa não vai mais usar este celular. A vaga de celular do plano volta{device.userName ? ` se ${device.userName} não tiver outro ligado` : ''}.</p>
+            <p>O aplicativo sai da conta na hora. {device.userName ?? 'A pessoa'} continua com o acesso e pode entrar de novo com um código ou a senha, se couber no plano.</p>
+            <p>O que ainda não foi enviado fica guardado no celular e só sobe quando a mesma pessoa entrar nele de novo.</p>
+            {device.status !== 'ACTIVE' && <p>O bloqueio continua: este telefone segue sem entrar.</p>}
           </>
         )}
         {kind === 'unblock' && <p>O celular volta a funcionar e pode enviar o que ficou guardado nele. Libere só se ele estiver em mãos de confiança.</p>}

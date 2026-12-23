@@ -16,8 +16,10 @@ import { EVENTS, label, SHIPMENT_STATUS } from '../lib/labels';
 import { useAnimals, useShipments } from '../lib/queries';
 import type { Anchor } from '../lib/types';
 import { Truck } from '../ui/field-icons';
+import { Elsewhere } from '../ui/elsewhere';
 import { DataTable } from '../ui/table';
 import { Badge, Button, Card, Code, EarTag, Empty, Field, Loaded, messageOf, Notice, PageHead, Tabs, useToast } from '../ui/kit';
+import { PrintBrand } from '../ui/print-brand';
 
 type Network = { mode: 'real' | 'simulated'; laboratory: boolean };
 
@@ -159,6 +161,9 @@ function Overview({ summary }: { summary: Summary }) {
   const records = (n: number) => plural(n, 'registro', 'registros');
   const [tone, Icon, answer] = failed > 0
     ? ['warn', ShieldAlert, `Não. O envio de ${records(failed)} falhou.`] as const
+    // Na simulação nada fica comprovado, nem depois que a fila andar.
+    : network.mode === 'simulated'
+      ? ['sim', ShieldAlert, 'Não. A rede aqui é simulada e não vale como prova.'] as const
     : pending > 0
       ? ['wait', Clock, `Quase. ${records(pending)} ainda na fila.`] as const
       : proven === total
@@ -238,12 +243,12 @@ const optionText = (option: Option) => words(option.title, option.detail);
 
 /** Lista de escolha, que a busca do alto filtra: um toque abre a corrente. */
 function Picker({ options, guia, onOpen }: { options: Option[]; guia?: string; onOpen: (id: string) => void }) {
-  const { rows: found, query, clear } = usePageSearch(options, optionText);
+  const { rows: found, query, clear, elsewhere } = usePageSearch(options, optionText);
   const [limit, setLimit] = useState(SHOWN);
   useEffect(() => setLimit(SHOWN), [query]);
   return (
     <>
-      {found.length === 0 ? <Empty title={`Nada com “${query}”`} action={<Button onClick={clear}>Limpar busca</Button>} /> : (
+      {found.length === 0 ? elsewhere ? <Elsewhere /> : <Empty title={`Nada com “${query}”`} action={<Button onClick={clear}>Limpar busca</Button>} /> : (
         <ul className="proof-pick">
           {found.slice(0, limit).map((option) => (
             <li key={option.id} data-guia={guia}>
@@ -506,7 +511,7 @@ function ChainLink({ event, network, base, index, showTag }: {
           <div className="chain-body">
             <CopyCode title="Código do registro" value={event.payloadHash} />
             {event.txId && <CopyCode title={event.simulated ? 'Número do envio (simulado)' : 'Número do envio (TxID)'} value={event.txId} />}
-            {event.confirmedAt && <p className="small soft">Confirmado em {dateTime(event.confirmedAt)}</p>}
+            {event.confirmedAt && <p className="small soft">Confirmado {event.simulated ? 'na simulação ' : ''}em {dateTime(event.confirmedAt)}</p>}
             <div>
               <Button icon={ShieldCheck} busy={check.isFetching} onClick={() => (asked ? check.refetch() : setAsked(true))}>
                 Conferir este registro
@@ -573,6 +578,7 @@ function Receipt({ query }: { query: ChainQuery }) {
       </div>
       {createPortal(
         <div className="proof-print">
+          <PrintBrand />
           <h1>Comprovante de registros</h1>
           <h2>{data.subject.title}</h2>
           <p>{data.subject.detail}{data.subject.status ? ` · ${label(SHIPMENT_STATUS, data.subject.status)}` : ''}</p>
@@ -650,7 +656,7 @@ function Proof({ id, network }: { id: string; network: Network | undefined }) {
           <CopyCode title="Código do registro" value={anchor.payloadHash} />
           {anchor.txId && <CopyCode title={anchor.simulated ? 'Número do envio (simulado)' : 'Número do envio (TxID)'} value={anchor.txId} />}
           <Line title="Organizações que confirmaram">{!anchor.simulated && anchor.endorsingOrgs?.length ? anchor.endorsingOrgs.join(', ') : NONE}</Line>
-          <Line title="Confirmado em">{dateTime(anchor.confirmedAt)}</Line>
+          <Line title={anchor.simulated ? 'Confirmado na simulação em' : 'Confirmado em'}>{dateTime(anchor.confirmedAt)}</Line>
           {anchor.status === 'FAILED' && (
             <Notice tone="warn">
               O envio falhou. Tentativas: {number(anchor.attempt)}.
@@ -680,7 +686,7 @@ function Recent({ network, onOpen }: { network: Network | undefined; onOpen: () 
     queryFn: async () => (await get<{ data: Anchor[] }>('/anchors/recent?limit=50')).data,
   });
   return (
-    <Card title="Últimos envios" flush>
+    <Card title="Últimos registros enviados" flush>
       <Loaded query={query}>
         {(rows) => rows.length === 0
           ? <Empty title="Nenhum envio ainda">Os registros do campo aparecem aqui depois de chegarem ao servidor.</Empty>
@@ -688,14 +694,19 @@ function Recent({ network, onOpen }: { network: Network | undefined; onOpen: () 
             <DataTable
               rows={rows}
               rowKey={(row) => `${row.subjectId}-${row.createdAt}`}
-              noun={['envio', 'envios']}
+              noun={['registro', 'registros']}
               columns={[
                 { id: 'when', label: 'Quando', sort: (row) => row.createdAt, render: (row) => dateTime(row.createdAt) },
+                {
+                  id: 'what',
+                  label: 'O que foi anotado',
+                  sort: (row) => label(EVENTS, row.eventType),
+                  // Os códigos ficam em Conferir; a busca ainda acha por eles.
+                  search: (row) => words(label(EVENTS, row.eventType), row.payloadHash, row.txId),
+                  render: (row) => label(EVENTS, row.eventType),
+                },
                 { id: 'status', label: 'Situação', render: (row) => <Situation anchor={row} network={network} /> },
-                { id: 'hash', label: 'Código do registro', render: (row) => <Code value={row.payloadHash} /> },
-                { id: 'tx', label: 'Número do envio', minor: true, render: (row) => <Code value={row.txId} /> },
-                { id: 'block', label: 'Bloco', numeric: true, minor: true, render: (row) => <span className="mono">{(!row.simulated && row.blockNumber) || NONE}</span> },
-                { id: 'open', label: '', render: (row) => <Link to={`?registro=${row.subjectId}`} onClick={onOpen}>Conferir</Link> },
+                { id: 'open', label: '', render: (row) => <Link className="btn small" to={`?registro=${row.subjectId}`} onClick={onOpen}>Conferir</Link> },
               ]}
             />
           )}

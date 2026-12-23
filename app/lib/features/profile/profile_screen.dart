@@ -64,7 +64,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final services = Services.of(context);
       services.voice.speak(profileProblemWords(problem).message);
       final card = _why.currentContext;
-      if (card != null) await Scrollable.ensureVisible(card);
+      if (card != null && card.mounted) {
+        await Scrollable.ensureVisible(card);
+      }
       return;
     }
     if (_canChange != true) return;

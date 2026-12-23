@@ -1,0 +1,4 @@
+.help-thread { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.help-thread li { max-width: min(620px, 92%); padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--paper); }
+.help-thread li[data-mine] { justify-self: end; background: var(--paper-dim); }
+.help-thread p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
