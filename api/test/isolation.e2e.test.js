@@ -8,6 +8,9 @@ const { payloadHash } = require('../dist/events/canonical.js');
 
 /** Uma organização não alcança o gado, o embarque nem os avisos de outra. */
 const BASE = process.env.TRACEAGRO_API ?? 'http://localhost:3999';
+const { newFarm } = require('./helpers/farm.js');
+const { nfe } = require('./helpers/nfe.js');
+const ORG = '22222222-2222-4222-8222-222222222222';
 const PROPERTY_A = '66666666-6666-4666-8666-666666666666';
 
 // Não existe rota para criar organização: a segunda nasce direto no banco de
@@ -589,4 +592,57 @@ test('histórico e combinados do parceiro: só da própria organização, e nada
     `SELECT detail::text AS detail FROM core.audit_log WHERE target_id = $1 AND action LIKE 'PARTNER_NOTE%'`, [partner]);
   assert.equal(rows.length, 3);
   assert.ok(rows.every((row) => !row.detail.includes('touro') && !row.detail.includes('150.5')));
+});
+
+test('nota fiscal: rascunho e notas não saem da organização nem das fazendas da pessoa', async () => {
+  const data = { recipient: { name: 'Comprador reservado' } };
+  const made = await call('/invoices/drafts', { token: a.accessToken, body: { data } });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  const path = `/invoices/drafts/${made.body.data.id}`;
+  assert.equal((await call(path, { token: b.accessToken })).status, 404);
+  assert.equal((await call(path, { token: b.accessToken, method: 'DELETE' })).status, 404);
+
+  // A mesma conta, com acesso só a outra fazenda.
+  const farm = await newFarm(db, ORG, { name: 'Fazenda só da nota' });
+  const id = randomUUID();
+  const email = `nota-fazenda-${id}@teste.example`;
+  await db.query(
+    `INSERT INTO core.app_user (id, organization_id, name, email, oidc_subject, password_hash)
+     SELECT $1::uuid, $2, 'De uma fazenda', $3::text, $3::text, password_hash
+       FROM core.app_user WHERE email = 'joao@santarita.example'`, [id, ORG, email]);
+  await db.query(
+    `INSERT INTO core.user_role_binding (id, user_id, organization_id, role_code, valid_from)
+     VALUES (gen_random_uuid(), $1, $2, 'PROD', now() - interval '1 day')`, [id, ORG]);
+  await db.query(
+    'INSERT INTO core.user_property_binding (user_id, organization_id, property_id) VALUES ($1, $2, $3)',
+    [id, ORG, farm]);
+  const limited = (await login(email, 'campo-joao', { web: true })).accessToken;
+  assert.equal((await call(path, { token: limited })).status, 404);
+  const list = (await call('/invoices/drafts', { token: limited })).body.data;
+  assert.ok(!list.some((row) => row.id === made.body.data.id));
+
+  // Nota presa a um embarque da primeira fazenda, guardada por quem alcança todas.
+  const shipmentId = uuidv7();
+  assert.equal((await record(a, 'SHIPMENT_DISPATCHED', {
+    subjectId: shipmentId,
+    payload: { animalIds: [await newAnimal(a)], destinationPropertyId: other.property, purpose: 'VENDA' },
+  })).status, 'ACCEPTED');
+  const stored = await (await fetch(`${BASE}/v1/documents?documentClass=INVOICE&title=Nota`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${a.accessToken}`, 'content-type': 'application/octet-stream' },
+    body: nfe({ number: 9100 }),
+  })).json();
+  assert.equal((await record(a, 'DOCUMENT_ATTACHED', {
+    subjectId: shipmentId,
+    payload: {
+      documentId: stored.data.id, subjectType: 'SHIPMENT', subjectId: shipmentId,
+      documentClass: 'INVOICE', sha256: stored.data.sha256,
+    },
+  })).status, 'ACCEPTED');
+  const sees = async (token) => (await call('/invoices', { token })).body.data.some((row) => row.id === stored.data.id);
+  assert.equal(await sees(a.accessToken), true);
+  assert.equal(await sees(limited), false);
+  assert.equal(await sees(b.accessToken), false);
+  assert.equal((await call(`/invoices/prefill?shipmentId=${shipmentId}`, { token: limited })).status, 404);
+  await db.query('UPDATE core.property SET active = false WHERE id = $1', [farm]);
 });

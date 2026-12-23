@@ -131,6 +131,12 @@ export const ROUTE_RESOURCE: Record<string, [Resource, Need]> = {
   'GET slaughter': ['SLAUGHTER', 'SEE'],
   'POST admin/users/:userId/driver': ['FLEET', 'USE'],
   'GET documents': ['DOCUMENTS', 'SEE'],
+  'GET invoices': ['DOCUMENTS', 'SEE'],
+  'GET invoices/prefill': ['SHIPMENTS', 'SEE'],
+  'GET invoices/drafts': ['SHIPMENTS', 'SEE'],
+  'GET invoices/drafts/:id': ['SHIPMENTS', 'SEE'],
+  'POST invoices/drafts': ['SHIPMENTS', 'USE'],
+  'PATCH invoices/drafts/:id': ['SHIPMENTS', 'USE'],
   'POST documents': ['DOCUMENTS', 'USE'],
   'GET reports/tables/:report': ['REPORTS', 'SEE'],
   'GET reports/sheets/:report': ['REPORTS', 'USE'],
@@ -167,7 +173,7 @@ export const BASE_ROUTES = [
   // Acesso de quem dirige: celular perdido no meio da viagem se troca sempre.
   'POST registry/drivers/:id/access',
   // Fecham o que já está aberto.
-  'DELETE shipments/drafts/:shipmentId', 'POST shipments/:shipmentId/positions', 'GET driver/me',
+  'DELETE shipments/drafts/:shipmentId', 'DELETE invoices/drafts/:id', 'POST shipments/:shipmentId/positions', 'GET driver/me',
   'GET documents/:id/content',
   'GET reports/animals.csv', 'GET reports/animals/:animalId.json', 'GET reports/animals/:animalId.pdf',
   'GET anchors', 'GET anchors/recent', 'GET anchors/animals', 'GET anchors/:subjectId/proof',

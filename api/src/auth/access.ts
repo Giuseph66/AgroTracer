@@ -144,6 +144,10 @@ const ROUTES: Record<string, Rule> = {
   'shipments/:shipmentId/folder': { all: ['SHIPMENTS', 'DOCUMENTS'] },
   'shipments/:shipmentId/folder.pdf': { all: ['SHIPMENTS', 'DOCUMENTS'] },
   'gta': 'SHIPMENTS',
+  // As notas guardadas são documento de embarque; o rascunho é só do embarque.
+  'invoices': { all: ['SHIPMENTS', 'DOCUMENTS'] },
+  'invoices/drafts': 'SHIPMENTS',
+  'invoices/prefill': 'SHIPMENTS',
   'driver': 'SHIPMENTS',
   'tracking': 'SHIPMENTS',
   // Cada bloco confere a sua área; o painel usa um deles sem abrir os indicadores.

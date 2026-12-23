@@ -1,5 +1,5 @@
 import {
-  Bell, Boxes, Building2, CalendarDays, ChartColumn, ClipboardList, Drumstick, FileBarChart, FileSpreadsheet, FileText, FlaskConical, Handshake, History, KeyRound, Layers, LayoutDashboard, LogOut, MapPinned, Megaphone, Menu, ScrollText, ShieldCheck, Smartphone, TriangleAlert, UserRoundCog, Users,
+  Bell, Boxes, Building2, CalendarDays, ChartColumn, ClipboardList, Drumstick, FileBarChart, FileSpreadsheet, FileText, FlaskConical, Handshake, History, KeyRound, Layers, LayoutDashboard, LogOut, MapPinned, Megaphone, Menu, Receipt, ScrollText, ShieldCheck, Smartphone, TriangleAlert, UserRoundCog, Users,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
@@ -52,6 +52,8 @@ const PartnerPage = page(() => import('./pages/partner'), 'PartnerPage');
 const PartnersPage = page(() => import('./pages/partners'), 'PartnersPage');
 const FleetPage = page(() => import('./pages/fleet'), 'FleetPage');
 const GtaPage = page(() => import('./pages/gta'), 'GtaPage');
+const InvoicesPage = page(() => import('./pages/invoices'), 'InvoicesPage');
+const InvoiceDraftPage = page(() => import('./pages/invoice-draft'), 'InvoiceDraftPage');
 const RoutesPage = page(() => import('./pages/routes'), 'RoutesPage');
 const JourneyPage = page(() => import('./pages/shipments/journey-page'), 'JourneyPage');
 const ExamsPage = page(() => import('./pages/exams'), 'ExamsPage');
@@ -105,6 +107,8 @@ export const PAGES: Page[] = [
   { path: '/embarques', label: 'Embarques', icon: Truck, group: ROADS, roles: STAFF, area: 'SHIPMENTS', screen: ShipmentsPage, words: 'pasta do embarque carregar venda saída nota fiscal imprimir motorista caminhão' },
   { path: '/viagens', label: 'Viagens', icon: MapPinned, group: ROADS, roles: ROAD, area: 'SHIPMENTS', screen: RoutesPage, words: 'rastrear mapa onde está caminhão ao vivo tempo real chegada' },
   { path: '/gta', label: 'GTA', icon: ScrollText, group: ROADS, roles: ROAD, area: 'SHIPMENTS', screen: GtaPage, words: 'guia de trânsito animal documento validade' },
+  // Nota é venda, com valor: o mesmo recorte dos combinados.
+  { path: '/nota-fiscal', label: 'Nota fiscal', icon: Receipt, group: ROADS, roles: ['PROD', 'TECN', 'ADMO', 'ADMP', 'AUDI'], area: 'SHIPMENTS', screen: InvoicesPage, words: 'nf nfe danfe xml rascunho venda chave de acesso' },
   { path: '/frota', label: 'Frota', icon: Truck, group: ROADS, roles: STAFF, area: 'SHIPMENTS', screen: FleetPage, words: 'caminhão motorista placa cnh veículo transportadora código do motorista' },
   { path: '/avisos', label: 'Avisos do campo', short: 'Campo', icon: Megaphone, group: DAILY, roles: STAFF, area: 'NOTICES', screen: NoticesPage, words: 'cerca quebrada sem água doente sumiu' },
   { path: '/pendencias', label: 'Pendências', icon: TriangleAlert, group: DAILY, roles: STAFF.filter((role) => role !== 'CERT'), area: 'NOTICES', screen: ConflictsPage, words: 'conflito recusado problema resolver erro' },
@@ -262,6 +266,7 @@ function Shell() {
               {has('/parceiros') && <Route path="/parceiros/:partnerId" element={<PageArea value="REGISTRY"><PartnerPage /></PageArea>} />}
               <Route path="/privacidade" element={<PrivacyPage />} />
               {has('/rebanho') && <Route path="/rebanho/:animalId" element={<PageArea value="HERD"><AnimalPage /></PageArea>} />}
+              {has('/nota-fiscal') && <Route path="/nota-fiscal/rascunho/:draftId" element={<PageArea value="SHIPMENTS"><InvoiceDraftPage /></PageArea>} />}
               {has('/viagens') && <Route path="/viagens/:shipmentId" element={<PageArea value="SHIPMENTS"><JourneyPage /></PageArea>} />}
               {has('/clientes') && <Route path="/clientes/:id" element={<ClientPage />} />}
               <Route path="*" element={(
