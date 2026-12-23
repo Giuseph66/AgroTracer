@@ -273,6 +273,19 @@ export type Conflict = {
   conflict_type: string;
   created_at: string;
   code: string | null;
+  status: string;
+  resolvedAt: string | null;
+  note: string | null;
+  resolvedByName: string | null;
+  deviceId: string;
+  deviceLabel: string | null;
+  deviceModel: string | null;
+  deviceKind: 'MOBILE' | 'WEB';
+  actorName: string | null;
+  propertyName: string | null;
+  visualTagNumber: string | null;
+  /** Igual em pendências que são o mesmo registro repetido. */
+  sameKey: string;
   detail: {
     detail?: string;
     eventType?: string;
@@ -280,6 +293,18 @@ export type Conflict = {
     actorId?: string;
     occurredAt?: string;
     payload?: Record<string, unknown>;
+  };
+};
+
+export type ConflictDetail = Conflict & {
+  system: {
+    animal: {
+      visualTagNumber: string | null; status: string; propertyName: string | null; paddockName: string | null;
+      herdLot: string | null; lastWeightKg: number | null; lastWeightAt: string | null;
+      quarantined: boolean; withdrawalUntil: string | null;
+    } | null;
+    holder: { animalId: string | null; visualTagNumber: string | null } | null;
+    shipment: { id: string; status: string; dispatchedAt: string | null; receivedAt: string | null } | null;
   };
 };
 

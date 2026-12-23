@@ -241,6 +241,10 @@ export const PROBLEMS: Record<string, { title: string; fix: string }> = {
     title: 'Parceiro, veículo ou motorista fora do cadastro',
     fix: 'Confira em Parceiros e em Frota se ele está ativo.',
   },
+  'ERR-MOV-009': {
+    title: 'Faltam dados para o embarque sair',
+    fix: 'Abra a pasta do embarque e complete o que está faltando.',
+  },
   'ERR-MOV-010': {
     title: 'Um dos animais marcados não está mais na pasta',
     fix: 'A lista mudou enquanto você conferia. Confira de novo.',
