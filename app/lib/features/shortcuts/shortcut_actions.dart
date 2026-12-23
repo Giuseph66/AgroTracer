@@ -6,6 +6,7 @@ import '../../core/ui_profile/ui_action.dart';
 import '../../core/ui_profile/ui_preferences.dart';
 import '../../core/widgets/ta_icons.dart';
 import '../brete/animal_note_screen.dart';
+import '../brete/sort_screen.dart';
 import '../notice/notice_screen.dart';
 import '../pass/brucellosis_screen.dart';
 import '../pass/pass_screen.dart';
@@ -108,6 +109,13 @@ final shortcutCatalog = <UiAction>[
     icon: TaIcons.trough,
     access: troughAccess,
     screen: (_, _) => const TroughScreen(),
+  ),
+  UiAction(
+    id: 'sort',
+    label: 'Apartar no brete',
+    icon: TaIcons.gate,
+    access: severalServicesAccess,
+    screen: (_, _) => const SortScreen(),
   ),
   UiAction(
     id: 'body-score',

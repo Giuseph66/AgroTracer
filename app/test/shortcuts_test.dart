@@ -26,6 +26,7 @@ const _all = {
   'body-score',
   'breeding',
   'pregnancy',
+  'sort',
 };
 
 const _byRole = <String, Set<String>>{
@@ -38,6 +39,7 @@ const _byRole = <String, Set<String>>{
     'trough',
     'body-score',
     'breeding',
+    'sort',
   },
   'PROD': {
     'vaccine-official',
@@ -48,6 +50,7 @@ const _byRole = <String, Set<String>>{
     'trough',
     'body-score',
     'breeding',
+    'sort',
   },
   'TECN': _all,
   'VETE': {
@@ -144,7 +147,7 @@ void main() {
     final auth = await signedInSession(['PROD']);
     final ui = UiPreferences(auth);
     await ui.init();
-    expect(visibleShortcuts(auth, ui), hasLength(8));
+    expect(visibleShortcuts(auth, ui), hasLength(9));
     await ui.setShortcut('notice', false);
     await ui.setShortcut('loading', false);
     await ui.setShortcut('loading', true);

@@ -6,6 +6,7 @@ import 'package:traceagro_app/core/ui_profile/ui_style.dart';
 import 'package:traceagro_app/core/widgets/brete_alerts.dart';
 import 'package:traceagro_app/domain/models.dart';
 import 'package:traceagro_app/features/brete/animal_note_screen.dart';
+import 'package:traceagro_app/features/brete/sort_screen.dart';
 import 'package:traceagro_app/features/pass/brucellosis_screen.dart';
 import 'package:traceagro_app/features/weighing/weighing_screen.dart';
 
@@ -171,5 +172,47 @@ void main() {
     expect(_key('bruc-due-a'), findsNothing);
     expect(find.text('Sem data de nascimento (1)'), findsOneWidget);
     expect(find.text('Sem brinco: 1'), findsOneWidget);
+  });
+
+  testWidgets('apartar por peso: seta, sem peso é "não sei" e só grava o pasto '
+      'confirmado', (tester) async {
+    final services = await _open(
+      tester,
+      const SortScreen(),
+      animals: [
+        testAnimal('11', weight: 320),
+        testAnimal('22', weight: 200),
+        testAnimal('33'),
+      ],
+      paddocks: [
+        {'id': 'p1', 'name': 'Pasto do fundo'},
+      ],
+    );
+    await tap(tester, _key('sort-by-weight'));
+    await tap(tester, _key('guided-next'));
+    await _type(tester, '300');
+    await tap(tester, _key('guided-next'));
+
+    for (final (tag, word) in [
+      ('11', 'DIREITA'),
+      ('22', 'ESQUERDA'),
+      ('33', 'NÃO SEI'),
+    ]) {
+      await _type(tester, tag);
+      await tap(tester, _key('animal-row-animal-$tag'));
+      expect(tester.widget<Text>(_key('sort-word')).data, word);
+      await tap(tester, _key('sort-next'));
+    }
+    await tap(tester, _key('sort-finish'));
+    expect(find.text('Sem peso anotado: 1'), findsOneWidget);
+    expect(services.outbox.entries, isEmpty);
+
+    await tap(tester, _key('sort-move-right'));
+    await tap(tester, _key('sort-paddock-p1'));
+    await tap(tester, _key('guided-next'));
+    await tap(tester, _key('guided-next'));
+    final event = services.outbox.entries.single;
+    expect(event.kind, EventKind.paddockChange);
+    expect(event.envelope.animalId, 'animal-11');
   });
 }
