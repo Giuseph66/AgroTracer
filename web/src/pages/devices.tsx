@@ -1,10 +1,13 @@
+import './devices.css';
+
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { send } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { ago, dateTime, number, plural } from '../lib/format';
+import { ago, date, dateTime, number, plural } from '../lib/format';
+import { EVENTS, PROBLEMS } from '../lib/labels';
 import { useList } from '../lib/queries';
 import { useTerm } from '../lib/settings';
 import type { Device } from '../lib/types';
@@ -17,21 +20,53 @@ const silent = (device: Device, days: number) =>
   device.status === 'ACTIVE' && Date.now() - new Date(device.lastSeenAt ?? device.enrolledAt).getTime() >= days * 86_400_000;
 
 type Action = { kind: 'rename' | 'block' | 'unblock'; device: Device };
+type Detail = Device & {
+  sent: number;
+  refused: number;
+  users: { name: string; firstAt: string; lastAt: string }[];
+  entries: { name: string | null; at: string; how: 'password' | 'code' }[];
+  refusals: { at: string; code: string | null; type: string | null; eventType: string | null }[];
+  /** Nulo = quem está vendo não administra. */
+  addresses: { ip: string; firstAt: string; lastAt: string }[] | null;
+  addressDays: number;
+};
+
+const statusBadge = (device: Device) => device.status === 'ACTIVE'
+  ? <Badge tone="ok">Liberado</Badge>
+  : <Badge tone="warn">{device.status === 'BLOCKED' ? 'Bloqueado' : 'Desativado'}</Badge>;
 
 export function DevicesPage() {
   const { can, hasRole } = useAuth();
   const query = useList<Device[]>(['devices'], '/devices');
+  const [params, setParams] = useSearchParams();
   const [action, setAction] = useState<Action | null>(null);
+  const [marked, setMarked] = useState<string[]>([]);
+  const [many, setMany] = useState<'BLOCKED' | 'ACTIVE' | null>(null);
   const quiet = useTerm('alerts.silentDeviceDays', 7);
   const manage = hasRole('ADMO') && can('devices.manage');
+  const status = params.get('situacao') ?? '';
+  const signal = params.get('sinal') ?? '';
+  const person = params.get('pessoa') ?? '';
+  const opened = params.get('aparelho');
+
+  const set = (key: string, value: string) => {
+    // Marcado que sumiu do filtro não pode ser bloqueado sem ser visto.
+    if (key !== 'aparelho') setMarked([]);
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value) next.set(key, value);
+      else next.delete(key);
+      return next;
+    }, { replace: true });
+  };
 
   return (
     <>
-      <PageHead title="Aparelhos">Os celulares que registram no campo e quando cada um deu sinal.</PageHead>
+      <PageHead title="Aparelhos">Os celulares que registram no campo. Toque no nome para ver quem usa e o que foi enviado.</PageHead>
       <Card flush>
         <Loaded query={query}>{(all) => {
-          const rows = all.filter((device) => device.kind !== 'WEB');
-          if (rows.length === 0) {
+          const phones = all.filter((device) => device.kind !== 'WEB');
+          if (phones.length === 0) {
             return (
               <Empty
                 title="Nenhum celular ligado à fazenda"
@@ -43,52 +78,254 @@ export function DevicesPage() {
               </Empty>
             );
           }
+          const users = [...new Map(phones.filter((device) => device.userId).map((device) => [device.userId!, device.userName!]))]
+            .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+          const rows = phones.filter((device) =>
+            (!status || (status === 'ACTIVE' ? device.status === 'ACTIVE' : device.status !== 'ACTIVE')) &&
+            (!signal || (device.status === 'ACTIVE' && silent(device, quiet) === (signal === 'sem'))) &&
+            (!person || device.userId === person));
+          const filtered = !!(status || signal || person);
+          const chosen = rows.filter((device) => marked.includes(device.id));
+          const clear = () => {
+            setMarked([]);
+            setParams({}, { replace: true });
+          };
+          const nameButton = (device: Device, text: string) => (
+            <button type="button" className="linklike" onClick={() => set('aparelho', device.id)}>{text}</button>
+          );
           return (
-            <DataTable
-              rows={rows}
-              rowKey={(device) => device.id}
-              noun={['aparelho', 'aparelhos']}
-              columns={[
-                { id: 'name', label: 'Nome', sort: deviceName, render: (device) => <strong>{deviceName(device)}</strong> },
-                { id: 'user', label: 'Quem usa', sort: (device) => device.userName, render: (device) => device.userName ?? '—' },
-                {
-                  id: 'seen',
-                  label: 'Último sinal',
-                  sort: (device) => device.lastSeenAt,
-                  render: (device) => (
-                    <span className="row">
-                      <span title={dateTime(device.lastSeenAt)}>{ago(device.lastSeenAt)}</span>
-                      {silent(device, quiet) && <Badge tone="warn">Sem sinal há {plural(quiet, 'dia', 'dias')} ou mais</Badge>}
-                    </span>
-                  ),
-                },
-                { id: 'sent', label: 'Registros enviados', numeric: true, sort: (device) => device.lastSequence, render: (device) => number(device.lastSequence) },
-                {
-                  id: 'status',
-                  label: 'Situação',
-                  sort: (device) => device.status,
-                  render: (device) => device.status === 'ACTIVE'
-                    ? <Badge tone="ok">Liberado</Badge>
-                    : <Badge tone="warn">{device.status === 'BLOCKED' ? 'Bloqueado' : 'Desativado'}</Badge>,
-                },
-                ...(manage ? [{
-                  id: 'actions',
-                  label: 'Ações',
-                  render: (device: Device) => (
-                    <div className="row">
-                      <Button small onClick={() => setAction({ kind: 'rename', device })}>Mudar nome</Button>
-                      {device.status === 'ACTIVE' && <Button small onClick={() => setAction({ kind: 'block', device })}>Bloquear aparelho</Button>}
-                      {device.status === 'BLOCKED' && <Button small onClick={() => setAction({ kind: 'unblock', device })}>Liberar aparelho</Button>}
-                    </div>
-                  ),
-                }] : []),
-              ]}
-            />
+            <>
+              <div className="filters">
+                <Field label="Situação">
+                  <select value={status} onChange={(event) => set('situacao', event.target.value)}>
+                    <option value="">Todas</option>
+                    <option value="ACTIVE">Liberados</option>
+                    <option value="BLOCKED">Bloqueados</option>
+                  </select>
+                </Field>
+                <Field label="Sinal">
+                  <select value={signal} onChange={(event) => set('sinal', event.target.value)}>
+                    <option value="">Todos</option>
+                    <option value="sem">Sem sinal há {plural(quiet, 'dia', 'dias')} ou mais</option>
+                    <option value="com">Com sinal recente</option>
+                  </select>
+                </Field>
+                <Field label="Quem usa">
+                  <select value={person} onChange={(event) => set('pessoa', event.target.value)}>
+                    <option value="">Todos</option>
+                    {users.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                  </select>
+                </Field>
+                {filtered && rows.length > 0 && <Button onClick={clear}>Limpar filtros</Button>}
+              </div>
+              {manage && rows.length > 0 && (
+                <div className="row device-bulk">
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={chosen.length === rows.length}
+                      onChange={(event) => setMarked(event.target.checked ? rows.map((device) => device.id) : [])}
+                    />
+                    Marcar {rows.length === 1 ? 'o aparelho' : `os ${number(rows.length)} aparelhos`}
+                  </label>
+                  {chosen.length > 0 && (
+                    <>
+                      <Button small variant="danger" onClick={() => setMany('BLOCKED')}>Bloquear {plural(chosen.length, 'marcado', 'marcados')}</Button>
+                      <Button small onClick={() => setMany('ACTIVE')}>Liberar {plural(chosen.length, 'marcado', 'marcados')}</Button>
+                    </>
+                  )}
+                </div>
+              )}
+              {rows.length === 0 ? <Empty title="Nada com esses filtros" action={<Button onClick={clear}>Limpar filtros</Button>} /> : (
+                <div>
+                  <DataTable
+                    rows={rows}
+                    rowKey={(device) => device.id}
+                    noun={['aparelho', 'aparelhos']}
+                    columns={[
+                      { id: 'name', label: 'Nome', sort: deviceName, render: (device) => <strong>{nameButton(device, deviceName(device))}</strong> },
+                      {
+                        id: 'user',
+                        label: 'Quem usa',
+                        sort: (device) => device.userName,
+                        search: (device) => device.userName,
+                        render: (device) => device.userName ? nameButton(device, device.userName) : '—',
+                      },
+                      {
+                        id: 'seen',
+                        label: 'Último sinal',
+                        sort: (device) => device.lastSeenAt,
+                        render: (device) => (
+                          <span className="row">
+                            <span title={dateTime(device.lastSeenAt)}>{ago(device.lastSeenAt)}</span>
+                            {silent(device, quiet) && <Badge tone="warn">Sem sinal há {plural(quiet, 'dia', 'dias')} ou mais</Badge>}
+                          </span>
+                        ),
+                      },
+                      { id: 'status', label: 'Situação', sort: (device) => device.status, render: statusBadge },
+                      ...(manage ? [{
+                        id: 'actions',
+                        label: 'Ações',
+                        render: (device: Device) => (
+                          <div className="row">
+                            <label className="check">
+                              <input
+                                type="checkbox"
+                                checked={marked.includes(device.id)}
+                                onChange={(event) => setMarked(event.target.checked ? [...marked, device.id] : marked.filter((id) => id !== device.id))}
+                              />
+                              Marcar
+                            </label>
+                            {device.status === 'ACTIVE'
+                              ? <Button small onClick={() => setAction({ kind: 'block', device })}>Bloquear</Button>
+                              : device.status === 'BLOCKED' && <Button small onClick={() => setAction({ kind: 'unblock', device })}>Liberar</Button>}
+                          </div>
+                        ),
+                      }] : []),
+                    ]}
+                  />
+                </div>
+              )}
+              {many && chosen.length > 0 && (
+                <ManyDialog status={many} devices={chosen} onClose={(done) => { setMany(null); if (done) setMarked([]); }} />
+              )}
+            </>
           );
         }}</Loaded>
       </Card>
+      {opened && !action && (
+        <DetailDialog id={opened} manage={manage} quiet={quiet} onAction={setAction} onClose={() => set('aparelho', '')} />
+      )}
       {action && <DeviceDialog {...action} onClose={() => setAction(null)} />}
     </>
+  );
+}
+
+function ManyDialog({ status, devices, onClose }: { status: 'BLOCKED' | 'ACTIVE'; devices: Device[]; onClose: (done: boolean) => void }) {
+  const client = useQueryClient();
+  const toast = useToast();
+  const [failed, setFailed] = useState<string[]>([]);
+  const block = status === 'BLOCKED';
+  const save = useMutation({
+    mutationFn: () => send<{ data: { done: string[]; failed: string[] } }>('POST', '/devices/status', { ids: devices.map((item) => item.id), status }),
+    onSuccess: ({ data }) => {
+      void client.invalidateQueries({ queryKey: ['devices'] });
+      void client.invalidateQueries({ queryKey: ['audit'] });
+      if (data.failed.length) {
+        setFailed(devices.filter((item) => data.failed.includes(item.id)).map(deviceName));
+        return;
+      }
+      toast(block ? 'Aparelhos bloqueados.' : 'Aparelhos liberados.');
+      onClose(true);
+    },
+  });
+  const verb = block ? 'Bloquear' : 'Liberar';
+
+  return (
+    <Dialog
+      title={`${verb} ${plural(devices.length, 'aparelho', 'aparelhos')}`}
+      onClose={() => onClose(false)}
+      footer={(
+        <>
+          <Button onClick={() => onClose(false)}>{failed.length ? 'Fechar' : 'Cancelar'}</Button>
+          {!failed.length && (
+            <Button variant={block ? 'danger' : 'primary'} busy={save.isPending} onClick={() => save.mutate()}>{verb} todos</Button>
+          )}
+        </>
+      )}
+    >
+      <div className="stack">
+        {save.error && <Notice tone="warn">{messageOf(save.error)}</Notice>}
+        {failed.length > 0 && <Notice tone="warn">Não deu certo em: {failed.join(', ')}. Os outros já mudaram.</Notice>}
+        <ul style={{ margin: 0, paddingLeft: 20 }}>
+          {devices.map((item) => <li key={item.id}>{deviceName(item)}{item.userName && `, de ${item.userName}`}</li>)}
+        </ul>
+        <p>{block
+          ? 'Eles param de funcionar na hora. O que só está neles fica parado até liberar.'
+          : 'Eles voltam a funcionar e podem enviar o que ficou guardado. Libere só os que estão em mãos de confiança.'}</p>
+      </div>
+    </Dialog>
+  );
+}
+
+function DetailDialog({ id, manage, quiet, onAction, onClose }: {
+  id: string; manage: boolean; quiet: number; onAction: (action: Action) => void; onClose: () => void;
+}) {
+  const { user } = useAuth();
+  // "Quem mexeu" é de quem vê a organização inteira.
+  const reads = !(user as { propertyIds?: string[] | null }).propertyIds &&
+    user.roles.some((role) => ['PROD', 'AUDI', 'ADMO', 'ADMP'].includes(role));
+  const query = useList<Detail>(['devices', id], `/devices/${id}`);
+  const device = query.data;
+
+  return (
+    <Dialog
+      title={device ? deviceName(device) : 'Aparelho'}
+      onClose={onClose}
+      footer={(
+        <>
+          {device && reads && (
+            <Link className="btn" to={`/auditoria?aparelho=${id}`}>Ver tudo deste aparelho</Link>
+          )}
+          {device && manage && <Button onClick={() => onAction({ kind: 'rename', device })}>Mudar nome</Button>}
+          {device && manage && device.status === 'ACTIVE' && <Button variant="danger" onClick={() => onAction({ kind: 'block', device })}>Bloquear</Button>}
+          {device && manage && device.status === 'BLOCKED' && <Button variant="primary" onClick={() => onAction({ kind: 'unblock', device })}>Liberar</Button>}
+        </>
+      )}
+    >
+      <Loaded query={query}>{(found) => (
+        <div className="stack">
+          <div className="row">
+            {statusBadge(found)}
+            {silent(found, quiet) && <Badge tone="warn">Sem sinal há {plural(quiet, 'dia', 'dias')} ou mais</Badge>}
+          </div>
+          <dl className="device-facts">
+            <div><dt>Quem usa</dt><dd>{found.userName ?? 'Ninguém'}</dd></div>
+            <div><dt>Modelo</dt><dd>{found.model ?? 'Não informado'}</dd></div>
+            <div><dt>Versão do aplicativo</dt><dd>{found.appVersion ?? 'Ainda não enviou registro'}</dd></div>
+            <div><dt>Ligado desde</dt><dd>{dateTime(found.enrolledAt)}</dd></div>
+            <div><dt>Último sinal</dt><dd>{found.lastSeenAt ? dateTime(found.lastSeenAt) : 'Nunca'}</dd></div>
+            <div><dt>Registros enviados</dt><dd>{number(found.sent)}</dd></div>
+            <div><dt>Registros recusados</dt><dd>{number(found.refused)}</dd></div>
+          </dl>
+          <section>
+            <h3>Quem já usou</h3>
+            {found.users.length === 0 ? <p className="soft">Nada guardado ainda.</p> : found.users.map((item) => (
+              <p key={item.name + item.firstAt}><strong>{item.name}</strong> <span className="soft small">de {date(item.firstAt)} a {date(item.lastAt)}</span></p>
+            ))}
+          </section>
+          <section>
+            <h3>Entradas</h3>
+            {found.entries.length === 0 ? <p className="soft">Nenhuma entrada guardada.</p> : found.entries.map((item) => (
+              <p key={item.at}>{item.name ?? 'Pessoa'} <span className="soft small">{dateTime(item.at)}, {item.how === 'code' ? 'com código' : 'com senha'}</span></p>
+            ))}
+          </section>
+          {found.refusals.length > 0 && (
+            <section>
+              <h3>Últimos recusados</h3>
+              {found.refusals.map((item) => (
+                <p key={item.at + item.code}>
+                  {EVENTS[item.eventType ?? ''] ?? 'Registro'}: {PROBLEMS[item.type ?? '']?.title ?? 'não passou nas regras'}{' '}
+                  <span className="soft small">{dateTime(item.at)}</span>
+                </p>
+              ))}
+            </section>
+          )}
+          {found.addresses && (
+            <section>
+              <h3>Endereço de rede (IP)</h3>
+              {found.addresses.length === 0 ? <p className="soft">Nenhum guardado nos últimos {found.addressDays} dias.</p> : found.addresses.map((item, index) => (
+                <p key={item.ip}>
+                  <span className="mono break">{item.ip}</span>{' '}
+                  <span className="soft small">{index === 0 ? 'o mais recente, ' : ''}de {date(item.firstAt)} a {date(item.lastAt)}</span>
+                </p>
+              ))}
+              <p className="soft small">Só quem administra vê. Some {found.addressDays} dias depois do último uso.</p>
+            </section>
+          )}
+        </div>
+      )}</Loaded>
+    </Dialog>
   );
 }
 

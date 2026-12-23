@@ -391,6 +391,8 @@ export type Device = {
   lastSeenAt: string | null;
   userName: string | null;
   userId: string | null;
+  /** Versão do aplicativo no último registro enviado; nula antes do primeiro. */
+  appVersion: string | null;
 };
 
 export type AuditEntry = {
