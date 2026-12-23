@@ -269,7 +269,7 @@ test('rastreio desligado: nada se grava e a viagem segue aberta', async () => {
      ON CONFLICT (organization_id, key) DO UPDATE SET value = EXCLUDED.value`,
     [org, JSON.stringify(value), driver.userId]);
   await set(false);
-  assert.deepEqual(ok(await send(driver, trip, [point(0.5)])), { saved: 0, tripOpen: true });
+  assert.deepEqual(ok(await send(driver, trip, [point(0.5)])), { saved: 0, tripOpen: true, enabled: false });
   assert.equal((await live(boss)).enabled, false);
   await set(true);
 });

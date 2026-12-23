@@ -109,7 +109,7 @@ export class TrackingController {
     if (!trip) throw notFound();
     const tripOpen = trip.status === 'DISPATCHED';
     if (!(await this.settings.get(user.organizationId))['tracking.enabled']) {
-      return { data: { saved: 0, tripOpen } };
+      return { data: { saved: 0, tripOpen, enabled: false } };
     }
     // Chegou onde não havia sinal: o fim do caminho sobe depois, mas só o que é da viagem.
     const latest = tripOpen ? Date.now() + 5 * 60_000 : new Date(trip.endedAt).getTime();
