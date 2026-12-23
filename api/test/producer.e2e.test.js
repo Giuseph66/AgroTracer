@@ -84,3 +84,27 @@ test('o comprovante da brucelose lista o semestre e não inventa veterinário ne
   if (!inWindow) assert.equal(alert, false);
   else if (vaccinatedInSemester) assert.equal(alert, true);
 });
+
+test('a folha do frigorífico traz idade, carência e GTA, do lote e do embarque que já saiu', async () => {
+  const lot = `Folha ${run}`;
+  const animalId = await newAnimal(`FL${run}`, ago(400));
+  await record('LOT_CHANGE', { animalId, payload: { toLot: lot } });
+  const sheet = await table(`/reports/tables/packer?lot=${encodeURIComponent(lot)}`);
+  assert.equal(sheet.rows.length, 1);
+  assert.equal(sheet.rows[0][5], '13');
+  assert.equal(sheet.rows[0][6], 'Sem carência');
+  assert.ok(sheet.attached.items.length);
+  assert.ok(!sheet.columns.some((column) => /registrou/i.test(column.label)));
+
+  const shipmentId = uuidv7();
+  const partners = (await call('/registry/partners')).body.data;
+  await record('SHIPMENT_DISPATCHED', {
+    subjectId: shipmentId,
+    payload: { animalIds: [animalId], destinationPartnerId: partners[0].id, purpose: 'VENDA' },
+  });
+  const gone = await table(`/reports/tables/packer?shipment=${shipmentId}`);
+  assert.deepEqual(gone.rows.map((row) => row[0]), [`FL${run}`]);
+  assert.ok(gone.summary.some((item) => item.label.startsWith('Em carência na saída')));
+  assert.equal((await call('/reports/tables/packer')).status, 400);
+  assert.equal((await call(`/reports/tables/packer?shipment=${uuidv7()}`)).status, 404);
+});

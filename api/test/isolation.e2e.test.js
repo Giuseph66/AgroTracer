@@ -598,3 +598,17 @@ test('o comprovante da brucelose não mostra bezerra de outra organização', as
   assert.ok(theirs.rows.every((row) => !tags.has(row[0])));
   assert.equal(theirs.rows.length, 0);
 });
+
+test('a folha do frigorífico de uma organização não sai para outra', async () => {
+  const animalId = await newAnimal(a);
+  const lot = `Sigiloso ${uuidv7()}`;
+  assert.equal((await record(a, 'LOT_CHANGE', { animalId, payload: { toLot: lot } })).status, 'ACCEPTED');
+  const shipmentId = uuidv7();
+  assert.equal((await record(a, 'SHIPMENT_DISPATCHED', {
+    subjectId: shipmentId, payload: { animalIds: [animalId], destinationPropertyId: other.property, purpose: 'VENDA' },
+  })).status, 'ACCEPTED');
+  for (const query of [`lot=${encodeURIComponent(lot)}`, `shipment=${shipmentId}`]) {
+    // Nem o destino: a folha é de quem vende.
+    assert.equal((await call(`/reports/tables/packer?${query}`, { token: b.accessToken })).status, 404, query);
+  }
+});

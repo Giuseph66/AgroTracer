@@ -20,7 +20,7 @@ import { Column, csvFile, Period, TABLES } from './tables';
 export class ReportsController {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
-  /** Relatório para a tela: `stock`, `movements`, `gain`, `health`, `withdrawal`, `brucellosis`, `identification`. */
+  /** Relatório para a tela: `stock`, `movements`, `gain`, `health`, `withdrawal`, `brucellosis`, `packer`, `identification`. */
   @Get('tables/:report')
   @ApiKeyReadable()
   async table(
