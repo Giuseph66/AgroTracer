@@ -35,6 +35,7 @@ export function ReportsPage() {
         {exports
           ? <div className="rep-table"><Report property={user.propertyName} sheets={sheets} /></div>
           : <Notice>Seu acesso não permite gerar relatórios nem baixar arquivos. Peça a quem cuida da fazenda.</Notice>}
+        {sheets && <div className="rep-downloads"><Downloads animals={animals} /></div>}
         <div className="rep-official">
           <Card
             title="Identificação oficial (PNIB e SISBOV)"
@@ -48,7 +49,6 @@ export function ReportsPage() {
             <Loaded query={animals}>{(list) => <Official animals={list.filter(inHerd)} property={user.propertyName} />}</Loaded>
           </Card>
         </div>
-        {sheets && <div className="rep-downloads"><Downloads animals={animals} /></div>}
       </div>
     </div>
   );
@@ -227,7 +227,7 @@ function Downloads({ animals }: { animals: ReturnType<typeof useAnimals> }) {
             <p className="soft">Um animal por linha: brinco, chip, número oficial, peso, pasto e carência.</p>
             <div className="row">
               <Button variant="primary" icon={Download} busy={busy === '/reports/animals.csv'} onClick={() => void fetchFile('/reports/animals.csv', `rebanho-${today()}.csv`)}>
-                Baixar planilha
+                Baixar rebanho
               </Button>
             </div>
           </div>
@@ -237,7 +237,7 @@ function Downloads({ animals }: { animals: ReturnType<typeof useAnimals> }) {
             ? <Empty title="Nenhum animal cadastrado">Quando o campo cadastrar um animal, escolha o brinco aqui.</Empty>
             : (
               <div className="form">
-                <p className="soft">Os dados do animal e os registros dele, com o código de comprovação de cada um.</p>
+                <p className="soft">Os dados do animal e os registros dele, com o código de cada um. O arquivo diz o que tem prova na rede e o que foi só simulação.</p>
                 <Field label="Animal">
                   <select value={chosen} onChange={(event) => setChosen(event.target.value)}>
                     <option value="">Escolha pelo brinco</option>
@@ -248,7 +248,7 @@ function Downloads({ animals }: { animals: ReturnType<typeof useAnimals> }) {
                 </Field>
                 <div className="row">
                   <Button variant="primary" icon={Download} disabled={!animal} busy={busy.endsWith('.pdf')} onClick={() => dossier('pdf')}>Baixar PDF</Button>
-                  <Button icon={Download} disabled={!animal} busy={busy.endsWith('.json')} onClick={() => dossier('json')}>Baixar dados (JSON)</Button>
+                  <Button icon={Download} disabled={!animal} busy={busy.endsWith('.json')} onClick={() => dossier('json')}>Baixar para outro sistema</Button>
                 </div>
               </div>
             )}
