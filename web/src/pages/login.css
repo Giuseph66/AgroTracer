@@ -42,6 +42,8 @@
 .herd-line { stroke: #d9c88a; stroke-width: 1.6; opacity: 0.6; }
 .herd-run { stroke: #ffdf7a; stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 5 95; animation: herd-run linear infinite; filter: drop-shadow(0 0 6px #ffcf4a); }
 .herd-link { color: #e6dcb4; animation: herd-link linear infinite; }
+[data-still] > .login-herd .herd-run { display: none; }
+[data-still] > .login-herd .herd-link { animation: none; }
 .herd-link > polygon { fill: #0d1c12; stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; }
 @keyframes herd-run { from { stroke-dashoffset: 5; } to { stroke-dashoffset: -95; } }
 @keyframes herd-link { 0% { color: #ffd84f; } 14%, 97% { color: #e6dcb4; } 100% { color: #ffd84f; } }

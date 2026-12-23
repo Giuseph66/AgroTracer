@@ -1,8 +1,9 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { NONE, number } from '../lib/format';
 import { textOf, usePageSearch } from '../lib/page-search';
+import { Elsewhere } from './elsewhere';
 import { Button, Empty } from './kit';
 import { PAGE_SIZES, PageSizeSelect, usePageSize } from './page-size';
 
@@ -41,12 +42,13 @@ export function DataTable<T>({ rows: given, columns, rowKey, onOpen, pageSize: f
 }) {
   const [sort, setSort] = useState<{ id: string; down: boolean } | null>(null);
   const [page, setPage] = useState(0);
+  const pressed = useRef({ x: 0, y: 0 });
   const chosenSize = usePageSize();
   const pageSize = fixedSize ?? chosenSize;
   const text = useCallback((row: T) => columns
     .map((column) => `${column.search?.(row) ?? ''} ${column.sort?.(row) ?? ''} ${textOf(column.render(row))}`)
     .join(' '), [columns]);
-  const { rows, query, clear } = usePageSearch(given, text, searchable);
+  const { rows, query, clear, elsewhere } = usePageSearch(given, text, searchable);
   useEffect(() => setPage(0), [rows.length, pageSize, query]);
 
   const sorted = useMemo(() => {
@@ -70,6 +72,7 @@ export function DataTable<T>({ rows: given, columns, rowKey, onOpen, pageSize: f
 
   const sortable = columns.filter((column) => column.sort);
   if (query && rows.length === 0 && given.length > 0) {
+    if (elsewhere) return <Elsewhere />;
     return <Empty title={`Nada com “${query}” nesta lista`} action={<Button onClick={clear}>Limpar busca</Button>} />;
   }
   return (
@@ -119,9 +122,12 @@ export function DataTable<T>({ rows: given, columns, rowKey, onOpen, pageSize: f
                 key={rowKey(row)}
                 className={onOpen ? 'link' : ''}
                 tabIndex={onOpen ? 0 : undefined}
+                onMouseDown={onOpen && ((event) => { pressed.current = { x: event.clientX, y: event.clientY }; })}
                 onClick={onOpen && ((event) => {
-                  // Quem arrastou para copiar um texto não quis abrir a linha.
-                  if (window.getSelection()?.type === 'Range') return;
+                  // Quem arrastou para copiar um texto não quis abrir a linha. Clique parado abre,
+                  // mesmo com texto marcado de antes: senão a linha parece travada.
+                  const moved = Math.hypot(event.clientX - pressed.current.x, event.clientY - pressed.current.y) > 4;
+                  if (moved && window.getSelection()?.type === 'Range') return;
                   if (!(event.target as HTMLElement).closest('a, button, input, select, label')) onOpen(row);
                 })}
                 onKeyDown={onOpen && ((event) => {
