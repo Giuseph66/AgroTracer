@@ -1,16 +1,18 @@
 import './trough.css';
 
 import { CircleHelp } from 'lucide-react';
-import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { useAuth } from '../lib/auth';
+import { words } from '../lib/find';
 import { date, dateTime, kg, NONE, number, plural, time, today } from '../lib/format';
+import { usePageSearch } from '../lib/page-search';
 import { useList } from '../lib/queries';
 import { useRecord } from '../lib/record';
 import { Trough } from '../ui/field-icons';
 import { Badge, Button, Card, Choice, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
-import { DataTable } from '../ui/table';
+import { DataTable, type Column } from '../ui/table';
 import { TroughFigure } from '../ui/trough';
 
 type Moment = 'MORNING' | 'AFTERNOON' | 'NIGHT';
@@ -32,6 +34,7 @@ type TroughPaddock = {
   id: string;
   name: string;
   animals: number;
+  lots: string[];
   last: Reading | null;
   today: Partial<Record<Moment, Reading>>;
   cleanDays: number;
@@ -40,6 +43,8 @@ type TroughPaddock = {
 type TroughToday = { scale: Grade[]; paddocks: TroughPaddock[] };
 
 const DAYS = 14;
+/** Cartões de uma vez; com mais cochos que isso a lista abre em linhas. */
+const CARDS = 12;
 const MOMENTS: { value: Moment; label: string }[] = [
   { value: 'MORNING', label: 'Manhã' },
   { value: 'AFTERNOON', label: 'Tarde' },
@@ -95,7 +100,6 @@ function Content() {
   const paddocks = [...query.data?.paddocks ?? []].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true }));
   const scale = query.data?.scale ?? [];
   const herds = paddocks.filter((paddock) => paddock.animals > 0);
-  const missing = herds.filter((paddock) => !readToday(paddock));
   const never = paddocks.length > 0 && paddocks.every((paddock) => !paddock.last);
   const next = () => {
     const moment = momentNow();
@@ -125,40 +129,190 @@ function Content() {
             </Empty>
           </Card>
         ) : (
-          <div className="stack">
-            {never ? (
-              <Card flush>
-                <Empty
-                  title="Nenhuma leitura ainda"
-                  action={writes && <Button variant="primary" icon={Trough} onClick={() => setReading(next())}>Fazer a primeira leitura</Button>}
-                >
-                  Antes do primeiro trato, olhe quanto sobrou no cocho e dê uma nota.
-                  A nota diz se é para aumentar, manter ou diminuir a comida.
-                </Empty>
-              </Card>
-            ) : herds.length > 0 && (
-              <p className="trough-summary">
-                {missing.length === 0
-                  ? 'Todos os pastos com gado já foram lidos hoje.'
-                  : `Falta ler hoje: ${plural(missing.length, 'pasto', 'pastos')} de ${number(herds.length)}.`}
-              </p>
-            )}
-            <div className="trough-grid">
-              {paddocks.map((paddock) => (
-                <PaddockCard key={paddock.id} paddock={paddock} max={maxOf(scale)} onRead={writes ? () => setReading(paddock.id) : undefined} />
-              ))}
-            </div>
-            {!never && (
-              <Card title="Últimos 14 dias" flush>
-                <Loaded query={history}>{(readings) => <History paddocks={paddocks} readings={readings} max={maxOf(scale)} />}</Loaded>
-              </Card>
-            )}
-          </div>
+          <Troughs
+            paddocks={paddocks}
+            readings={history.data}
+            history={history}
+            max={maxOf(scale)}
+            never={never}
+            onRead={writes ? setReading : undefined}
+            onFirst={writes ? () => setReading(next()) : undefined}
+          />
         )}
       </Loaded>
       {reading && <ReadingDialog first={reading} paddocks={paddocks} scale={scale} onClose={() => setReading(null)} />}
       {help && <ScaleDialog scale={scale} onClose={() => setHelp(false)} />}
     </>
+  );
+}
+
+function Troughs({ paddocks, readings, history, max, never, onRead, onFirst }: {
+  paddocks: TroughPaddock[];
+  readings: Reading[] | undefined;
+  history: ReturnType<typeof useList<Reading[]>>;
+  max: number;
+  never: boolean;
+  onRead?: (paddockId: string) => void;
+  onFirst?: () => void;
+}) {
+  const [params, setParams] = useSearchParams();
+  const [shown, setShown] = useState(CARDS);
+  const paddockId = params.get('pasto') ?? '';
+  const lot = params.get('lote') ?? '';
+  const status = params.get('situacao') ?? '';
+  const list = (params.get('ver') ?? (paddocks.length > CARDS ? 'lista' : 'cartoes')) === 'lista';
+  const setParam = (key: string, value: string) => {
+    setShown(CARDS);
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value) next.set(key, value);
+      else next.delete(key);
+      return next;
+    }, { replace: true });
+  };
+  const herds = paddocks.filter((paddock) => paddock.animals > 0);
+  const missing = herds.filter((paddock) => !readToday(paddock));
+  const lots = [...new Set(paddocks.flatMap((paddock) => paddock.lots))].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+  const chosen = paddocks.filter((paddock) =>
+    (!paddockId || paddock.id === paddockId) &&
+    (!lot || paddock.lots.includes(lot)) &&
+    (!status || (status === 'falta' ? paddock.animals > 0 && !readToday(paddock) : !!readToday(paddock))));
+  const text = useCallback((paddock: TroughPaddock) => {
+    const mine = (readings ?? []).filter((reading) => reading.paddockId === paddock.id);
+    return words(
+      paddock.name, ...paddock.lots, paddock.suggestion?.text, paddock.last?.meaning, paddock.last?.recordedBy,
+      ...mine.flatMap((reading) => [reading.meaning, reading.note, reading.recordedBy]),
+    );
+  }, [readings]);
+  const { rows: found, query, clear } = usePageSearch(chosen, text);
+  const filtered = !!(paddockId || lot || status);
+  const ids = new Set(found.map((paddock) => paddock.id));
+  const clearAll = () => {
+    clear();
+    setParams({}, { replace: true });
+  };
+  const columns: Column<TroughPaddock>[] = [
+    { id: 'name', label: 'Pasto', sort: (paddock) => paddock.name, render: (paddock) => <strong>{paddock.name}</strong> },
+    { id: 'lots', label: 'Lotes', render: (paddock) => paddock.lots.join(', ') || NONE },
+    { id: 'animals', label: 'Animais', numeric: true, sort: (paddock) => paddock.animals, render: (paddock) => number(paddock.animals) },
+    ...MOMENTS.map(({ value, label }): Column<TroughPaddock> => ({
+      id: value,
+      label,
+      render: (paddock) => {
+        const reading = paddock.today[value];
+        return reading ? <span className={`trough-pill ${kind(reading.adjustPct)}`}>{score(reading.score)}</span> : NONE;
+      },
+    })),
+    {
+      id: 'advice',
+      label: 'O que fazer',
+      sort: (paddock) => paddock.suggestion?.adjustPct ?? null,
+      render: (paddock) => paddock.suggestion
+        ? (
+          <>
+            <strong>{action(paddock.suggestion.adjustPct)}</strong>
+            {paddock.suggestion.offeredKg !== null && <div className="soft small">{weight(paddock.suggestion.offeredKg)} por dia</div>}
+          </>
+        )
+        : !readToday(paddock) && paddock.animals > 0 ? <Badge tone="tag">Falta ler hoje</Badge> : <span className="soft">Sem leitura hoje</span>,
+    },
+    ...(onRead ? [{
+      id: 'read',
+      label: '',
+      render: (paddock: TroughPaddock) => (
+        <Button small aria-label={`Ler o cocho de ${paddock.name}`} onClick={() => onRead(paddock.id)}>Ler o cocho</Button>
+      ),
+    }] : []),
+  ];
+
+  return (
+    <div className="stack">
+      {never ? (
+        <Card flush>
+          <Empty
+            title="Nenhuma leitura ainda"
+            action={onFirst && <Button variant="primary" icon={Trough} onClick={onFirst}>Fazer a primeira leitura</Button>}
+          >
+            Antes do primeiro trato, olhe quanto sobrou no cocho e dê uma nota.
+            A nota diz se é para aumentar, manter ou diminuir a comida.
+          </Empty>
+        </Card>
+      ) : herds.length > 0 && (
+        <p className="trough-summary">
+          {missing.length === 0
+            ? 'Todos os pastos com gado já foram lidos hoje.'
+            : `Falta ler hoje: ${plural(missing.length, 'pasto', 'pastos')} de ${number(herds.length)}.`}
+        </p>
+      )}
+      <Card flush>
+        <div className="filters">
+          <Field label="Pasto">
+            <select value={paddockId} onChange={(event) => setParam('pasto', event.target.value)}>
+              <option value="">Todos os pastos</option>
+              {paddocks.map((paddock) => <option key={paddock.id} value={paddock.id}>{paddock.name}</option>)}
+            </select>
+          </Field>
+          {(lots.length > 0 || lot) && (
+            <Field label="Lote">
+              <select value={lot} onChange={(event) => setParam('lote', event.target.value)}>
+                <option value="">Todos os lotes</option>
+                {lots.map((name) => <option key={name} value={name}>{name}</option>)}
+              </select>
+            </Field>
+          )}
+          <Field label="Leitura de hoje">
+            <select value={status} onChange={(event) => setParam('situacao', event.target.value)}>
+              <option value="">Todos</option>
+              <option value="falta">Falta ler</option>
+              <option value="lido">Já lidos</option>
+            </select>
+          </Field>
+          <Field label="Mostrar em">
+            <select value={list ? 'lista' : 'cartoes'} onChange={(event) => setParam('ver', event.target.value)}>
+              <option value="cartoes">Cartões</option>
+              <option value="lista">Lista</option>
+            </select>
+          </Field>
+          {filtered && <Button variant="quiet" onClick={clearAll}>Limpar filtros</Button>}
+        </div>
+        {found.length === 0 ? (
+          <Empty
+            title={query ? `Nenhum cocho com “${query}”` : 'Nenhum cocho com esses filtros'}
+            action={<Button onClick={clearAll}>{query ? 'Limpar busca e filtros' : 'Limpar filtros'}</Button>}
+          />
+        ) : list && (
+          <DataTable rows={found} columns={columns} rowKey={(paddock) => paddock.id} searchable={false} noun={['cocho', 'cochos']} />
+        )}
+      </Card>
+      {!list && found.length > 0 && (
+        <>
+          <div className="trough-grid">
+            {found.slice(0, shown).map((paddock) => (
+              <PaddockCard key={paddock.id} paddock={paddock} max={max} onRead={onRead && (() => onRead(paddock.id))} />
+            ))}
+          </div>
+          {found.length > shown && (
+            <div className="row">
+              <Button onClick={() => setShown(shown + CARDS)}>Mostrar mais {number(Math.min(CARDS, found.length - shown))}</Button>
+              <span className="soft">{number(shown)} de {number(found.length)} cochos</span>
+            </div>
+          )}
+        </>
+      )}
+      {!never && found.length > 0 && (
+        <Card title="Últimos 14 dias" flush>
+          <Loaded query={history}>
+            {(all) => (
+              <History
+                paddocks={found}
+                readings={filtered || query ? all.filter((reading) => ids.has(reading.paddockId)) : all}
+                max={max}
+              />
+            )}
+          </Loaded>
+        </Card>
+      )}
+    </div>
   );
 }
 
@@ -175,6 +329,7 @@ function PaddockCard({ paddock, max, onRead }: { paddock: TroughPaddock; max: nu
         <h2>{paddock.name}</h2>
         <span className="soft">{plural(paddock.animals, 'animal', 'animais')}</span>
       </div>
+      {paddock.lots.length > 0 && <p className="soft small">Lote {paddock.lots.join(', ')}</p>}
       <div className="trough-card-figure">
         <TroughFigure score={reading?.score ?? null} max={max} size={132} />
         {reading && <strong className="trough-score">{score(reading.score)}<small>nota</small></strong>}
@@ -468,7 +623,7 @@ function History({ paddocks, readings, max }: { paddocks: TroughPaddock[]; readi
           rows={mine}
           rowKey={(reading) => reading.id}
           noun={['leitura', 'leituras']}
-          pageSize={6}
+          searchable={false}
           columns={[
             { id: 'when', label: 'Quando', render: (reading) => `${dateTime(reading.occurredAt)}, ${momentName(reading.moment).toLowerCase()}` },
             { id: 'score', label: 'Nota', render: (reading) => <span className={`trough-pill ${kind(reading.adjustPct)}`}>{score(reading.score)}</span> },

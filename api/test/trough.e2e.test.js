@@ -259,3 +259,24 @@ test('motorista, outra organização e outra fazenda não leem o cocho', async (
   assert.ok(await todayOf(paddock, auditor));
   assert.equal((await record(auditor, paddock, 1)).status, 403);
 });
+
+test('o cocho diz os lotes que estão no pasto', async () => {
+  const paddock = await newPaddock('Lotes');
+  await read(paddock, 1);
+  assert.deepEqual((await todayOf(paddock)).lots, [], 'pasto sem gado não tem lote');
+
+  const animalId = uuidv7();
+  const tag = `L${animalId.slice(-6)}`;
+  const facts = [
+    { eventType: 'REGISTER_ANIMAL', animalId, payload: {
+      speciesCode: 'BOVINE', sex: 'F', birthType: 'BORN_ON_PROPERTY', birthDate: '2025-01-10', herdLot: 'Engorda do cocho',
+      initialIdentifiers: [{ type: 'VISUAL', visualTagNumber: tag }],
+    } },
+    { eventType: 'PADDOCK_CHANGE', animalId, payload: { paddockId: paddock } },
+  ];
+  for (const fact of facts) {
+    const { body } = await call('/events/web', farm, { ...fact, occurredAt: new Date().toISOString() });
+    assert.equal(body.status, 'ACCEPTED', JSON.stringify(body));
+  }
+  assert.deepEqual((await todayOf(paddock)).lots, ['Engorda do cocho']);
+});

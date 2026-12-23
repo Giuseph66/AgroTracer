@@ -81,8 +81,10 @@ export class TroughController {
     const [settings, clock, paddocks, last, today, mornings] = await Promise.all([
       this.settings.get(user.organizationId),
       this.pool.query<{ today: string }>(`SELECT (now() AT TIME ZONE $1)::date::text AS today`, [user.timeZone]),
-      this.pool.query<{ id: string; name: string; animals: number }>(
-        `SELECT p.id, p.name, count(s.animal_id)::int AS animals
+      this.pool.query<{ id: string; name: string; animals: number; lots: string[] }>(
+        `SELECT p.id, p.name, count(s.animal_id)::int AS animals,
+                COALESCE(array_agg(DISTINCT btrim(s.current_herd_lot))
+                  FILTER (WHERE btrim(s.current_herd_lot) <> ''), '{}') AS lots
            FROM core.paddock p
            JOIN core.property farm ON farm.id = p.property_id AND farm.organization_id = $2
            LEFT JOIN read_model.animal_state s ON s.current_paddock_id = p.id
