@@ -422,7 +422,109 @@ receber, parto, morte e aviso ficam sempre. Migração 028.
   e acende o aviso `blocked-phone`.
 - "Li e concordo" na entrada do site e do app, gravado depois do login em
   `POST /v1/me/terms`; a API não recusa entrada por falta de aceite. O texto mora
-  em `web/src/lib/terms.ts` e `app/lib/core/terms.dart`; versão `2026-12-23.2`.
+  em `web/src/lib/terms.ts` e `app/lib/core/terms.dart`; versão `2026-12-23.3`.
+
+### Nota fiscal em rascunho (23/12/2026, migração 034)
+
+- Aba `/nota-fiscal` para PROD, TECN e ADMO (AUDI e ADMP leem): lista as notas
+  guardadas, ligadas ao embarque, com busca por número, chave, destinatário e data.
+- Rascunho salvo (`core.invoice_draft`, rotas `/v1/invoices/*`) com prévia do
+  DANFE, preenchido pelo embarque, impressão pelo navegador e resumo em XML, tudo
+  marcado "sem validade fiscal".
+- O sistema não emite. O rascunho fica fora de `core.document` e nunca conta como
+  nota do embarque. Só aceita CNPJ; chave com CPF é recusada.
+- Limite conhecido: XML de homologação ou sem protocolo ainda libera a saída; a
+  lista marca "XML sem autorização".
+
+### Planilha, exames e documentos (23/12/2026)
+
+- Exames: resultado de várias coletas num só diálogo, um registro por coleta.
+- Documentos: a versão nova herda na leitura os vínculos das anteriores
+  (`versionsOf`, `api/src/auth/farm-scope.ts`).
+- Trazer planilha aceita `.xlsx` e CSV (até 8 MB e 5.000 linhas), escolhe a aba e
+  mostra o que entendeu antes de gravar (`web/src/lib/spreadsheet.ts`).
+- Dossiê e Blockchain nunca mostram envio simulado como prova.
+- A posição mandada num aviso de viagem sai das telas 90 dias após o fim da
+  viagem; o registro original e a cópia de segurança não mudam.
+
+### Furos de planos e limites fechados (23/12/2026, migração 040)
+
+- Documento de viagem na estrada entra com plano vencido; "coisa aberta" conta
+  falta na chegada e carcaça sem corte (esta, por 90 dias).
+- A vaga de celular é marcada na pessoa (`app_user.phone_at`); aparelho
+  compartilhado conta cada uma, e quem já entrou não é barrado.
+- Registro recusado de área escondida aparece, resumido, para a administração sem
+  corte. Dossiê e relatórios seguem plano e papel próprio; a cópia de segurança
+  traz os papéis próprios.
+- Fazenda desativada recusa registro novo (`PROPERTY_INACTIVE`), menos o que termina
+  algo em andamento; pedido de mudança não desativa fazenda.
+
+### Para o produtor (23/12/2026)
+
+- Relatórios: comprovante da brucelose por semestre, com aviso 30 dias antes de
+  10/07 e 10/01; o site passou a pedir o lote da vacina.
+- Relatórios: prazos do PNIB (2029 para vacinados contra brucelose, 2032 para os
+  demais) na lista de quem falta identificar.
+- Lotes: data estimada de chegada no peso de venda (`herd.targetWeightKg`), pelo
+  ganho medido.
+- Folha para o frigorífico (`reports/tables/packer`), por lote ou embarque, com
+  idade, carência, quarentena, GTA e documentos.
+- Pastos: dias de ocupação e descanso (`GET properties/:id/paddocks/rotation`) e
+  UA/ha; gado em viagem não conta no pasto.
+
+### Aplicativo no brete (23/12/2026)
+
+O aplicativo desta seção e da "Pasto e avisos do campo" está no ramo `obra/apk`; a
+API e o site já aceitam os registros.
+
+- A pesagem avisa a carência em vermelho, sem bloquear, e diz se o animal
+  engordou ou emagreceu contra o último peso.
+- A busca de animal também acha pelos 6 últimos algarismos do número oficial; com
+  mais de um achado, a pessoa escolhe.
+- Atalhos novos: Apartar no brete (peso, sexo ou lote; só grava mudança de pasto
+  confirmada), Magro ou gordo (`BODY_SCORE`), Anotar cobertura (`BREEDING`) e
+  Prenha ou vazia (`PREGNANCY_CHECK`, só técnico e veterinário).
+- A lista da brucelose junta os animais sem brinco numa linha com a quantidade.
+- Ficam fora: cio e desmame (sem evento no catálogo) e condenação no abate (o app
+  não tem tela de abate).
+
+### Para quem vende o sistema (23/12/2026, migração 036)
+
+- `/v1/platform/*` ganhou implantação, saúde (só contagem), `release`,
+  `announcements`, `help-requests` e `clients/:id/billing`. A cobrança é manual:
+  avisa antes, não suspende sozinha.
+- Cliente: `organization/logo` (sai nos impressos), `announcements`,
+  `help-requests` (o acesso de suporte fica ligado ao pedido) e `billing/notice`;
+  `GET /devices` diz quem está com o aplicativo antigo (`outdated`).
+- O aplicativo informa a versão do `pubspec.yaml`; antes mandava `0.2.0` fixo. Um
+  teste trava as duas iguais.
+- O aplicativo ainda não mostra os comunicados.
+
+### Pasto e avisos do campo (23/12/2026, migração 037)
+
+- Responder aviso pelo aplicativo funciona sem internet, em fila própria e sem
+  duplicar. O autor pode mandar o lugar, só no toque (P3, fora do evento).
+- Eventos `PADDOCK_COUNT`, `PADDOCK_ROUND` e `RAIN_READING`, com projeções, página
+  "Ronda e chuva" no site e `GET /v1/field/rounds`. A API recusa contagem cujo
+  resultado não bate com os números.
+- Atalhos novos: Contar o pasto, Ronda do pasto, Anotar chuva, Meu dia e Chamar o
+  responsável ([Doc 23](23-ATALHOS-DO-CAMPO.md)).
+- Letras da marca vêm dentro do aplicativo; a entrada do motorista cabe em 360×616.
+- Pendente: foto no aviso e sal no cocho.
+
+### Revisão do site (23/12/2026, migração 035)
+
+- `REGISTER_ANIMAL` aceita `sellerPartnerId` (opcional, só em comprado, parceiro
+  ativo da organização); o histórico do parceiro mostra as compras.
+- `POST /v1/registry/drivers/:id/merge` junta motoristas repetidos, sem desfazer: as
+  viagens passam para o que fica, e o código antigo segue valendo em evento de
+  celular com lista velha.
+- Desligar aparelho (`POST /v1/devices/:id/release`,
+  `POST /v1/admin/users/:userId/release-phone`) devolve a vaga do plano sem
+  suspender a pessoa; ela entra de novo com código.
+- "Quem mexeu" guarda antes e depois de fazenda, organização, papel próprio e regra
+  do calendário, e a entrada com senha no site (`SITE_ENTERED`). Telefone, e-mail,
+  documento, inscrições e posição aparecem só como "mudou".
 
 ## 3. Como rodar
 
