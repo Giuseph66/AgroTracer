@@ -148,7 +148,8 @@ function TaskForm({ task, people, herd, onClose, onSaved }: {
   const { shows } = useAuth();
   const toast = useToast();
   const paddocks = usePaddocks(herd && shows('PADDOCKS')).data ?? [];
-  const animals = useAnimals(herd).data ?? [];
+  const listing = useAnimals(herd);
+  const animals = listing.data ?? [];
   const [title, setTitle] = useState(task?.title ?? '');
   const [dueOn, setDueOn] = useState(task?.dueOn ?? '');
   const [assigneeId, setAssigneeId] = useState(task?.assigneeId ?? '');
@@ -178,7 +179,9 @@ function TaskForm({ task, people, herd, onClose, onSaved }: {
     if (save.isPending) return;
     const wrong = !title.trim() ? 'Escreva o que fazer.'
       : !dueOn ? 'Escolha até quando.'
-        : tag && !animalId ? 'Nenhum animal desta fazenda tem esse brinco.'
+        : tag && !animalId && !listing.data
+          ? (listing.isPending ? 'Ainda carregando os animais. Tente de novo.' : 'Não deu para conferir o brinco: a lista de animais não carregou.')
+          : tag && !animalId ? 'Nenhum animal desta fazenda tem esse brinco.'
           : tag && found.length > 1 ? 'Há mais de um animal com esse brinco. Deixe o brinco vazio e escreva-o em “O que fazer”.' : '';
     setProblem(wrong);
     if (!wrong) save.mutate();
