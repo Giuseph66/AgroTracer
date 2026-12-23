@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
@@ -15,6 +16,7 @@ enum AuthFeedbackKind {
   twoStepWrong,
   suspended,
   tooManyTries,
+  blocked,
   service,
 }
 
@@ -81,6 +83,11 @@ class AuthSession extends ChangeNotifier {
   static const _tokenKey = 'traceagro.auth.token';
   static const _identityKey = 'traceagro.auth.identity';
   static const _installationKey = 'traceagro.device.installation';
+  static const _blockedKey = 'traceagro.device.blocked';
+  static const _device = MethodChannel('soberano/device');
+
+  /// Recado de celular bloqueado; fica até alguém conseguir entrar.
+  String? blockedNotice;
 
   /// A escolha é da pessoa, não do aparelho, e sobrevive a sair e entrar.
   String get _farmKey => 'traceagro.farm.${identity.actorId}';
@@ -169,8 +176,10 @@ class AuthSession extends ChangeNotifier {
       can('users.manage') || roles.contains('ADMO') || roles.contains('ADMP');
 
   Future<void> restore() async {
+    unawaited(_readHardwareId());
     try {
       final prefs = await SharedPreferences.getInstance();
+      blockedNotice = prefs.getString(_blockedKey);
       accessToken = prefs.getString(_tokenKey);
       final raw = prefs.getString(_identityKey);
       if (raw != null) {
@@ -230,6 +239,7 @@ class AuthSession extends ChangeNotifier {
           suspended = true;
           await _persist();
         } else if (me.statusCode == 401 || me.statusCode == 403) {
+          await _rememberBlock(me.body);
           await logout(notify: false);
         } else {
           throw _AuthRequestException(me.statusCode, me.body);
@@ -432,6 +442,46 @@ class AuthSession extends ChangeNotifier {
     return created;
   }
 
+  /// Número do telefone, o mesmo depois de reinstalar. Lido na abertura: a
+  /// entrada não espera por ele. Fora do Android fica nulo.
+  String? _hardwareId;
+
+  Future<void> _readHardwareId() async {
+    try {
+      _hardwareId = await _device.invokeMethod<String>('hardwareId');
+    } catch (_) {
+      // Sem o número vale o da instalação.
+    }
+  }
+
+  /// Guarda o recado se a recusa for de celular bloqueado.
+  Future<void> _rememberBlock(String body) async {
+    if (_codeOf(body) != 'ERR-DEV-001') return;
+    String? contact;
+    try {
+      contact = (jsonDecode(body) as Map)['contact'] as String?;
+    } catch (_) {
+      // Sem recado da fazenda vale o texto padrão.
+    }
+    blockedNotice = _blockedText(contact);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_blockedKey, blockedNotice!);
+  }
+
+  static String _blockedText(String? contact) =>
+      'Este celular foi bloqueado. '
+      '${contact == null || contact.isEmpty ? 'Fale com quem cuida da fazenda.' : contact}';
+
+  /// A sessão caiu no meio do uso: antes de sair, pergunta se foi bloqueio.
+  Future<void> findOutBlock() async {
+    if (accessToken == null) return;
+    try {
+      await _rememberBlock((await _me(headers)).body);
+    } catch (_) {
+      // Sem rede fica sem recado; a próxima entrada conta.
+    }
+  }
+
   Future<bool> login(String email, String password, {String? twoStepCode}) =>
       _enter('dev-login', {
         'email': email,
@@ -455,6 +505,7 @@ class AuthSession extends ChangeNotifier {
             body: jsonEncode({
               ...credentials,
               'installationId': await _installationId(),
+              'hardwareId': ?_hardwareId,
               'model': defaultTargetPlatform.name,
             }),
           )
@@ -474,8 +525,11 @@ class AuthSession extends ChangeNotifier {
           : null;
       await _applyFarmChoice(principal);
       await _persist();
+      blockedNotice = null;
+      await (await SharedPreferences.getInstance()).remove(_blockedKey);
       return true;
     } catch (err) {
+      if (err is _AuthRequestException) await _rememberBlock(err.body);
       final feedback = _friendlyFeedback(err);
       error = route == 'pair' && feedback.kind == AuthFeedbackKind.credentials
           ? 'Este código não confere ou já venceu. Peça um novo na fazenda.'
@@ -670,6 +724,10 @@ class AuthSession extends ChangeNotifier {
   _AuthFeedback _friendlyFeedback(Object err) {
     if (err is _AuthRequestException) {
       final refusal = switch (_codeOf(err.body)) {
+        'ERR-DEV-001' => _AuthFeedback(
+          AuthFeedbackKind.blocked,
+          blockedNotice ?? _blockedText(null),
+        ),
         'ERR-AUTH-2STEP' => const _AuthFeedback(
           AuthFeedbackKind.twoStep,
           'Agora digite os 6 números do aplicativo de verificação.',

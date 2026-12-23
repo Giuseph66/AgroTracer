@@ -3,6 +3,7 @@ package com.neurelix.traceagro_app
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 import com.neurelix.traceagro_app.trip.TripChannel
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -17,6 +18,17 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "soberano/notices")
             .setMethodCallHandler { call, result ->
                 if (call.method == "ask") askForNotices(result) else result.notImplemented()
+            }
+        // Número do telefone, o mesmo depois de reinstalar: o bloqueio se apoia nele.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "soberano/device")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "hardwareId") {
+                    result.success(
+                        Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID),
+                    )
+                } else {
+                    result.notImplemented()
+                }
             }
     }
 

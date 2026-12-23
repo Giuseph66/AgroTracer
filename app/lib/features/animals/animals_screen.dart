@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/ta_picker.dart';
 import '../../core/widgets/adaptive.dart';
 import '../../core/ui_profile/ui_access.dart';
 import '../../core/ui_profile/ui_profile_scope.dart';
@@ -156,24 +157,13 @@ class _AnimalsScreenState extends State<AnimalsScreen> {
                       Row(
                         children: [
                           Expanded(
-                            child: DropdownButtonFormField<LifecycleStatus?>(
-                              initialValue: statusFilter,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Status',
-                                isDense: true,
-                              ),
-                              items: [
-                                const DropdownMenuItem<LifecycleStatus?>(
-                                  value: null,
-                                  child: Text('Todos'),
-                                ),
-                                ...LifecycleStatus.values.map(
-                                  (status) => DropdownMenuItem(
-                                    value: status,
-                                    child: Text(status.label),
-                                  ),
-                                ),
+                            child: TaPicker<LifecycleStatus?>(
+                              label: 'Status',
+                              value: statusFilter,
+                              options: [
+                                (null, 'Todos'),
+                                for (final status in LifecycleStatus.values)
+                                  (status, status.label),
                               ],
                               onChanged: (value) =>
                                   setState(() => statusFilter = value),
@@ -181,23 +171,16 @@ class _AnimalsScreenState extends State<AnimalsScreen> {
                           ),
                           const SizedBox(width: TaSpace.sm),
                           Expanded(
-                            child: DropdownButtonFormField<String>(
-                              initialValue: sort,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Ordenar',
-                                isDense: true,
-                              ),
-                              items: const ['Brinco', 'Peso', 'GMD']
-                                  .map(
-                                    (item) => DropdownMenuItem(
-                                      value: item,
-                                      child: Text(item),
-                                    ),
-                                  )
-                                  .toList(),
+                            child: TaPicker<String>(
+                              label: 'Ordenar',
+                              value: sort,
+                              options: const [
+                                ('Brinco', 'Brinco'),
+                                ('Peso', 'Peso'),
+                                ('GMD', 'GMD'),
+                              ],
                               onChanged: (value) =>
-                                  setState(() => sort = value ?? sort),
+                                  setState(() => sort = value),
                             ),
                           ),
                         ],
@@ -206,26 +189,13 @@ class _AnimalsScreenState extends State<AnimalsScreen> {
                       Row(
                         children: [
                           Expanded(
-                            child: DropdownButtonFormField<String?>(
-                              initialValue: sexFilter,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Sexo',
-                                isDense: true,
-                              ),
-                              items: const [
-                                DropdownMenuItem<String?>(
-                                  value: null,
-                                  child: Text('Todos'),
-                                ),
-                                DropdownMenuItem<String?>(
-                                  value: 'F',
-                                  child: Text('Fêmeas'),
-                                ),
-                                DropdownMenuItem<String?>(
-                                  value: 'M',
-                                  child: Text('Machos'),
-                                ),
+                            child: TaPicker<String?>(
+                              label: 'Sexo',
+                              value: sexFilter,
+                              options: const [
+                                (null, 'Todos'),
+                                ('F', 'Fêmeas'),
+                                ('M', 'Machos'),
                               ],
                               onChanged: (value) =>
                                   setState(() => sexFilter = value),
@@ -233,48 +203,29 @@ class _AnimalsScreenState extends State<AnimalsScreen> {
                           ),
                           const SizedBox(width: TaSpace.sm),
                           Expanded(
-                            child: DropdownButtonFormField<String>(
-                              initialValue: ageFilter,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Idade',
-                                isDense: true,
-                              ),
-                              items:
-                                  const ['Todas', '0–12 m', '13–24 m', '25+ m']
-                                      .map(
-                                        (item) => DropdownMenuItem(
-                                          value: item,
-                                          child: Text(item),
-                                        ),
-                                      )
-                                      .toList(),
-                              onChanged: (value) => setState(
-                                () => ageFilter = value ?? ageFilter,
-                              ),
+                            child: TaPicker<String>(
+                              label: 'Idade',
+                              value: ageFilter,
+                              options: const [
+                                ('Todas', 'Todas'),
+                                ('0–12 m', '0–12 m'),
+                                ('13–24 m', '13–24 m'),
+                                ('25+ m', '25+ m'),
+                              ],
+                              onChanged: (value) =>
+                                  setState(() => ageFilter = value),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: TaSpace.sm),
-                      DropdownButtonFormField<String?>(
-                        initialValue: paddockFilter,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Pasto',
-                          isDense: true,
-                        ),
-                        items: [
-                          const DropdownMenuItem<String?>(
-                            value: null,
-                            child: Text('Todos os pastos'),
-                          ),
-                          ...services.herd.paddocks.map(
-                            (paddock) => DropdownMenuItem<String?>(
-                              value: paddock.id,
-                              child: Text(paddock.name),
-                            ),
-                          ),
+                      TaPicker<String?>(
+                        label: 'Pasto',
+                        value: paddockFilter,
+                        options: [
+                          (null, 'Todos os pastos'),
+                          for (final paddock in services.herd.paddocks)
+                            (paddock.id, paddock.name),
                         ],
                         onChanged: (value) =>
                             setState(() => paddockFilter = value),

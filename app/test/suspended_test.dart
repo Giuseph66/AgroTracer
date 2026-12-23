@@ -105,6 +105,7 @@ void main() {
       await services.ui.init();
       await tester.pumpWidget(appWith(services, const LoginScreen()));
       await tester.pump();
+      await tap(tester, find.byKey(const ValueKey('terms-check')));
 
       if (by == 'código') {
         for (final digit in '12345678'.split('')) {

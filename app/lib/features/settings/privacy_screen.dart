@@ -11,84 +11,6 @@ import '../../core/voice/voice.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/guided.dart';
 
-const _sections = <(String, List<String>)>[
-  (
-    'O que fica guardado do celular',
-    [
-      'O tipo do aparelho e um número desta instalação do aplicativo.',
-      'A versão do aplicativo.',
-      'Quando cada pessoa entrou, se foi com código ou com senha, e o último sinal.',
-      'O endereço de rede (IP) por onde o celular falou com o sistema.',
-      'No próprio celular ficam os registros ainda não enviados.',
-    ],
-  ),
-  (
-    'A posição do motorista',
-    [
-      'Só durante uma viagem, e só depois que o motorista permite no celular.',
-      'Na viagem ligada, a posição segue mesmo com o aplicativo fechado. Um aviso fica na tela do celular, com o botão "Parar de mandar".',
-      'A fazenda pode desligar o rastreio nos ajustes.',
-      'Um aviso de viagem pode levar junto o lugar onde foi feito.',
-    ],
-  ),
-  (
-    'O que você registra',
-    [
-      'O que foi anotado sobre o gado, com o seu nome, o dia, a hora e o aparelho.',
-      'Fotos, notas e documentos que forem anexados.',
-      'Registro não se apaga. Erro se conserta com outro registro, e o antigo continua guardado.',
-    ],
-  ),
-  (
-    'Seu cadastro',
-    [
-      'Nome, telefone, e-mail, papel e fazendas em que trabalha.',
-      'Do motorista, também a categoria e a validade da CNH e o RNTRC.',
-      'A senha é guardada embaralhada: ninguém consegue ler.',
-    ],
-  ),
-  (
-    'Para que serve',
-    [
-      'Saber quem fez cada registro e provar a origem do gado.',
-      'Bloquear um celular perdido e perceber entrada estranha.',
-      'Acompanhar a viagem do gado.',
-    ],
-  ),
-  (
-    'Quem vê',
-    [
-      'As pessoas da sua fazenda, cada uma até onde o papel dela deixa.',
-      'O endereço de rede, só quem administra a conta.',
-      'A posição, quem é da fazenda de onde o gado saiu e o próprio motorista.',
-      'O suporte do sistema, só quando a fazenda permite. Ele não vê o endereço de rede.',
-      'A comprovação em blockchain guarda só um código do registro, sem nome, telefone ou posição.',
-      'Os mapas vêm do OpenStreetMap e da Esri. Ao abrir um mapa, eles recebem o seu endereço de rede e a região olhada.',
-      'O aplicativo pode baixar as letras da tela do Google.',
-    ],
-  ),
-  (
-    'Por quanto tempo',
-    [
-      'Posição da viagem: apagada 90 dias depois que a viagem termina.',
-      'Endereço de rede: apagado 90 dias depois do último uso.',
-      'Registros, entradas, "Quem mexeu" e cadastro: hoje não são apagados sozinhos.',
-    ],
-  ),
-  (
-    'O que o aplicativo não usa',
-    ['Não usa o microfone, a câmera nem a sua lista de contatos.'],
-  ),
-  (
-    'Para corrigir, pedir cópia ou pedir para apagar',
-    [
-      'Fale com quem administra a sua fazenda.',
-      'Quem administra corrige o nome e o telefone e baixa a cópia dos dados pelo site.',
-      'Alguns registros precisam ficar guardados mesmo depois de um pedido, por serem a história do gado.',
-    ],
-  ),
-];
-
 const _intro = 'O celular e o que você faz no sistema ficam registrados.';
 
 class PrivacyScreen extends StatefulWidget {
@@ -145,7 +67,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
       hint: _intro,
       speech: '$_intro Toque no alto-falante de cada parte para ouvir.',
       children: [
-        for (final (title, lines) in _sections) ...[
+        for (final (title, lines) in termsSections) ...[
           TaCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -166,7 +88,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
           const SizedBox(height: TaSpace.md),
         ],
         Text(
-          'Versão de 23/12/2026. Este texto ainda vai passar pela revisão de um advogado.',
+          'Versão de 23/12/2026, a segunda. Este texto ainda vai passar pela revisão de um advogado.',
           style: t.bodySmall,
         ),
         const SizedBox(height: TaSpace.md),

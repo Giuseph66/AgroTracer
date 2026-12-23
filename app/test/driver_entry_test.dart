@@ -44,6 +44,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('login-driver')));
       await tester.pumpAndSettle();
     }
+    await tester.tap(find.byKey(const ValueKey('terms-check')));
+    await tester.pump();
     for (final digit in '40719352'.split('')) {
       await tester.tap(find.byKey(ValueKey('pad-$digit')));
       await tester.pump();

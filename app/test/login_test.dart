@@ -32,6 +32,8 @@ void main() {
     Size size = const Size(412, 915),
     double scale = 1,
     UiStyle? style,
+    bool agree = true,
+    String body = '{}',
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -47,7 +49,7 @@ void main() {
         client: MockClient((request) async {
           requests.add(request);
           if (offline) throw http.ClientException('Failed to fetch');
-          return http.Response('{}', status);
+          return http.Response(body, status);
         }),
       ),
       voice: Voice(engine: voice),
@@ -62,6 +64,11 @@ void main() {
       ),
     );
     await tester.pump();
+    if (agree) {
+      await tester.ensureVisible(find.byKey(const ValueKey('terms-check')));
+      await tester.tap(find.byKey(const ValueKey('terms-check')));
+      await tester.pumpAndSettle();
+    }
     return services;
   }
 
@@ -85,6 +92,39 @@ void main() {
           )
           .data,
   ].join();
+
+  testWidgets('sem marcar os termos o código não vai; marcando, vai', (
+    tester,
+  ) async {
+    await open(tester, agree: false);
+    await type(tester, '40719352');
+    await tester.pump();
+    expect(requests, isEmpty);
+    expect(find.textContaining('Marque que concorda'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('terms-check')));
+    await tester.pump();
+    await tester.pump();
+    expect(requests.first.url.path, '/v1/auth/pair');
+  });
+
+  testWidgets('celular bloqueado diz que foi bloqueado e o recado da fazenda', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      status: 403,
+      body:
+          '{"code":"ERR-DEV-001","contact":"Ligue para a Maria, (66) 90000-0000."}',
+    );
+    await type(tester, '40719352');
+    await tester.pump();
+    await tester.pump();
+    expect(
+      find.textContaining('Este celular foi bloqueado. Ligue para a Maria'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('já venceu'), findsNothing);
+  });
 
   testWidgets('o oitavo número envia o código sozinho, uma vez', (
     tester,
@@ -251,7 +291,7 @@ void main() {
             for (var d = 0; d < 10; d++) find.byKey(ValueKey('pad-$d')),
             find.byKey(const ValueKey('pad-erase')),
             find.byKey(const ValueKey('code-box-7')),
-            find.text('Entrar'),
+            find.byKey(const ValueKey('terms-check')),
             find.text('Não tenho código'),
             find.text('Entrar com e-mail'),
           ]) {
@@ -302,7 +342,7 @@ void main() {
         for (final finder in [
           for (var d = 0; d < 10; d++) find.byKey(ValueKey('pad-$d')),
           find.byKey(const ValueKey('code-box-7')),
-          find.text('Entrar'),
+          find.byKey(const ValueKey('terms-check')),
           find.text('Não tenho código'),
         ]) {
           expect(finder.hitTestable(), findsOneWidget, reason: '$finder');

@@ -82,6 +82,12 @@ class LoginFailure {
     'Sem internet. A primeira entrada precisa de internet.',
   );
 
+  /// Celular bloqueado: o recado fica na tela até alguém conseguir entrar.
+  static LoginFailure? blocked(AuthSession? auth) {
+    final notice = auth?.blockedNotice;
+    return notice == null ? null : LoginFailure(Icons.block, notice);
+  }
+
   factory LoginFailure.from(AuthSession auth) {
     if (auth.feedbackKind == AuthFeedbackKind.connection) return offline;
     final message = auth.error ?? 'Não deu para entrar. Tente de novo.';
@@ -97,6 +103,7 @@ class LoginFailure {
       AuthFeedbackKind.twoStepWrong => Icons.error_outline,
       AuthFeedbackKind.twoStep => Icons.phonelink_lock,
       AuthFeedbackKind.suspended => Icons.pause_circle_outline,
+      AuthFeedbackKind.blocked => Icons.block,
       _ => null,
     };
     if (icon != null) return LoginFailure(icon, message);
