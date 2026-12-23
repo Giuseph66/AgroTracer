@@ -172,6 +172,8 @@ void main() {
           300,
           scrollable: find.byType(Scrollable).last,
         );
+        await tester.ensureVisible(find.text('Sair e trocar de conta'));
+        await tester.pump();
         await tester.tap(find.text('Sair e trocar de conta'));
         await tester.pumpAndSettle();
       } else {
