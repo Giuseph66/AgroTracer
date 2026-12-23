@@ -11,14 +11,16 @@ import { resolve } from 'node:path';
 
 import { AppModule } from './app.module';
 import { assertProductionSecret } from './auth/secret';
+import { allowedOrigins } from './auth/origins';
 
 async function bootstrap() {
   assertProductionSecret();
+  const proxies = Number(process.env.TRUST_PROXY_HOPS ?? 0) || 0;
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
     // Atrás do túnel, o IP de quem chama vem no cabeçalho; conta-se quantos
     // proxies são nossos, porque o resto do cabeçalho o cliente inventa.
-    new FastifyAdapter({ trustProxy: Number(process.env.TRUST_PROXY_HOPS ?? 0) || false }),
+    new FastifyAdapter({ trustProxy: (_address, hop) => hop < proxies }),
   );
 
   // Validação forte de payloads (Doc 9 §2): campos desconhecidos rejeitam.
@@ -37,7 +39,11 @@ async function bootstrap() {
   // Métodos declarados explicitamente: o preflight do navegador recusava PUT
   // com a configuração padrão, e a edição de contorno de piquete falhava sem
   // chegar ao servidor.
+  // Publicada, só os sites listados em CORS_ORIGINS chamam a API pelo navegador.
+  // O aplicativo não passa por CORS, e o site servido aqui é da mesma origem.
   app.enableCors({
+    origin: allowedOrigins(),
+    maxAge: 86400,
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['content-type', 'authorization', 'idempotency-key', 'x-property-id', 'x-support-session'],
   });
@@ -76,7 +82,7 @@ async function serveSite(app: NestFastifyApplication) {
     decorateReply: false,
     setHeaders: (reply, path) => {
       // Os arquivos de assets/ têm hash no nome; o index precisa ser sempre novo.
-      reply.setHeader('cache-control', path.includes('/assets/')
+      reply.header('cache-control', path.includes('/assets/')
         ? 'public, max-age=31536000, immutable'
         : 'no-cache');
     },
