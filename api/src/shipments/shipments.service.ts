@@ -106,7 +106,7 @@ export type ShipmentDetail = FolderRow & {
   expectedArrival: Date | null;
   steps: Step[];
   animals: {
-    animalId: string; discrepancy: string | null;
+    animalId: string; discrepancy: string | null; sex: string | null; lastWeightKg: number | null;
     visualTagNumber: string | null; rfidCode: string | null; secondaryRfidCode: string | null;
   }[];
 };
@@ -186,6 +186,7 @@ export class ShipmentsService {
       this.pool.query(
         `SELECT sa.animal_id AS "animalId", sa.received, sa.discrepancy, ${PREPARING},
                 st.lifecycle_status AS "lifecycleStatus",
+                st.last_weight_kg::float8 AS "lastWeightKg", animal.sex,
                 visual.visual_tag_number AS "visualTagNumber",
                 rfid.rfid_code AS "rfidCode", chip2.rfid_code AS "secondaryRfidCode"
            FROM core.shipment_animal sa
@@ -193,6 +194,7 @@ export class ShipmentsService {
            LEFT JOIN read_model.animal_state st ON st.animal_id = sa.animal_id AND ${known('$2')}
             -- vendido enquanto estava na pasta: os dados dele já são do dono novo
             AND (${departed()} OR st.current_property_id = s.origin_property_id)
+           LEFT JOIN core.animal animal ON animal.id = st.animal_id
            LEFT JOIN core.animal_identifier visual
              ON visual.animal_id = st.animal_id
             AND visual.active AND visual.identifier_type = 'VISUAL'

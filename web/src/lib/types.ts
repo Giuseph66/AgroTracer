@@ -234,6 +234,8 @@ export type ShipmentDetail = Omit<Shipment, 'animalCount' | 'receivedCount' | 'd
     visualTagNumber: string | null;
     rfidCode: string | null;
     secondaryRfidCode: string | null;
+    sex: 'M' | 'F' | null;
+    lastWeightKg: number | null;
     /** Só em preparo: se subiu na última conferência. Nulo se ninguém conferiu animal por animal. */
     loaded: boolean | null;
     problem: 'GONE' | 'QUARANTINE' | 'WITHDRAWAL' | null;

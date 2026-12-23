@@ -138,3 +138,9 @@ button.trail-step:hover { background: var(--row-hover); }
   /* as três abas cabem sem rolar de lado */
   .ship-board .tabs button { flex: 1 1 auto; padding-inline: 4px; white-space: normal; }
 }
+
+/* A carga em grade: num caminhão cheio, uma coluna só desperdiça a tela. */
+.cargo { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); }
+.cargo li { display: flex; flex-wrap: wrap; align-content: start; align-items: center; gap: 6px 10px; padding: 8px 10px; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-s); }
+.cargo-what { flex: 1; min-width: 0; display: grid; }
+@media (max-width: 520px) { .cargo { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cargo li { padding: 8px; gap: 6px; } }

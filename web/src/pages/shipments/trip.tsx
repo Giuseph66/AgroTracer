@@ -2,6 +2,8 @@ import { Ban, FileText, LocateFixed, MapPin, PackageCheck, Phone, ShieldCheck } 
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import '../shipments.css';
+
 import { useAuth } from '../../lib/auth';
 import { loadedCount } from '../../lib/describe';
 import { onlyDrives } from '../../lib/driver';
@@ -59,6 +61,8 @@ export function TripActions({ shipment }: { shipment: ShipmentDetail }) {
   );
 }
 
+const CARGO_PAGE = 24;
+
 /** `story`: falso na tela da viagem, que tem a história completa ao lado do mapa. */
 export function Trip({ shipment: data, story = true }: { shipment: ShipmentDetail; story?: boolean }) {
   const { user, canRecord, sees } = useAuth();
@@ -73,6 +77,7 @@ export function Trip({ shipment: data, story = true }: { shipment: ShipmentDetai
   const toPartner = !!data.destinationPartnerId;
   const drives = onlyDrives(user.roles);
   const travelled = data.status !== 'DRAFT';
+  const [all, setAll] = useState(false);
 
   return (
     <div className="folder-desk">
@@ -111,31 +116,45 @@ export function Trip({ shipment: data, story = true }: { shipment: ShipmentDetai
             {data.routeNote && <Info title="Observação da rota"><span className="break">{data.routeNote}</span></Info>}
           </div>
         </Card>
-        <Card title={plural(data.animals.length, 'animal', 'animais')}>
-          {data.animals.map((animal) => (
-            <div key={animal.animalId} className="row ship-animal">
-              <EarTag number={animal.visualTagNumber} size={34} />
-              <AnimalName animal={animal} />
-              {stillMissing(animal) && canRecord('PROPERTY_ENTRY') && (
-                <Button
-                  small
-                  disabled={found.isPending}
-                  onClick={() => found.mutate({
-                    eventType: 'PROPERTY_ENTRY',
-                    animalId: animal.animalId,
-                    payload: { propertyId: user.propertyId, shipmentId: data.shipmentId, reason: 'MISSING_FOUND' },
-                  })}
-                >
-                  Está aqui
-                </Button>
-              )}
-              {/* A ficha só abre na fazenda onde o animal ainda consta: a de origem. */}
-              {stillMissing(animal) && !drives && isOrigin && <Link to={`/rebanho/${animal.animalId}`} className="small">Abrir animal</Link>}
-              {animal.discrepancy === 'MISSING' ? <Badge tone="warn">Faltou</Badge>
-                : animal.discrepancy === 'EXCESS' ? <Badge tone="warn">A mais</Badge>
-                  : animal.received ? <Badge tone="ok">{toPartner ? 'Entregue' : 'Chegou'}</Badge> : null}
-            </div>
-          ))}
+        <Card
+          title={plural(data.animals.length, 'animal', 'animais')}
+          action={data.animals.length > CARGO_PAGE && (
+            <Button small onClick={() => setAll(!all)}>{all ? 'Ver menos' : `Ver todos os ${number(data.animals.length)}`}</Button>
+          )}
+        >
+          <ul className="cargo">
+            {/* Quem faltou ou sobrou não pode ficar escondido depois do corte. */}
+            {(all ? data.animals : [...data.animals].sort((a, b) => Number(!!b.discrepancy) - Number(!!a.discrepancy)).slice(0, CARGO_PAGE)).map((animal) => (
+              <li key={animal.animalId}>
+                <EarTag number={animal.visualTagNumber} size={34} />
+                <span className="cargo-what">
+                  <strong>{animal.visualTagNumber ? `Brinco ${animal.visualTagNumber}` : 'Sem brinco'}</strong>
+                  <span className="soft small">
+                    {[animal.sex && (animal.sex === 'F' ? 'Fêmea' : 'Macho'), animal.lastWeightKg != null && kg(animal.lastWeightKg)].filter(Boolean).join(' · ') || NONE}
+                  </span>
+                  {animal.rfidCode && <span className="mono soft small break">{animal.rfidCode}</span>}
+                </span>
+                {stillMissing(animal) && canRecord('PROPERTY_ENTRY') && (
+                  <Button
+                    small
+                    disabled={found.isPending}
+                    onClick={() => found.mutate({
+                      eventType: 'PROPERTY_ENTRY',
+                      animalId: animal.animalId,
+                      payload: { propertyId: user.propertyId, shipmentId: data.shipmentId, reason: 'MISSING_FOUND' },
+                    })}
+                  >
+                    Está aqui
+                  </Button>
+                )}
+                {/* A ficha só abre na fazenda onde o animal ainda consta: a de origem. */}
+                {stillMissing(animal) && !drives && isOrigin && <Link to={`/rebanho/${animal.animalId}`} className="small">Abrir animal</Link>}
+                {animal.discrepancy === 'MISSING' ? <Badge tone="warn">Faltou</Badge>
+                  : animal.discrepancy === 'EXCESS' ? <Badge tone="warn">A mais</Badge>
+                    : animal.received ? <Badge tone="ok">{toPartner ? 'Entregue' : 'Chegou'}</Badge> : null}
+              </li>
+            ))}
+          </ul>
         </Card>
       </div>
       <div className="stack">
