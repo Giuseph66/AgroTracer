@@ -374,6 +374,7 @@ export type NoticeDetail = FieldNotice & {
   phone: string | null;
   mayCall: boolean;
   talk: { id: string; author: string; authorId: string; body: string; createdAt: string }[];
+  hasPhoto: boolean;
   seenBy: { name: string; seenAt: string }[];
 };
 

@@ -223,6 +223,8 @@ export function Dialog({ title, onClose, onSubmit, footer, wide, children }: {
       onCancel={(event) => {
         // A lista de um seletor é outro diálogo aqui dentro: o Esc dela não fecha este.
         if (event.target !== event.currentTarget) return;
+        // O React repassa o Esc da janela de dentro para a de fora.
+        if (event.target !== ref.current) return;
         event.preventDefault();
         onClose();
       }}
