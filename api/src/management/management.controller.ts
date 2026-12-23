@@ -341,31 +341,6 @@ export class ManagementController {
     };
   }
 
-  /** Ações administrativas da organização (Doc 7 — Auditoria). */
-  @Get('audit')
-  async audit(@Req() request: Scoped) {
-    requireRole(request.user, ['PROD', 'AUDI', 'ADMO', 'ADMP']);
-    requireAllFarms(request.user);
-    const { rows } = await this.pool.query(
-      `SELECT l.id, l.action, l.target_type AS "targetType",
-              l.target_id AS "targetId", l.detail, l.at,
-              actor.name AS "actorName",
-              -- feito por quem é da plataforma, não por gente da fazenda
-              (actor.organization_id <> l.organization_id) AS "bySupport",
-              COALESCE(target.name, device.label) AS "targetName"
-         FROM core.audit_log l
-         LEFT JOIN core.app_user actor ON actor.id = l.actor_id
-         LEFT JOIN core.app_user target
-           ON l.target_type = 'USER' AND target.id::text = l.target_id
-         LEFT JOIN core.device device
-           ON l.target_type = 'DEVICE' AND device.id::text = l.target_id
-        WHERE l.organization_id = $1
-        ORDER BY l.at DESC LIMIT 300`,
-      [request.user.organizationId],
-    );
-    return { data: rows };
-  }
-
   @Get('properties')
   @ApiKeyReadable()
   async properties(@Req() request: Scoped) {

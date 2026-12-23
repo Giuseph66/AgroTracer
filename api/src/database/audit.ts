@@ -14,8 +14,10 @@ export async function audit(
 ): Promise<void> {
   await db.query(
     `INSERT INTO core.audit_log
-       (id, actor_id, organization_id, action, target_type, target_id, detail)
-     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
-    [uuidv7(), user.actorId, user.organizationId, action, targetType, targetId, JSON.stringify(user.support ? { ...detail, support: user.support.id } : detail)],
+       (id, actor_id, organization_id, action, target_type, target_id, detail, origin, device_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9)`,
+    [uuidv7(), user.actorId, user.organizationId, action, targetType, targetId, JSON.stringify(user.support ? { ...detail, support: user.support.id } : detail),
+      // Sessão do aplicativo leva o aparelho; a do site, não.
+      user.deviceId ? 'APP' : 'SITE', user.deviceId ?? null],
   );
 }

@@ -18,6 +18,7 @@ import { deviceInFarms } from '../auth/farm-scope';
 import { RequirePermission } from '../auth/permission.decorator';
 import { requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
+import { changes } from '../database/changes';
 import { PG_POOL } from '../database/database.module';
 
 class UpdateDeviceDto {
@@ -64,6 +65,9 @@ export class DevicesController {
     if (body.label === undefined && body.status === undefined) {
       throw new BadRequestException('nada para alterar');
     }
+    const { rows: [before] } = await this.pool.query(
+      `SELECT label, status FROM core.device WHERE id = $1 AND organization_id = $2 AND kind = 'MOBILE'`,
+      [id, request.user.organizationId]);
     const { rows } = await this.pool.query(
       `UPDATE core.device
           SET label = COALESCE($3, label), status = COALESCE($4, status),
@@ -74,7 +78,8 @@ export class DevicesController {
       [id, request.user.organizationId, body.label?.trim() ?? null, body.status ?? null],
     );
     if (!rows[0]) throw new NotFoundException('aparelho não encontrado');
-    await audit(this.pool, request.user, 'DEVICE_UPDATED', 'DEVICE', id, body);
+    await audit(this.pool, request.user, 'DEVICE_UPDATED', 'DEVICE', id,
+      { ...body, ...changes(before, rows[0], ['label', 'status']) });
     return { data: rows[0] };
   }
 

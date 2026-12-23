@@ -13,6 +13,7 @@ import { hashPassword } from '../auth/password';
 import { refuseSupport } from '../auth/require-role';
 import { roleName } from '../auth/policy.service';
 import { audit } from '../database/audit';
+import { changes } from '../database/changes';
 import { PG_POOL } from '../database/database.module';
 import { DeviceIdentityService } from '../devices/device-identity.service';
 import { ensureDriver } from './driver-link';
@@ -277,6 +278,7 @@ export class AdminService {
         await this.setProperties(client, principal, userId, input.propertyIds);
       }
 
+      const saved = (await this.user(client, principal.organizationId, userId))!;
       // E-mail e telefone ficam de fora: só se diz que mudaram.
       await audit(client, principal, 'USER_ACCESS_UPDATED', 'USER', userId, {
         name: input.name,
@@ -288,8 +290,9 @@ export class AdminService {
         properties: input.propertyIds?.length,
         twoStepReset: input.resetTwoStep || undefined,
         passwordChanged: input.password !== undefined,
+        ...changes(target, saved, ['name', 'status', 'roleNames', 'uiMode']),
       });
-      return this.user(client, principal.organizationId, userId);
+      return saved;
     });
   }
 
