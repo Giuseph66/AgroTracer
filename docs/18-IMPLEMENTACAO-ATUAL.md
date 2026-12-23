@@ -239,6 +239,10 @@ desenha a mesma cena parada, com as cores do tema; o rebanho
 são de animais reais, do PhyloPic, todas em domínio público (CC0 ou marca de
 domínio público), em `web/src/assets/rebanho/`.
 
+**Pessoas (site).** A lista filtra por papel, situação, fazenda e jeito de entrar
+(site, código no celular, com ou sem celular ligado), com os filtros no
+endereço. A busca é a do alto da tela.
+
 ### 2.4 Paridade de hash (crítico)
 
 `api/test/vectors.json` é gerado por `api/test/generate-vectors.js` a partir da

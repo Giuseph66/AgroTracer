@@ -10,7 +10,7 @@ O que apareceu ao percorrer o site tela por tela. Tamanho: **P** pequeno, **M** 
 - [ ] **Abate com painel do período**, busca e páginas. (M)
 - [ ] **Pendências mais completas.** (M)
 - [ ] **Histórico com cada parceiro:** compras, vendas, transporte e combinados. (M)
-- [ ] **Pessoas com busca e filtro.** (P)
+- [x] **Pessoas com busca e filtro.** Busca pelo campo do alto; filtros por papel, situação, fazenda e jeito de entrar, guardados no endereço. _(23/12/2026)_ (P)
 - [ ] **Motorista é uma pessoa só.** A frota mostra um número e Pessoas mostra outro. (M)
 - [ ] **Aparelhos para fazenda com muita gente:** busca, filtro, detalhe com endereço de rede e histórico. (M)
 - [ ] **Termo de uso** dizendo que o aparelho é rastreado e o que fica guardado. O texto precisa da revisão de advogado. (P)
