@@ -272,6 +272,16 @@ class ApiClient {
     return data.cast<Map<String, Object?>>().map(MyNotice.fromJson).toList();
   }
 
+  /// Quem responde pela fazenda em foco, com o telefone cadastrado.
+  Future<List<Object?>> contacts() async {
+    final res = await _client
+        .get(Uri.parse('$baseUrl/v1/field/contacts'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _checkUnauthorized(res);
+    if (res.statusCode != 200) throw ApiStatusException(res.statusCode);
+    return (jsonDecode(res.body) as Map)['data'] as List;
+  }
+
   Future<List<Shipment>> shipments(String propertyId) async {
     final res = await _client
         .get(

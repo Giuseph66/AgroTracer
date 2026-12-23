@@ -9,6 +9,7 @@ import '../../domain/models.dart';
 import '../animal/animal_screen.dart';
 import '../animals/animals_screen.dart';
 import '../notice/notice_kinds.dart';
+import '../notice/notice_talk_screen.dart';
 import '../shipment/shipment_screen.dart';
 import '../sync/entry_words.dart' show whenWords;
 
@@ -60,7 +61,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
     return StreamBuilder<void>(
       stream: services.outbox.changes,
       builder: (context, _) => ListenableBuilder(
-        listenable: services.herd,
+        listenable: Listenable.merge([services.herd, services.mail]),
         builder: (context, _) => _build(context, services),
       ),
     );
@@ -93,10 +94,18 @@ class _AlertsScreenState extends State<AlertsScreen> {
         if (tag != null) 'Brinco ${tag.split('').join(' ')}' else ?about,
         if (note.isNotEmpty) note,
       ].join('. '),
-      action: '',
-      onTap: null,
+      action: 'Abrir conversa',
+      onTap: () => _talk(notice.id, label, about),
     );
   }
+
+  void _talk(String id, String title, String? about) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              NoticeTalkScreen(noticeId: id, title: title, about: about),
+        ),
+      );
 
   /// O que aconteceu com um aviso que a própria pessoa mandou.
   _Alert _newsAlert(MyNotice mine) {
@@ -130,8 +139,8 @@ class _AlertsScreenState extends State<AlertsScreen> {
         if (tag != null) 'Brinco ${tag.split('').join(' ')}' else ?about,
         if (who != null && said.isNotEmpty) '$who disse: $said' else said,
       ].where((part) => part.isNotEmpty).join('. '),
-      action: '',
-      onTap: null,
+      action: 'Abrir conversa',
+      onTap: () => _talk(notice.id, label, about),
     );
   }
 
@@ -176,6 +185,15 @@ class _AlertsScreenState extends State<AlertsScreen> {
                   widget.onOpenPending!();
                 },
         ),
+      for (final item in services.mail.of(services.outbox.identity.actorId))
+        if (item.isReply && item.refused != null)
+          _Alert(
+            icon: Icons.report_problem_outlined,
+            color: TaColors.clay,
+            sentence: 'Uma resposta sua não foi aceita.',
+            action: 'Abrir conversa',
+            onTap: () => _talk(item.noticeId, 'Aviso do campo', null),
+          ),
       ...fieldAlerts(urgent: true),
       for (final mine in news) _newsAlert(mine),
       if (withdrawals.isNotEmpty)

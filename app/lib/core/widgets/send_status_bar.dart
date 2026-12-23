@@ -63,14 +63,21 @@ class _SendStatusBarState extends State<SendStatusBar> {
     return StreamBuilder<void>(
       stream: services.outbox.changes,
       builder: (context, _) => ListenableBuilder(
-        listenable: Listenable.merge([services.sync, services.auth]),
+        listenable: Listenable.merge([
+          services.sync,
+          services.auth,
+          services.mail,
+        ]),
         builder: (context, _) => _bar(context, services),
       ),
     );
   }
 
   Widget _bar(BuildContext context, AppServices services) {
-    final pending = services.outbox.pendingCount;
+    // Respostas de aviso esperando contam junto: não está "tudo enviado".
+    final pending =
+        services.outbox.pendingCount +
+        services.mail.waiting(services.outbox.identity.actorId);
     final others = services.outbox.heldForOthersCount;
     final mine = pending - others;
     final conflicts = services.outbox.conflictCount;
@@ -123,9 +130,8 @@ class _SendStatusBarState extends State<SendStatusBar> {
     final strong = alert
         ? TaColors.clay
         : (dark ? TaColors.paperInk : TaColors.ink);
-    final style = Theme.of(
-      context,
-    ).textTheme.bodyMedium!.copyWith(fontSize: 15, height: 1.2);
+    final style = Theme.of(context).textTheme.bodyMedium!
+        .copyWith(fontSize: 15, height: 1.2);
 
     return Semantics(
       container: true,

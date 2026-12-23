@@ -1,7 +1,10 @@
 package com.neurelix.traceagro_app
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import com.neurelix.traceagro_app.trip.TripChannel
@@ -19,6 +22,12 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 if (call.method == "ask") askForNotices(result) else result.notImplemented()
             }
+        // Ligar e abrir o WhatsApp: só o discador e o endereço, sem permissão de chamada.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "soberano/links")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "open") result.success(open(call.arguments as String))
+                else result.notImplemented()
+            }
         // Número do telefone, o mesmo depois de reinstalar: o bloqueio se apoia nele.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "soberano/device")
             .setMethodCallHandler { call, result ->
@@ -30,6 +39,15 @@ class MainActivity : FlutterActivity() {
                     result.notImplemented()
                 }
             }
+    }
+
+    private fun open(address: String): Boolean = try {
+        val uri = Uri.parse(address)
+        val action = if (uri.scheme == "tel") Intent.ACTION_DIAL else Intent.ACTION_VIEW
+        startActivity(Intent(action, uri))
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
     }
 
     /** O aviso fixo do rastreio só aparece com esta permissão, do Android 13 em diante. */

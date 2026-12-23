@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/field/device_links.dart';
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/ui_profile/ui_access.dart';
@@ -44,6 +47,10 @@ class _NoticeScreenState extends State<NoticeScreen> {
   bool _unknownPaddock = false;
   bool _writing = false;
   bool _saved = false;
+
+  /// Só existe se a pessoa tocar: o lugar nunca vai sozinho.
+  Here? _here;
+  bool _locating = false;
   final _note = TextEditingController();
 
   @override
@@ -201,6 +208,58 @@ class _NoticeScreenState extends State<NoticeScreen> {
     );
   }
 
+  Future<void> _locate() async {
+    setState(() => _locating = true);
+    final here = await Services.of(context).locate();
+    if (mounted) {
+      setState(() {
+        _here = here;
+        _locating = false;
+      });
+    }
+  }
+
+  /// Tocar para mandar o lugar, ou para tirar o que já foi pego.
+  Widget _placeButton(TextTheme t) {
+    final here = _here;
+    final got = here?.lat != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        OutlinedButton.icon(
+          key: const ValueKey('notice-place'),
+          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 72)),
+          onPressed: _locating
+              ? null
+              : got
+              ? () => setState(() => _here = null)
+              : _locate,
+          icon: Icon(got ? Icons.location_off_outlined : Icons.place),
+          label: Text(
+            _locating
+                ? 'Procurando o lugar'
+                : got
+                ? 'Tirar o lugar'
+                : 'Mandar o lugar onde estou',
+            textAlign: TextAlign.center,
+          ),
+        ),
+        if (got)
+          Text(
+            'O lugar vai junto do aviso.',
+            textAlign: TextAlign.center,
+            style: t.titleMedium,
+          )
+        else if (here?.problem != null)
+          Text(
+            '${here!.problem} O aviso vai sem ele.',
+            textAlign: TextAlign.center,
+            style: t.titleMedium,
+          ),
+      ],
+    );
+  }
+
   GuidedStep _confirmStep(AppServices services) {
     final kind = _kind;
     final where = _where(services);
@@ -249,6 +308,8 @@ class _NoticeScreenState extends State<NoticeScreen> {
               ),
             ),
             const SizedBox(height: TaSpace.md),
+            _placeButton(t),
+            const SizedBox(height: TaSpace.md),
             // Escrever é escolha de quem quer; ninguém precisa.
             if (_writing)
               TextField(
@@ -295,7 +356,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
         ? _paddock(services)
         : null;
     final note = _note.text.trim();
-    services.outbox.enqueue(
+    final entry = services.outbox.enqueue(
       kind: EventKind.fieldNotice,
       subjectId: animal?.animalId ?? services.outbox.identity.propertyId,
       subjectType: animal == null ? 'PROPERTY' : 'ANIMAL',
@@ -309,6 +370,23 @@ class _NoticeScreenState extends State<NoticeScreen> {
         if (note.isNotEmpty) 'note': note,
       },
     );
+
+    // O lugar é dado sensível: vai fora do evento, depois que o aviso subir.
+    final here = _here;
+    if (here?.lat != null) {
+      unawaited(
+        services.mail.add(
+          actorId: services.outbox.identity.actorId,
+          noticeId: entry.eventId,
+          path: 'place',
+          body: {
+            'lat': here!.lat,
+            'lon': here.lon,
+            'accuracyM': ?here.accuracyM,
+          },
+        ),
+      );
+    }
 
     final dead =
         kind == NoticeKind.foundDead && deathAccess.allows(services.auth);

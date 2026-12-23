@@ -23,20 +23,26 @@ const _all = {
   'several',
   'loading',
   'trough',
+  'count',
+  'round',
+  'rain',
+  'my-day',
+  'call',
 };
 
 const _byRole = <String, Set<String>>{
   // Vacina é por delegação (health.apply), que OPER não tem por padrão.
-  'OPER': {'brucellosis', 'notice', 'several', 'loading', 'trough'},
+  'OPER': {'brucellosis', 'notice', 'several', 'loading', 'trough', 'count', 'round', 'rain', 'my-day', 'call'},
   'PROD': _all,
   'TECN': _all,
-  'VETE': {'brucellosis', 'notice', 'trough'},
+  'VETE': {'brucellosis', 'notice', 'trough', 'count', 'round', 'rain', 'my-day', 'call'},
   'CERT': {},
   'TRAN': {},
   'FRIG': {},
   'AUDI': {},
-  'ADMO': {},
-  'ADMP': {},
+  // Quem só administra pode chamar o responsável.
+  'ADMO': {'call'},
+  'ADMP': {'call'},
   'PUBL': {},
 };
 
@@ -117,7 +123,7 @@ void main() {
     final auth = await signedInSession(['PROD']);
     final ui = UiPreferences(auth);
     await ui.init();
-    expect(visibleShortcuts(auth, ui), hasLength(6));
+    expect(visibleShortcuts(auth, ui), hasLength(_all.length));
     await ui.setShortcut('notice', false);
     await ui.setShortcut('loading', false);
     await ui.setShortcut('loading', true);
@@ -181,7 +187,16 @@ void main() {
       await tap(tester, _key('shortcut-toggle-notice'));
       await tap(tester, _key('shortcut-toggle-brucellosis'));
       await tap(tester, _key('shortcut-toggle-trough'));
-      expect(services.ui.shortcutsOff, {'notice', 'brucellosis', 'trough'});
+      const routine = ['count', 'round', 'rain', 'my-day', 'call'];
+      for (final id in routine) {
+        await tap(tester, _key('shortcut-toggle-$id'));
+      }
+      expect(services.ui.shortcutsOff, {
+        'notice',
+        'brucellosis',
+        'trough',
+        ...routine,
+      });
       await _goHome(tester, style);
       // No guiado a linha continua: é por ela que se chega a Ajustes.
       if (!style.isGuided) expect(_entry(style), findsNothing);

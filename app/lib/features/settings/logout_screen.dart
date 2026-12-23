@@ -11,9 +11,9 @@ import '../shipment/shipment_data.dart';
 
 /// Única porta de saída da conta: toda entrada passa pelo aviso de pendências.
 /// Com viagem do motorista em andamento, a confirmação é mais forte.
-void confirmLogout(BuildContext context) => Navigator.of(
-  context,
-).push(MaterialPageRoute(builder: (_) => const _LogoutGate()));
+void confirmLogout(BuildContext context) =>
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const _LogoutGate()));
 
 class _LogoutGate extends StatefulWidget {
   const _LogoutGate();
@@ -89,7 +89,9 @@ class _LeaveTripScreenState extends State<_LeaveTripScreen> {
     final services = Services.of(context);
     final t = Theme.of(context).textTheme;
     final waiting =
-        services.outbox.pendingCount - services.outbox.heldForOthersCount;
+        services.outbox.pendingCount -
+        services.outbox.heldForOthersCount +
+        services.mail.waiting(services.outbox.identity.actorId);
     // Como a pessoa entrou está no próprio token, e não no cadastro.
     final byCode = _byCode(services.auth.token);
     final lines = [
@@ -195,7 +197,10 @@ class _LogoutScreenState extends State<_LogoutScreen> {
       builder: (context, _) {
         final outbox = services.outbox;
         // Só os de quem está saindo; os de outra pessoa já esperam por ela.
-        final count = outbox.pendingCount - outbox.heldForOthersCount;
+        final count =
+            outbox.pendingCount -
+            outbox.heldForOthersCount +
+            services.mail.waiting(outbox.identity.actorId);
         final records = count == 1 ? '1 registro' : '$count registros';
         final second = count > 0 && _insisted;
         final suspended = services.auth.suspended;
