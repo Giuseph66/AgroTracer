@@ -206,7 +206,7 @@ Guia de escrita em `web/PAGES.md`. Estrutura em `web/src/`:
 | `pages/settings*.tsx` | Ajustes em abas, separados em "Só para você" e "Para toda a organização" (Doc 24 §5). Prazo de aviso se lê com `useTerm` |
 | `pages/shipments/` | Embarques em preparo, em viagem e encerrados; pasta com etapas |
 | `pages/routes.tsx` | Mapa das viagens com a posição do celular do motorista |
-| `pages/insights.tsx`, `pages/trough.tsx`, `pages/roles.tsx`, `pages/proofs.tsx` | Indicadores, Leitura de cocho, Papéis e acessos, Blockchain |
+| `pages/insights.tsx`, `pages/trough.tsx`, `pages/roles*.tsx`, `pages/proofs.tsx` | Indicadores, Leitura de cocho, Papéis e acessos, Blockchain |
 | `help/` | Boas-vindas, primeiros passos, passeio pelas telas (alvos em `data-guia`) e ajudante que responde com o conteúdo do próprio site |
 | `pages/people.tsx` | Pessoas do cliente: papéis, fazendas em que trabalha, telefone, código do celular, texto pronto de WhatsApp |
 | `pages/organization.tsx` | Dados do cliente, quem do suporte já entrou, chaves de integração, cópia dos dados |
@@ -359,6 +359,18 @@ coordenada: mostra pasto, animal e texto.
 - Histórico sanitário e diário procuram no servidor (`q`, com `pageSize`), cada
   palavra sem ligar para acento (`api/src/database/search.ts`).
 - Regras sem React em `web/src/lib/find.ts`, com teste em `web/test/search.test.ts`.
+
+### Papéis e acessos (site, 23/12/2026)
+
+`/papeis` responde em três abas: **Por pessoa** (o que ela anota, só olha e não vê), **Por assunto** (quem mexe em cada
+coisa) e **Papéis** (o que cada um faz e quem tem). A regra de acesso não mudou (Doc 7 §7).
+
+- "Tirar algum acesso" dá à pessoa um papel próprio com menos coisas, porque os papéis dela somam. Se já for um papel só
+  dela, muda nele mesmo.
+- As frases do que cada papel faz vêm de `DEEDS` (`web/src/lib/roles.ts`); `api/test/roles.e2e.test.js` chama a rota de
+  cada linha. Ação nova na API ganha linha na tabela.
+- Parte fora do plano do cliente aparece como "Não incluído no plano": a lista é `offPlan` em `pages/roles.tsx`, hoje
+  vazia.
 
 ## 3. Como rodar
 
