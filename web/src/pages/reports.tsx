@@ -1,6 +1,6 @@
 import { Download, Printer } from 'lucide-react';
 import { useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { download } from '../lib/api';
 import { inHerd } from '../lib/animals';
@@ -13,6 +13,7 @@ import { inSupport } from '../lib/support';
 import type { Animal } from '../lib/types';
 import { Bars } from '../ui/charts';
 import { Button, Card, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
+import { Picker } from '../ui/picker';
 import './reports.css';
 
 /** Imprime só o bloco pedido; sem isso o navegador imprime a página toda. */
@@ -92,17 +93,34 @@ const REPORTS = [
   { id: 'gain', label: 'Ganho de peso por lote', dates: 'period', empty: 'Para calcular, um animal precisa de dois pesos em dias diferentes no período.' },
   { id: 'health', label: 'Vacinas, remédios e exames', dates: 'period', empty: 'Nenhum registro de sanidade no período. Escolha outras datas.' },
   { id: 'withdrawal', label: 'Animais em carência', dates: 'none', empty: 'Nenhum animal em carência hoje.' },
+  { id: 'brucellosis', label: 'Comprovante da brucelose', dates: 'semester', empty: 'Nenhuma vacina contra brucelose registrada neste semestre. Veja se o produto está marcado como contra brucelose em Vacinas e remédios.' },
 ] as const;
 
 const daysAgo = (days: number) => new Date(Date.parse(today()) - days * 86_400_000).toISOString().slice(0, 10);
 
+/** O semestre do próximo 10/07 ou 10/01, como a API escolhe, e os três anteriores. */
+function semesters(): { value: string; label: string }[] {
+  const year = Number(today().slice(0, 4));
+  const monthDay = today().slice(5);
+  const last = monthDay <= '01-10' ? year * 2 - 1 : monthDay <= '07-10' ? year * 2 : year * 2 + 1;
+  return [0, 1, 2, 3].map((back) => {
+    const [y, half] = [Math.floor((last - back) / 2), (last - back) % 2 + 1];
+    return { value: `${y}-${half}`, label: `${half}º semestre de ${y}` };
+  });
+}
+
 function Report({ property, sheets }: { property: string; sheets: boolean }) {
-  const [id, setId] = useState<string>(REPORTS[0].id);
+  const [address, setAddress] = useSearchParams();
+  // O relatório escolhido fica no endereço: o aviso e o calendário abrem direto nele.
+  const id = REPORTS.find((item) => item.id === address.get('relatorio'))?.id ?? REPORTS[0].id;
+  const setId = (next: string) => setAddress({ relatorio: next }, { replace: true });
+  const [semester, setSemester] = useState(() => semesters()[0]!.value);
   const [from, setFrom] = useState(() => daysAgo(29));
   const [to, setTo] = useState(today);
   const [day, setDay] = useState(today);
   const chosen = REPORTS.find((item) => item.id === id)!;
-  const params: Record<string, string> = chosen.dates === 'period' ? { from, to } : chosen.dates === 'day' ? { date: day } : {};
+  const params: Record<string, string> = chosen.dates === 'period' ? { from, to }
+    : chosen.dates === 'day' ? { date: day } : chosen.dates === 'semester' ? { semester } : {};
   const search = new URLSearchParams(params).toString();
   const query = useList<Table>(['reports', id, search], `/reports/tables/${id}?${search}`);
   const rows = query.data?.rows.length ?? 0;
@@ -119,11 +137,16 @@ function Report({ property, sheets }: { property: string; sheets: boolean }) {
       )}
     >
       <div className="filters">
-        <Field label="Qual relatório" className="grow">
-          <select value={id} onChange={(event) => setId(event.target.value)}>
-            {REPORTS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-          </select>
-        </Field>
+        <div className="field grow">
+          <span>Qual relatório</span>
+          <Picker label="Qual relatório" value={id} onChange={setId} options={REPORTS.map((item) => ({ value: item.id, label: item.label }))} />
+        </div>
+        {chosen.dates === 'semester' && (
+          <div className="field">
+            <span>Semestre</span>
+            <Picker label="Semestre" value={semester} onChange={setSemester} options={semesters()} />
+          </div>
+        )}
         {chosen.dates === 'period' && (
           <>
             <Field label="De"><input type="date" value={from} max={to} onChange={(event) => setFrom(event.target.value)} /></Field>
@@ -135,6 +158,11 @@ function Report({ property, sheets }: { property: string; sheets: boolean }) {
         )}
       </div>
       <Loaded query={query}>{(table) => <Result table={table} property={property} empty={chosen.empty} />}</Loaded>
+      {chosen.id === 'brucellosis' && (
+        <p className="rep-note rep-screen soft small">
+          <Link to="/rebanho?situacao=bezerra-sem-brucelose">Ver as bezerras sem vacina</Link>
+        </p>
+      )}
     </Card>
   );
 }

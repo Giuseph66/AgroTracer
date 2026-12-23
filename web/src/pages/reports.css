@@ -10,7 +10,7 @@
   .rep-official .rep-more, .rep .rep-hidden { display: none !important; }
 }
 @media print {
-  .rep-downloads, .rep .page-head p { display: none; }
+  .rep-downloads, .rep .page-head p, .rep-screen { display: none; }
   html[data-print='table'] .rep-official, html[data-print='official'] .rep-table { display: none; }
   .rep .table-wrap { overflow: visible; }
   .rep table { font-size: 11px; }

@@ -24,7 +24,7 @@ export const useAlerts = () => useList<Alert[]>(['dashboard', 'alerts'], '/alert
 export const ICONS: Record<string, LucideIcon> = {
   'positive-exam': FlaskConical, 'late-shipment': Clock, 'no-gta': FileWarning, 'gta-expiring': FileWarning,
   'truck-phone': TriangleAlert,
-  'missing-arrival': PackageX, conflicts: TriangleAlert, 'late-vaccine': Syringe, 'pending-exam': FlaskConical,
+  'missing-arrival': PackageX, conflicts: TriangleAlert, 'late-vaccine': Syringe, 'brucellosis-proof': Syringe, 'pending-exam': FlaskConical,
   quarantine: ShieldAlert, calving: Baby, 'withdrawal-ending': CalendarClock, 'silent-devices': Smartphone, 'blocked-phone': Smartphone,
   documents: FileText, 'driver-license': Truck, 'vehicle-license': Truck, rntrc: FileText, 'sale-weight': Scale,
   'field-notices': Megaphone, 'urgent-notices': Megaphone, 'no-chip': Radio, 'no-official': Tag, 'no-weight': Scale,
