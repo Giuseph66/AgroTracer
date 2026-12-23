@@ -47,6 +47,10 @@ const PEOPLE = `
          u.professional_credential AS "professionalCredential",
          u.created_at AS "createdAt",
          u.totp_enabled_at IS NOT NULL AS "twoStep",
+         -- celulares ligados hoje: bloqueado não conta
+         (SELECT count(*)::int FROM core.device d
+           WHERE d.organization_id = u.organization_id AND d.assigned_user_id = u.id
+             AND d.kind = 'MOBILE' AND d.status = 'ACTIVE') AS "deviceCount",
          held.roles, held."readyRoles", held."customRoles",
          ARRAY(SELECT f.property_id FROM core.user_property_binding f
                 WHERE f.user_id = u.id AND f.organization_id = u.organization_id

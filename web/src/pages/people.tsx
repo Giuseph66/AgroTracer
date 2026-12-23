@@ -1,7 +1,7 @@
 import { useQueryClient, useMutation } from '@tanstack/react-query';
 import { Copy, KeyRound, MessageCircle, Printer, ShieldOff, UserPlus } from 'lucide-react';
-import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useRef, useState, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { send } from '../lib/api';
 import { isAdmin, isFullAdmin } from '../lib/areas';
@@ -19,6 +19,8 @@ type Member = Person & {
   /** Só algarismos, com DDD. */
   phone: string | null;
   twoStep: boolean;
+  /** Celulares ligados e liberados. */
+  deviceCount: number;
   /** Vazio = trabalha em todas. */
   propertyIds: string[];
 };
@@ -88,9 +90,9 @@ export function PeoplePage() {
           <Loaded query={people}>{(rows) => rows.length === 0
             ? <Empty title="Ninguém cadastrado">Cadastre a primeira pessoa que vai registrar no campo.</Empty>
             : (
-              <div>
+              <Filtered rows={rows} farms={properties.data ?? []} roles={roles.data}>{(shown) => (
                 <DataTable
-                  rows={rows}
+                  rows={shown}
                   rowKey={(person) => person.id}
                   noun={['pessoa', 'pessoas']}
                   columns={[
@@ -123,6 +125,9 @@ export function PeoplePage() {
                         <>
                           {person.email ?? 'Código no celular'}
                           {person.twoStep && <div className="soft small">Com duas etapas</div>}
+                          <div className="soft small">
+                            {person.deviceCount === 0 ? 'Nenhum celular ligado' : plural(person.deviceCount, 'celular ligado', 'celulares ligados')}
+                          </div>
                         </>
                       ),
                     },
@@ -149,7 +154,7 @@ export function PeoplePage() {
                     },
                   ]}
                 />
-              </div>
+              )}</Filtered>
             )}
           </Loaded>
         </Card>
@@ -175,6 +180,81 @@ export function PeoplePage() {
         />
       )}
       {issued && <CodeDialog issued={issued} onClose={closeCode} onRetry={() => void generate(issued.person)} />}
+    </>
+  );
+}
+
+/** Filtros de escolha da lista, guardados no endereço. O texto quem procura é o campo do alto. */
+function Filtered({ rows, farms, roles, children }: {
+  rows: Member[];
+  farms: { id: string; name: string; active: boolean }[];
+  roles: Role[] | undefined;
+  children: (rows: Member[]) => ReactNode;
+}) {
+  const [params, setParams] = useSearchParams();
+  const role = params.get('papel') ?? '';
+  const status = params.get('situacao') ?? '';
+  const farm = params.get('fazenda') ?? '';
+  const entry = params.get('entra') ?? '';
+  const set = (key: string) => (event: { target: { value: string } }) => setParams((current) => {
+    const next = new URLSearchParams(current);
+    if (event.target.value) next.set(key, event.target.value);
+    else next.delete(key);
+    return next;
+  }, { replace: true });
+
+  // Só os papéis que alguém da lista tem, prontos e da fazenda.
+  const names = [...new Set(rows.flatMap((person) => person.roleNames))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const shown = rows.filter((person) =>
+    (!role || person.roleNames.includes(role)) &&
+    (!status || person.status === status) &&
+    // Quem não tem fazenda marcada, e quem administra tudo, trabalha em todas.
+    (!farm || person.propertyIds.length === 0 || person.propertyIds.includes(farm) ||
+      seesAllFarms(person.readyRoles, person.customRoleIds, roles)) &&
+    (!entry || (entry === 'site' ? !!person.email : entry === 'codigo' ? !person.email
+      : entry === 'com-celular' ? person.deviceCount > 0 : person.deviceCount === 0)));
+  const filtered = !!(role || status || farm || entry);
+  const clear = () => setParams({}, { replace: true });
+
+  return (
+    <>
+      <div className="filters">
+        <Field label="Papel">
+          <select value={role} onChange={set('papel')}>
+            <option value="">Todos</option>
+            {role && !names.includes(role) && <option value={role}>{role}</option>}
+            {names.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </Field>
+        <Field label="Situação">
+          <select value={status} onChange={set('situacao')}>
+            <option value="">Todas</option>
+            <option value="ACTIVE">Pode entrar</option>
+            <option value="SUSPENDED">Suspensa</option>
+          </select>
+        </Field>
+        {farms.length > 1 && (
+          <Field label="Fazenda">
+            <select value={farm} onChange={set('fazenda')}>
+              <option value="">Todas</option>
+              {farms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </Field>
+        )}
+        <Field label="Como entra">
+          <select value={entry} onChange={set('entra')}>
+            <option value="">Todos</option>
+            <option value="site">Entra pelo site</option>
+            <option value="codigo">Só com código no celular</option>
+            <option value="com-celular">Com celular ligado</option>
+            <option value="sem-celular">Sem celular ligado</option>
+          </select>
+        </Field>
+        {filtered && shown.length > 0 && <Button onClick={clear}>Limpar filtros</Button>}
+      </div>
+      {shown.length === 0
+        ? <Empty title="Ninguém com esses filtros" action={<Button onClick={clear}>Limpar filtros</Button>} />
+        : <div>{children(shown)}</div>}
     </>
   );
 }
