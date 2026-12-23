@@ -163,6 +163,9 @@ function headline(entry: Entry): string {
   if (entry.source === 'field') return `${who} registrou: ${what}${animal}`;
   if (entry.source === 'refused') return `Recusado: ${what}, de ${entry.actorName ?? 'alguém'}${animal}`;
   if (entry.source === 'entry') return `${who} entrou no aparelho ${entry.targetName ?? ''}`.trim();
+  if (entry.action === 'DEVICE_REFUSED' && entry.detail?.how === 'session') {
+    return `O aplicativo aberto no aparelho bloqueado ${entry.targetName ?? ''} foi recusado (${who})`;
+  }
   return sentence(entry);
 }
 

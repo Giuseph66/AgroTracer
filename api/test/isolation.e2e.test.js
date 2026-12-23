@@ -194,6 +194,23 @@ test('a fila do aparelho cobra papel e aparelho identificado', async () => {
   assert.equal(semAnimal.body.code, 'ERR-EVT-DATA');
 });
 
+test('o app aberto não esconde quem digita no telefone bloqueado', async () => {
+  const hardwareId = randomUUID();
+  const phone = { installationId: randomUUID(), hardwareId };
+  const open = await login('carla@vet.example', 'campo-carla', phone);
+  const { rows: [device] } = await db.query(
+    `SELECT id FROM core.device WHERE installation_id = $1`, [phone.installationId]);
+  await call(`/devices/${device.id}`, { token: a.accessToken, method: 'PATCH', body: { status: 'BLOCKED' } });
+
+  await call('/auth/me', { token: open.accessToken });
+  await call('/auth/dev-login', { body: { email: 'carla@vet.example', password: 'campo-carla', ...phone } });
+
+  const { rows } = await db.query(
+    `SELECT detail->>'how' AS how FROM core.audit_log
+      WHERE device_id = $1 AND action = 'DEVICE_REFUSED' ORDER BY at`, [device.id]);
+  assert.deepEqual(rows.map((row) => row.how), ['session', 'entry']);
+});
+
 test('finalidade de embarque é lista fechada (R18)', async () => {
   // Texto livre passaria pela trava sanitária do abate.
   for (const purpose of ['SLAUGHTER', 'abate', undefined]) {
