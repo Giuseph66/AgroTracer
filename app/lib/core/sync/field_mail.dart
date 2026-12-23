@@ -6,8 +6,9 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
-/// Recado sobre um aviso que não é fato do rebanho: a resposta da conversa e o
-/// lugar. Não entra na fila de eventos nem gasta a sequência do aparelho.
+/// Recado que não é fato do rebanho: a resposta da conversa e o lugar de um
+/// aviso, e a marca de tarefa feita. Não entra na fila de eventos nem gasta a
+/// sequência do aparelho.
 class MailItem {
   MailItem({
     required this.id,
@@ -17,6 +18,8 @@ class MailItem {
     required this.body,
     required this.createdAt,
     this.refused,
+    this.resource = 'notices',
+    this.label,
   });
 
   factory MailItem.fromJson(Map<String, Object?> j) => MailItem(
@@ -27,21 +30,34 @@ class MailItem {
     body: (j['body'] as Map).cast<String, Object?>(),
     createdAt: DateTime.parse(j['createdAt'] as String).toLocal(),
     refused: j['refused'] as int?,
+    // O que já estava guardado antes das tarefas não traz: era de aviso.
+    resource: j['resource'] as String? ?? 'notices',
+    label: j['label'] as String?,
   );
 
   final String id;
   final String actorId;
+
+  /// Id do aviso ou da tarefa de que o recado fala.
   final String noticeId;
 
-  /// `replies` ou `place`, o fim do endereço.
+  /// `notices` ou `tasks`, o começo do endereço.
+  final String resource;
+
+  /// `replies`, `place` ou `done`, o fim do endereço.
   final String path;
+
+  /// Como a pessoa conhece a coisa, para dizer qual foi recusada. Não vai ao
+  /// servidor.
+  final String? label;
   final Map<String, Object?> body;
   final DateTime createdAt;
 
   /// Código com que o servidor recusou de vez; nulo = ainda vai.
   int? refused;
 
-  bool get isReply => path == 'replies';
+  bool get isReply => resource == 'notices' && path == 'replies';
+  bool get isTaskDone => resource == 'tasks';
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -51,6 +67,8 @@ class MailItem {
     'body': body,
     'createdAt': createdAt.toUtc().toIso8601String(),
     'refused': ?refused,
+    'resource': resource,
+    'label': ?label,
   };
 }
 
@@ -99,6 +117,8 @@ class FieldMail extends ChangeNotifier {
     required String noticeId,
     required String path,
     required Map<String, Object?> body,
+    String resource = 'notices',
+    String? label,
   }) {
     final id = const Uuid().v7();
     _items.add(
@@ -109,6 +129,8 @@ class FieldMail extends ChangeNotifier {
         path: path,
         body: {if (path == 'replies') 'id': id, ...body},
         createdAt: DateTime.now(),
+        resource: resource,
+        label: label,
       ),
     );
     return _changed();
@@ -168,7 +190,9 @@ class FieldMail extends ChangeNotifier {
       try {
         res = await client
             .post(
-              Uri.parse('$baseUrl/v1/notices/${item.noticeId}/${item.path}'),
+              Uri.parse(
+                '$baseUrl/v1/${item.resource}/${item.noticeId}/${item.path}',
+              ),
               headers: {'content-type': 'application/json', ...headers},
               body: jsonEncode(item.body),
             )

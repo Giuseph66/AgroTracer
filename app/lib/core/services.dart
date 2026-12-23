@@ -8,6 +8,7 @@ import '../data/api_client.dart';
 import '../data/herd_repository.dart';
 import '../features/field/call_screen.dart' show contactsPrefix;
 import '../features/notice/notice_talk_screen.dart' show talkPrefix;
+import '../features/tasks/task_board.dart';
 import 'auth/auth_session.dart';
 import 'sync/field_mail.dart';
 import 'sync/outbox.dart';
@@ -83,6 +84,7 @@ class AppServices {
       onUnauthorized: api.noticeUnauthorized,
       client: client,
     );
+    tasks = TaskBoard(auth: auth, mail: mail, fetch: () => api.myTasks());
     auth.addListener(_followAuth);
   }
 
@@ -102,6 +104,9 @@ class AppServices {
   late ApiClient api;
   late final HerdRepository herd;
   late SyncService sync;
+
+  /// Tarefas da equipe, com a última lista guardada no aparelho.
+  late final TaskBoard tasks;
 
   /// Rastreio da viagem do motorista. Parado até a pessoa ligar.
   late final TripTracker tracker;
@@ -175,6 +180,8 @@ class AppServices {
     _farm = auth.identity.propertyId;
     outbox.setIdentity(auth.identity);
     herd.resetSession();
+    // Já vem junto: quem vai direto para o curral precisa da lista sem internet.
+    if (tasksAccess.allows(auth)) unawaited(tasks.load());
     await herd.restoreCache();
     await herd.refresh();
   }
@@ -227,6 +234,7 @@ class AppServices {
       sync.stop();
       _operationalStarted = false;
       herd.resetSession();
+      tasks.reset();
       await auth.logout();
       await _forgetContacts();
     } finally {
@@ -238,7 +246,9 @@ class AppServices {
   Future<void> _forgetContacts() async {
     final prefs = await SharedPreferences.getInstance();
     for (final key in prefs.getKeys().toList()) {
-      if (key.startsWith(contactsPrefix) || key.startsWith(talkPrefix)) {
+      if (key.startsWith(contactsPrefix) ||
+          key.startsWith(talkPrefix) ||
+          key.startsWith(tasksPrefix)) {
         await prefs.remove(key);
       }
     }
@@ -264,6 +274,7 @@ class AppServices {
     herd.dispose();
     api.close();
     outbox.dispose();
+    tasks.dispose();
     mail.dispose();
     ui.dispose();
     voice.dispose();

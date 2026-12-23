@@ -17,6 +17,7 @@ import 'support/fake_api.dart' show phone, tap;
 import 'support/test_session.dart';
 
 const _all = {
+  'tasks',
   'vaccine-official',
   'brucellosis',
   'notice',
@@ -37,6 +38,7 @@ const _all = {
 const _byRole = <String, Set<String>>{
   // Vacina é por delegação (health.apply), que OPER não tem por padrão.
   'OPER': {
+    'tasks',
     'brucellosis',
     'notice',
     'several',
@@ -52,6 +54,7 @@ const _byRole = <String, Set<String>>{
     'call',
   },
   'PROD': {
+    'tasks',
     'vaccine-official',
     'brucellosis',
     'notice',
@@ -69,6 +72,7 @@ const _byRole = <String, Set<String>>{
   },
   'TECN': _all,
   'VETE': {
+    'tasks',
     'brucellosis',
     'notice',
     'trough',
@@ -85,9 +89,9 @@ const _byRole = <String, Set<String>>{
   'TRAN': {},
   'FRIG': {},
   'AUDI': {},
-  // Quem só administra pode chamar o responsável.
-  'ADMO': {'call'},
-  'ADMP': {'call'},
+  // Quem só administra pode chamar o responsável e ver as tarefas.
+  'ADMO': {'tasks', 'call'},
+  'ADMP': {'tasks', 'call'},
   'PUBL': {},
 };
 
@@ -229,6 +233,7 @@ void main() {
       final services = await _shell(tester, roles: ['VETE'], style: style);
       await _openShortcutSettings(tester, style);
       expect(_key('shortcut-toggle-loading'), findsNothing);
+      await tap(tester, _key('shortcut-toggle-tasks'));
       await tap(tester, _key('shortcut-toggle-notice'));
       await tap(tester, _key('shortcut-toggle-brucellosis'));
       await tap(tester, _key('shortcut-toggle-trough'));

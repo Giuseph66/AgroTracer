@@ -282,6 +282,16 @@ class ApiClient {
     return (jsonDecode(res.body) as Map)['data'] as List;
   }
 
+  /// Tarefas abertas de quem entrou, na fazenda em foco.
+  Future<List<Object?>> myTasks() async {
+    final res = await _client
+        .get(Uri.parse('$baseUrl/v1/tasks/mine'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _checkUnauthorized(res);
+    if (res.statusCode != 200) throw ApiStatusException(res.statusCode);
+    return (jsonDecode(res.body) as Map)['data'] as List;
+  }
+
   Future<List<Shipment>> shipments(String propertyId) async {
     final res = await _client
         .get(

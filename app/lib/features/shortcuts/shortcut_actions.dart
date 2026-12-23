@@ -14,6 +14,8 @@ import '../notice/notice_screen.dart';
 import '../pass/brucellosis_screen.dart';
 import '../pass/pass_screen.dart';
 import '../shipment/loading_screen.dart';
+import '../tasks/task_board.dart' show tasksAccess;
+import '../tasks/tasks_screen.dart';
 import '../trough/trough_screen.dart';
 
 const _fieldTeam = {'OPER', 'PROD', 'TECN'};
@@ -69,6 +71,13 @@ const breedingAccess = UiAccess(
 /// Atalhos opcionais: caminhos mais curtos para serviços que já existem. Cada
 /// pessoa liga e desliga os seus em Ajustes; a permissão sempre filtra antes.
 final shortcutCatalog = <UiAction>[
+  UiAction(
+    id: 'tasks',
+    label: 'Tarefas de hoje',
+    icon: Icons.checklist,
+    access: tasksAccess,
+    screen: (_, _) => const TasksScreen(),
+  ),
   UiAction(
     id: 'vaccine-official',
     label: 'Vacina e brinco oficial',

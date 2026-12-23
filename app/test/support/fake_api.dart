@@ -60,6 +60,13 @@ class FakeApi {
   /// O que `/notices/mine` devolve: os avisos de quem entrou.
   List<Map<String, Object?>> myNotices = [];
 
+  /// O que `/tasks/mine` devolve, e a resposta de quem marca feito.
+  List<Map<String, Object?>> tasks = [];
+  int doneStatus = 200;
+
+  /// Segura `/tasks/mine` até completar.
+  Completer<void>? holdTasks;
+
   /// Segura `/notices/mine` até completar, ou faz só ela falhar.
   Completer<void>? holdMine;
   bool failMine = false;
@@ -217,6 +224,23 @@ class FakeApi {
       }, 201);
     }
     if (path.endsWith('/shipments')) return _json({'data': shipments});
+    if (path.endsWith('/tasks/mine')) {
+      // O que o servidor sabia quando o pedido chegou.
+      final answer = [...tasks];
+      await holdTasks?.future;
+      return _json({'data': answer});
+    }
+    if (path.contains('/tasks/') && path.endsWith('/done')) {
+      if (doneStatus != 200) return _json({'code': 'ERR'}, doneStatus);
+      final id = request.url.pathSegments[2];
+      tasks = [
+        for (final task in tasks)
+          if (task['id'] != id) task,
+      ];
+      return _json({
+        'data': {'id': id},
+      });
+    }
     if (path.endsWith('/notices/mine')) {
       await holdMine?.future;
       if (failMine) return _json({'error': 'x'}, 500);
