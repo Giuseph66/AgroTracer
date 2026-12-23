@@ -38,6 +38,11 @@ Meus dados): resume este inventário em palavras simples e **precisa de revisão
 de advogado** antes de valer. Ao mudar o que o sistema guarda, mudar o texto
 nos dois lugares e a versão.
 
+Acrescentado em 23/12/2026: o número do telefone (`ANDROID_ID`), para o bloqueio
+resistir à reinstalação, e o endereço de rede das tentativas de um celular
+bloqueado, anotado no livro e sem limpeza automática. Base: legítimo interesse de
+segurança. Os dois constam do termo de uso.
+
 ## 3. Direitos do titular
 
 | Direito | Implementação |

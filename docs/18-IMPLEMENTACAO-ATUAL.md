@@ -411,6 +411,19 @@ Registro feito no campo nunca é recusado; o que sai fora do plano é contado em
 `core.plan_outside`. No aplicativo o plano só esconde ações que criam registro:
 receber, parto, morte e aviso ficam sempre. Migração 028.
 
+### Celular bloqueado e termos (23/12/2026)
+
+- O bloqueio vale para o telefone: o app manda o `ANDROID_ID` (`hardwareId`, canal
+  nativo, sem dependência nova) e a migração 033 guarda `hardware_id`,
+  `block_note` e `blocked_by`. Bloquear ou liberar alcança as outras instalações
+  do mesmo telefone.
+- A recusa é `ERR-DEV-001` (com `contact`), inclusive quando o código digitado já
+  foi usado. Cada tentativa vira `DEVICE_REFUSED` no livro (uma a cada 10 minutos)
+  e acende o aviso `blocked-phone`.
+- "Li e concordo" na entrada do site e do app, gravado depois do login em
+  `POST /v1/me/terms`; a API não recusa entrada por falta de aceite. O texto mora
+  em `web/src/lib/terms.ts` e `app/lib/core/terms.dart`; versão `2026-12-23.2`.
+
 ## 3. Como rodar
 
 Ver `README.md` (raiz). Resumo: compose (banco 5433) → `api: npm run build &&
