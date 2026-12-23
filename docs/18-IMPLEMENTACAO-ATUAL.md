@@ -243,6 +243,15 @@ domínio público), em `web/src/assets/rebanho/`.
 (site, código no celular, com ou sem celular ligado), com os filtros no
 endereço. A busca é a do alto da tela.
 
+**Motorista é uma pessoa.** Quem tem o papel Transportador (pronto ou próprio)
+tem um cadastro na frota (`core.driver.user_id`): criar a pessoa ou dar o papel
+cria o cadastro, ou liga o que for escolhido (`driverId`). Nome e telefone da
+pessoa passam para a frota. Desativar de um lado só aparece no outro, sem mudar
+acesso sozinho. Motorista sem pessoa continua na frota e aparece em Pessoas como
+"sem acesso ao aplicativo". Nada é juntado por nome. Regra em
+`api/src/admin/driver-link.ts`; rotas `GET /v1/admin/drivers` e
+`POST /v1/admin/users/:id/driver`.
+
 ### 2.4 Paridade de hash (crítico)
 
 `api/test/vectors.json` é gerado por `api/test/generate-vectors.js` a partir da
