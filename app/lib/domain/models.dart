@@ -67,6 +67,9 @@ enum EventKind {
   carcassCreated('Carcaça'),
   fieldNotice('Aviso do campo'),
   troughReading('Leitura de cocho'),
+  paddockCount('Contagem do pasto'),
+  paddockRound('Ronda do pasto'),
+  rainReading('Chuva'),
   corrected('Correção');
 
   const EventKind(this.label);
@@ -108,6 +111,9 @@ enum EventKind {
     EventKind.carcassCreated => 'CARCASS_CREATED',
     EventKind.fieldNotice => 'FIELD_NOTICE',
     EventKind.troughReading => 'TROUGH_READING',
+    EventKind.paddockCount => 'PADDOCK_COUNT',
+    EventKind.paddockRound => 'PADDOCK_ROUND',
+    EventKind.rainReading => 'RAIN_READING',
     EventKind.corrected => 'CORRECTED',
   };
 

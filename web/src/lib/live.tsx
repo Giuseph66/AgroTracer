@@ -18,7 +18,7 @@ const STALE: Record<Topic, QueryKey[]> = {
   posicao: [['tracking-trips'], ['journey']],
   pendencias: [['conflicts'], ['alerts'], ['dashboard']],
   aparelhos: [['devices'], ['alerts'], ['dashboard']],
-  alertas: [['alerts'], ['dashboard']],
+  alertas: [['alerts'], ['dashboard'], ['field']],
   meu: [['alerts']],
   // O plano muda o que aparece em quase toda tela.
   plano: [[]],

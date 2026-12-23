@@ -21,6 +21,20 @@ Ficam numa entrada só do Início, "Atalhos". Em Ajustes cada pessoa liga e desl
 os seus; começam ligados. A permissão da sessão sempre filtra (Doc 20 §8), e o
 motorista não tem atalho.
 
+Depois entraram mais cinco (2026-12-23), no mesmo "Atalhos" e com o mesmo liga
+e desliga:
+
+| Atalho | O que faz | Grava |
+|---|---|---|
+| Contar o pasto | Digita quantos viu e diz se bateu, faltou ou sobrou | `PADDOCK_COUNT` |
+| Ronda do pasto | Água, cocho e cerca: boa ou ruim | `PADDOCK_ROUND`, e um `FIELD_NOTICE` para cada "ruim" |
+| Anotar chuva | Chuva do dia em milímetros | `RAIN_READING` |
+| Meu dia | Mostra o que a pessoa fez hoje, contado no próprio aparelho | nada |
+| Chamar o responsável | Liga ou abre o WhatsApp de quem tem telefone cadastrado | nada |
+
+O motorista continua sem atalho. Contar e ronda também dependem de o plano ter
+Pastos.
+
 ## 2. Decisões
 
 - **DECISÃO — aviso não é baixa nem diagnóstico.** `FIELD_NOTICE` não muda

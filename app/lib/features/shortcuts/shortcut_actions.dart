@@ -7,6 +7,9 @@ import '../../core/ui_profile/ui_preferences.dart';
 import '../../core/widgets/ta_icons.dart';
 import '../brete/animal_note_screen.dart';
 import '../brete/sort_screen.dart';
+import '../field/call_screen.dart';
+import '../field/field_screens.dart';
+import '../field/my_day_screen.dart';
 import '../notice/notice_screen.dart';
 import '../pass/brucellosis_screen.dart';
 import '../pass/pass_screen.dart';
@@ -137,6 +140,41 @@ final shortcutCatalog = <UiAction>[
     icon: TaIcons.calf,
     access: pregnancyAccess,
     screen: (_, _) => const AnimalNoteScreen(AnimalNote.pregnancy),
+  ),
+  UiAction(
+    id: 'count',
+    label: 'Contar o pasto',
+    icon: TaIcons.cow,
+    access: paddockRoutineAccess,
+    screen: (_, _) => const CountScreen(),
+  ),
+  UiAction(
+    id: 'round',
+    label: 'Ronda do pasto',
+    icon: TaIcons.fence,
+    access: paddockRoutineAccess,
+    screen: (_, _) => const RoundScreen(),
+  ),
+  UiAction(
+    id: 'rain',
+    label: 'Anotar chuva',
+    icon: Icons.water_drop,
+    access: rainAccess,
+    screen: (_, _) => const RainScreen(),
+  ),
+  UiAction(
+    id: 'my-day',
+    label: 'Meu dia',
+    icon: Icons.today,
+    access: rainAccess,
+    screen: (_, _) => const MyDayScreen(),
+  ),
+  UiAction(
+    id: 'call',
+    label: 'Chamar o responsável',
+    icon: Icons.call,
+    access: callAccess,
+    screen: (_, _) => const CallScreen(),
   ),
 ];
 

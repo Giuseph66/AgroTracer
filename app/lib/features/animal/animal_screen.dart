@@ -561,6 +561,9 @@ class _HistoryRow extends StatelessWidget {
   EventKind.carcassCreated => (TaIcons.weightKg, 'Carcaça'),
   EventKind.fieldNotice => (Icons.campaign_outlined, 'Aviso do campo'),
   EventKind.troughReading => (TaIcons.trough, 'Leitura de cocho'),
+  EventKind.paddockCount => (TaIcons.cow, 'Contagem do pasto'),
+  EventKind.paddockRound => (TaIcons.fence, 'Ronda do pasto'),
+  EventKind.rainReading => (Icons.water_drop, 'Chuva'),
   EventKind.corrected => (Icons.event_note_outlined, 'Anotação'),
 };
 

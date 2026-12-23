@@ -84,6 +84,8 @@ export const DEEDS: Deed[] = [
   { area: 'REPRODUCTION', text: 'Anotar toque', roles: HERD, events: ['PREGNANCY_CHECK'] },
   { area: 'REPRODUCTION', text: 'Anotar parto', roles: HERD, events: ['CALVING', 'OFFSPRING_LINK'] },
 
+  { area: 'HERD', text: 'Contar o pasto, fazer a ronda e anotar a chuva', roles: HERD, events: ['PADDOCK_COUNT', 'PADDOCK_ROUND', 'RAIN_READING'] },
+
   { area: 'TROUGH', text: 'Ler o cocho', roles: HERD, events: ['TROUGH_READING'] },
   { area: 'TROUGH', text: 'Mudar o trato', roles: HERD, events: ['DIET_CHANGE'] },
 

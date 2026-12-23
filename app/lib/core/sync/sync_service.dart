@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../auth/auth_session.dart';
 
 import '../../domain/models.dart';
+import 'field_mail.dart';
 import 'outbox.dart';
 
 const _uuid = Uuid();
@@ -42,6 +43,7 @@ class SyncService extends ChangeNotifier {
     this.tokenProvider,
     this.onUnauthorized,
     this.session,
+    this.mail,
     http.Client? client,
   }) : _client = client ?? http.Client();
 
@@ -53,6 +55,9 @@ class SyncService extends ChangeNotifier {
   /// Fazenda em uso, suspensão e papéis de quem está dentro.
   final AuthSession? session;
   final http.Client _client;
+
+  /// Respostas e lugares dos avisos: vão depois dos registros.
+  final FieldMail? mail;
 
   ConnectivityState _connectivity = ConnectivityState.offline;
   ConnectivityState get connectivity => _connectivity;
@@ -200,8 +205,26 @@ class SyncService extends ChangeNotifier {
   /// Envia o que está pendente. Seguro chamar a qualquer momento: nunca há dois
   /// envios simultâneos (quem chama durante um espera por ele), e reenviar é
   /// inofensivo por idempotência (R23).
-  Future<void> sync() =>
-      _running ??= _sync().whenComplete(() => _running = null);
+  Future<void> sync() => _running ??= _sync()
+      .then((_) => _sendMail())
+      .whenComplete(() => _running = null);
+
+  Future<void> _sendMail() async {
+    final box = mail;
+    final actorId = outbox.identity.actorId;
+    if (box == null || _suspended || box.waiting(actorId) == 0) return;
+    await box.flush(
+      client: _client,
+      baseUrl: baseUrl,
+      headers: _headers,
+      actorId: actorId,
+      // O aviso que o servidor ainda não aceitou não tem onde receber.
+      waits: (noticeId) => outbox.entries.any(
+        (e) => e.eventId == noticeId && (e.isPending || e.needsAttention),
+      ),
+    );
+    notifyListeners();
+  }
 
   Future<void> _sync() async {
     if (_suspended) {

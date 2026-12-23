@@ -36,6 +36,9 @@ const EVENTS: Record<string, string> = {
   CORRECTED: 'Correção',
   FIELD_NOTICE: 'Aviso do campo',
   TROUGH_READING: 'Leitura de cocho',
+  PADDOCK_COUNT: 'Contagem do pasto',
+  PADDOCK_ROUND: 'Ronda do pasto',
+  RAIN_READING: 'Chuva',
 };
 
 const STATUS: Record<string, string> = {

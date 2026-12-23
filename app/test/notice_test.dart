@@ -268,7 +268,9 @@ void main() {
       expect(find.textContaining('Brinco 4127'), findsOneWidget);
       expect(find.textContaining('mancando'), findsOneWidget);
       expect(tester.getTopLeft(sick).dy, lessThan(tester.getTopLeft(fence).dy));
-      expect(find.byType(FilledButton), findsNothing);
+      // Só leitura da lista: o único botão leva à conversa.
+      expect(find.byType(FilledButton), findsNWidgets(2));
+      expect(find.text('Abrir conversa'), findsNWidgets(2));
       services.sync.stop();
     });
 

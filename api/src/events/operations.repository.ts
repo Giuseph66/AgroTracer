@@ -242,6 +242,31 @@ export class OperationsRepository {
             str(p['note'])?.trim() || null, e.occurredAt]);
         return;
 
+      case EventType.PADDOCK_COUNT:
+        await client.query(
+          `INSERT INTO read_model.paddock_count
+             (event_id, property_id, paddock_id, counted, expected, result, occurred_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+          [e.eventId, e.propertyId, p['paddockId'], num(p['counted']), num(p['expected']) ?? null,
+            p['result'], e.occurredAt]);
+        return;
+
+      case EventType.PADDOCK_ROUND:
+        await client.query(
+          `INSERT INTO read_model.paddock_round
+             (event_id, property_id, paddock_id, water_ok, trough_ok, fence_ok, occurred_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+          [e.eventId, e.propertyId, p['paddockId'], p['water'] === 'GOOD', p['trough'] === 'GOOD',
+            p['fence'] === 'GOOD', e.occurredAt]);
+        return;
+
+      case EventType.RAIN_READING:
+        await client.query(
+          `INSERT INTO read_model.rain_reading (event_id, property_id, mm, occurred_at)
+           VALUES ($1,$2,$3,$4)`,
+          [e.eventId, e.propertyId, num(p['mm']), e.occurredAt]);
+        return;
+
       case EventType.TROUGH_READING:
         await client.query(
           `INSERT INTO read_model.trough_reading

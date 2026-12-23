@@ -41,6 +41,9 @@ IconData kindIcon(EventKind kind) => switch (kind) {
   EventKind.death => TaIcons.skull,
   EventKind.fieldNotice => Icons.campaign_outlined,
   EventKind.troughReading || EventKind.dietChange => TaIcons.trough,
+  EventKind.paddockCount => TaIcons.cow,
+  EventKind.paddockRound => TaIcons.fence,
+  EventKind.rainReading => Icons.water_drop,
   EventKind.shipmentCheckpoint || EventKind.shipmentCancelled => TaIcons.truck,
   _ => TaIcons.cow,
 };

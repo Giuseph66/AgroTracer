@@ -27,6 +27,11 @@ const _all = {
   'breeding',
   'pregnancy',
   'sort',
+  'count',
+  'round',
+  'rain',
+  'my-day',
+  'call',
 };
 
 const _byRole = <String, Set<String>>{
@@ -40,6 +45,11 @@ const _byRole = <String, Set<String>>{
     'body-score',
     'breeding',
     'sort',
+    'count',
+    'round',
+    'rain',
+    'my-day',
+    'call',
   },
   'PROD': {
     'vaccine-official',
@@ -51,6 +61,11 @@ const _byRole = <String, Set<String>>{
     'body-score',
     'breeding',
     'sort',
+    'count',
+    'round',
+    'rain',
+    'my-day',
+    'call',
   },
   'TECN': _all,
   'VETE': {
@@ -60,13 +75,19 @@ const _byRole = <String, Set<String>>{
     'body-score',
     'breeding',
     'pregnancy',
+    'count',
+    'round',
+    'rain',
+    'my-day',
+    'call',
   },
   'CERT': {},
   'TRAN': {},
   'FRIG': {},
   'AUDI': {},
-  'ADMO': {},
-  'ADMP': {},
+  // Quem só administra pode chamar o responsável.
+  'ADMO': {'call'},
+  'ADMP': {'call'},
   'PUBL': {},
 };
 
@@ -147,7 +168,7 @@ void main() {
     final auth = await signedInSession(['PROD']);
     final ui = UiPreferences(auth);
     await ui.init();
-    expect(visibleShortcuts(auth, ui), hasLength(9));
+    expect(visibleShortcuts(auth, ui), hasLength(_byRole['PROD']!.length));
     await ui.setShortcut('notice', false);
     await ui.setShortcut('loading', false);
     await ui.setShortcut('loading', true);
@@ -211,7 +232,16 @@ void main() {
       await tap(tester, _key('shortcut-toggle-notice'));
       await tap(tester, _key('shortcut-toggle-brucellosis'));
       await tap(tester, _key('shortcut-toggle-trough'));
-      for (final id in ['body-score', 'breeding', 'pregnancy']) {
+      for (final id in [
+        'body-score',
+        'breeding',
+        'pregnancy',
+        'count',
+        'round',
+        'rain',
+        'my-day',
+        'call',
+      ]) {
         await tap(tester, _key('shortcut-toggle-$id'));
       }
       expect(services.ui.shortcutsOff, _byRole['VETE']);

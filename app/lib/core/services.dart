@@ -2,12 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/api_client.dart';
 import '../data/herd_repository.dart';
+import '../features/field/call_screen.dart' show contactsPrefix;
+import '../features/notice/notice_talk_screen.dart' show talkPrefix;
 import 'auth/auth_session.dart';
+import 'sync/field_mail.dart';
 import 'sync/outbox.dart';
 import 'sync/sync_service.dart';
+import 'field/device_links.dart';
 import 'terms.dart';
 import 'tracking/position_source.dart';
 import 'tracking/trip_tracker.dart';
@@ -42,6 +47,8 @@ class AppServices {
     Voice? voice,
     this.client,
     PositionSource positions = const DevicePositionSource(),
+    this.locate = deviceLocate,
+    this.openUri = deviceOpen,
   }) : outbox = Outbox(),
        voice = voice ?? Voice(),
        auth = session ?? AuthSession(baseUrl: apiBaseUrl) {
@@ -66,6 +73,7 @@ class AppServices {
       tokenProvider: () => auth.token,
       onUnauthorized: _handleUnauthorized,
       session: auth,
+      mail: mail,
       client: client,
     );
     tracker = TripTracker(
@@ -81,6 +89,13 @@ class AppServices {
   final http.Client? client;
 
   final Outbox outbox;
+  final FieldMail mail = FieldMail();
+
+  /// Posição de agora, só quando a pessoa toca para mandar.
+  final Future<Here> Function() locate;
+
+  /// Abre o telefone ou o WhatsApp do aparelho; falso se não deu.
+  final Future<bool> Function(Uri uri) openUri;
   final AuthSession auth;
   final Voice voice;
   late final UiPreferences ui;
@@ -111,6 +126,7 @@ class AppServices {
       ui.init(),
       voice.init(),
       outbox.restore(),
+      mail.restore(),
       auth.restore(),
     ]);
     await auth.bootstrap();
@@ -212,8 +228,19 @@ class AppServices {
       _operationalStarted = false;
       herd.resetSession();
       await auth.logout();
+      await _forgetContacts();
     } finally {
       _endingSession = false;
+    }
+  }
+
+  /// Telefone de gente não fica no aparelho depois de sair.
+  Future<void> _forgetContacts() async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in prefs.getKeys().toList()) {
+      if (key.startsWith(contactsPrefix) || key.startsWith(talkPrefix)) {
+        await prefs.remove(key);
+      }
     }
   }
 
@@ -237,6 +264,7 @@ class AppServices {
     herd.dispose();
     api.close();
     outbox.dispose();
+    mail.dispose();
     ui.dispose();
     voice.dispose();
     auth.dispose();

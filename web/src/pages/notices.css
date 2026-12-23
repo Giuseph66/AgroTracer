@@ -18,3 +18,7 @@
 .notice-talk li { justify-self: start; max-width: 90%; padding: 8px 12px; border-radius: var(--radius-s); background: var(--paper-dim); }
 .notice-talk li.mine { justify-self: end; background: var(--sage-bg); }
 .notice-talk p { white-space: pre-wrap; }
+
+.notice-place { margin: 8px 0 0; }
+.notice-map { height: 220px; border-radius: 10px; overflow: hidden; isolation: isolate; }
+.notice-spot { stroke: var(--tag); fill: var(--tag); fill-opacity: 0.25; }

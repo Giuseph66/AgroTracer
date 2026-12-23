@@ -10,6 +10,7 @@ import 'package:workmanager/workmanager.dart';
 
 import '../auth/auth_session.dart';
 import '../services.dart';
+import 'field_mail.dart';
 import 'outbox.dart';
 import 'sync_service.dart';
 
@@ -91,6 +92,7 @@ class BackgroundSend {
     IsolateNameServer.registerPortWithName(_port.sendPort, _portName);
     _port.listen((message) => unawaited(_answer(message as SendPort)));
     _watch = services.outbox.changes.listen((_) => unawaited(_follow()));
+    services.mail.addListener(_followMail);
     _life = AppLifecycleListener(
       onHide: () {
         // O pedido anterior pode já ter rodado: garante um para esta saída.
@@ -102,8 +104,14 @@ class BackgroundSend {
     unawaited(_follow());
   }
 
+  void _followMail() => unawaited(_follow());
+
+  bool get _hasWork =>
+      services.outbox.pending.isNotEmpty ||
+      services.mail.waiting(services.outbox.identity.actorId) > 0;
+
   Future<void> _follow() async {
-    final wanted = services.outbox.pending.isNotEmpty;
+    final wanted = _hasWork;
     if (wanted == _scheduled) return;
     _scheduled = wanted;
     try {
@@ -116,7 +124,7 @@ class BackgroundSend {
   /// Voltou para a frente: o que subiu com o app fechado sai da fila daqui.
   Future<void> resumed() async {
     await services.outbox.adoptVerdicts();
-    if (services.outbox.pending.isNotEmpty) await services.sync.sync();
+    if (_hasWork) await services.sync.sync();
   }
 
   /// Dois envios ao mesmo tempo não estragam nada (R23), mas gastam: se este
@@ -129,6 +137,7 @@ class BackgroundSend {
   void dispose() {
     IsolateNameServer.removePortNameMapping(_portName);
     _port.close();
+    services.mail.removeListener(_followMail);
     _life?.dispose();
     unawaited(_watch?.cancel());
   }
@@ -177,7 +186,11 @@ Future<bool> sendWithAppClosed({http.Client? client}) async {
   final outbox = Outbox(readOnly: true);
   await outbox.restore();
   outbox.setIdentity(auth.identity);
-  if (outbox.pending.isEmpty) return true;
+  // Só lê: o que subir daqui o aplicativo manda de novo, sem duplicar.
+  final mail = FieldMail(readOnly: true);
+  await mail.restore();
+  final actorId = auth.identity.actorId;
+  if (outbox.pending.isEmpty && mail.waiting(actorId) == 0) return true;
 
   var ended = false;
   final sync = SyncService(
@@ -186,10 +199,12 @@ Future<bool> sendWithAppClosed({http.Client? client}) async {
     // Sem a sessão inteira: daqui não se troca fazenda nem se sai da conta.
     tokenProvider: () => auth.token,
     onUnauthorized: () => ended = true,
+    mail: mail,
     client: client,
   );
   final outcome = await sync.sendNow();
   await outbox.saveVerdicts();
   // Sessão vencida: insistir não adianta; a pessoa entra e a fila sobe.
-  return ended || _finished(outcome);
+  // O que ainda ficou na fila de recados pede outra tentativa.
+  return ended || (_finished(outcome) && mail.waiting(actorId) == 0);
 }
