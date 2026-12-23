@@ -88,7 +88,8 @@ class RecordingVoice implements VoiceEngine {
   final spoken = <String>[];
 
   @override
-  Future<void> speak(String text) async => spoken.add(text);
+  Future<void> speak(String text, {ValueChanged<String>? onPhrase}) async =>
+      spoken.add(text);
 
   @override
   Future<void> stop() async {}

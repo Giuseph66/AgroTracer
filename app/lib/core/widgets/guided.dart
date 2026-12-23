@@ -120,21 +120,32 @@ class GuidedPage extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            question,
-                            style: t.displayMedium!.copyWith(fontSize: 32),
+                          ReadAloud(
+                            text: question,
+                            child: Text(
+                              question,
+                              style: t.displayMedium!.copyWith(fontSize: 32),
+                            ),
                           ),
                           if (hint != null) ...[
                             const SizedBox(height: TaSpace.xs),
-                            Text(
-                              hint!,
-                              style: t.bodyLarge!.copyWith(
-                                color: TaColors.inkSoft,
+                            ReadAloud(
+                              text: hint!,
+                              child: Text(
+                                hint!,
+                                style: t.bodyLarge!.copyWith(
+                                  color: TaColors.inkSoft,
+                                ),
                               ),
                             ),
                           ],
                           const SizedBox(height: TaSpace.md),
-                          ...children,
+                          ReadAloud.rest(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: children,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -248,59 +259,66 @@ class GuidedPicture extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     const radius = BorderRadius.all(TaRadius.rLg);
     final fg = selected ? TaColors.stamp : TaColors.ink;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: detail == null ? label : '$label. $detail',
-      onTap: onTap,
-      excludeSemantics: true,
-      child: Material(
-        color: selected ? TaColors.tagYellow : TaColors.paper,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(
-            color: selected ? TaColors.stamp : TaColors.edge,
-            width: selected ? 4 : 2,
+    return ReadAloud(
+      text: label,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: detail == null ? label : '$label. $detail',
+        onTap: onTap,
+        excludeSemantics: true,
+        child: Material(
+          color: selected ? TaColors.tagYellow : TaColors.paper,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: BorderSide(
+              color: selected ? TaColors.stamp : TaColors.edge,
+              width: selected ? 4 : 2,
+            ),
           ),
-        ),
-        child: InkWell(
-          borderRadius: radius,
-          onTap: () {
-            HapticFeedback.selectionClick();
-            onTap();
-          },
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 150),
-            child: Padding(
-              padding: const EdgeInsets.all(TaSpace.md),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      picture ?? Icon(icon, size: 72, color: fg),
-                      if (selected)
-                        Positioned(
-                          right: -22,
-                          top: -8,
-                          child: Icon(Icons.check_circle, size: 32, color: fg),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: TaSpace.sm),
-                  Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: t.titleLarge!.copyWith(color: fg),
-                  ),
-                  if (detail != null)
-                    Text(
-                      detail!,
-                      textAlign: TextAlign.center,
-                      style: t.bodyMedium!.copyWith(color: fg),
+          child: InkWell(
+            borderRadius: radius,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onTap();
+            },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 150),
+              child: Padding(
+                padding: const EdgeInsets.all(TaSpace.md),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        picture ?? Icon(icon, size: 72, color: fg),
+                        if (selected)
+                          Positioned(
+                            right: -22,
+                            top: -8,
+                            child: Icon(
+                              Icons.check_circle,
+                              size: 32,
+                              color: fg,
+                            ),
+                          ),
+                      ],
                     ),
-                ],
+                    const SizedBox(height: TaSpace.sm),
+                    Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: t.titleLarge!.copyWith(color: fg),
+                    ),
+                    if (detail != null)
+                      Text(
+                        detail!,
+                        textAlign: TextAlign.center,
+                        style: t.bodyMedium!.copyWith(color: fg),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -338,60 +356,63 @@ class GuidedBigButton extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final fg = primary ? TaColors.stamp : TaColors.ink;
     const radius = BorderRadius.all(Radius.circular(28));
-    return Semantics(
-      button: true,
-      label: badgeCount > 0 ? '$label, $badgeCount para resolver' : label,
-      onTap: onTap,
-      excludeSemantics: true,
-      child: Material(
-        color: primary ? TaColors.tagYellow : TaColors.paper,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(
-            color: primary ? TaColors.stamp : TaColors.edge,
-            width: 3,
-          ),
-        ),
-        child: InkWell(
-          borderRadius: radius,
-          onTap: () {
-            HapticFeedback.selectionClick();
-            onTap();
-          },
-          child: ConstrainedBox(
-            // Tablet tem altura de sobra: figura com mais área de toque.
-            constraints: BoxConstraints(
-              minHeight: MediaQuery.sizeOf(context).shortestSide >= 600
-                  ? 200
-                  : 148,
+    return ReadAloud(
+      text: label,
+      child: Semantics(
+        button: true,
+        label: badgeCount > 0 ? '$label, $badgeCount para resolver' : label,
+        onTap: onTap,
+        excludeSemantics: true,
+        child: Material(
+          color: primary ? TaColors.tagYellow : TaColors.paper,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: BorderSide(
+              color: primary ? TaColors.stamp : TaColors.edge,
+              width: 3,
             ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: TaSpace.sm,
-                vertical: TaSpace.md,
+          ),
+          child: InkWell(
+            borderRadius: radius,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onTap();
+            },
+            child: ConstrainedBox(
+              // Tablet tem altura de sobra: figura com mais área de toque.
+              constraints: BoxConstraints(
+                minHeight: MediaQuery.sizeOf(context).shortestSide >= 600
+                    ? 200
+                    : 148,
               ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Badge(
-                    isLabelVisible: badgeCount > 0,
-                    backgroundColor: TaColors.clay,
-                    textColor: TaColors.onClay,
-                    label: Text('$badgeCount'),
-                    child: Icon(icon, size: 76, color: fg),
-                  ),
-                  const SizedBox(height: TaSpace.sm),
-                  Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: t.titleLarge!.copyWith(
-                      color: fg,
-                      fontSize: 23,
-                      height: 1.1,
-                      fontWeight: FontWeight.w800,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: TaSpace.sm,
+                  vertical: TaSpace.md,
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Badge(
+                      isLabelVisible: badgeCount > 0,
+                      backgroundColor: TaColors.clay,
+                      textColor: TaColors.onClay,
+                      label: Text('$badgeCount'),
+                      child: Icon(icon, size: 76, color: fg),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: TaSpace.sm),
+                    Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: t.titleLarge!.copyWith(
+                        color: fg,
+                        fontSize: 23,
+                        height: 1.1,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -420,50 +441,53 @@ class GuidedRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     const radius = BorderRadius.all(TaRadius.rLg);
-    return Semantics(
-      button: true,
-      label: detail == null ? label : '$label. $detail',
-      onTap: onTap,
-      excludeSemantics: true,
-      child: Material(
-        color: TaColors.paper,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(color: TaColors.edge, width: 2),
-        ),
-        child: InkWell(
-          borderRadius: radius,
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 104),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: TaSpace.md,
-                vertical: TaSpace.md,
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 64,
-                    height: 64,
-                    decoration: BoxDecoration(
-                      color: TaColors.pasture,
-                      borderRadius: const BorderRadius.all(TaRadius.rMd),
+    return ReadAloud(
+      text: label,
+      child: Semantics(
+        button: true,
+        label: detail == null ? label : '$label. $detail',
+        onTap: onTap,
+        excludeSemantics: true,
+        child: Material(
+          color: TaColors.paper,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: BorderSide(color: TaColors.edge, width: 2),
+          ),
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 104),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: TaSpace.md,
+                  vertical: TaSpace.md,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        color: TaColors.pasture,
+                        borderRadius: const BorderRadius.all(TaRadius.rMd),
+                      ),
+                      child: Icon(icon, size: 36, color: TaColors.tagYellow),
                     ),
-                    child: Icon(icon, size: 36, color: TaColors.tagYellow),
-                  ),
-                  const SizedBox(width: TaSpace.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(label, style: t.titleLarge),
-                        if (detail != null) Text(detail!, style: t.bodySmall),
-                      ],
+                    const SizedBox(width: TaSpace.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(label, style: t.titleLarge),
+                          if (detail != null) Text(detail!, style: t.bodySmall),
+                        ],
+                      ),
                     ),
-                  ),
-                  Icon(Icons.chevron_right, size: 40, color: TaColors.ink),
-                ],
+                    Icon(Icons.chevron_right, size: 40, color: TaColors.ink),
+                  ],
+                ),
               ),
             ),
           ),
@@ -501,95 +525,100 @@ class GuidedChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     const radius = BorderRadius.all(TaRadius.rLg);
-    return Semantics(
-      button: true,
-      selected: selected,
-      checked: multiple ? selected : null,
-      label: detail == null ? label : '$label. $detail',
-      onTap: onTap,
-      excludeSemantics: true,
-      child: Material(
-        color: selected ? TaColors.amberBg : TaColors.paper,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(
-            color: selected ? TaColors.tagYellow : TaColors.edge,
-            width: selected ? 4 : 2,
+    return ReadAloud(
+      text: label,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        checked: multiple ? selected : null,
+        label: detail == null ? label : '$label. $detail',
+        onTap: onTap,
+        excludeSemantics: true,
+        child: Material(
+          color: selected ? TaColors.amberBg : TaColors.paper,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: BorderSide(
+              color: selected ? TaColors.tagYellow : TaColors.edge,
+              width: selected ? 4 : 2,
+            ),
           ),
-        ),
-        child: InkWell(
-          borderRadius: radius,
-          onTap: () {
-            HapticFeedback.selectionClick();
-            onTap();
-          },
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 96),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: TaSpace.md,
-                vertical: TaSpace.md,
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: selected ? TaColors.tagYellow : Colors.transparent,
-                      shape: multiple ? BoxShape.rectangle : BoxShape.circle,
-                      borderRadius: multiple
-                          ? const BorderRadius.all(TaRadius.rSm)
-                          : null,
-                      border: Border.all(
-                        color: selected ? TaColors.stamp : TaColors.edge,
-                        width: 3,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onTap();
+            },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 96),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: TaSpace.md,
+                  vertical: TaSpace.md,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? TaColors.tagYellow
+                            : Colors.transparent,
+                        shape: multiple ? BoxShape.rectangle : BoxShape.circle,
+                        borderRadius: multiple
+                            ? const BorderRadius.all(TaRadius.rSm)
+                            : null,
+                        border: Border.all(
+                          color: selected ? TaColors.stamp : TaColors.edge,
+                          width: 3,
+                        ),
                       ),
+                      child: selected
+                          ? Icon(Icons.check, size: 30, color: TaColors.stamp)
+                          : null,
                     ),
-                    child: selected
-                        ? Icon(Icons.check, size: 30, color: TaColors.stamp)
-                        : null,
-                  ),
-                  const SizedBox(width: TaSpace.md),
-                  if (leading != null) ...[
-                    leading!,
                     const SizedBox(width: TaSpace.md),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(label, style: t.titleLarge),
-                        if (detail != null)
-                          Row(
-                            children: [
-                              if (detailAlert) ...[
-                                Icon(
-                                  Icons.timer_outlined,
-                                  size: 22,
-                                  color: TaColors.clay,
-                                ),
-                                const SizedBox(width: TaSpace.xs),
-                              ],
-                              Expanded(
-                                child: Text(
-                                  detail!,
-                                  style: t.bodyMedium!.copyWith(
-                                    color: detailAlert
-                                        ? TaColors.clay
-                                        : TaColors.inkSoft,
-                                    fontWeight: detailAlert
-                                        ? FontWeight.w700
-                                        : null,
+                    if (leading != null) ...[
+                      leading!,
+                      const SizedBox(width: TaSpace.md),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(label, style: t.titleLarge),
+                          if (detail != null)
+                            Row(
+                              children: [
+                                if (detailAlert) ...[
+                                  Icon(
+                                    Icons.timer_outlined,
+                                    size: 22,
+                                    color: TaColors.clay,
+                                  ),
+                                  const SizedBox(width: TaSpace.xs),
+                                ],
+                                Expanded(
+                                  child: Text(
+                                    detail!,
+                                    style: t.bodyMedium!.copyWith(
+                                      color: detailAlert
+                                          ? TaColors.clay
+                                          : TaColors.inkSoft,
+                                      fontWeight: detailAlert
+                                          ? FontWeight.w700
+                                          : null,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                      ],
+                              ],
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -753,12 +782,21 @@ class _GuidedStepsState extends State<GuidedSteps> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(step.question, style: t.displayMedium!.copyWith(fontSize: 32)),
+            ReadAloud(
+              text: step.question,
+              child: Text(
+                step.question,
+                style: t.displayMedium!.copyWith(fontSize: 32),
+              ),
+            ),
             if (step.hint != null) ...[
               const SizedBox(height: TaSpace.xs),
-              Text(
-                step.hint!,
-                style: t.bodyLarge!.copyWith(color: TaColors.inkSoft),
+              ReadAloud(
+                text: step.hint!,
+                child: Text(
+                  step.hint!,
+                  style: t.bodyLarge!.copyWith(color: TaColors.inkSoft),
+                ),
               ),
             ],
           ],
@@ -851,7 +889,7 @@ class _GuidedStepsState extends State<GuidedSteps> {
                           ],
                           GuidedWidth(
                             key: const ValueKey('guided-step-body'),
-                            child: step.builder(context),
+                            child: ReadAloud.rest(child: step.builder(context)),
                           ),
                         ],
                       ),
@@ -1004,10 +1042,13 @@ class GuidedDoneScreen extends StatelessWidget {
                             Column(
                               children: [
                                 const SizedBox(height: TaSpace.lg),
-                                Text(
-                                  title,
-                                  textAlign: TextAlign.center,
-                                  style: t.displayLarge,
+                                ReadAloud(
+                                  text: title,
+                                  child: Text(
+                                    title,
+                                    textAlign: TextAlign.center,
+                                    style: t.displayLarge,
+                                  ),
                                 ),
                                 const SizedBox(height: TaSpace.md),
                                 if (waitsToSend) ...[
