@@ -431,13 +431,16 @@ class _LoginScreenState extends State<LoginScreen>
     final tag = driver
         ? DriverSign(key: _signKey, leaving: _departing, child: entered)
         : LoginTag(swing: _refusals, entrance: entrance, child: entered);
+    // A placa da estrada é mais alta que o brinco: em celular curto a entrada
+    // do motorista junta um pouco as peças para a tela não rolar.
+    final gap = short && driver ? TaSpace.xs : TaSpace.sm;
     final entry = [
       NumberPad(
         value: _code,
         onChanged: _type,
         maxLength: LoginScreen.codeLength,
       ),
-      const SizedBox(height: TaSpace.sm),
+      SizedBox(height: gap),
       LoginButton(
         busy: _sending,
         onPressed: _code.length == LoginScreen.codeLength ? _enter : null,
@@ -490,9 +493,9 @@ class _LoginScreenState extends State<LoginScreen>
             )
           else
             tag,
-          SizedBox(height: short ? TaSpace.sm : TaSpace.md),
+          SizedBox(height: short ? gap : TaSpace.md),
           ...entry,
-          const SizedBox(height: TaSpace.sm),
+          SizedBox(height: gap),
           links,
         ],
       );
