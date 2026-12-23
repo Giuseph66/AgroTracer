@@ -5,7 +5,7 @@
  */
 import { send } from './api';
 
-export const TERMS_VERSION = '2026-12-23.3';
+export const TERMS_VERSION = '2026-12-23.4';
 
 export const TERMS: { title: string; parts: { title: string; lines: string[] }[] }[] = [
   { title: 'Termos de uso', parts: [
@@ -55,6 +55,7 @@ export const TERMS: { title: string; parts: { title: string; lines: string[] }[]
     { title: 'O que você registra', lines: [
       'O que foi anotado sobre o gado, com o seu nome, o dia, a hora e o aparelho.',
       'Fotos, notas e documentos que forem anexados.',
+      'A foto que você manda num aviso, sem os dados de onde foi tirada. Ela não se apaga sozinha, e quem pode abrir o aviso vê.',
       'Registro não se apaga. Erro se conserta com outro registro, e o antigo continua guardado.',
     ] },
     { title: 'Seu cadastro', lines: [
@@ -87,7 +88,7 @@ export const TERMS: { title: string; parts: { title: string; lines: string[] }[]
       'Alguns registros precisam ficar guardados mesmo depois de um pedido, por serem a história do gado.',
     ] },
     { title: 'O que o aplicativo não usa', lines: [
-      'Não usa o microfone, a câmera nem a sua lista de contatos.',
+      'Não usa o microfone nem a sua lista de contatos. A câmera só abre quando você toca em "Tirar foto" num aviso.',
     ] },
   ] },
   { title: 'Segurança', parts: [
