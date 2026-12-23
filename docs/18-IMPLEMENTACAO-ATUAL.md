@@ -310,6 +310,8 @@ produção.
 | 28 | Planilha ou dossiê recusado respondia 500 | O tipo do arquivo era posto antes da recusa | O tipo vai junto do arquivo | `platform.e2e.test.js` |
 | 29 | Encerrar um acesso de suporte alheio ou já fechado respondia que encerrou | A resposta não olhava se alguma linha mudou | `ended` diz o que aconteceu | `platform.e2e.test.js` "um cliente não enxerga" |
 | 30 | O aplicativo dizia "A fazenda vê onde você está" sem mandar nenhum ponto | O pedido de posição pela biblioteca do Google Play morria sem erro, e a tela só olhava se o rastreio estava ligado | Pedido direto ao serviço de local do Android; GPS mudo aparece como "Procurando o GPS" e o pedido é refeito quando o app volta à tela | `trip_tracker_test.dart` "GPS mudo não passa por rastreio funcionando" |
+| 31 | Sem internet, o aviso de envio aumentava e diminuía sem parar | A cada 8 s a fila ia para "enviando" e voltava, e o cartão mudava de texto e altura | Pergunta se o servidor responde antes de mexer na fila; aviso de uma linha, no pé e de altura fixa | `send_status_test.dart` |
+| 32 | O operador podia pôr o app em Gestão ou Técnico | O seletor oferecia todos os modos a todos | Só os modos do papel, e o administrador pode fixar um | `ui_mode_test.dart`, `management.e2e.test.js` |
 
 Nenhum bug conhecido em aberto na data de referência. Pontos menores e o que
 depende de terceiros estão em `docs/afazeres/`.
@@ -328,6 +330,7 @@ depende de terceiros estão em `docs/afazeres/`.
 5. **Leitor de chip e voz sem conferência em aparelho** — o app fala com o leitor UHF e com o motor de voz do Android, mas nenhum dos dois foi testado num aparelho físico nesta versão (Doc 21 §6).
 6. **Migração** — `npm run migrate` aplica as que faltam; não há reversão automática. Faça `pg_dump` antes.
 7. **Eventos** — os tipos com tela e projeção estão marcados no Doc 05; o que depende de órgão ou parceiro está em `docs/afazeres/`.
+   O envio com o aplicativo fechado (Doc 21) é só no Android, e o sistema pode segurá-lo alguns minutos.
 8. **Pull incremental não implementado** — app baixa lista completa de animais a cada refresh; cursores do Doc 8 §11 pendentes.
 9. **Exportação verificável em primeira versão** — o dossiê JSON/PDF já é gerado
    pela API e exibido na ficha; geração assíncrona, URL temporária, registro

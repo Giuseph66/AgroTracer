@@ -147,6 +147,18 @@ Preferência manual, quando existe, **sempre** vence o padrão. Se os papéis
 mudarem depois (ex.: promoção), a preferência continua; a escolha "Automático"
 reavalia na hora.
 
+### 6.1.1 Modos que cada papel pode usar
+
+Campo e Operador servem a todos. Técnico só aparece para VETE, TECN, PROD, ADMO
+e ADMP; Gestão, para PROD, ADMO, ADMP, AUDI e CERT. Escolha gravada que o papel
+não comporta fica guardada e não vale. Regra em `allowedUiProfiles` (app) e
+`uiModesFor` (site).
+
+Em Pessoas, no site, quem administra pode **fixar** o modo de alguém
+(`core.app_user.ui_mode`; nulo = a pessoa escolhe). Ordem: fixado, escolha da
+pessoa, automático. Vale com o app aberto, na conferência seguinte com o
+servidor, e continua valendo sem internet. Fixar modo não dá permissão.
+
 ### 6.2 Persistência
 
 Chave `traceagro.ui.profile.<actorId>` em `SharedPreferences` (valor: nome do

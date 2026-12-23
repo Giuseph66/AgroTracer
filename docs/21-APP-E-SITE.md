@@ -32,6 +32,12 @@ por tela ou comparar números, é do site.
 - **DECISÃO — voz do aparelho.** `flutter_tts` usa o motor de fala do próprio
   sistema: funciona sem internet quando a voz pt-BR está instalada e nada sai do
   aparelho. Sem motor, o app fica mudo e continua funcionando.
+- **DECISÃO — envio com o aplicativo fechado.** `workmanager` (WorkManager do
+  Android) acorda o app quando há rede e fila. O trabalho de fundo só lê a
+  fila; o veredicto fica à parte e o app junta ao abrir, porque dois lados
+  gravando a mesma fila apagariam registro. O sistema escolhe a hora.
+- **DECISÃO — textos do Flutter em português.** `flutter_localizations`, do
+  próprio SDK, com pt-BR fixo em qualquer idioma do aparelho.
 - **DECISÃO — entrada por código.** Quem não tem e-mail entra com 8 números
   gerados no site (Pessoas → Gerar código do celular). O código vale uma vez, por
   24 horas, e só o hash fica no banco. A sessão se renova com o uso.
