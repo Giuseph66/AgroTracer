@@ -64,6 +64,7 @@ const InsightsPage = page(() => import('./pages/insights'), 'InsightsPage');
 const TroughPage = page(() => import('./pages/trough'), 'TroughPage');
 const RolesPage = page(() => import('./pages/roles'), 'RolesPage');
 const HelpPage = page(() => import('./pages/help'), 'HelpPage');
+const PrivacyPage = page(() => import('./pages/privacy'), 'PrivacyPage');
 const ProfilePage = page(() => import('./pages/profile'), 'ProfilePage');
 const SettingsPage = lazy(async () => ({ default: (await import('./pages/settings')).SettingsPage }));
 const ClientsPage = page(() => import('./pages/clients'), 'ClientsPage');
@@ -251,6 +252,7 @@ function Shell() {
               <Route path="/ajustes/:tab?" element={<SettingsPage pages={pages} />} />
               <Route path="/ajuda" element={<HelpPage />} />
               {has('/parceiros') && <Route path="/parceiros/:partnerId" element={<PageArea value="REGISTRY"><PartnerPage /></PageArea>} />}
+              <Route path="/privacidade" element={<PrivacyPage />} />
               {has('/rebanho') && <Route path="/rebanho/:animalId" element={<PageArea value="HERD"><AnimalPage /></PageArea>} />}
               {has('/viagens') && <Route path="/viagens/:shipmentId" element={<PageArea value="SHIPMENTS"><JourneyPage /></PageArea>} />}
               {has('/clientes') && <Route path="/clientes/:id" element={<ClientPage />} />}

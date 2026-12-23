@@ -1,4 +1,4 @@
-import { ChevronDown, CircleHelp, LogOut, Search, Settings, UserRound, X, type LucideIcon } from 'lucide-react';
+import { ChevronDown, CircleHelp, LogOut, Search, Settings, ShieldQuestion, UserRound, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 
@@ -32,6 +32,7 @@ export type Page = {
 /** Sempre no pé do menu, para todo mundo; a busca também acha. */
 const FIXED = [
   { path: '/ajuda', label: 'Ajuda e primeiros passos', icon: CircleHelp, words: 'dúvida como fazer ensinar tutorial começar suporte' },
+  { path: '/privacidade', label: 'Termo e privacidade', icon: ShieldQuestion, words: 'lgpd dados pessoais rastreio posição endereço ip termo de uso quem vê apagar corrigir' },
   { path: '/ajustes', label: 'Ajustes', icon: Settings, words: 'configuração configurar tema letra cor aviso regra organização empresa cnpj suporte integração cópia dos dados backup' },
 ];
 const PROFILE = { path: '/perfil', label: 'Meu perfil', icon: UserRound, words: 'senha telefone nome sair conta verificação' };
