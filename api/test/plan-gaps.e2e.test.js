@@ -292,6 +292,12 @@ test('aparelho compartilhado não fura o limite de pessoas com celular, e quem j
   await assign(client, (await newPlan('Um de novo', {}, { phones: 1 })).id);
   ok(await enter(first, shared), 201);
   ok(await enter(second, shared), 201);
+
+  // Plano vencido: ninguém novo, nem no aparelho que a conta já usa.
+  const third = await person(client, 'Terceiro', ['OPER']);
+  await assign(client, COMPLETE_PLAN, { expiresOn: '2020-01-01' });
+  refused(await enter(third, shared), 409, 'ERR-PLAN-EXPIRED');
+  ok(await enter(first, shared), 201);
 });
 
 test('motorista sem vaga de celular: a recusa não deixa pessoa criada', async () => {
@@ -312,6 +318,7 @@ test('fazenda desativada não recebe animal novo, nem pelo site nem pelo celular
   ok(await call(`/admin/users/${worker.id}`, { token: client.token, method: 'PATCH', body: { propertyIds: [] } }));
   const cel = await phone(client, worker.id);
   const before_ = new Date(Date.now() - 60_000).toISOString();
+  const cow = await animal(client);
   ok(await call(`/properties/${farm}`, { token: client.token, method: 'PATCH', body: { active: false } }));
   const fact = { speciesCode: 'BOVINE', sex: 'F', birthType: 'PURCHASED' };
   const site = ok(await call('/events/web', { token: client.token, property: farm,
@@ -319,6 +326,16 @@ test('fazenda desativada não recebe animal novo, nem pelo site nem pelo celular
   assert.deepEqual([site.status, site.code], ['CONFLICT', 'PROPERTY_INACTIVE'], JSON.stringify(site));
   const late = await cel.send('REGISTER_ANIMAL', { animalId: uuidv7(), propertyId: farm, payload: fact });
   assert.equal(late.status, 'CONFLICT', JSON.stringify(late));
+  // Nem outro fato novo: aviso e peso ditos desta fazenda.
+  const boss = await person(client, 'Técnico', ['TECN']);
+  ok(await call(`/admin/users/${boss.id}`, { token: client.token, method: 'PATCH', body: { propertyIds: [] } }));
+  for (const body of [
+    { eventType: 'FIELD_NOTICE', payload: { kind: 'BROKEN_FENCE' } },
+    { eventType: 'WEIGHING', animalId: cow, payload: { weightKg: 300, weightSource: 'SCALE' } },
+  ]) {
+    const verdict = ok(await call('/events/web', { token: boss.token, property: farm, body }));
+    assert.equal(verdict.code, 'PROPERTY_INACTIVE', `${body.eventType}: ${JSON.stringify(verdict)}`);
+  }
   // O que foi anotado antes de desativar continua entrando.
   const early = await cel.send('REGISTER_ANIMAL', { animalId: uuidv7(), propertyId: farm, at: before_, payload: fact });
   assert.equal(early.status, 'ACCEPTED', JSON.stringify(early));
