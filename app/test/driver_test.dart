@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:traceagro_app/core/voice/voice.dart';
 import 'package:traceagro_app/core/services.dart';
 import 'package:traceagro_app/core/sync/sync_service.dart';
 import 'package:traceagro_app/core/tracking/position_source.dart';
@@ -79,6 +80,8 @@ Future<AppServices> _open(
     positions: positions,
   );
   addTearDown(services.dispose);
+  // Quem passa um motor de voz quer ouvir: a voz nasce calada.
+  if (voice != null) await services.voice.setAuto(true);
   await tester.pumpWidget(appWith(services, const AppShell()));
   await tester.pumpAndSettle();
   return services;
@@ -97,7 +100,7 @@ Future<void> _alert(WidgetTester tester) async {
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => SharedPreferences.setMockInitialValues({Voice.storageKey: true}));
   tearDown(UiStyle.standard.apply);
 
   for (final style in UiStyle.values) {
@@ -272,6 +275,7 @@ void main() {
       const herd = 'traceagro.herd-cache.v2.farm-A';
       const farmTrips = 'traceagro.shipments.v1.farm-A';
       SharedPreferences.setMockInitialValues({
+        Voice.storageKey: true,
         herd: '{"animals":[],"marca":1}',
         farmTrips:
             '{"list":[{"shipmentId":"da-fazenda","status":"DISPATCHED"}],'
@@ -440,6 +444,7 @@ void main() {
 
     testWidgets('reabriu o app com ele ligado: volta sozinho', (tester) async {
       SharedPreferences.setMockInitialValues({
+        Voice.storageKey: true,
         TripTracker.onKey('actor-1'): 'ship-1',
       });
       final gps = FakePositions();

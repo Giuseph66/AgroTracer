@@ -55,7 +55,7 @@ List<String?> _marked(WidgetTester tester) => [
 ];
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => SharedPreferences.setMockInitialValues({Voice.storageKey: true}));
   tearDown(UiStyle.standard.apply);
 
   test('separa por frase sem partir número nem abreviar', () {

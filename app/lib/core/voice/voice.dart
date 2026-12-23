@@ -75,7 +75,7 @@ class Voice extends ChangeNotifier {
 
   /// Ligada até a pessoa dizer que não quer: quem não lê também não leria o
   /// convite para ligar.
-  bool _auto = true;
+  bool _auto = false;
 
   /// Antes de ler a preferência não se fala: a pessoa pode ter desligado.
   bool _loaded = false;
@@ -121,7 +121,9 @@ class Voice extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     if (_loaded) return;
     _loaded = true;
-    _auto = prefs.getBool(storageKey) ?? true;
+    // Calado até pedirem: a voz a cada tela atrapalha quem já conhece o app.
+    // Quem quiser liga em Ajustes.
+    _auto = prefs.getBool(storageKey) ?? false;
     if (!_auto) {
       notifyListeners();
     } else if (current.isNotEmpty) {

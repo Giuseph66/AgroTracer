@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:traceagro_app/core/voice/voice.dart';
 import 'package:traceagro_app/core/services.dart';
 import 'package:traceagro_app/core/ui_profile/ui_style.dart';
 import 'package:traceagro_app/core/widgets/ear_tag.dart';
@@ -168,7 +169,7 @@ Future<void> _type(WidgetTester tester, String tag) async {
 Finder _verdict(String name) => _key('loading-verdict-$name');
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => SharedPreferences.setMockInitialValues({Voice.storageKey: true}));
   tearDown(UiStyle.standard.apply);
 
   testWidgets('um embarque só entra direto e responde a cada animal', (
@@ -310,10 +311,7 @@ void main() {
       lessThan(tester.getTopLeft(_key('loading-trip-ship-1')).dy),
     );
     expect(find.text('Caminhão sem destino'), findsOneWidget);
-    expect(
-      find.text('Em preparo · 3 animais · Placa ABC1D21'),
-      findsOneWidget,
-    );
+    expect(find.text('Em preparo · 3 animais · Placa ABC1D21'), findsOneWidget);
     expect(find.text('Já saiu · 3 animais'), findsOneWidget);
     await tap(tester, draft);
     await _type(tester, '33');

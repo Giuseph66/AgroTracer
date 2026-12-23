@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:traceagro_app/core/voice/voice.dart';
 import 'package:traceagro_app/core/services.dart';
 import 'package:traceagro_app/core/sync/canonical.dart';
 import 'package:traceagro_app/core/sync/outbox.dart';
@@ -53,7 +54,7 @@ Future<void> _grade(WidgetTester tester, String score, {String kg = ''}) async {
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => SharedPreferences.setMockInitialValues({Voice.storageKey: true}));
   tearDown(UiStyle.standard.apply);
 
   for (final style in UiStyle.values) {

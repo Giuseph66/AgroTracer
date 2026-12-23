@@ -200,7 +200,7 @@ void main() {
   }
 
   testWidgets(
-    'pendência de outra pessoa não segura quem sai; Som desliga e liga',
+    'pendência de outra pessoa não segura quem sai; Som liga e desliga',
     (tester) async {
       final services = await signedInServices(['OPER'], style: UiStyle.guided);
       addTearDown(services.dispose);
@@ -212,9 +212,9 @@ void main() {
         appWith(services, const Scaffold(body: SettingsScreen())),
       );
       await tap(tester, 'settings-sound');
-      expect(services.voice.auto, isFalse);
-      await tap(tester, 'settings-sound');
       expect(services.voice.auto, isTrue);
+      await tap(tester, 'settings-sound');
+      expect(services.voice.auto, isFalse);
       await tap(tester, 'settings-logout');
       expect(find.text('Quer sair?'), findsOneWidget);
       await tap(tester, 'logout-confirm');
@@ -237,7 +237,7 @@ void main() {
         ),
       );
       await tap(tester, 'settings-sound');
-      expect(services.voice.auto, isFalse);
+      expect(services.voice.auto, isTrue);
       await tap(tester, 'settings-letter');
       expect(find.byType(LetterSizePicker), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('guided-appbar-back')));
@@ -250,21 +250,21 @@ void main() {
     });
   }
 
-  // Quem não lê não leria o convite para ligar a voz.
-  test('a voz nasce ligada e respeita quem desligou', () async {
+  // A voz a cada tela atrapalhava: agora só fala sozinha se a pessoa ligar.
+  test('a voz nasce calada e respeita quem ligou', () async {
     SharedPreferences.setMockInitialValues({});
     final engine = RecordingVoice();
     final voice = Voice(engine: engine);
     voice.announce('Digite o código');
     expect(engine.spoken, isEmpty, reason: 'ainda não leu a preferência');
     await voice.init();
-    expect(voice.auto, isTrue);
-    expect(engine.spoken, ['Digite o código']);
+    expect(voice.auto, isFalse);
+    expect(engine.spoken, isEmpty);
 
-    await voice.setAuto(false);
+    await voice.setAuto(true);
     final reopened = Voice(engine: engine)..announce('Início');
     await reopened.init();
-    expect(reopened.auto, isFalse);
-    expect(engine.spoken, ['Digite o código']);
+    expect(reopened.auto, isTrue);
+    expect(engine.spoken, ['Início']);
   });
 }

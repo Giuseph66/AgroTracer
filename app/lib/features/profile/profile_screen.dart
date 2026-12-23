@@ -62,7 +62,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (problem != null) {
       // Diz por que não abriu, na voz e na tela.
       final services = Services.of(context);
-      services.voice.speak(profileProblemWords(problem).message);
+      services.voice.announce(profileProblemWords(problem).message);
       final card = _why.currentContext;
       if (card != null) await Scrollable.ensureVisible(card);
       return;
