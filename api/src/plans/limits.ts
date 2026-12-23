@@ -14,7 +14,8 @@ export async function lockOrganization(client: PoolClient, organizationId: strin
  * bloqueado. Assim trocar aparelho perdido é sempre livre, e bloquear não vira
  * truque para passar do limite. A vaga se libera suspendendo a pessoa.
  */
-const HAS_PHONE = `(EXISTS (SELECT 1 FROM core.device d WHERE d.assigned_user_id = u.id
+const HAS_PHONE = `(u.phone_at IS NOT NULL
+    OR EXISTS (SELECT 1 FROM core.device d WHERE d.assigned_user_id = u.id
       AND d.organization_id = u.organization_id AND d.kind = 'MOBILE')
     OR EXISTS (SELECT 1 FROM core.pairing_code c WHERE c.user_id = u.id AND c.used_at IS NOT NULL))`;
 
