@@ -28,6 +28,8 @@ export function canKnow(user: AuthPrincipal, change: Change): boolean {
   if (change.o !== user.organizationId) return false;
   // O plano mudou: toda a conta refaz a sessão.
   if (change.t === 'plano') return true;
+  // Pedido de ajuda esperando: só de quem cuida da plataforma.
+  if (change.t === 'ajuda') return !user.support && !!user.permissions?.includes('platform.manage');
   if ((change.t === 'viagem' || change.t === 'posicao') && planHides(user.plan, 'SHIPMENTS')) return false;
   const mine = !!change.u?.includes(user.actorId);
   if (change.t === 'meu') return mine;

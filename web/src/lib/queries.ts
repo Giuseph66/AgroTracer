@@ -20,6 +20,10 @@ export const useNotices = (status: 'open' | 'resolved', enabled = true) => useQu
   enabled,
   refetchInterval: status === 'open' ? 60_000 : false,
 });
+/** Quantos pedidos de ajuda esperam a plataforma; o canal refaz quando muda. */
+export const useHelpWaiting = (enabled: boolean) => useQuery({
+  queryKey: ['platform', 'help', 'count'], queryFn: data<{ waiting: number }>('/platform/help-requests/count'), enabled,
+});
 export const useProperties = () => useQuery({ queryKey: ['properties'], queryFn: data<Property[]>('/properties') });
 export const useProducts = (all = false) =>
   useQuery({ queryKey: ['products', all], queryFn: data<Product[]>(`/catalog/vet-products?active=${all ? 'all' : 'true'}`) });

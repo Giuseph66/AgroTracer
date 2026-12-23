@@ -41,3 +41,10 @@ test('o que é só meu não chega a outra pessoa', () => {
   assert.equal(canKnow(user(['PROD']), { t: 'meu', o: 'org', u: ['eu'] }), true);
   assert.equal(canKnow(user(['ADMO']), { t: 'meu', o: 'org', u: ['outra'] }), false);
 });
+
+test('pedido de ajuda só chega a quem cuida da plataforma', () => {
+  const change = { t: 'ajuda', o: 'org' };
+  assert.equal(canKnow(user(['ADMP'], { permissions: ['platform.manage'] }), change), true);
+  assert.equal(canKnow(user(['ADMO'], { permissions: ['users.manage'] }), change), false);
+  assert.equal(canKnow(user(['ADMP'], { permissions: ['platform.manage'], support: { id: 's' } }), change), false);
+});

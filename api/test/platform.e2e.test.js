@@ -610,7 +610,33 @@ test('pedido de ajuda: o cliente abre, a plataforma responde e o suporte fica li
   for (const bad of [{ subject: 'a\u0000bc', body: 'x' }, { subject: 'abc', body: 'x\u0000' }]) {
     assert.equal((await call('/help-requests', { token: fresh.token, body: bad })).status, 400);
   }
+  // O número do menu da plataforma: só a contagem, e o canal avisa sem conteúdo.
+  const waiting = async () => {
+    const data = ok(await call('/platform/help-requests/count', { token: platform.token }));
+    assert.deepEqual(Object.keys(data), ['waiting']);
+    return data.waiting;
+  };
+  const before = await waiting();
+  assert.equal((await call('/platform/help-requests/count', { token: fresh.token })).status, 403);
+  const listener = await db.connect();
+  const heard = [];
+  listener.on('notification', (message) => {
+    const change = JSON.parse(message.payload);
+    if (change.t === 'ajuda') heard.push(change);
+  });
+  await listener.query('LISTEN soberano_live');
   const opened = ok(await call('/help-requests', { token: fresh.token, body: { subject: 'Peso não sobe', body: 'O celular não envia.' } }), 201);
+  assert.equal(await waiting(), before + 1);
+  // Uma volta na conexão que ouve entrega o que já chegou.
+  await listener.query('SELECT 1');
+  const foundation = (await db.query(`SELECT id FROM core.organization WHERE org_type = 'FOUNDATION'`)).rows.map((row) => row.id);
+  assert.ok(heard.length > 0);
+  for (const change of heard) {
+    assert.deepEqual(Object.keys(change).sort(), ['o', 't']);
+    assert.ok(foundation.includes(change.o));
+  }
+  await listener.query('UNLISTEN soberano_live');
+  listener.release();
   assert.equal(opened.messages.length, 1);
   // Quem não administra vê só os próprios; outra conta não vê nada.
   assert.deepEqual(ok(await call('/help-requests', { token: peonToken })), []);
@@ -623,6 +649,9 @@ test('pedido de ajuda: o cliente abre, a plataforma responde e o suporte fica li
 
   const answered = ok(await call(`/platform/help-requests/${opened.id}/messages`, { token: platform.token, body: { body: 'Vou olhar.' } }), 201);
   assert.equal(answered.answered, true);
+  assert.equal(await waiting(), before, 'respondido deixa de esperar');
+  ok(await call(`/help-requests/${opened.id}/messages`, { token: fresh.token, body: { body: 'Continua.' } }), 201);
+  assert.equal(await waiting(), before + 1);
 
   // O pedido de um cliente não serve para entrar em outro.
   const wrong = await call(`/platform/clients/${other.id}/support`, { token: platform.token, body: { reason: 'pedido trocado', helpRequestId: opened.id } });
@@ -643,6 +672,7 @@ test('pedido de ajuda: o cliente abre, a plataforma responde e o suporte fica li
 
   const closed = ok(await call(`/help-requests/${opened.id}/close`, { token: fresh.token, method: 'POST' }));
   assert.ok(closed.closedAt);
+  assert.equal(await waiting(), before, 'encerrado não conta');
   assert.equal(closed.support[0].open, false);
   const trail = await db.query(
     `SELECT organization_id, detail->>'name' AS name FROM core.audit_log

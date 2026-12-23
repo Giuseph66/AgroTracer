@@ -203,6 +203,16 @@ export class PlatformHelpController {
     return { data: rows };
   }
 
+  /** Para o número do menu: abertos em que o cliente falou por último. Só a contagem. */
+  @Get('count')
+  async count() {
+    const { rows } = await this.pool.query<{ waiting: number }>(
+      `SELECT count(*)::int AS waiting FROM core.help_request h
+        WHERE h.closed_at IS NULL AND NOT (SELECT m.from_platform FROM core.help_message m
+               WHERE m.request_id = h.id ORDER BY m.seq DESC LIMIT 1)`);
+    return { data: rows[0] };
+  }
+
   @Get(':id')
   async read(@Param('id', new ParseUUIDPipe()) id: string) {
     return detail(this.pool, await this.find(id));
