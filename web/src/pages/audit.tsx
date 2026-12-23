@@ -49,6 +49,7 @@ const ACTIONS: Record<string, string> = {
   FIELD_NOTICE_RESOLVED: 'Aviso resolvido',
   DOCUMENT_READ: 'Documento aberto',
   CLIENT_CREATED: 'Cadastro de cliente',
+  RELEASE_MARKED: 'Versão do aplicativo',
   CLIENT_UPDATED: 'Mudança em cliente',
   CLIENT_SUSPENDED: 'Cliente suspenso',
   CLIENT_REACTIVATED: 'Cliente reativado',
@@ -71,7 +72,7 @@ const ACTIONS: Record<string, string> = {
 };
 
 /** A pessoa fez em si mesma: repetir o nome depois da frase não diz nada. */
-const OWN = ['PASSWORD_CHANGED', 'PROFILE_UPDATED', 'SESSIONS_ENDED', 'TWO_STEP_ENABLED', 'TWO_STEP_DISABLED', 'PLATFORM_ADMIN_SET'];
+const OWN = ['PASSWORD_CHANGED', 'PROFILE_UPDATED', 'SESSIONS_ENDED', 'TWO_STEP_ENABLED', 'TWO_STEP_DISABLED', 'PLATFORM_ADMIN_SET', 'RELEASE_MARKED'];
 
 const FIELDS: Record<string, string> = {
   kind: 'tipo', name: 'nome', cnpj: 'CNPJ', municipality: 'município', uf: 'UF', phone: 'telefone',

@@ -374,6 +374,7 @@ export const AUDIT: Record<string, string> = {
   BACKUP_EXPORTED: 'baixou a cópia dos dados',
   DOCUMENT_READ: 'abriu o documento',
   CLIENT_CREATED: 'cadastrou o cliente',
+  RELEASE_MARKED: 'marcou a versão atual do aplicativo',
   CLIENT_UPDATED: 'alterou o cadastro do cliente',
   CLIENT_SUSPENDED: 'suspendeu o cliente',
   CLIENT_REACTIVATED: 'reativou o cliente',

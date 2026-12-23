@@ -21,13 +21,14 @@ import { loadPlan, RESOURCE_KEYS, RESOURCES, sessionPlan, stateOf } from '../pla
 import { assignPlan } from '../plans/platform-plan';
 import { insertProperty } from '../plans/properties';
 import { Phone } from '../database/phone';
+import { deviceVersion, isOutdated } from './release';
 import { SetupFacts, setupOf } from './setup';
 import { DEFAULT_SETTINGS } from '../settings/settings.service';
 
 type Scoped = { user: AuthPrincipal };
 
 /** Saúde do cliente: só contagem, sem aparelho, pessoa ou texto de registro. */
-type Health = { silentDays: number; idlePhones: number; openRefusals: number; storageBytes: number };
+type Health = { silentDays: number; idlePhones: number; openRefusals: number; outdatedPhones: number; storageBytes: number };
 
 const Trim = () => Transform(({ value }) =>
   typeof value === 'string' ? value.trim() || null : value);
@@ -181,6 +182,9 @@ const CLIENTS = `
             JOIN core.ingestion_verdict v ON v.event_id = c.event_id
             JOIN core.device d ON d.id = v.device_id
            WHERE d.organization_id = o.id AND c.resolution_status = 'OPEN') AS "openRefusals",
+         (SELECT count(*)::int FROM core.device d
+           WHERE d.organization_id = o.id AND d.kind = 'MOBILE' AND d.status = 'ACTIVE'
+             AND ${isOutdated(deviceVersion('d'))}) AS "outdatedPhones",
          (SELECT COALESCE(sum(f.size_bytes), 0)::float8 FROM core.document f
            WHERE f.organization_id = o.id) AS "storageBytes"
     FROM core.organization o
@@ -394,7 +398,7 @@ export class PlatformController {
   /** Plano e uso de cada cliente: contagem, nunca o conteúdo. */
   private async withPlan<T extends { id: string } & SetupFacts>({
     phones, weighed, received, slaughtered,
-    silentDays, idlePhones, openRefusals, storageBytes, ...client
+    silentDays, idlePhones, openRefusals, outdatedPhones, storageBytes, ...client
   }: T & Health) {
     const setup = setupOf({ ...client, phones, weighed, received, slaughtered });
     const [plan, usage, extra] = await Promise.all([
@@ -412,7 +416,7 @@ export class PlatformController {
       plan: { name: plan.name, expiresOn: plan.expiresOn, expired: plan.expired, limits: plan.limits },
       usage,
       setup,
-      health: { phones, silentDays, idlePhones, openRefusals, storageBytes },
+      health: { phones, silentDays, idlePhones, openRefusals, outdatedPhones, storageBytes },
     };
   }
 

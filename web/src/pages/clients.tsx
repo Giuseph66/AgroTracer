@@ -13,7 +13,7 @@ import { useList } from '../lib/queries';
 import type { Client, ClientDetail } from '../lib/types';
 import { Badge, Button, Card, Choice, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
 import { ClientPlan } from '../ui/client-plan';
-import { ClientHealth, ClientSetup } from '../ui/client-service';
+import { AppRelease, ClientHealth, ClientSetup } from '../ui/client-service';
 import { DataTable } from '../ui/table';
 import { useCatalog } from './plans';
 import { SupportSessions } from './support';
@@ -58,6 +58,7 @@ export function ClientsPage() {
       <PageHead title="Clientes" actions={<Button variant="primary" icon={Plus} onClick={() => setAdding(true)}>Cadastrar cliente</Button>}>
         Quem usa o sistema. Para ver os dados de um cliente, entre como suporte.
       </PageHead>
+      <AppRelease />
       <Card flush>
         <Loaded query={query}>{(list) => list.length === 0
           ? <Empty title="Nenhum cliente cadastrado">Cadastre o primeiro para criar o acesso dele.</Empty>
@@ -81,6 +82,7 @@ function warnings(client: Client): { key: string; text: string }[] {
     client.pendingFarms > 0 && { key: 'pedido', text: 'Pediu fazenda' },
     client.health.idlePhones > 0 && { key: 'saude', text: 'Celular parado' },
     client.health.openRefusals > 0 && { key: 'saude', text: 'Registro recusado' },
+    client.health.outdatedPhones > 0 && { key: 'versao', text: 'Aplicativo antigo' },
   ].filter(Boolean) as { key: string; text: string }[];
 }
 
@@ -138,6 +140,7 @@ function ClientList({ list }: { list: Client[] }) {
             <option value="pedido">Pediu fazenda</option>
             <option value="implantar">Falta implantar</option>
             <option value="saude">Celular parado ou recusa</option>
+            <option value="versao">Aplicativo antigo</option>
           </select>
         </Field>
       </div>

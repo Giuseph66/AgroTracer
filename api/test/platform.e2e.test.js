@@ -488,7 +488,7 @@ test('saúde do cliente: celular parado, recusa em aberto e espaço, sem nome de
     [uuidv7(), fresh.id, fresh.userId]);
 
   const row = ok(await call(`/platform/clients/${fresh.id}`, { token: platform.token }));
-  assert.deepEqual(row.health, { phones: 1, silentDays: 7, idlePhones: 1, openRefusals: 1, storageBytes: 2048 });
+  assert.deepEqual(row.health, { phones: 1, silentDays: 7, idlePhones: 1, openRefusals: 1, outdatedPhones: 0, storageBytes: 2048 });
   const list = JSON.stringify(ok(await call('/platform/clients', { token: platform.token })));
   for (const secret of ['Celular do Zé', 'Contrato secreto', 'IDENTIFIER_TAKEN']) {
     assert.equal(list.includes(secret), false, secret);
@@ -501,4 +501,41 @@ test('saúde do cliente: celular parado, recusa em aberto e espaço, sem nome de
   const later = ok(await call(`/platform/clients/${fresh.id}`, { token: platform.token }));
   assert.deepEqual([later.health.silentDays, later.health.idlePhones, later.health.openRefusals], [30, 0, 0]);
   assert.ok(property);
+});
+
+test('versão do aplicativo: quem está atrás aparece, sem registro não se sabe', async () => {
+  const fresh = await newClient('versao');
+  const before = await db.query('SELECT COALESCE(max(seq), 0) AS seq FROM core.app_release');
+  const phone = async (version) => {
+    const id = uuidv7();
+    await db.query(
+      `INSERT INTO core.device (id, organization_id, kind, label, status) VALUES ($1, $2, 'MOBILE', 'Celular', 'ACTIVE')`,
+      [id, fresh.id]);
+    if (version) {
+      await db.query(
+        `INSERT INTO core.event (id, schema_version, event_type, subject_type, subject_id, occurred_at, recorded_at,
+                                 organization_id, actor_id, device_id, device_sequence, app_version,
+                                 payload_hash, signature, source_system)
+         VALUES ($1::uuid, '1.0', 'FIELD_NOTICE', 'PROPERTY', $1::uuid, now(), now(), $2, $3, $4, 1, $5,
+                 repeat('b', 64), 'teste', 'TESTE')`,
+        [uuidv7(), fresh.id, fresh.userId, id, version]);
+    }
+    return id;
+  };
+  const old = await phone('1.9.3');
+  const same = await phone('1.10+7');
+  const silent = await phone(null);
+  assert.equal((await call('/platform/release', { token: platform.token, method: 'PUT', body: { version: 'v2' } })).status, 400);
+  assert.equal((await call('/platform/release', { token: fresh.token, method: 'PUT', body: { version: '9.0' } })).status, 403);
+  const release = ok(await call('/platform/release', { token: platform.token, method: 'PUT', body: { version: '1.10.0' } }));
+  assert.equal(release.current.version, '1.10.0');
+  assert.equal(release.versions.find((item) => item.version === '1.9.3').outdated, true);
+  assert.equal(release.versions.find((item) => item.version === '1.10+7').outdated, false);
+
+  const devices = ok(await call('/devices', { token: fresh.token }));
+  const outdated = Object.fromEntries(devices.map((device) => [device.id, device.outdated]));
+  assert.deepEqual([outdated[old], outdated[same], outdated[silent]], [true, false, false]);
+  assert.equal(ok(await call(`/platform/clients/${fresh.id}`, { token: platform.token })).health.outdatedPhones, 1);
+  // A marca vale para todo mundo: o teste não deixa a dele no banco.
+  await db.query('DELETE FROM core.app_release WHERE seq > $1', [before.rows[0].seq]);
 });

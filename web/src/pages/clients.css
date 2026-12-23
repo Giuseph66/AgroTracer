@@ -13,3 +13,6 @@
 .client-health dd { margin: 2px 0; font-weight: 700; font-size: calc(20px * var(--fs)); font-variant-numeric: tabular-nums; }
 .client-health div[data-warn] dd { color: var(--clay-ink); }
 .client-health p { margin: 0; }
+.client-release { margin-bottom: 16px; }
+.client-versions { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; padding: 0; list-style: none; }
+.client-versions li { display: flex; align-items: center; gap: 8px; }
