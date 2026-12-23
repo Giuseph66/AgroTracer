@@ -24,10 +24,19 @@ recomendado antes da produção.
 | Coordenadas precisas de propriedade | Produtores | Legítimo interesse (operação) com salvaguardas | Mapa, manejo | Enquanto ativa; acesso restrito P3 |
 | Logs de acesso e AuditLog | Usuários | Obrigação legal (Marco Civil) + legítimo interesse (segurança) | Segurança, auditoria | Logs técnicos 13 meses; AuditLog permanente (pseudonimizável) |
 | Documentos (receitas, laudos com nomes) | Diversos | Execução de contrato/obrigação legal | Dossiê sanitário | Por classe documental (mín. legal aplicável; padrão 5 anos após encerramento do animal) |
+| Aparelho (tipo, número da instalação, versão do app, entradas, último sinal) | Usuários | Legítimo interesse (segurança) | Saber quem usa cada aparelho e bloquear | Enquanto durar o cadastro (exclusão automática não existe ainda) |
+| Endereço de rede (IP) do aparelho | Usuários | Legítimo interesse (segurança) | Investigar uso indevido; só quem administra aparelhos vê | 90 dias, limpeza automática |
+| Posição do motorista durante a viagem | Motoristas | Legítimo interesse, com permissão no aparelho | Acompanhar a viagem | 90 dias após o fim da viagem; a posição gravada num aviso de viagem (evento) não se apaga |
+| Aceite do termo de uso (versão e data) | Usuários | Obrigação legal (transparência) | Comprovar que a pessoa foi informada | Enquanto durar o cadastro |
 
 Princípios aplicados: **minimização** (só o necessário à finalidade; campos livres
 desencorajados e classificados P3 por padrão), **transparência** (aviso de
 privacidade por persona), **necessidade** (QR público expõe apenas P0).
+
+**Termo de uso mostrado à pessoa** (site em `/privacidade`, app em Ajustes ›
+Meus dados): resume este inventário em palavras simples e **precisa de revisão
+de advogado** antes de valer. Ao mudar o que o sistema guarda, mudar o texto
+nos dois lugares e a versão.
 
 ## 3. Direitos do titular
 

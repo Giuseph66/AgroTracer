@@ -269,6 +269,11 @@ endereço), some 90 dias depois do último uso e nunca vai para log, livro de
 auditoria, evento ou blockchain. `X-Forwarded-For` só vale com
 `TRUST_PROXY_HOPS`.
 
+**Termo de uso e privacidade.** Página `/privacidade` no site e "Meus dados"
+nos Ajustes do app (texto embutido, funciona sem internet, com "Ouvir"). O
+aceite é por pessoa e versão (`GET/POST /v1/me/terms`); no app fica no aparelho
+e sobe quando há rede, sem travar ninguém. Texto ainda sem revisão de advogado.
+
 ### 2.4 Paridade de hash (crítico)
 
 `api/test/vectors.json` é gerado por `api/test/generate-vectors.js` a partir da
