@@ -12,7 +12,8 @@ abstract final class DevIdentity {
   static const actorId = '33333333-3333-4333-8333-333333333333';
   static const deviceId = '44444444-4444-4444-8444-444444444444';
   static const propertyId = '66666666-6666-4666-8666-666666666666';
-  static const appVersion = '0.2.0';
+  /// Igual à do `pubspec.yaml`; um teste confere.
+  static const appVersion = '1.1.0';
   static const defaultIdentity = EventIdentity(
     organizationId: organizationId,
     actorId: actorId,
