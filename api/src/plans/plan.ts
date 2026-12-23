@@ -176,7 +176,7 @@ export const BASE_ROUTES = [
   'GET anchors/subjects/animals/:id/events/:eventId',
   'GET admin/roles', 'POST admin/roles', 'PATCH admin/roles/:roleId', 'POST admin/roles/:roleId/archive',
   'GET admin/users', 'POST admin/users', 'PATCH admin/users/:userId', 'POST admin/users/:userId/pairing-code',
-  'GET admin/drivers', 'GET devices', 'PATCH devices/:id', 'GET notices', 'GET notices/mine', 'GET notices/people',
+  'GET admin/drivers', 'GET devices', 'GET devices/:id', 'PATCH devices/:id', 'POST devices/status', 'GET me/terms', 'POST me/terms', 'GET notices', 'GET notices/mine', 'GET notices/people',
   'GET notices/:id', 'POST notices/:id/replies', 'POST notices/:id/resolve',
   'GET sync/conflicts', 'GET sync/conflicts/:id', 'POST sync/conflicts/:id/resolve',
   'POST sync/conflicts/resolve-many',
