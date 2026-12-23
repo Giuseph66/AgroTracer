@@ -9,13 +9,21 @@ import '../../core/theme/tokens.dart';
 ///
 /// Parado de propósito: no curral, bateria vale mais que enfeite.
 class SunriseBackdrop extends StatelessWidget {
-  const SunriseBackdrop({super.key, required this.brand, required this.herd});
+  const SunriseBackdrop({
+    super.key,
+    required this.brand,
+    required this.herd,
+    this.repaint,
+  });
 
   /// Chave da marca desenhada por cima; sem marca na tela, não há sol.
   final GlobalKey? brand;
 
   /// Faixa que a tela reservou embaixo para o rebanho; zero, não coube.
   final double herd;
+
+  /// Enquanto a marca se move, o sol acompanha.
+  final Listenable? repaint;
 
   /// Menos que isto e galinha vira formiga.
   static const leastHerd = 48.0;
@@ -41,6 +49,7 @@ class SunriseBackdrop extends StatelessWidget {
                 palette: TaColors.palette,
                 brand: brand,
                 soil: herd > 0 ? soil : 0,
+                repaint: repaint,
               ),
             ),
             if (herd > 0)
@@ -67,6 +76,7 @@ class _SunrisePainter extends CustomPainter {
     required this.palette,
     required this.brand,
     required this.soil,
+    super.repaint,
   });
 
   final TaPalette palette;

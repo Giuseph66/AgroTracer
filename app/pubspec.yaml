@@ -78,12 +78,13 @@ flutter_launcher_icons:
   image_path: "assets/icon/icon_flat.png"
   android: true
   min_sdk_android: 21
-  adaptive_icon_background: "#1A2E1D"
+  adaptive_icon_background: "assets/icon/icon_background.png"
   adaptive_icon_foreground: "assets/icon/icon_foreground.png"
+  adaptive_icon_monochrome: "assets/icon/icon_monochrome.png"
   web:
     generate: true
     image_path: "assets/icon/icon_flat.png"
-    background_color: "#1A2E1D"
+    background_color: "#083325"
     theme_color: "#1A2E1D"
 
 # For information on the generic Dart part of this file, see the
@@ -102,6 +103,7 @@ flutter:
     - assets/branding/simbolo.png
     - assets/branding/nome.png
     - assets/branding/rebanho.png
+    - assets/branding/cadeias/
 
   fonts:
     - family: SoberanoIcons

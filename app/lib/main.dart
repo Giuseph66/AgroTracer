@@ -28,6 +28,7 @@ import 'features/home/home_actions.dart';
 import 'features/home/guided_home_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
+import 'features/opening/opening_gate.dart';
 import 'features/read/read_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/sync/sync_screen.dart';
@@ -106,7 +107,7 @@ class _SoberanoAppState extends State<SoberanoApp> {
             themeAnimationDuration: Duration.zero,
             builder: (context, child) =>
                 LetterSizeHost(preferences: services.ui, child: child!),
-            home: const AuthGate(),
+            home: const OpeningGate(child: AuthGate()),
           ),
         ),
       ),

@@ -3,7 +3,7 @@
      com a marca centralizada — sem isso o usuário via um flash branco entre
      o toque no ícone e a tela de carregamento do app (main.dart). -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@color/ic_launcher_background" />
+    <item android:drawable="@color/splash_background" />
     <item>
         <bitmap
             android:gravity="center"

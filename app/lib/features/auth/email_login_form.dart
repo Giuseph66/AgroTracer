@@ -9,7 +9,14 @@ import 'login_widgets.dart';
 
 /// Entrada por e-mail e senha, para quem tem conta no site.
 class EmailLoginForm extends StatefulWidget {
-  const EmailLoginForm({super.key, required this.onFailure});
+  const EmailLoginForm({
+    super.key,
+    required this.onFailure,
+    this.tagHeight = 0,
+  });
+
+  /// Altura mínima do brinco, para ele ocupar a tela.
+  final double tagHeight;
 
   /// A tela dona do formulário fala o erro e o põe no botão "Ouvir".
   final ValueChanged<LoginFailure?> onFailure;
@@ -152,55 +159,67 @@ class _EmailLoginFormState extends State<EmailLoginForm> {
           selectionHandleColor: TaColors.stamp,
         ),
         child: AutofillGroup(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (failure != null) ...[
-                LoginNotice(
-                  icon: failure.icon,
-                  message: failure.message,
-                  compact: true,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: widget.tagHeight),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Sua conta',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.headlineMedium!.copyWith(color: TaColors.stamp),
                 ),
-                const SizedBox(height: TaSpace.sm),
-              ],
-              _label(context, 'E-mail de trabalho'),
-              TextField(
-                key: const ValueKey('login-email'),
-                controller: _email,
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                autofillHints: const [AutofillHints.username],
-                cursorColor: TaColors.stamp,
-                style: TextStyle(color: TaColors.stamp),
-                decoration: _decoration(Icons.badge_outlined),
-              ),
-              const SizedBox(height: TaSpace.md),
-              _label(context, 'Senha'),
-              TextField(
-                key: const ValueKey('login-password'),
-                controller: _password,
-                obscureText: _obscure,
-                textInputAction: TextInputAction.done,
-                autofillHints: const [AutofillHints.password],
-                cursorColor: TaColors.stamp,
-                style: TextStyle(color: TaColors.stamp),
-                onSubmitted: (_) => _submit(),
-                decoration: _decoration(Icons.key_outlined).copyWith(
-                  suffixIcon: IconButton(
-                    tooltip: _obscure ? 'Mostrar senha' : 'Ocultar senha',
-                    color: TaColors.stamp,
-                    onPressed: () => setState(() => _obscure = !_obscure),
-                    icon: Icon(
-                      _obscure
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+                const SizedBox(height: TaSpace.lg),
+                if (failure != null) ...[
+                  LoginNotice(
+                    icon: failure.icon,
+                    message: failure.message,
+                    compact: true,
+                  ),
+                  const SizedBox(height: TaSpace.sm),
+                ],
+                _label(context, 'E-mail de trabalho'),
+                TextField(
+                  key: const ValueKey('login-email'),
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.username],
+                  cursorColor: TaColors.stamp,
+                  style: TextStyle(color: TaColors.stamp),
+                  decoration: _decoration(Icons.badge_outlined),
+                ),
+                const SizedBox(height: TaSpace.md),
+                _label(context, 'Senha'),
+                TextField(
+                  key: const ValueKey('login-password'),
+                  controller: _password,
+                  obscureText: _obscure,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: const [AutofillHints.password],
+                  cursorColor: TaColors.stamp,
+                  style: TextStyle(color: TaColors.stamp),
+                  onSubmitted: (_) => _submit(),
+                  decoration: _decoration(Icons.key_outlined).copyWith(
+                    suffixIcon: IconButton(
+                      tooltip: _obscure ? 'Mostrar senha' : 'Ocultar senha',
+                      color: TaColors.stamp,
+                      onPressed: () => setState(() => _obscure = !_obscure),
+                      icon: Icon(
+                        _obscure
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: TaSpace.lg),
-              LoginButton(busy: _sending, onPressed: _submit, onTag: true),
-            ],
+                const SizedBox(height: TaSpace.lg),
+                LoginButton(busy: _sending, onPressed: _submit, onTag: true),
+              ],
+            ),
           ),
         ),
       ),
