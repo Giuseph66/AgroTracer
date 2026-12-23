@@ -24,12 +24,23 @@ class TimelineResult {
 /// Enquanto o banco local (Drift) não entra, o "cache" é a base de demonstração
 /// — o contrato visto pelas telas já é o definitivo.
 class HerdRepository extends ChangeNotifier {
-  HerdRepository({required this.api, this.propertyIdProvider, this.enabled});
+  HerdRepository({
+    required this.api,
+    this.propertyIdProvider,
+    this.actorIdProvider,
+    this.enabled,
+  });
 
   String get _storageKey => 'traceagro.herd-cache.v2.$propertyId';
 
   final ApiClient api;
   final String Function()? propertyIdProvider;
+  final String Function()? actorIdProvider;
+
+  /// Os avisos que a pessoa mandou são dela: a chave leva quem é, para outra
+  /// pessoa no mesmo aparelho não ler a conversa.
+  String get _mineKey =>
+      'traceagro.my-notices.v1.${actorIdProvider?.call() ?? ''}.$propertyId';
 
   /// Falso para quem só dirige: o rebanho é recusado para ele e o que está
   /// guardado no aparelho é de outra pessoa; não se lê, não se apaga.
@@ -70,6 +81,9 @@ class HerdRepository extends ChangeNotifier {
   bool _noticesLoading = false;
   bool get noticesLoading => _noticesLoading;
 
+  List<MyNotice> _myNotices = const [];
+  List<MyNotice> get myNotices => _myNotices;
+
   bool _loadedFromServer = false;
   bool get loadedFromServer => _loadedFromServer;
 
@@ -86,6 +100,7 @@ class HerdRepository extends ChangeNotifier {
     _paddocks = const [];
     _shipments = const [];
     _notices = null;
+    _myNotices = const [];
     _noticesStale = false;
     _noticesLoading = false;
     _loadedFromServer = false;
@@ -100,6 +115,14 @@ class HerdRepository extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (generation != _generation) return;
+      final mine = prefs.getString(_mineKey);
+      if (mine != null) {
+        _myNotices = (jsonDecode(mine) as List)
+            .whereType<Map>()
+            .map((j) => MyNotice.fromJson(j.cast<String, Object?>()))
+            .toList();
+        notifyListeners();
+      }
       final raw = prefs.getString(_storageKey);
       if (raw == null || raw.isEmpty) return;
       final cache = jsonDecode(raw) as Map;
@@ -210,6 +233,19 @@ class HerdRepository extends ChangeNotifier {
       await _persistCache();
     } catch (_) {
       if (generation == _generation) _noticesStale = true;
+    }
+    try {
+      final key = _mineKey;
+      final mine = await api.myNotices();
+      if (generation != _generation) return;
+      _myNotices = mine;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        key,
+        jsonEncode(mine.map((n) => n.toJson()).toList()),
+      );
+    } catch (_) {
+      // Fica o que estava guardado; a lista de cima já diz que não atualizou.
     } finally {
       if (generation == _generation) {
         _noticesLoading = false;

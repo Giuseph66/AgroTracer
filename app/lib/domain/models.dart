@@ -167,6 +167,67 @@ class FieldNotice {
   };
 }
 
+/// Aviso que a própria pessoa mandou, com o que aconteceu depois
+/// (`GET /v1/notices/mine`): se viram, a última resposta e se foi resolvido.
+class MyNotice {
+  const MyNotice({
+    required this.notice,
+    this.seenAt,
+    this.resolvedAt,
+    this.resolvedBy,
+    this.resolutionNote,
+    this.replyAuthor,
+    this.replyBody,
+    this.replyAt,
+  });
+
+  factory MyNotice.fromJson(Map<String, Object?> j) {
+    DateTime? at(Object? raw) =>
+        raw == null ? null : DateTime.parse(raw as String).toLocal();
+    // O que a própria pessoa escreveu não é resposta para ela.
+    final answers = ((j['talk'] as List?) ?? const [])
+        .whereType<Map>()
+        .where((m) => m['authorId'] != j['reportedById'])
+        .toList();
+    final last = answers.isEmpty ? null : answers.last;
+    return MyNotice(
+      notice: FieldNotice.fromJson(j),
+      seenAt: at(j['seenAt']),
+      resolvedAt: at(j['resolvedAt']),
+      resolvedBy: j['resolvedBy'] as String?,
+      resolutionNote: j['resolutionNote'] as String?,
+      replyAuthor: (last?['author'] ?? j['replyAuthor']) as String?,
+      replyBody: (last?['body'] ?? j['replyBody']) as String?,
+      replyAt: at(last?['createdAt'] ?? j['replyAt']),
+    );
+  }
+
+  final FieldNotice notice;
+  final DateTime? seenAt;
+  final DateTime? resolvedAt;
+  final String? resolvedBy;
+  final String? resolutionNote;
+  final String? replyAuthor;
+  final String? replyBody;
+  final DateTime? replyAt;
+
+  /// Há o que contar a quem avisou. Resolvido sai da tela depois de uma semana.
+  bool isNews(DateTime now) => resolvedAt != null
+      ? now.difference(resolvedAt!).inDays < 7
+      : seenAt != null || replyBody != null;
+
+  Map<String, Object?> toJson() => {
+    ...notice.toJson(),
+    'seenAt': seenAt?.toUtc().toIso8601String(),
+    'resolvedAt': resolvedAt?.toUtc().toIso8601String(),
+    'resolvedBy': resolvedBy,
+    'resolutionNote': resolutionNote,
+    'replyAuthor': replyAuthor,
+    'replyBody': replyBody,
+    'replyAt': replyAt?.toUtc().toIso8601String(),
+  };
+}
+
 class Animal {
   const Animal({
     required this.animalId,

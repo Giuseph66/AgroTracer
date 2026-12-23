@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:traceagro_app/core/services.dart';
+import 'package:traceagro_app/data/herd_repository.dart';
 import 'package:traceagro_app/core/ui_profile/ui_style.dart';
 import 'package:traceagro_app/domain/models.dart';
 import 'package:traceagro_app/features/alerts/alerts_screen.dart';
@@ -268,6 +269,80 @@ void main() {
       expect(tester.getTopLeft(sick).dy, lessThan(tester.getTopLeft(fence).dy));
       expect(find.byType(FilledButton), findsNothing);
       services.sync.stop();
+    });
+
+    testWidgets('quem avisou vê que viram, responderam e resolveram', (
+      tester,
+    ) async {
+      final now = DateTime.now().toUtc().toIso8601String();
+      Map<String, Object?> mine(String id, Map<String, Object?> after) => {
+        ..._notice(id, 'SICK', tag: id),
+        'reportedById': 'actor-1',
+        ...after,
+      };
+      final api = FakeApi(['OPER'])
+        ..notices = [_notice('12', 'SICK', tag: '12')]
+        ..myNotices = [
+          mine('11', {'seenAt': now}),
+          mine('12', {
+            'seenAt': now,
+            'talk': [
+              {
+                'authorId': 'actor-2',
+                'author': 'Maria',
+                'body': 'Vou aí',
+                'createdAt': now,
+              },
+              {
+                'authorId': 'actor-1',
+                'author': 'Eu',
+                'body': 'Tá bom',
+                'createdAt': now,
+              },
+            ],
+          }),
+          mine('13', {
+            'resolvedAt': now,
+            'resolvedBy': 'Maria',
+            'resolutionNote': 'Remédio dado',
+          }),
+          mine('14', {
+            'resolvedAt': DateTime.now()
+                .subtract(const Duration(days: 30))
+                .toUtc()
+                .toIso8601String(),
+          }),
+          mine('15', const {}),
+        ];
+      final services = await alerts(tester, api, size: const Size(412, 2400));
+      services.sync.stop();
+      expect(find.textContaining('Já viram seu aviso'), findsOneWidget);
+      expect(find.textContaining('Responderam seu aviso'), findsOneWidget);
+      expect(find.textContaining('"Vou aí"'), findsOneWidget);
+      expect(find.textContaining('Resolveram seu aviso'), findsOneWidget);
+      expect(find.textContaining('Remédio dado'), findsOneWidget);
+      // O aviso com resposta não se repete como aviso em aberto.
+      expect(find.textContaining('Brinco 12'), findsOneWidget);
+      // Resolvido há um mês e aviso sem novidade não aparecem.
+      expect(find.textContaining('Brinco 14'), findsNothing);
+      expect(find.textContaining('Brinco 15'), findsNothing);
+
+      // Sem internet, o que já se sabia continua na tela.
+      api.offline = true;
+      services.herd.resetSession();
+      await services.herd.restoreCache();
+      await services.herd.refresh();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('"Vou aí"'), findsOneWidget);
+
+      // Outra pessoa no mesmo aparelho não lê a conversa.
+      final other = HerdRepository(
+        api: services.api,
+        propertyIdProvider: () => services.herd.propertyId,
+        actorIdProvider: () => 'outra-pessoa',
+      );
+      await other.restoreCache();
+      expect(other.myNotices, isEmpty);
     });
 
     testWidgets('sem internet mostra o guardado e diz que pode ter mais', (

@@ -233,6 +233,19 @@ class ApiClient {
     return data.cast<Map<String, Object?>>().map(FieldNotice.fromJson).toList();
   }
 
+  /// Os avisos que esta pessoa mandou, com o que aconteceu depois.
+  Future<List<MyNotice>> myNotices() async {
+    final res = await _client
+        .get(Uri.parse('$baseUrl/v1/notices/mine'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _checkUnauthorized(res);
+    if (res.statusCode != 200) {
+      throw http.ClientException('HTTP ${res.statusCode}');
+    }
+    final data = (jsonDecode(res.body) as Map)['data'] as List;
+    return data.cast<Map<String, Object?>>().map(MyNotice.fromJson).toList();
+  }
+
   Future<List<Shipment>> shipments(String propertyId) async {
     final res = await _client
         .get(

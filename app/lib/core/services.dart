@@ -56,6 +56,7 @@ class AppServices {
     herd = HerdRepository(
       api: api,
       propertyIdProvider: () => auth.identity.propertyId,
+      actorIdProvider: () => auth.identity.actorId,
       enabled: () => !auth.onlyDrives,
     );
     sync = SyncService(

@@ -98,6 +98,43 @@ class _AlertsScreenState extends State<AlertsScreen> {
     );
   }
 
+  /// O que aconteceu com um aviso que a própria pessoa mandou.
+  _Alert _newsAlert(MyNotice mine) {
+    final notice = mine.notice;
+    final label = NoticeKind.fromWire(notice.kind)?.label ?? 'Aviso do campo';
+    final tag = notice.visualTagNumber;
+    final about = tag != null ? 'Brinco $tag' : notice.paddockName;
+    final (IconData icon, Color color, String head) = mine.resolvedAt != null
+        ? (Icons.check_circle, TaColors.sage, 'Resolveram seu aviso')
+        : mine.replyBody != null
+        ? (Icons.chat, TaColors.sky, 'Responderam seu aviso')
+        : (Icons.visibility, TaColors.sky, 'Já viram seu aviso');
+    final said = mine.resolvedAt != null
+        ? mine.resolutionNote?.trim() ?? ''
+        : mine.replyBody?.trim() ?? '';
+    final who = mine.resolvedAt != null ? mine.resolvedBy : mine.replyAuthor;
+    final when = mine.resolvedAt ?? mine.replyAt ?? mine.seenAt!;
+    return _Alert(
+      key: ValueKey('mine-${notice.id}'),
+      icon: icon,
+      color: color,
+      sentence: [
+        '$head.',
+        '$label.${about == null ? '' : ' $about.'}',
+        if (said.isNotEmpty) '"$said"',
+        [whenWords(when), ?who].join(' · '),
+      ].join('\n'),
+      spoken: [
+        head,
+        label,
+        if (tag != null) 'Brinco ${tag.split('').join(' ')}' else ?about,
+        if (who != null && said.isNotEmpty) '$who disse: $said' else said,
+      ].where((part) => part.isNotEmpty).join('. '),
+      action: '',
+      onTap: null,
+    );
+  }
+
   Widget _build(BuildContext context, AppServices services) {
     final herd = services.herd;
     final conflicts = services.outbox.conflictCount;
@@ -112,9 +149,14 @@ class _AlertsScreenState extends State<AlertsScreen> {
               e.envelope.propertyId == herd.propertyId,
         )
         .length;
+    final now = DateTime.now();
+    final news = herd.myNotices.where((n) => n.isNews(now)).toList();
+    // Aviso meu com novidade aparece uma vez só, contando a novidade.
+    final told = {for (final n in news) n.notice.id};
     Iterable<_Alert> fieldAlerts({required bool urgent}) => [
       for (final notice in notices ?? const <FieldNotice>[])
-        if ((NoticeKind.fromWire(notice.kind)?.urgent ?? false) == urgent)
+        if (!told.contains(notice.id) &&
+            (NoticeKind.fromWire(notice.kind)?.urgent ?? false) == urgent)
           _noticeAlert(notice),
     ];
 
@@ -135,6 +177,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 },
         ),
       ...fieldAlerts(urgent: true),
+      for (final mine in news) _newsAlert(mine),
       if (withdrawals.isNotEmpty)
         _Alert(
           icon: TaIcons.medicine,

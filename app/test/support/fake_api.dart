@@ -53,6 +53,9 @@ class FakeApi {
   /// Avisos do campo em aberto que `/notices` devolve.
   List<Map<String, Object?>> notices = [];
 
+  /// O que `/notices/mine` devolve: os avisos de quem entrou.
+  List<Map<String, Object?>> myNotices = [];
+
   /// Rotas novas: o corpo de `data` por fim de caminho. Fora daqui a API de
   /// mentira responde como a antiga (404).
   final objects = <String, Object?>{};
@@ -198,6 +201,7 @@ class FakeApi {
       }, 201);
     }
     if (path.endsWith('/shipments')) return _json({'data': shipments});
+    if (path.endsWith('/notices/mine')) return _json({'data': myNotices});
     if (path.endsWith('/notices')) return _json({'data': notices});
     if (path.endsWith('/sync-state')) return _json({'lastSequence': 0});
     if (path.endsWith('/sync/batches')) {
