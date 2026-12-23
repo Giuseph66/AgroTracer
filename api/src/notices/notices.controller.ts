@@ -119,11 +119,11 @@ export class NoticesController {
           (SELECT min(v.seen_at) FROM core.notice_view v
             WHERE v.notice_id = n.event_id AND v.user_id <> e.actor_id) AS "seenAt"
          ${FROM}
-        WHERE e.actor_id = $1 AND e.organization_id = $2
-          AND ($3::uuid[] IS NULL OR n.property_id = ANY($3::uuid[]))
+        WHERE e.actor_id = $1 AND e.organization_id = $2 AND n.property_id = $3
         ORDER BY n.occurred_at DESC
         LIMIT 30`,
-      [user.actorId, user.organizationId, user.propertyIds]);
+      // A fazenda em foco, como na lista de abertos: o aparelho guarda por fazenda.
+      [user.actorId, user.organizationId, user.propertyId]);
     const { rows: talk } = await this.pool.query(
       `${TALK} WHERE x.notice_id = ANY($1::uuid[]) ORDER BY x.created_at`, [rows.map((row) => row.id)]);
     return { data: rows.map((row) => ({ ...row, talk: talk.filter((one) => one.noticeId === row.id) })) };
