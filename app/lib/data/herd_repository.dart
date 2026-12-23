@@ -112,6 +112,7 @@ class HerdRepository extends ChangeNotifier {
   Future<void> restoreCache() async {
     if (!_enabled) return;
     final generation = _generation;
+    // Separado do resto: a minha lista estragada não apaga o rebanho guardado.
     try {
       final prefs = await SharedPreferences.getInstance();
       if (generation != _generation) return;
@@ -123,6 +124,12 @@ class HerdRepository extends ChangeNotifier {
             .toList();
         notifyListeners();
       }
+    } catch (_) {
+      // Volta do servidor na próxima leitura.
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (generation != _generation) return;
       final raw = prefs.getString(_storageKey);
       if (raw == null || raw.isEmpty) return;
       final cache = jsonDecode(raw) as Map;
@@ -232,8 +239,16 @@ class HerdRepository extends ChangeNotifier {
       _noticesStale = false;
       await _persistCache();
     } catch (_) {
-      if (generation == _generation) _noticesStale = true;
+      if (generation == _generation) {
+        _noticesStale = true;
+        _noticesLoading = false;
+        notifyListeners();
+      }
+      return;
     }
+    // A lista de abertos já está na tela; a minha vem depois, sem segurar.
+    _noticesLoading = false;
+    notifyListeners();
     try {
       final key = _mineKey;
       final mine = await api.myNotices();
@@ -244,11 +259,11 @@ class HerdRepository extends ChangeNotifier {
         key,
         jsonEncode(mine.map((n) => n.toJson()).toList()),
       );
+      if (generation == _generation) notifyListeners();
     } catch (_) {
-      // Fica o que estava guardado; a lista de cima já diz que não atualizou.
-    } finally {
+      // Fica o que estava guardado, e a tela não pode dizer "tudo certo".
       if (generation == _generation) {
-        _noticesLoading = false;
+        _noticesStale = true;
         notifyListeners();
       }
     }

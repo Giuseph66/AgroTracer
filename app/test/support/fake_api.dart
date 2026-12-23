@@ -56,6 +56,10 @@ class FakeApi {
   /// O que `/notices/mine` devolve: os avisos de quem entrou.
   List<Map<String, Object?>> myNotices = [];
 
+  /// Segura `/notices/mine` até completar, ou faz só ela falhar.
+  Completer<void>? holdMine;
+  bool failMine = false;
+
   /// Rotas novas: o corpo de `data` por fim de caminho. Fora daqui a API de
   /// mentira responde como a antiga (404).
   final objects = <String, Object?>{};
@@ -201,7 +205,11 @@ class FakeApi {
       }, 201);
     }
     if (path.endsWith('/shipments')) return _json({'data': shipments});
-    if (path.endsWith('/notices/mine')) return _json({'data': myNotices});
+    if (path.endsWith('/notices/mine')) {
+      await holdMine?.future;
+      if (failMine) return _json({'error': 'x'}, 500);
+      return _json({'data': myNotices});
+    }
     if (path.endsWith('/notices')) return _json({'data': notices});
     if (path.endsWith('/sync-state')) return _json({'lastSequence': 0});
     if (path.endsWith('/sync/batches')) {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -343,6 +344,55 @@ void main() {
       );
       await other.restoreCache();
       expect(other.myNotices, isEmpty);
+    });
+
+    testWidgets('a lista de quem avisou não segura os avisos em aberto', (
+      tester,
+    ) async {
+      final api = FakeApi(['OPER']);
+      final services = await alerts(tester, api);
+      services.sync.stop();
+      api
+        ..notices = [_notice('n1', 'SICK', tag: '4127')]
+        ..holdMine = Completer<void>();
+      final reading = services.herd.refreshNotices();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Brinco 4127'), findsOneWidget);
+      expect(services.herd.noticesLoading, isFalse);
+      api.holdMine!.complete();
+      await reading;
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('se só a minha lista falha, não diz que está tudo certo', (
+      tester,
+    ) async {
+      final api = FakeApi(['OPER'])..failMine = true;
+      final services = await alerts(tester, api);
+      services.sync.stop();
+      await services.herd.refresh();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('pode ter aviso novo'), findsOneWidget);
+      expect(find.text('Nenhum aviso agora.'), findsNothing);
+    });
+
+    testWidgets('minha lista estragada no aparelho não apaga o rebanho', (
+      tester,
+    ) async {
+      final services = await alerts(tester, FakeApi(['OPER']));
+      services.sync.stop();
+      await services.herd.refresh();
+      final count = services.herd.animals.length;
+      expect(count, greaterThan(0));
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'traceagro.my-notices.v1.${services.auth.identity.actorId}.'
+            '${services.herd.propertyId}',
+        '{estragado',
+      );
+      services.herd.resetSession();
+      await services.herd.restoreCache();
+      expect(services.herd.animals, hasLength(count));
     });
 
     testWidgets('sem internet mostra o guardado e diz que pode ter mais', (
