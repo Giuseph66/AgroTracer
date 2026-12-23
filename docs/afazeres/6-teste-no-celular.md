@@ -1,20 +1,17 @@
-# Teste no celular (Galaxy A54)
+# Teste no celular
 
-Já conferido em 23/12: entrada com código, termos uma vez só, troca de fazenda,
-lista e ficha do animal, bloqueio e liberação do celular, silêncio até tocar em
-"Ouvir". Tamanho: **P** pequeno, **M** médio, **G** grande.
+Aparelho de teste: Galaxy S20 FE (Android 12), contra uma cópia do banco. O que já
+passou está em [feito.md](feito.md). Tamanho: **P** pequeno, **M** médio, **G** grande.
 
 ## Falta conferir no aparelho
 
-- [ ] **Entrar com e-mail e a logo da entrada.** Foram refeitos em outra frente. (P)
-- [ ] **Reinstalar o aplicativo num celular bloqueado.** Tem de continuar bloqueado. Apaga os dados do aplicativo no telefone, por isso espera você. (P)
-- [ ] **Ouvir de verdade o "Ouvir".** O teste foi visual, sem som. (P)
-- [ ] **Filtros do Rebanho** com o seletor novo. (P)
-- [ ] **Atalhos novos do brete:** apartar, magro ou gordo, cobertura, prenha ou vazia, carência e ganho na pesagem. (M)
-- [ ] **Atalhos novos do pasto:** contar, ronda, chuva, meu dia, chamar o responsável, responder aviso e mandar o lugar. (M)
-- [ ] **Cio, desmame, sal ou ração e tarefas de hoje**, com e sem internet. (M)
-- [ ] **Foto no aviso:** em pé e deitada, sem o lugar gravado nela, voltar sem tirar, em modo avião com o aplicativo aberto e fechado. Ver se o Android fecha o aplicativo ao abrir a câmera: o aviso em andamento se perde. (M)
-- [ ] **Comunicado no Início:** fechar no site some no aplicativo e o contrário; tamanho com letra grande. (P)
+- [ ] **Destravar o S20 FE.** Ao apagar a tela no teste da viagem ele pediu o PIN, que só você tem. Os itens abaixo esperam isso. (P)
+- [ ] **Reinstalar o aplicativo num celular bloqueado.** Tem de continuar bloqueado. (P)
+- [ ] **Anotar cobertura, prenha ou vazia** (veterinário), **leitura de cocho**, **carregar o caminhão**, **meu dia** e **avisar o patrão**. (P)
+- [ ] **Mandar o lugar** junto do aviso. (P)
+- [ ] **Filtros do Rebanho** e os outros dois estilos de tela. (P)
+- [ ] **Foto no aviso com a câmera descoberta.** Voltar sem tirar, guardar sem internet e subir depois funcionam, e a foto chega sem lugar nem modelo do aparelho; mas saiu preta, com o celular deitado na mesa. (P)
+- [ ] **Comunicado fechado no site** some no aplicativo. (P)
 - [ ] **Economia de bateria do Samsung.** O envio com o aplicativo fechado depende de o sistema deixar. Se demorar no uso real, orientar a pôr o Soberano em "Sem restrições" na bateria. (P)
 
 A viagem tem lista própria em [8-viagens.md](8-viagens.md).
