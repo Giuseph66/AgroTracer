@@ -13,7 +13,7 @@ export const AREAS: { key: Area; label: string; covers: string }[] = [
   { key: 'TROUGH', label: 'Cocho', covers: 'Leitura de cocho e trato' },
   { key: 'SHIPMENTS', label: 'Embarques e viagens', covers: 'Embarque, viagem, GTA, caminhão e motorista' },
   { key: 'SLAUGHTER', label: 'Abate', covers: 'Abate, carcaça e cortes' },
-  { key: 'NOTICES', label: 'Avisos', covers: 'Avisos do campo e pendências' },
+  { key: 'NOTICES', label: 'Avisos do campo', covers: 'Cerca quebrada, falta de água e pendências' },
   { key: 'DOCUMENTS', label: 'Documentos', covers: 'Arquivos, fotos, notas e laudos' },
   { key: 'REGISTRY', label: 'Fazendas e parceiros', covers: 'Propriedades e com quem se negocia' },
   { key: 'REPORTS', label: 'Relatórios', covers: 'Relatórios, indicadores e provas' },
