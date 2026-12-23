@@ -42,7 +42,20 @@ const ROUNDS: Column<PaddockRound>[] = [
 
 const RAIN: Column<RainDay>[] = [
   { id: 'day', label: 'Dia', render: (row) => date(row.day), sort: (row) => row.day },
-  { id: 'mm', label: 'Chuva', render: (row) => `${number(row.mm)} mm`, sort: (row) => row.mm },
+  {
+    id: 'mm', label: 'Chuva', sort: (row) => row.mm,
+    render: (row) => (
+      <>
+        {number(row.mm)} mm
+        {row.earlier.length > 0 && (
+          <div className="soft small">
+            {row.earlier.length === 1 ? 'Outra leitura no dia: ' : 'Outras leituras no dia: '}
+            {row.earlier.map((item) => `${number(item.mm)} mm (${item.recordedBy}, ${dateTime(item.recordedAt)})`).join('; ')}
+          </div>
+        )}
+      </>
+    ),
+  },
   { id: 'who', label: 'Quem anotou', render: (row) => row.recordedBy, sort: (row) => row.recordedBy },
 ];
 
@@ -97,6 +110,9 @@ function Rain({ days }: { days: RainDay[] }) {
               ? <><strong>{number(ofMonth.reduce((sum, day) => sum + day.mm, 0))} mm</strong> em {name}, nos dias anotados.</>
               : <>Nenhum dia anotado em {name}.</>}
           </p>
+          {days.some((day) => day.earlier.length > 0) && (
+            <p className="card-body soft small">Em dia com mais de uma leitura, vale a última anotada. Elas não se somam.</p>
+          )}
           <DataTable rows={days} columns={RAIN} rowKey={(row) => row.id} searchable={false} noun={['dia', 'dias']} />
         </>
       ) : <Empty title="Nenhuma chuva anotada">Anote aqui ou no celular o que o pluviômetro marcou.</Empty>}

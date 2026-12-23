@@ -38,13 +38,18 @@ export class FieldController {
         `SELECT ${NAMED}, t.water_ok AS "waterOk", t.trough_ok AS "troughOk", t.fence_ok AS "fenceOk"
            ${from('paddock_round')} ${PADDOCK}`, scope),
       // Um valor por dia da fazenda: o último anotado vale, e serve de correção.
+      // As outras leituras do dia vêm junto, para ninguém achar que sumiram; não se somam.
       this.pool.query(
-        `SELECT * FROM (
-           SELECT DISTINCT ON ((t.occurred_at AT TIME ZONE $3)::date)
-                  ${BASE}, t.mm, (t.occurred_at AT TIME ZONE $3)::date::text AS day
-             ${from('rain_reading')}
-            WHERE t.property_id = $1
-            ORDER BY (t.occurred_at AT TIME ZONE $3)::date, e.recorded_at DESC) days
+        `SELECT id, "occurredAt", "recordedBy", mm, day, earlier FROM (
+           SELECT DISTINCT ON (r.day) r.*,
+                  COALESCE(json_agg(json_build_object('mm', r.mm, 'recordedBy', r."recordedBy", 'recordedAt', r."recordedAt"))
+                    OVER (PARTITION BY r.day ORDER BY r."recordedAt" DESC, r.id DESC
+                          ROWS BETWEEN 1 FOLLOWING AND UNBOUNDED FOLLOWING), '[]') AS earlier
+             FROM (SELECT ${BASE}, t.mm, (t.occurred_at AT TIME ZONE $3)::date::text AS day,
+                          e.recorded_at AS "recordedAt"
+                     ${from('rain_reading')}
+                    WHERE t.property_id = $1) r
+            ORDER BY r.day, r."recordedAt" DESC, r.id DESC) days
           ORDER BY day DESC LIMIT 366`, [...scope, user.timeZone]),
     ]);
     return { data: { counts: counts.rows, rounds: rounds.rows, rain: rain.rows } };

@@ -339,7 +339,11 @@ type Recorded = { id: string; occurredAt: string; recordedBy: string };
 type AtPaddock = Recorded & { paddockId: string; paddockName: string };
 export type PaddockCount = AtPaddock & { counted: number; expected: number | null; result: 'OK' | 'MISSING' | 'EXTRA' };
 export type PaddockRound = AtPaddock & { waterOk: boolean; troughOk: boolean; fenceOk: boolean };
-export type RainDay = Recorded & { day: string; mm: number };
+export type RainDay = Recorded & {
+  day: string; mm: number;
+  /** Outras leituras do mesmo dia, da mais nova para a mais antiga. Não somam. */
+  earlier: { mm: number; recordedBy: string; recordedAt: string }[];
+};
 export type FieldRounds = { counts: PaddockCount[]; rounds: PaddockRound[]; rain: RainDay[] };
 
 export type NoticeDetail = FieldNotice & {
