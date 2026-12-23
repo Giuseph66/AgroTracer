@@ -123,6 +123,12 @@ Para derrubar a rede e apagar seus volumes:
 docker compose -f compose.fabric.yml run --rm fabric-down
 ```
 
+## Publicar o site na Vercel
+
+O projeto usa a pasta `web/` como raiz (`web/vercel.json`). Defina
+`VITE_API_URL=https://api.seudominio.com` nas variáveis de produção e ponha o
+endereço do site em `CORS_ORIGINS` no `.env` da API.
+
 ## Apontar o app para o servidor
 
 O endereço da API é gravado no binário do Flutter em tempo de compilação
@@ -152,9 +158,8 @@ O que **você** ainda precisa decidir, porque o padrão do código é de laborat
   Proteja com Cloudflare Access (Zero Trust → Access → Applications) na rota
   `api.seudominio.com/blockchain/*`, ou remova o `fastifyStatic` de `main.ts`
   para este ambiente.
-- **CORS** — `main.ts` habilita CORS sem restringir origem. Com o app em
-  navegador isso permite que qualquer página chame a API com token roubado.
-  Restrinja a origem em produção.
+- **CORS** — preencha `CORS_ORIGINS` com o endereço do site quando ele não sair
+  da própria API (Vercel). Vazio, nenhum site de fora chama a API.
 - **`AUTH_MODE=dev`** valida senha individual guardada no Postgres. É o
   suficiente para piloto; o Doc 13 prevê Keycloak/OIDC — troque para `oidc` e
   preencha `OIDC_ISSUER`/`OIDC_JWKS_URL` quando ele existir.

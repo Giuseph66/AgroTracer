@@ -19,4 +19,13 @@ psql -v ON_ERROR_STOP=1 \
 ALTER ROLE :"app_user" WITH PASSWORD :'app_pw';
 SQL
 
+# O initdb roda as migrações por fora de migrate.cjs. Sem registrá-las, a
+# primeira atualização tentava refazer todas e parava no meio.
+for file in /docker-entrypoint-initdb.d/[0-9]*.sql; do
+  psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
+    -v name="$(basename "$file")" <<'SQL'
+INSERT INTO core.schema_migration (name) VALUES (:'name') ON CONFLICT DO NOTHING;
+SQL
+done
+
 echo "papel $APP_DB_USER com a senha do ambiente"
