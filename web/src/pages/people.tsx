@@ -14,8 +14,13 @@ import { inSupport } from '../lib/support';
 import type { Person, Principal, Role, UiMode } from '../lib/types';
 import { Badge, Button, Card, Choice, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, PasswordInput, useToast } from '../ui/kit';
 import { DataTable } from '../ui/table';
+import {
+  driverCounts, LinkPersonDialog, LinkRecordDialog, missingInFleet, RecordField, useDriverAccess,
+  useUnlinkedDrivers, type DriverPerson, type UnlinkedDriver,
+} from '../ui/driver-link';
+import { similarName } from '../lib/similar';
 
-type Member = Person & {
+type Member = DriverPerson & {
   /** Só algarismos, com DDD. */
   phone: string | null;
   twoStep: boolean;
@@ -67,6 +72,8 @@ export function PeoplePage() {
   const platform = isPlatform(user);
   const support = inSupport(user);
   const manages = writes('PEOPLE');
+  const unlinked = useUnlinkedDrivers(manages && !platform);
+  const [recording, setRecording] = useState<Member | null>(null);
   const full = isFullAdmin(user.grants);
   /** Só se escreve algo quando a pessoa não alcança todas as fazendas. */
   const farms = (person: Member) => {
@@ -103,6 +110,7 @@ export function PeoplePage() {
                       render: (person) => (
                         <>
                           <strong>{person.name}</strong>
+                          {person.driver && person.driver.name !== person.name && <div className="soft small">Na frota: {person.driver.name}</div>}
                           {person.phone && <div className="soft small">{phoneText(person.phone)}</div>}
                         </>
                       ),
@@ -114,6 +122,11 @@ export function PeoplePage() {
                         <>
                           {person.roleNames.join(', ') || '—'}
                           {farms(person) && <div className="soft small">{farms(person)}</div>}
+                          {person.driver && !person.driver.active && <div className="soft small">Motorista desativado na frota</div>}
+                          {person.driver?.active && !person.roles.includes('TRAN') && <div className="soft small">Está na frota sem o papel Transportador</div>}
+                          {manages && !platform && missingInFleet(person) && (
+                            <div><Button small onClick={() => setRecording(person)}>Colocar na frota</Button></div>
+                          )}
                         </>
                       ),
                     },
@@ -158,8 +171,12 @@ export function PeoplePage() {
             )}
           </Loaded>
         </Card>
+        {manages && !platform && (
+          <NoAccessDrivers people={people.data} unlinked={unlinked.data} />
+        )}
       </div>
 
+      {recording && <LinkRecordDialog person={recording} drivers={unlinked.data ?? []} onClose={() => setRecording(null)} />}
       {creating && (
         <PersonDialog
           roles={roles}
@@ -259,6 +276,67 @@ function Filtered({ rows, farms, roles, children }: {
   );
 }
 
+/** Motoristas da frota que não entram no sistema: aparecem aqui para os números baterem. */
+function NoAccessDrivers({ people, unlinked }: { people: Member[] | undefined; unlinked: UnlinkedDriver[] | undefined }) {
+  const { user } = useAuth();
+  const [params] = useSearchParams();
+  const { give, dialogs } = useDriverAccess(people);
+  const [linking, setLinking] = useState<UnlinkedDriver | null>(null);
+  const role = params.get('papel') ?? '';
+  // Sem papel, situação nem fazenda, só aparecem quando o filtro não fala disso.
+  const filteredOut = (role && role !== label(ROLES, 'TRAN')) || ['situacao', 'fazenda', 'entra'].some((key) => params.get(key));
+  if (!people || !unlinked?.length || filteredOut) return null;
+  const linked = people.filter((person) => person.driver?.active).length;
+
+  return (
+    <section style={{ marginTop: 18 }}>
+      <h2>Motoristas sem acesso ao aplicativo</h2>
+      <p className="soft small" style={{ margin: '4px 0 10px' }}>
+        {driverCounts(linked + unlinked.length, linked)} <Link to="/frota?aba=motoristas">Ver a frota</Link>
+      </p>
+      <Card flush>
+        <DataTable
+          rows={unlinked}
+          rowKey={(driver) => driver.id}
+          noun={['motorista', 'motoristas']}
+          columns={[
+            {
+              id: 'name',
+              label: 'Nome',
+              sort: (driver) => driver.name,
+              render: (driver) => (
+                <>
+                  <strong>{driver.name}</strong>
+                  {driver.phone && <div className="soft small">{driver.phone}</div>}
+                  {people.some((person) => similarName(person.name, driver.name)) && <div className="soft small">Há uma pessoa com nome parecido</div>}
+                </>
+              ),
+            },
+            {
+              id: 'from',
+              label: 'De onde',
+              render: (driver) => driver.carrierName ?? (driver.autonomous ? 'Autônomo' : 'Sem transportadora'),
+            },
+            { id: 'access', label: 'Situação', render: () => <Badge tone="info">Sem acesso ao aplicativo</Badge> },
+            {
+              id: 'actions',
+              label: 'Ações',
+              render: (driver) => (
+                <div className="row">
+                  {!inSupport(user) && <Button small variant="primary" icon={KeyRound} onClick={() => give(driver, false)}>Dar acesso</Button>}
+                  <Button small onClick={() => setLinking(driver)}>Ligar a uma pessoa</Button>
+                </div>
+              ),
+            },
+          ]}
+        />
+      </Card>
+      {dialogs}
+      {linking && <LinkPersonDialog driver={linking} people={people} onClose={() => setLinking(null)} />}
+    </section>
+  );
+}
+
 function PersonDialog({ person, self, roles, onClose, onSaved }: {
   person?: Member;
   self?: boolean;
@@ -285,6 +363,8 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
   const [farmIds, setFarmIds] = useState<string[]>(person?.propertyIds ?? []);
   const [uiMode, setUiMode] = useState<UiMode | ''>(person?.uiMode ?? '');
   const [invalid, setInvalid] = useState('');
+  const [picked, setPicked] = useState<string | null>(null);
+  const unlinked = useUnlinkedDrivers(!platform).data ?? [];
 
   const site = person ? email.trim() !== '' || password !== '' : use === 'site';
   // Papel fora da lista (só outro administrador da plataforma vê) seria perdido ao salvar.
@@ -301,6 +381,11 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
   const reached = [...ready, ...customRoleIds.flatMap((id) => roles.data?.find((role) => role.id === id)?.baseRoles ?? [])];
   const pickMode = !platform && reached.some((code) => code !== 'TRAN' && code !== 'PUBL');
   const modes = uiModesFor(reached);
+  // Motorista sem cadastro na frota: pergunta se algum que sobrou é esta pessoa.
+  const asksRecord = !person?.driver && reached.includes('TRAN') && unlinked.length > 0;
+  const similar = unlinked.some((driver) => similarName(driver.name, name));
+  const record = picked ?? (similar ? '' : 'new');
+  const driverId = asksRecord && record !== 'new' && record !== '' ? record : undefined;
   const mode = modes.find((item) => item.value === uiMode)?.value ?? null;
 
   const save = useMutation({
@@ -316,6 +401,7 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
           ...(site ? { email: email.trim(), password } : {}),
           ...(farmsChanged ? { propertyIds } : {}),
           ...(pickMode && mode ? { uiMode: mode } : {}),
+          ...(driverId ? { driverId } : {}),
         };
         return (await send<{ data: Member }>('POST', '/admin/users', body)).data;
       }
@@ -329,6 +415,7 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
         ...(digits(phone) !== (person.phone ?? '') ? { phone: phone.trim() || null } : {}),
         ...(farmsChanged ? { propertyIds } : {}),
         ...(pickMode && roles.data && mode !== person.uiMode ? { uiMode: mode } : {}),
+        ...(driverId ? { driverId } : {}),
       };
       if (Object.keys(body).length === 0) return person;
       return (await send<{ data: Member }>('PATCH', `/admin/users/${person.id}`, body)).data;
@@ -336,6 +423,7 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
     onSuccess: (saved) => {
       void client.invalidateQueries({ queryKey: ['people'] });
       void client.invalidateQueries({ queryKey: ['roles'] });
+      void client.invalidateQueries({ queryKey: ['drivers'] });
       if (self) void client.invalidateQueries({ queryKey: ['me'] });
       toast(person ? 'Acesso salvo.' : 'Pessoa cadastrada.');
       onSaved(saved);
@@ -349,6 +437,7 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
     else if (chosen.length === 0) problem = 'Marque pelo menos um papel.';
     else if (phone.trim() && !/^[1-9]\d{9,10}$/.test(digits(phone))) problem = 'Escreva o telefone com DDD, 10 ou 11 números.';
     else if (pickFarms && !admin && some && farmIds.length === 0) problem = 'Marque pelo menos uma fazenda ou escolha Todas.';
+    else if (asksRecord && !record) problem = 'Diga se esta pessoa já está na frota.';
     else if (site && !email.trim()) problem = 'Escreva o e-mail.';
     else if (password && password.length < 8) problem = 'A senha precisa de 8 letras ou números, no mínimo.';
     else if (site && !self && !person?.email && !password) problem = 'Crie uma senha para o site.';
@@ -455,6 +544,7 @@ function PersonDialog({ person, self, roles, onClose, onSaved }: {
             </fieldset>
           );
         }}</Loaded>
+        {asksRecord && <RecordField name={name} drivers={unlinked} value={record} onChange={setPicked} />}
         {!platform && !support && <p className="soft small">Nenhum serve? Crie o seu em <Link to="/papeis">Papéis e acessos</Link>.</p>}
         {locked && <p className="soft small">Só um administrador da plataforma muda os papéis desta pessoa.</p>}
         {!platform && admin && pickFarms && (

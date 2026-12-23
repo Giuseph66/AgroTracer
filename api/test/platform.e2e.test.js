@@ -287,8 +287,8 @@ test('motorista vê e avisa só da própria viagem', async () => {
   const people = await Promise.all(['a', 'b'].map(async (key) => {
     const email = `motorista-${key}-${stamp}@cliente.example`;
     const person = ok(await call('/admin/users', { token, body: { name: `Motorista ${key}`, roles: ['TRAN'], email, password: 'senha-motorista' } }), 201);
-    const driver = ok(await call('/registry/drivers', { token, body: { name: `Motorista ${key}`, userId: person.id } }), 201);
-    assert.equal(driver.userId, person.id);
+    const driver = person.driver;
+    assert.equal(driver.name, `Motorista ${key}`);
     return { driver: driver.id, person: person.id, token: await login(email, 'senha-motorista') };
   }));
   assert.equal((await call('/registry/drivers', { token, body: { name: 'Repetido', userId: people[0].person } })).status, 409);

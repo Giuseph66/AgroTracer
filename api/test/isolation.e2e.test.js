@@ -394,7 +394,8 @@ test('pasta de embarque é só de quem prepara: destino, motorista e chave não 
   const person = good(await call('/admin/users', {
     token, body: { name: 'Motorista da pasta', roles: ['TRAN'], email, password: 'senha-motorista' },
   }), 201);
-  const driver = good(await call('/registry/drivers', { token, body: { name: 'Motorista da pasta', userId: person.id } }), 201);
+  // Quem ganha o papel Transportador já entra na frota.
+  const driver = person.driver;
   const wheel = await login(email, 'senha-motorista');
   const { id: keyId, key } = good(await call('/organization/api-keys', { token, body: { name: 'ERP da pasta' } }), 201);
 

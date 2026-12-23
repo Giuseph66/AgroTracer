@@ -1,19 +1,23 @@
 import './fleet.css';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, MessageCircle, Pencil, Plus, Smartphone } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Pencil, Plus, Smartphone } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
-import { get, send } from '../lib/api';
+import { get } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { VEHICLE_KINDS } from '../lib/labels';
-import { dateTime, plural } from '../lib/format';
+import { plural } from '../lib/format';
 import { useDrivers, usePartners, useVehicles } from '../lib/queries';
 import { useTerm } from '../lib/settings';
 import { inSupport } from '../lib/support';
-import type { Driver, Person, Vehicle } from '../lib/types';
-import { Badge, Button, Card, Choice, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, Tabs, useToast } from '../ui/kit';
+import { similarName } from '../lib/similar';
+import type { Driver, Vehicle } from '../lib/types';
+import {
+  driverCounts, LinkPersonDialog, LinkRecordDialog, missingInFleet, useDriverAccess, type DriverPerson,
+} from '../ui/driver-link';
+import { Badge, Button, Card, Choice, Empty, Field, Loaded, messageOf, Notice, PageHead, Tabs, useToast } from '../ui/kit';
 import {
   ActiveButton, AnttHint, changes, Expiry, expiry, FormDialog, inSituation, matches, Phone, SituationFilter,
   useCanEdit, useSaveRegistry, type Situation,
@@ -22,8 +26,10 @@ import {
 const LICENSES = ['A', 'B', 'C', 'D', 'E', 'AB', 'AC', 'AD', 'AE'];
 type Tab = 'veiculos' | 'motoristas';
 /** Motorista ligado a quem entra no sistema. */
-type LinkedDriver = Driver & { userId: string | null; userName: string | null };
-type Access = { driver: LinkedDriver; code?: { code: string; expiresAt: string }; error?: string };
+type LinkedDriver = Driver & {
+  userId: string | null; userName: string | null;
+  userStatus: 'ACTIVE' | 'SUSPENDED' | null; userDrives: boolean;
+};
 
 
 export function FleetPage() {
@@ -44,23 +50,22 @@ export function FleetPage() {
   const { user, can } = useAuth();
   // O código abre o aplicativo como o motorista: o suporte não gera.
   const givesAccess = can('users.manage') && !inSupport(user);
-  const client = useQueryClient();
-  const [access, setAccess] = useState<Access | null>(null);
-  const request = useRef(0);
-  // O código é uma credencial: fica só neste estado. Cada pedido cancela o anterior, por isso parte do clique.
-  const generate = async (driver: LinkedDriver) => {
-    const current = ++request.current;
-    setAccess({ driver });
-    try {
-      const result = await send<{ data: NonNullable<Access['code']> }>('POST', `/registry/drivers/${driver.id}/access`);
-      if (current === request.current) setAccess({ driver, code: result.data });
-    } catch (error) {
-      if (current === request.current) setAccess({ driver, error: messageOf(error) });
-    }
-    // Mesmo com erro a pessoa pode ter sido criada.
-    void client.invalidateQueries({ queryKey: ['drivers'] });
-    void client.invalidateQueries({ queryKey: ['people'] });
-  };
+  const people = useQuery({
+    queryKey: ['people'],
+    enabled: can('users.manage'),
+    queryFn: async () => (await get<{ data: DriverPerson[] }>('/admin/users')).data,
+  });
+  const { give, dialogs } = useDriverAccess(people.data);
+  const [linking, setLinking] = useState<LinkedDriver | null>(null);
+  const [recording, setRecording] = useState<DriverPerson | null>(null);
+  const manages = can('users.manage');
+  const missing = people.data?.filter(missingInFleet) ?? [];
+  const free = (drivers.data as LinkedDriver[] | undefined)?.filter((item) => item.active && !item.userId) ?? [];
+  const toast = useToast();
+  const unlink = useSaveRegistry('drivers', () => {
+    void people.refetch();
+    toast('Motorista desligado da pessoa.');
+  });
   const carrierRntrc = (id: string | null) => partners.find((partner) => partner.id === id)?.rntrcValidUntil;
 
   const filters = (placeholder: string) => (
@@ -151,6 +156,22 @@ export function FleetPage() {
               <>
                 {filters('Nome, telefone ou transportadora')}
                 <Warnings count={late} />
+                <p className="soft small fleet-count">
+                  {driverCounts(all.filter((row) => row.active).length, (all as LinkedDriver[]).filter((row) => row.active && row.userId).length)}
+                </p>
+                {unlink.error && <div className="fleet-count"><Notice tone="warn">{messageOf(unlink.error)}</Notice></div>}
+                {missing.length > 0 && (
+                  <div className="fleet-count stack">
+                    <Notice tone="warn">
+                      {missing.length === 1 ? '1 pessoa tem o papel Transportador e não está' : `${missing.length} pessoas têm o papel Transportador e não estão`} na frota.
+                    </Notice>
+                    <div className="row">
+                      {missing.map((person) => (
+                        <Button key={person.id} small icon={Plus} onClick={() => setRecording(person)}>Colocar {person.name}</Button>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {rows.length === 0 ? nothingFound : (
                   <div className="reg-grid">
                     {rows.map((row) => (
@@ -159,10 +180,13 @@ export function FleetPage() {
                         <div className="row">
                           {row.autonomous && <Badge tone="info">Autônomo</Badge>}
                           <Trip shipmentId={row.openShipmentId} active={row.active} />
-                          {row.userId && <Badge tone="ok" icon={Smartphone}>Com acesso ao aplicativo</Badge>}
+                          <AccessBadge driver={row} />
                         </div>
                         <Phone value={row.phone} />
-                        {row.userName && row.userName !== row.name && <p className="small">Entra no sistema como {row.userName}</p>}
+                        {row.userName && row.userName !== row.name && <p className="small">Em Pessoas: {row.userName}</p>}
+                        {!row.userId && row.active && people.data?.some((person) => !person.driver && similarName(person.name, row.name)) && (
+                          <p className="small soft">Há uma pessoa com nome parecido. Confira se é a mesma.</p>
+                        )}
                         {row.licenseCategory && <p>CNH categoria {row.licenseCategory}</p>}
                         <Expiry label="CNH" value={row.licenseValidUntil} />
                         {row.rntrc && <p className="small">RNTRC próprio <span className="mono">{row.rntrc}</span></p>}
@@ -172,10 +196,14 @@ export function FleetPage() {
                         {row.notes && <p className="small soft">{row.notes}</p>}
                         {(canEdit || givesAccess) && (
                           <div className="row reg-actions">
-                            {givesAccess && row.active && (
-                              <Button small variant={row.userId ? undefined : 'primary'} data-guia="frota-motorista-codigo" icon={Smartphone} onClick={() => void generate(row)}>
-                                {row.userId ? 'Novo código' : 'Dar acesso ao aplicativo'}
+                            {givesAccess && row.active && (!row.userId || (row.userStatus === 'ACTIVE' && row.userDrives)) && (
+                              <Button small variant={row.userId ? undefined : 'primary'} data-guia="frota-motorista-codigo" icon={Smartphone} onClick={() => give(row, !!row.userId)}>
+                                {row.userId ? 'Novo código' : 'Dar acesso'}
                               </Button>
+                            )}
+                            {manages && row.active && !row.userId && <Button small onClick={() => setLinking(row)}>Ligar a uma pessoa</Button>}
+                            {manages && row.userId && (
+                              <Button small busy={unlink.isPending} onClick={() => unlink.mutate({ id: row.id, body: { userId: null } })}>Desligar da pessoa</Button>
                             )}
                             {canEdit && <Button small icon={Pencil} onClick={() => setDriver(row)}>Editar</Button>}
                             {canEdit && <ActiveButton name="drivers" id={row.id} active={row.active} />}
@@ -192,80 +220,19 @@ export function FleetPage() {
       </Card>
       {vehicle && <VehicleDialog vehicle={vehicle === 'new' ? undefined : vehicle} carriers={carriers} onClose={() => setVehicle(null)} />}
       {driver && <DriverDialog driver={driver === 'new' ? undefined : driver} carriers={carriers} onClose={() => setDriver(null)} />}
-      {access && (
-        <AccessDialog
-          access={access}
-          onRetry={() => void generate(access.driver)}
-          onClose={() => {
-            request.current++;
-            setAccess(null);
-          }}
-        />
-      )}
+      {dialogs}
+      {linking && people.data && <LinkPersonDialog driver={linking} people={people.data} onClose={() => setLinking(null)} />}
+      {recording && <LinkRecordDialog person={recording} drivers={free} onClose={() => setRecording(null)} />}
     </>
   );
 }
 
-/** Código de entrada do motorista no aplicativo, para entregar na mão ou pelo WhatsApp. */
-function AccessDialog({ access, onClose, onRetry }: { access: Access; onClose: () => void; onRetry: () => void }) {
-  const { driver, code, error } = access;
-  const [copied, setCopied] = useState('');
-  const grouped = code ? `${code.code.slice(0, 4)} ${code.code.slice(4)}` : '';
-  const digits = (driver.phone ?? '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
-  // Abre a conversa com o texto pronto; quem envia é a pessoa que clicou.
-  const whatsapp = code && /^[1-9]\d{9,10}$/.test(digits) && `https://wa.me/55${digits}?text=${encodeURIComponent(
-    `${driver.name}, este é o seu código do Soberano: ${grouped}\nBaixe o aplicativo Soberano, na entrada toque no caminhão e digite o código.\nVale uma vez só, até ${dateTime(code.expiresAt)}. Não passe para ninguém.`,
-  )}`;
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(code!.code);
-      setCopied('Código copiado.');
-    } catch {
-      setCopied('Não deu para copiar. Anote os números.');
-    }
-  };
-
-  return (
-    <Dialog
-      title={`Aplicativo de ${driver.name}`}
-      onClose={onClose}
-      footer={code && (
-        <>
-          {whatsapp && (
-            <a className="btn" href={whatsapp} target="_blank" rel="noreferrer">
-              <MessageCircle size={18} aria-hidden />Mandar no WhatsApp
-            </a>
-          )}
-          <Button icon={Copy} onClick={() => void copy()}>Copiar</Button>
-          <Button variant="primary" onClick={onClose}>Fechar código</Button>
-        </>
-      )}
-    >
-      {error && (
-        <div className="stack">
-          <Notice tone="warn">{error}</Notice>
-          <div className="row"><Button onClick={onRetry}>Tentar de novo</Button></div>
-        </div>
-      )}
-      {!code && !error && <p className="soft" role="status">Gerando o código…</p>}
-      {code && (
-        <div className="stack">
-          <p className="fleet-code" aria-label={`Código ${grouped.split('').join(' ')}`}>
-            {grouped.split(' ').map((half, index) => <span key={index} aria-hidden>{half}</span>)}
-          </p>
-          <ol className="fleet-steps">
-            <li>Baixe o aplicativo Soberano.</li>
-            <li>Na entrada, toque no caminhão.</li>
-            <li>Digite este código.</li>
-          </ol>
-          <Notice>Vale uma vez só, até {dateTime(code.expiresAt)}. Gerar outro código cancela este.</Notice>
-          {!whatsapp && <p className="soft small">Para mandar pelo WhatsApp, coloque o telefone com DDD no cadastro do motorista.</p>}
-          {copied && <p className="soft small" role="status">{copied}</p>}
-        </div>
-      )}
-    </Dialog>
-  );
+/** Diz sem rodeio se o motorista entra no sistema. */
+function AccessBadge({ driver }: { driver: LinkedDriver }) {
+  if (!driver.userId) return <Badge tone="info">Sem acesso ao aplicativo</Badge>;
+  if (driver.userStatus !== 'ACTIVE') return <Badge tone="warn">Acesso suspenso</Badge>;
+  if (!driver.userDrives) return <Badge tone="warn">Sem o papel Transportador</Badge>;
+  return <Badge tone="ok" icon={Smartphone}>Com acesso ao aplicativo</Badge>;
 }
 
 function Warnings({ count }: { count: number }) {
@@ -402,43 +369,9 @@ function VehicleDialog({ vehicle, carriers, onClose }: { vehicle?: Vehicle; carr
   );
 }
 
-/** Quem pode ver a lista de pessoas escolhe; os demais só veem o nome. */
-function LoginField({ driver, value, onChange }: { driver?: LinkedDriver; value: string; onChange: (id: string) => void }) {
-  const manages = useAuth().can('users.manage');
-  const people = useQuery({
-    queryKey: ['people'],
-    enabled: manages,
-    queryFn: async () => (await get<{ data: Person[] }>('/admin/users')).data,
-  });
-  const drivers = useDrivers(true);
-  if (!manages) {
-    return (
-      <p className="soft small">
-        {driver?.userName ? `Entra no sistema como ${driver.userName}.` : 'Ainda não entra no sistema.'} Quem muda isto é o administrador.
-      </p>
-    );
-  }
-  const taken = new Set((drivers.data as LinkedDriver[] | undefined)?.filter((item) => item.id !== driver?.id).map((item) => item.userId));
-  const options = (people.data ?? []).filter((person) => person.status === 'ACTIVE' && person.roles.includes('TRAN') && !taken.has(person.id));
-  const kept = driver?.userId && !options.some((person) => person.id === driver.userId);
-  const hint = people.error ? 'Não deu para carregar as pessoas.'
-    : people.data && options.length === 0 && !kept ? 'Para aparecer aqui, cadastre em Pessoas com o papel Transportador.'
-      : 'A pessoa escolhida vê as viagens deste motorista e avisa da estrada. Precisa ter o papel Transportador.';
-  return (
-    <Field label="Entra no sistema como" hint={hint}>
-      <select value={value} onChange={(event) => onChange(event.target.value)}>
-        <option value="">Ninguém</option>
-        {kept && <option value={driver.userId!}>{driver.userName}</option>}
-        {options.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-      </select>
-    </Field>
-  );
-}
-
 function driverForm(driver?: LinkedDriver) {
   return {
     name: driver?.name ?? '',
-    userId: driver?.userId ?? '',
     phone: driver?.phone ?? '',
     licenseCategory: driver?.licenseCategory ?? '',
     licenseValidUntil: driver?.licenseValidUntil ?? '',
@@ -454,7 +387,6 @@ function driverBody(form: ReturnType<typeof driverForm>) {
   const autonomous = form.autonomous === 'yes';
   return {
     name: form.name.trim(),
-    userId: form.userId || null,
     phone: form.phone.trim() || null,
     licenseCategory: form.licenseCategory || null,
     licenseValidUntil: form.licenseValidUntil || null,
@@ -481,9 +413,7 @@ function DriverDialog({ driver, carriers, onClose }: { driver?: LinkedDriver; ca
     const body = driverBody(form);
     const problem = body.name.length < 2 ? 'Escreva o nome.' : '';
     setInvalid(problem);
-    // Cadastro novo sem pessoa ligada não manda o campo.
-    const { userId, ...unlinked } = body;
-    if (!problem) save.mutate({ id: driver?.id, body: driver ? changes(driverBody(driverForm(driver)), body) : userId ? body : unlinked });
+    if (!problem) save.mutate({ id: driver?.id, body: driver ? changes(driverBody(driverForm(driver)), body) : body });
   };
 
   return (
@@ -495,13 +425,12 @@ function DriverDialog({ driver, carriers, onClose }: { driver?: LinkedDriver; ca
       onClose={onClose}
       onSubmit={submit}
     >
-      <Field label="Nome">
-        <input value={form.name} onChange={set('name')} maxLength={120} autoComplete="off" />
+      <Field label="Nome" hint={driver?.userId ? 'Nome e telefone são da pessoa: mudam em Pessoas.' : undefined}>
+        <input value={form.name} onChange={set('name')} maxLength={120} autoComplete="off" disabled={!!driver?.userId} />
       </Field>
       <Field label="Telefone">
-        <input type="tel" value={form.phone} onChange={set('phone')} maxLength={30} autoComplete="off" />
+        <input type="tel" value={form.phone} onChange={set('phone')} maxLength={30} autoComplete="off" disabled={!!driver?.userId} />
       </Field>
-      <LoginField driver={driver} value={form.userId} onChange={(userId) => setForm((current) => ({ ...current, userId }))} />
       <div className="form-row">
         <Field label="Categoria da CNH">
           <select value={form.licenseCategory} onChange={set('licenseCategory')}>

@@ -179,8 +179,7 @@ test('dois papéis somam, e quem perde o embarque segue motorista só da viagem 
   const caio = await person('Caio', { roles: ['TRAN'], customRoleIds: [yard.id] });
   assert.equal(caio.roleNames.length, 2);
   assert.equal((await me(caio.token)).areas.SHIPMENTS, 'WRITE');
-  const plate = { name: 'Caio', userId: caio.id };
-  const driverId = ok(await call('/registry/drivers', { token: owner.token, body: plate }), 201).id;
+  const driverId = ok(await call('/admin/users', { token: owner.token })).find((row) => row.id === caio.id).driver.id;
   const load = [uuidv7(), uuidv7()];
   for (const animalId of load) {
     ok(await web(owner.token, 'REGISTER_ANIMAL', { animalId, payload: { speciesCode: 'BOVINE', sex: 'M', birthType: 'PURCHASED' } }));

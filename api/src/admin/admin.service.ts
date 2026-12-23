@@ -15,6 +15,7 @@ import { roleName } from '../auth/policy.service';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
 import { DeviceIdentityService } from '../devices/device-identity.service';
+import { ensureDriver } from './driver-link';
 import { RolesService } from './roles.service';
 
 export type CreateUserInput = {
@@ -26,6 +27,8 @@ export type CreateUserInput = {
   roles?: string[];
   customRoleIds?: string[];
   propertyIds?: string[];
+  /** Cadastro da frota que é desta pessoa. */
+  driverId?: string;
 };
 
 export type UpdateUserInput = {
@@ -39,6 +42,7 @@ export type UpdateUserInput = {
   status?: 'ACTIVE' | 'SUSPENDED';
   roles?: string[];
   customRoleIds?: string[];
+  driverId?: string;
 };
 
 /** Uma pessoa por linha; $1 é a organização. */
@@ -54,7 +58,10 @@ const PEOPLE = `
          held.roles, held."readyRoles", held."customRoles",
          ARRAY(SELECT f.property_id FROM core.user_property_binding f
                 WHERE f.user_id = u.id AND f.organization_id = u.organization_id
-                  AND f.valid_to IS NULL) AS "propertyIds"
+                  AND f.valid_to IS NULL) AS "propertyIds",
+         (SELECT json_build_object('id', m.id, 'name', m.name, 'active', m.active)
+            FROM core.driver m
+           WHERE m.organization_id = u.organization_id AND m.user_id = u.id) AS driver
     FROM core.app_user u
    CROSS JOIN LATERAL (
      SELECT -- tudo o que a pessoa alcança, com o que vem dos papéis próprios
@@ -135,6 +142,11 @@ export class AdminService {
       await audit(client, principal, 'USER_CREATED', 'USER', id, {
         name: input.name.trim(), roles: [...given.roles, ...given.names],
       });
+      if (await this.drives(client, principal.organizationId, id)) {
+        await ensureDriver(client, principal, id, input.driverId);
+      } else if (input.driverId) {
+        throw new BadRequestException('só quem tem o papel Transportador é motorista');
+      }
       return (await this.user(client, principal.organizationId, id))!;
     });
   }
@@ -242,6 +254,25 @@ export class AdminService {
         : undefined;
       if (changesAccess) await this.access.assertStillManaged(client, principal, wasManaged);
 
+      // Ficha da frota: ao ganhar o papel de motorista, ou quando se escolhe uma.
+      const drove = held.grants.some((grant) => grant.role === 'TRAN');
+      const drives = given ? await this.drives(client, principal.organizationId, userId) : drove;
+      if (input.driverId && !drives) {
+        throw new BadRequestException('só quem tem o papel Transportador é motorista');
+      }
+      if (drives && (input.driverId || !drove)) {
+        await ensureDriver(client, principal, userId, input.driverId);
+      }
+      // Nome e telefone são da pessoa: a frota acompanha.
+      if (input.name !== undefined || input.phone !== undefined) {
+        await client.query(
+          `UPDATE core.driver m SET name = u.name, updated_at = now(),
+                  phone = CASE WHEN $3 THEN u.phone ELSE m.phone END
+             FROM core.app_user u
+            WHERE u.id = $1 AND m.user_id = u.id AND m.organization_id = $2`,
+          [userId, principal.organizationId, input.phone !== undefined]);
+      }
+
       if (input.propertyIds !== undefined) {
         await this.setProperties(client, principal, userId, input.propertyIds);
       }
@@ -258,6 +289,45 @@ export class AdminService {
         twoStepReset: input.resetTwoStep || undefined,
         passwordChanged: input.password !== undefined,
       });
+      return this.user(client, principal.organizationId, userId);
+    });
+  }
+
+  /** Motoristas da frota que não entram no sistema. */
+  async unlinkedDrivers(principal: AuthPrincipal) {
+    const { rows } = await this.pool.query(
+      `SELECT m.id, m.name, m.phone, m.autonomous, m.active, c.name AS "carrierName"
+         FROM core.driver m LEFT JOIN core.partner c ON c.id = m.carrier_partner_id
+        WHERE m.organization_id = $1 AND m.user_id IS NULL AND m.active
+        ORDER BY lower(m.name), m.id`,
+      [principal.organizationId]);
+    return rows;
+  }
+
+  /**
+   * Diz que esta pessoa é motorista: dá o papel Transportador se faltar e liga
+   * o cadastro escolhido, ou cria um.
+   */
+  async makeDriver(principal: AuthPrincipal, userId: string, driverId?: string) {
+    return this.access.transaction(async (client) => {
+      const wasManaged = await this.access.lockOrganization(client, principal);
+      const target = await this.user(client, principal.organizationId, userId);
+      if (!target || target.status !== 'ACTIVE') {
+        throw new NotFoundException({
+          code: 'ERR-AUTH-USER-NOT-FOUND',
+          message: 'pessoa não encontrada ou suspensa',
+        });
+      }
+      const held = await this.access.accessOf(client, principal.organizationId, userId);
+      this.access.assertReaches(principal, held);
+      if (!held.grants.some((grant) => grant.role === 'TRAN')) {
+        const given = await this.access.assign(
+          client, principal, userId, held, [...held.ready, 'TRAN']);
+        await this.access.assertStillManaged(client, principal, wasManaged);
+        await audit(client, principal, 'USER_ACCESS_UPDATED', 'USER', userId,
+          { roles: [...given.roles, ...given.names] });
+      }
+      await ensureDriver(client, principal, userId, driverId);
       return this.user(client, principal.organizationId, userId);
     });
   }
@@ -287,6 +357,12 @@ export class AdminService {
     await this.access.transaction((client) =>
       audit(client, principal, 'PAIRING_CODE_CREATED', 'USER', userId));
     return code;
+  }
+
+  /** Papel pronto ou próprio que parte de Transportador. */
+  private async drives(client: PoolClient, organizationId: string, userId: string) {
+    const held = await this.access.accessOf(client, organizationId, userId);
+    return held.grants.some((grant) => grant.role === 'TRAN');
   }
 
   /** Vazio = todas. Encerra a vigência do que saiu; nunca apaga (Doc 7 §5). */

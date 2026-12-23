@@ -257,7 +257,10 @@ const DRIVERS: Resource = {
       t.autonomous, t.rntrc,
       to_char(t.rntrc_valid_until, 'YYYY-MM-DD') AS "rntrcValidUntil",
       t.carrier_partner_id AS "carrierPartnerId", c.name AS "carrierName",
-      t.user_id AS "userId", person.name AS "userName",
+      t.user_id AS "userId", person.name AS "userName", person.status AS "userStatus",
+      EXISTS (SELECT 1 FROM core.user_role_binding b
+               WHERE b.user_id = t.user_id AND b.organization_id = t.organization_id
+                 AND b.role_code = 'TRAN' AND b.valid_to IS NULL) AS "userDrives",
       t.notes, t.active, ${openShipment('driver_id')}
     FROM core.driver t LEFT JOIN core.partner c ON c.id = t.carrier_partner_id
     LEFT JOIN core.app_user person ON person.id = t.user_id`,
@@ -334,54 +337,41 @@ export class RegistryController {
     // Antes de criar qualquer pessoa: o código depois seria recusado e ela sobraria.
     refuseSupport(user, 'dar acesso ao aplicativo');
     const admin = this.modules.get(AdminService, { strict: false });
-    const client = await this.pool.connect();
-    let userId: string;
-    try {
-      await client.query('BEGIN');
-      // A trava no motorista impede que dois cliques criem duas pessoas. A pessoa é lida depois:
-      // no mesmo comando, quem esperou a trava ainda veria o motorista sem ela.
-      const { rows } = await client.query(
-        `SELECT name, phone, active, user_id AS "userId" FROM core.driver
-          WHERE id = $1 AND organization_id = $2 FOR UPDATE`,
-        [id, user.organizationId]);
-      const driver = rows[0];
-      if (!driver) throw new NotFoundException('motorista não encontrado');
-      if (!driver.active) throw new BadRequestException('reative o motorista antes de dar acesso');
-      userId = driver.userId;
-      const linked = userId ? (await client.query(
-        `SELECT u.status, EXISTS (
-                  SELECT 1 FROM core.user_role_binding b
-                   WHERE b.user_id = u.id AND b.organization_id = u.organization_id
-                     AND b.role_code = 'TRAN' AND b.valid_to IS NULL) AS transporter
-           FROM core.app_user u WHERE u.id = $1`, [userId])).rows[0] : null;
-      if (linked && linked.status !== 'ACTIVE') {
-        throw new BadRequestException('o acesso desta pessoa está suspenso. Reative em Pessoas');
-      }
-      // Papel tirado por alguém não volta sozinho.
-      if (linked && !linked.transporter) {
-        throw new BadRequestException(
-          'a pessoa ligada a este motorista não tem o papel Transportador. Ajuste em Pessoas');
-      }
-      if (!userId) {
-        // O cadastro do motorista aceita telefone escrito de qualquer jeito; o da pessoa, não.
-        const phone = String(driver.phone ?? '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+    const read = async () => (await this.pool.query(
+      `SELECT m.name, m.phone, m.active, m.user_id AS "userId", u.status, EXISTS (
+                SELECT 1 FROM core.user_role_binding b
+                 WHERE b.user_id = m.user_id AND b.organization_id = m.organization_id
+                   AND b.role_code = 'TRAN' AND b.valid_to IS NULL) AS transporter
+         FROM core.driver m LEFT JOIN core.app_user u ON u.id = m.user_id
+        WHERE m.id = $1 AND m.organization_id = $2`,
+      [id, user.organizationId])).rows[0];
+    let driver = await read();
+    if (!driver) throw new NotFoundException('motorista não encontrado');
+    if (!driver.active) throw new BadRequestException('reative o motorista antes de dar acesso');
+    if (!driver.userId) {
+      // O cadastro do motorista aceita telefone escrito de qualquer jeito; o da pessoa, não.
+      const phone = String(driver.phone ?? '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+      try {
         const person = await admin.create(user, {
-          name: driver.name, roles: ['TRAN'],
+          name: driver.name, roles: ['TRAN'], driverId: id,
           phone: /^[1-9]\d{9,10}$/.test(phone) ? phone : null,
         });
-        userId = person.id;
-        await client.query(
-          'UPDATE core.driver SET user_id = $2, updated_at = now() WHERE id = $1', [id, userId]);
-        await audit(client, user, 'DRIVER_UPDATED', 'DRIVER', id,
-          { name: driver.name, changed: ['userId'] });
+        return { data: { userId: person.id, ...(await admin.pairingCode(user, person.id)) } };
+      } catch (error) {
+        // Dois cliques juntos: o outro ligou primeiro e a pessoa deste não sobrou.
+        driver = await read();
+        if (!driver.userId) throw error;
       }
-      await client.query('COMMIT');
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
     }
+    if (driver.status !== 'ACTIVE') {
+      throw new BadRequestException('o acesso desta pessoa está suspenso. Reative em Pessoas');
+    }
+    // Papel tirado por alguém não volta sozinho.
+    if (!driver.transporter) {
+      throw new BadRequestException(
+        'a pessoa ligada a este motorista não tem o papel Transportador. Ajuste em Pessoas');
+    }
+    const userId: string = driver.userId;
     return { data: { userId, ...(await admin.pairingCode(user, userId)) } };
   }
 

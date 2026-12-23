@@ -167,7 +167,8 @@ test('motorista: ponto de rastreio só vale na viagem dele', async () => {
   await db.query(
     `INSERT INTO core.shipment_position (shipment_id, user_id, recorded_at, lat, lon) VALUES ($1, $2, now(), -17, -51)`, [trip, driver.id]);
   assert.equal((await steps(driver.token))['driver-tracking'].done, false);
-  await db.query(`UPDATE core.driver SET user_id = $1 WHERE id = $2`, [driver.id, driverId]);
+  // Quem tem o papel já está na frota: a viagem passa para o cadastro dele.
+  await db.query('UPDATE core.shipment SET driver_id = (SELECT id FROM core.driver WHERE user_id = $1) WHERE id = $2', [driver.id, trip]);
   assert.equal((await steps(driver.token))['driver-tracking'].done, true);
 });
 

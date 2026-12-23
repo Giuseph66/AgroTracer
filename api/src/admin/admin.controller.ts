@@ -81,6 +81,17 @@ class CreateUserDto {
   @ArrayMaxSize(200)
   @IsUUID(undefined, { each: true })
   propertyIds?: string[];
+
+  /** Cadastro da frota que é desta pessoa; sem ele, motorista ganha um novo. */
+  @IsOptional()
+  @IsUUID()
+  driverId?: string;
+}
+
+class DriverLinkDto {
+  @IsOptional()
+  @IsUUID()
+  driverId?: string;
 }
 
 class UpdateUserDto {
@@ -125,6 +136,10 @@ class UpdateUserDto {
   @ArrayMaxSize(200)
   @IsUUID(undefined, { each: true })
   propertyIds?: string[];
+
+  @IsOptional()
+  @IsUUID()
+  driverId?: string;
 
   /** Perdeu o celular da verificação: volta a entrar só com a senha. */
   @IsOptional()
@@ -222,6 +237,20 @@ export class AdminController {
     @Body() body: UpdateUserDto,
   ) {
     return { data: await this.admin.update(request.user, userId, body) };
+  }
+
+  @Get('drivers')
+  async unlinkedDrivers(@Req() request: { user: AuthPrincipal }) {
+    return { data: await this.admin.unlinkedDrivers(request.user) };
+  }
+
+  @Post('users/:userId/driver')
+  async makeDriver(
+    @Req() request: { user: AuthPrincipal },
+    @Param('userId', new ParseUUIDPipe()) userId: string,
+    @Body() body: DriverLinkDto,
+  ) {
+    return { data: await this.admin.makeDriver(request.user, userId, body.driverId) };
   }
 
   /** Código de 8 números para a pessoa entrar no celular sem digitar senha. */
