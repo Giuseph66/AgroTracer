@@ -8,9 +8,10 @@ import {
   Param,
   ParseUUIDPipe,
   Patch,
+  Post,
   Req,
 } from '@nestjs/common';
-import { IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 import { Pool } from 'pg';
 
 import { AuthPrincipal } from '../auth/auth.types';
@@ -20,6 +21,9 @@ import { requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { changes } from '../database/changes';
 import { PG_POOL } from '../database/database.module';
+import { ADDRESS_KEEP_DAYS } from './device-address';
+
+const READERS = ['PROD', 'TECN', 'ADMO', 'ADMP', 'AUDI'];
 
 class UpdateDeviceDto {
   @IsOptional()
@@ -33,6 +37,29 @@ class UpdateDeviceDto {
   status?: 'ACTIVE' | 'BLOCKED';
 }
 
+class ManyDevicesDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(500)
+  @IsUUID(undefined, { each: true })
+  ids: string[];
+
+  @IsIn(['ACTIVE', 'BLOCKED'])
+  status: 'ACTIVE' | 'BLOCKED';
+}
+
+/** Aparelho com quem usa; `$1` organização, `$2` fazendas, `$3` quem pede. */
+const DEVICE = `
+  SELECT d.id, d.label, d.model, d.kind, d.status,
+         d.last_sequence::int AS "lastSequence",
+         d.enrolled_at AS "enrolledAt", d.last_seen_at AS "lastSeenAt",
+         u.name AS "userName", u.id AS "userId",
+         (SELECT e.app_version FROM core.event e
+           WHERE e.device_id = d.id ORDER BY e.occurred_at DESC LIMIT 1) AS "appVersion"
+    FROM core.device d
+    LEFT JOIN core.app_user u ON u.id = d.assigned_user_id
+   WHERE d.organization_id = $1 AND ${deviceInFarms('$2', '$3')}`;
+
 @Controller('devices')
 export class DevicesController {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
@@ -40,19 +67,96 @@ export class DevicesController {
   /** Aparelhos da organização, para quem administra (Doc 7 — Dispositivos). */
   @Get()
   async list(@Req() request: { user: AuthPrincipal }) {
-    requireRole(request.user, ['PROD', 'TECN', 'ADMO', 'ADMP', 'AUDI']);
+    requireRole(request.user, READERS);
     const { rows } = await this.pool.query(
-      `SELECT d.id, d.label, d.model, d.kind, d.status,
-              d.last_sequence::int AS "lastSequence",
-              d.enrolled_at AS "enrolledAt", d.last_seen_at AS "lastSeenAt",
-              u.name AS "userName", u.id AS "userId"
-         FROM core.device d
-         LEFT JOIN core.app_user u ON u.id = d.assigned_user_id
-        WHERE d.organization_id = $1 AND ${deviceInFarms('$2', '$3')}
-        ORDER BY (d.status = 'ACTIVE') DESC, d.last_seen_at DESC NULLS LAST`,
+      `${DEVICE} ORDER BY (d.status = 'ACTIVE') DESC, d.last_seen_at DESC NULLS LAST`,
       [request.user.organizationId, request.user.propertyIds, request.user.actorId],
     );
     return { data: rows };
+  }
+
+  /** Quem usa e já usou, o que mandou, o que foi recusado e as entradas. */
+  @Get(':id')
+  async detail(@Param('id', new ParseUUIDPipe()) id: string, @Req() request: { user: AuthPrincipal }) {
+    const { user } = request;
+    requireRole(user, READERS);
+    const { rows: [device] } = await this.pool.query(
+      `${DEVICE} AND d.id = $4 AND d.kind = 'MOBILE'`,
+      [user.organizationId, user.propertyIds, user.actorId, id]);
+    if (!device) throw new NotFoundException('aparelho não encontrado');
+
+    // Entradas com senha estão no livro; as com código, no próprio código usado.
+    const entries = `
+      SELECT actor_id AS who, at, 'password' AS how FROM core.audit_log
+       WHERE device_id = $1 AND action = 'DEVICE_ENTERED' AND organization_id = $2
+      UNION ALL
+      SELECT user_id, used_at, 'code' FROM core.pairing_code
+       WHERE used_device_id = $1 AND used_at IS NOT NULL AND organization_id = $2`;
+    const args = [id, user.organizationId];
+    const [counts, users, recent, refused] = await Promise.all([
+      this.pool.query(
+        `SELECT (SELECT count(*)::int FROM core.event WHERE device_id = $1 AND organization_id = $2) AS sent,
+                (SELECT count(*)::int FROM core.ingestion_verdict v
+                   JOIN core.device d ON d.id = v.device_id
+                  WHERE v.device_id = $1 AND d.organization_id = $2 AND v.status <> 'ACCEPTED') AS refused`, args),
+      this.pool.query(
+        `SELECT u.name, min(seen.at) AS "firstAt", max(seen.at) AS "lastAt"
+           FROM (SELECT who, at FROM (${entries}) entry
+                 UNION ALL
+                 SELECT actor_id, occurred_at FROM core.event WHERE device_id = $1 AND organization_id = $2) seen
+           JOIN core.app_user u ON u.id = seen.who
+          GROUP BY u.id, u.name ORDER BY max(seen.at) DESC`, args),
+      this.pool.query(
+        `SELECT u.name, entry.at, entry.how FROM (${entries}) entry
+           LEFT JOIN core.app_user u ON u.id = entry.who
+          ORDER BY entry.at DESC LIMIT 10`, args),
+      this.pool.query(
+        `SELECT v.decided_at AS at, v.code, c.conflict_type AS type, c.detail->>'eventType' AS "eventType"
+           FROM core.ingestion_verdict v
+           JOIN core.device d ON d.id = v.device_id
+           LEFT JOIN core.sync_conflict c ON c.id = v.conflict_id
+          WHERE v.device_id = $1 AND d.organization_id = $2 AND v.status <> 'ACCEPTED'
+          ORDER BY v.decided_at DESC LIMIT 10`, args),
+    ]);
+
+    // O endereço de rede é de quem administra; o suporte da plataforma não vê.
+    const administers = !user.support && user.permissions.includes('devices.manage');
+    const addresses = administers ? (await this.pool.query(
+      `SELECT host(ip) AS ip, first_seen_at AS "firstAt", last_seen_at AS "lastAt"
+         FROM core.device_address
+        WHERE device_id = $1 AND organization_id = $2
+          AND last_seen_at >= now() - make_interval(days => $3)
+        ORDER BY last_seen_at DESC LIMIT 20`, [...args, ADDRESS_KEEP_DAYS])).rows : null;
+
+    return {
+      data: {
+        ...device,
+        ...counts.rows[0],
+        users: users.rows,
+        entries: recent.rows,
+        refusals: refused.rows,
+        addresses,
+        addressDays: ADDRESS_KEEP_DAYS,
+      },
+    };
+  }
+
+  /** Bloqueia ou libera vários; cada um com a mesma regra e a mesma anotação. */
+  @Post('status')
+  @RequirePermission('devices.manage')
+  async many(@Body() body: ManyDevicesDto, @Req() request: { user: AuthPrincipal }) {
+    const done: string[] = [];
+    const failed: string[] = [];
+    for (const id of new Set(body.ids)) {
+      try {
+        await this.change(id, { status: body.status }, request.user);
+        done.push(id);
+      } catch (error) {
+        if (!(error instanceof NotFoundException)) throw error;
+        failed.push(id);
+      }
+    }
+    return { data: { done, failed } };
   }
 
   @Patch(':id')
@@ -65,9 +169,13 @@ export class DevicesController {
     if (body.label === undefined && body.status === undefined) {
       throw new BadRequestException('nada para alterar');
     }
+    return { data: await this.change(id, body, request.user) };
+  }
+
+  private async change(id: string, body: UpdateDeviceDto, user: AuthPrincipal) {
     const { rows: [before] } = await this.pool.query(
       `SELECT label, status FROM core.device WHERE id = $1 AND organization_id = $2 AND kind = 'MOBILE'`,
-      [id, request.user.organizationId]);
+      [id, user.organizationId]);
     const { rows } = await this.pool.query(
       `UPDATE core.device
           SET label = COALESCE($3, label), status = COALESCE($4, status),
@@ -75,12 +183,12 @@ export class DevicesController {
                                 WHEN $4 = 'ACTIVE' THEN NULL ELSE revoked_at END
         WHERE id = $1 AND organization_id = $2 AND kind = 'MOBILE'
         RETURNING id, label, status`,
-      [id, request.user.organizationId, body.label?.trim() ?? null, body.status ?? null],
+      [id, user.organizationId, body.label?.trim() ?? null, body.status ?? null],
     );
     if (!rows[0]) throw new NotFoundException('aparelho não encontrado');
-    await audit(this.pool, request.user, 'DEVICE_UPDATED', 'DEVICE', id,
+    await audit(this.pool, user, 'DEVICE_UPDATED', 'DEVICE', id,
       { ...body, ...changes(before, rows[0], ['label', 'status']) });
-    return { data: rows[0] };
+    return rows[0];
   }
 
   /**
