@@ -352,3 +352,44 @@ test('sem o cadastro a fazenda aparece, mas não o ponto exato dela', async () =
   const seen = await spot(nina.token);
   assert.deepEqual([seen.id, seen.lat, seen.lon], [farm, null, null]);
 });
+
+test('a tela de papéis não promete o que a API não faz', async () => {
+  // A tabela do site é TypeScript sem dependência de navegador: o Node a lê direto.
+  const { DEEDS, deedsOf, draftGrants, ROLE_GROUPS } = await import('../../web/src/lib/roles.ts');
+  const codes = ROLE_GROUPS.flatMap((group) => Object.keys(group.roles)).filter((code) => !['ADMP', 'PUBL'].includes(code));
+  const onSite = (grants) => [...new Set(deedsOf(grants).filter((deed) => !deed.onPhone).flatMap((deed) => deed.events ?? []))].sort();
+  const types = async (token) => ok(await call('/events/web/types', { token })).sort();
+  const body = (role) => ({ name: `${role} ${randomUUID().slice(0, 8)}` });
+  /** Cadastro que não vira registro: a rota que cada linha da tabela descreve. */
+  const registrations = {
+    'Desenhar pasto': (role) => [`/properties/${farm}/paddocks`, { ...body(role), points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }] }],
+    'Cadastrar vacina e remédio': (role) => ['/catalog/vet-products', { ...body(role), kind: 'MEDICINE', withdrawalSlaughterDays: 0, withdrawalMilkDays: 0 }],
+    'Criar regra do calendário': (role) => ['/health/protocols', { ...body(role), productCode: 'NAO-EXISTE' }],
+    'Cadastrar caminhão e motorista': () => ['/registry/vehicles', { plate: 'XYZ1A23', kind: 'TRUCK' }],
+    'Cadastrar parceiro': (role) => ['/registry/partners', { ...body(role), kind: 'FARM' }],
+    'Cadastrar fazenda': (role) => ['/properties', { ...body(role), municipality: 'Jataí', uf: 'GO' }],
+    'Resolver aviso': () => [`/notices/${uuidv7()}/resolve`, {}],
+    'Cadastrar pessoa e dar papel': (role) => ['/admin/users', { ...body(role), roles: ['OPER'] }],
+    'Bloquear celular': () => [`/devices/${uuidv7()}`, { status: 'BLOCKED' }, 'PATCH'],
+    'Mudar regras e dados da fazenda': () => ['/settings', { values: {} }, 'PATCH'],
+  };
+  assert.deepEqual(DEEDS.filter((deed) => !deed.events).map((deed) => deed.text).sort(), Object.keys(registrations).sort(),
+    'todo cadastro da tabela precisa de uma rota conferida aqui');
+
+  for (const code of codes) {
+    const someone = await person(`Tabela-${code}`, { roles: [code] });
+    assert.deepEqual(await types(someone.token), onSite(draftGrants([code], {})), `fatos do papel ${code}`);
+    for (const deed of DEEDS.filter((item) => !item.events)) {
+      const [path, sent, method] = registrations[deed.text](code);
+      const response = await call(path, { token: someone.token, property: farm, body: sent, method });
+      // 404 e 409 passaram da permissão: o que se pede nem sempre existe. O corpo precisa ser válido.
+      assert.equal(response.status !== 403, deed.roles.includes(code),
+        `${code} em "${deed.text}": ${response.status} ${JSON.stringify(response.body)}`);
+    }
+  }
+
+  const limits = { HEALTH: 'NONE', SHIPMENTS: 'READ' };
+  const cut = await role('Tabela com corte', ['OPER', 'TECN'], limits);
+  const zeca = await person('Zeca', { customRoleIds: [cut.id] });
+  assert.deepEqual(await types(zeca.token), onSite(draftGrants(['OPER', 'TECN'], limits)), 'fatos do papel com corte');
+});
