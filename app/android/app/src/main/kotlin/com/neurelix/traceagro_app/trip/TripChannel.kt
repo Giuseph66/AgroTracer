@@ -16,6 +16,7 @@ import io.flutter.plugin.common.MethodChannel
 /** A tela liga, desliga e pergunta; quem coleta e envia é o [TripService]. */
 class TripChannel(private val activity: Activity, messenger: BinaryMessenger) {
     init {
+        TripEvents.exits(activity)
         MethodChannel(messenger, "soberano/trip").setMethodCallHandler { call, result ->
             val store = TripStore.of(activity)
             when (call.method) {
@@ -38,8 +39,14 @@ class TripChannel(private val activity: Activity, messenger: BinaryMessenger) {
                     }
                     result.success(null)
                 }
-                "flush" -> {
-                    TripSync.flush(activity, force = true)
+                "flush" -> TripSync.flush(activity, force = true) {
+                    activity.runOnUiThread { result.success(null) }
+                }
+                "note" -> {
+                    val session = store.session()
+                    if (session != null) {
+                        store.note(session.actor, call.argument<String>("shipment")!!, call.argument<String>("kind")!!)
+                    }
                     result.success(null)
                 }
                 "status" -> result.success(status(store))

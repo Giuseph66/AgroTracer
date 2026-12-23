@@ -57,10 +57,23 @@ class TripService : Service() {
                 store.turnOff()
                 return stopSelf()
             }
+            events.check()
+            alive(config)
             notice(store.prefs.getInt("rejected", 0) == session.token.hashCode())
             send()
             handler.postDelayed(this, config.intervalMs)
         }
+    }
+
+    private val events by lazy { TripEvents(this, handler) { send() } }
+
+    /** Ligado mas sem GPS (dentro de casa): diz que está vivo, sem inventar posição. */
+    private fun alive(config: TripStore.Config) {
+        val now = System.currentTimeMillis()
+        val heard = maxOf(last?.at ?: 0, store.prefs.getLong("aliveAt", 0))
+        if (now - heard < TripRules.HEARTBEAT_MS) return
+        store.prefs.edit().putLong("aliveAt", now).commit()
+        store.note(config.actor, config.shipment, "ALIVE", now)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -72,13 +85,19 @@ class TripService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            store.note("TRACKING_OFF")
             store.config()?.let { store.end(it.shipment, "user") }
             TripSync.flush(this, force = true)
             stopSelf()
             return START_NOT_STICKY
         }
         // Retomada pelo sistema vem sem intent: vale o que ficou gravado.
+        TripEvents.exits(this)
         if (!foreground()) {
+            if (!TripEvents.located(this)) {
+                store.noteChange("noPermission", true, "PERMISSION_OFF", "PERMISSION_ON")
+                TripSync.flush(this, force = true)
+            }
             stopSelf()
             return START_NOT_STICKY
         }
@@ -88,6 +107,7 @@ class TripService : Service() {
             return START_NOT_STICKY
         }
         watch(config)
+        events.listen()
         handler.removeCallbacks(tick)
         handler.post(tick)
         return START_STICKY
@@ -98,6 +118,7 @@ class TripService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacks(tick)
+        events.close()
         unwatch()
         wakeLock?.takeIf { it.isHeld }?.release()
         running = false
@@ -124,7 +145,13 @@ class TripService : Service() {
     private fun watch(config: TripStore.Config) {
         if (shipment != config.shipment) {
             shipment = config.shipment
-            last = store.queue(config.actor).take(config.shipment, TripRules.MAX_POINTS).lastOrNull()
+            last = store.last(config.actor, config.shipment)
+        }
+        if (wakeLock == null) {
+            // Tela apagada: sem isto o ponto é lido, mas não sai do aparelho.
+            wakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "soberano:trip")
+                .apply { acquire() }
         }
         if (watching == config.intervalMs) return
         unwatch()
@@ -140,12 +167,6 @@ class TripService : Service() {
             // Sem permissão ou sem provedor: a tela do app diz o que falta.
             return
         }
-        if (wakeLock == null) {
-            // Tela apagada: sem isto o ponto é lido, mas não sai do aparelho.
-            wakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "soberano:trip")
-                .apply { acquire() }
-        }
     }
 
     private fun unwatch() {
@@ -156,6 +177,11 @@ class TripService : Service() {
     private fun onPoint(location: Location) {
         val config = store.config() ?: return stopSelf()
         store.prefs.edit().putLong("heardAt", System.currentTimeMillis()).apply()
+        val mock = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) location.isMock else {
+            @Suppress("DEPRECATION")
+            location.isFromMockProvider
+        }
+        store.noteChange("mock", mock, "MOCK_ON", "MOCK_OFF")
         fun round(value: Double, places: Double) = Math.round(value * places) / places
         val speed = if (location.hasSpeed()) location.speed * 3.6 else null
         val point = Point(

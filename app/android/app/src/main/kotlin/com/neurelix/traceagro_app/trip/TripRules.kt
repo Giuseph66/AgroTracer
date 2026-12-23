@@ -28,11 +28,12 @@ data class Point(
 )
 
 object TripRules {
-    const val MAX_POINTS = 5000
+    /** Uns quinze dias rodando sem internet, a um ponto cada 30 s. */
+    const val MAX_POINTS = 50_000
     const val BATCH = 100
 
     /** Parado, ainda dá sinal de vida: o site chama de "ao vivo" até 5 minutos. */
-    private const val HEARTBEAT_MS = 210_000L
+    const val HEARTBEAT_MS = 210_000L
     private const val MIN_MOVE_M = 50.0
 
     fun worthKeeping(last: Point?, point: Point, intervalMs: Long): Boolean {
@@ -56,10 +57,13 @@ object TripRules {
     fun backoffMs(intervalMs: Long, failures: Int): Long =
         min(intervalMs * (1L shl min(failures, 4)), 120_000)
 
-    fun body(points: List<Point>): String {
+    fun body(points: List<Point>, notes: List<Note> = emptyList()): String {
         val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
         iso.timeZone = TimeZone.getTimeZone("UTC")
-        return points.joinToString(",", "{\"points\":[", "]}") { p ->
+        val said = notes.joinToString(",", ",\"notes\":[", "]}") { n ->
+            "{\"kind\":\"${n.kind}\",\"at\":\"${iso.format(Date(n.at))}\"}"
+        }
+        return points.joinToString(",", "{\"points\":[", "]" + if (notes.isEmpty()) "}" else said) { p ->
             buildString {
                 append("{\"lat\":${p.lat},\"lon\":${p.lon},\"recordedAt\":\"${iso.format(Date(p.at))}\"")
                 p.accuracy?.let { append(",\"accuracyM\":$it") }
@@ -70,6 +74,12 @@ object TripRules {
         }
     }
 }
+
+/**
+ * O que aconteceu com o celular na viagem (localização desligada, desligado,
+ * sem internet) e o sinal de vida de quem está ligado mas sem GPS.
+ */
+data class Note(val at: Long, val kind: String)
 
 /** O que o servidor respondeu; [status] 0 = não chegou lá. */
 data class Reply(val status: Int, val body: String = "")
@@ -101,6 +111,8 @@ interface PointQueue {
     fun take(shipment: String, limit: Int): List<Point>
     fun drop(shipment: String, times: List<Long>)
     fun clear(shipment: String)
+    fun notes(shipment: String, limit: Int): List<Note> = emptyList()
+    fun dropNotes(shipment: String, notes: List<Note>) = Unit
 }
 
 /** Manda a fila de [shipment] em lotes. Só apaga o que o servidor respondeu. */
@@ -114,8 +126,10 @@ fun drain(
     var closed = false
     while (true) {
         val batch = queue.take(shipment, size)
-        if (batch.isEmpty()) return if (closed) Answer.CLOSED else Answer.SENT
-        val reply = post(shipment, TripRules.body(batch))
+        val notes = queue.notes(shipment, TripRules.BATCH)
+        // Sem ponto nenhum também vai: localização desligada é isso.
+        if (batch.isEmpty() && notes.isEmpty()) return if (closed) Answer.CLOSED else Answer.SENT
+        val reply = post(shipment, TripRules.body(batch, notes))
         val times = batch.map { it.at }
         when (reply.status) {
             200, 201 -> {
@@ -125,13 +139,14 @@ fun drain(
                 }
                 // Repetido também sai: o servidor já tem.
                 queue.drop(shipment, times)
+                queue.dropNotes(shipment, notes)
                 size = TripRules.BATCH
                 if (reply.body.contains("\"tripOpen\":false")) closed = true
                 else if (!reply.body.contains("\"saved\":0")) onSent()
             }
             // Um ponto que o servidor não aceita não pode segurar os outros.
             400, 422 -> if (batch.size > 1) size = batch.size / 2 else {
-                queue.drop(shipment, times)
+                if (batch.isEmpty()) queue.dropNotes(shipment, notes) else queue.drop(shipment, times)
                 size = TripRules.BATCH
             }
             404 -> {

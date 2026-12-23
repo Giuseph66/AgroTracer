@@ -74,8 +74,11 @@ abstract class TripEngine {
   /// Para de coletar em [shipmentId] (nulo = qualquer uma). A fila fica.
   Future<void> stop(String? shipmentId);
 
-  /// Manda o que ficou guardado.
+  /// Manda o que ficou guardado; volta quando a tentativa acabou.
   Future<void> flush();
+
+  /// Anota uma ocorrência da viagem, para subir quando der.
+  Future<void> note(String shipmentId, String kind);
 
   Future<EngineStatus> status();
   Future<TripHealth> health();
@@ -120,6 +123,10 @@ class NativeTripEngine implements TripEngine {
 
   @override
   Future<void> flush() => _call('flush');
+
+  @override
+  Future<void> note(String shipmentId, String kind) =>
+      _call('note', {'shipment': shipmentId, 'kind': kind});
 
   @override
   Future<EngineStatus> status() async {

@@ -202,9 +202,20 @@ class TripTracker extends ChangeNotifier {
     final actor = _actorId;
     final shipmentId = _shipmentId;
     if (actor == null || shipmentId == null) return _halt();
+    await engine?.note(shipmentId, 'TRACKING_OFF');
     await _end(actor, shipmentId);
     unawaited(engine?.flush());
     unawaited(_drain(actor, shipmentId));
+  }
+
+  /// Vai sair da conta com [shipmentId] aberta: anota, para de coletar e tenta
+  /// mandar antes de a sessão acabar. Sem internet, sobe quando a mesma pessoa
+  /// entrar de novo.
+  Future<void> leaving(String shipmentId) async {
+    await engine?.note(shipmentId, 'LOGOUT');
+    if (_actorId != null) await _end(_actorId!, shipmentId);
+    await engine?.stop(null);
+    await engine?.flush().timeout(const Duration(seconds: 6), onTimeout: () {});
   }
 
   /// O app apareceu na tela: retoma o que estava ligado. Só daqui o Android
