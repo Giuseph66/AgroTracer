@@ -266,3 +266,61 @@ test('histórico acha por várias palavras sem acento e filtra por produto, lote
   // Saber o lote não abre o histórico de outra organização.
   assert.equal((await get({ lot }, outsider)).total, 0);
 });
+
+test('brucelose: sai do calendário ao completar a idade máxima, como na lista do celular', async () => {
+  const { completesOn } = require('../dist/health/age.sql.js');
+  const { CALENDAR } = require('../dist/insights/calendar.sql.js');
+  // Mês sem o dia do nascimento: a conta do banco é a mesma do aplicativo, dia a dia.
+  const completed = (birth, day) => {
+    const [by, bm, bd] = birth.split('-').map(Number);
+    const [y, m, d] = day.split('-').map(Number);
+    return (y - by) * 12 + m - bm - (d < bd ? 1 : 0);
+  };
+  const { rows: table } = await db.query(
+    `SELECT to_char(b, 'YYYY-MM-DD') AS birth, to_char(${completesOn('b', '8')}, 'YYYY-MM-DD') AS out
+       FROM (SELECT d::date AS b FROM generate_series('2023-01-01'::date, '2028-12-31', '1 day') d) x`);
+  const eve = (day) => new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  for (const { birth, out } of table) {
+    assert.ok(completed(birth, out) >= 8 && completed(birth, eve(out)) < 8, `${birth} sai em ${out}`);
+  }
+  assert.equal(table.find((row) => row.birth === '2026-06-30').out, '2027-03-01');
+
+  const created = await call('/catalog/vet-products', farm, {
+    name: `B19 de teste ${uuidv7()}`, kind: 'VACCINE', target: 'BRUCELLOSIS',
+    withdrawalSlaughterDays: 0, withdrawalMilkDays: 0,
+  });
+  const fields = { sex: 'F', minAgeMonths: 3, maxAgeMonths: 8 };
+  const brucellosis = await newRule({ ...fields, productCode: created.data.code });
+  const usual = await newRule(fields);
+  const count = async (rule) => (await call('/alerts', farm)).data
+    .find((item) => item.key === `late-vaccine:${rule.id}`)?.count ?? 0;
+  const before = [await count(brucellosis), await count(usual)];
+
+  // Hoje no fuso da fazenda: uma completa 8 meses hoje, a outra ainda não.
+  const { farmZone } = require('../dist/auth/farm-zone.js');
+  const { rows: [farmRow] } = await db.query(
+    `SELECT organization_id AS org, id, uf FROM core.property
+      WHERE id = '66666666-6666-4666-8666-666666666666'`);
+  farmRow.timezone = farmZone(farmRow.uf);
+  const { rows: [dates] } = await db.query(
+    `SELECT to_char(today - interval '8 months', 'YYYY-MM-DD') AS done,
+            to_char(today - interval '8 months' + interval '5 days', 'YYYY-MM-DD') AS soon
+       FROM (SELECT (now() AT TIME ZONE $1)::date AS today) t`, [farmRow.timezone]);
+  const done = await newAnimal({ birthDate: dates.done });
+  const soon = await newAnimal({ birthDate: dates.soon });
+
+  const listed = new Set((await calendarOf(brucellosis.id)).map((row) => row.animalId));
+  assert.equal(listed.has(done), false, 'completou 8 meses');
+  assert.equal(listed.has(soon), true);
+  const other = new Set((await calendarOf(usual.id)).map((row) => row.animalId));
+  assert.ok(other.has(done) && other.has(soon), 'as outras regras vão até a véspera dos 9');
+  assert.equal(await count(brucellosis), before[0] + 1);
+  assert.equal(await count(usual), before[1] + 2);
+
+  // A agenda dos indicadores segue a mesma conta.
+  const { rows: agenda } = await db.query(
+    `${CALENDAR} SELECT protocol_id AS rule, animal_id AS animal FROM judged WHERE animal_id = ANY($4)`,
+    [farmRow.org, farmRow.id, farmRow.timezone, [done, soon]]);
+  assert.deepEqual(agenda.filter((row) => row.rule === brucellosis.id).map((row) => row.animal), [soon]);
+  assert.equal(agenda.filter((row) => row.rule === usual.id).length, 2);
+});

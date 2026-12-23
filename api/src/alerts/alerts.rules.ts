@@ -14,6 +14,7 @@ import { conflictInFarms, deviceInFarms, documentInFarms } from '../auth/farm-sc
 import { onlyDrives } from '../auth/require-role';
 import { conflictsHidden, planHides, Resource, stateOf } from '../plans/plan';
 import { Settings } from '../settings/settings.service';
+import { completesOn, isBrucellosis } from '../health/age.sql';
 
 export type Tone = 'urgent' | 'warn' | 'info';
 
@@ -214,7 +215,9 @@ const rulesFor = (settings: Settings): Rule[] => [
       JOIN core.animal a ON a.id = s.animal_id AND (h.sex IS NULL OR a.sex = h.sex)
       LEFT JOIN dose ON dose.animal_id = a.id AND dose.product_ref = h.product_code
      WHERE (h.min_age_months IS NULL OR a.birth_date <= p.today - make_interval(months => h.min_age_months))
-       AND (h.max_age_months IS NULL OR a.birth_date > p.today - make_interval(months => h.max_age_months + 1))
+       AND (h.max_age_months IS NULL OR CASE WHEN ${isBrucellosis('h.product_code')}
+              THEN p.today < ${completesOn('a.birth_date', 'h.max_age_months')}
+              ELSE a.birth_date > p.today - make_interval(months => h.max_age_months + 1) END)
        AND (dose.day IS NULL OR dose.day + h.repeat_days <= p.today)`,
   },
   {

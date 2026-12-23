@@ -392,7 +392,8 @@ function RuleDialog({ rule, onClose }: { rule: Rule | null; onClose: () => void 
           <Field label="Idade mínima, em meses" hint="Pode ficar vazio">
             <input type="number" inputMode="numeric" min={0} max={360} step={1} value={min} onChange={(event) => setMin(event.target.value)} />
           </Field>
-          <Field label="Idade máxima, em meses" hint="Quem passar sai da lista">
+          <Field label="Idade máxima, em meses" hint={choices.find((product) => product.code === productCode)?.target === 'BRUCELLOSIS'
+            ? 'Na brucelose, sai da lista ao completar essa idade' : 'Quem passar sai da lista'}>
             <input type="number" inputMode="numeric" min={0} max={360} step={1} value={max} onChange={(event) => setMax(event.target.value)} />
           </Field>
         </div>
