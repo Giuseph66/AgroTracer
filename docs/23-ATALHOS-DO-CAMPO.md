@@ -1,6 +1,6 @@
 # Documento 23 — Atalhos do campo
 
-Pedido do dono (2026-12-22): cinco tarefas que juntam passos, **opcionais, como
+Pedido do dono (2026-12-22): tarefas que juntam passos, **opcionais, como
 atalhos**. Os caminhos de sempre continuam iguais.
 
 ## 1. O que são
@@ -12,6 +12,10 @@ atalhos**. Os caminhos de sempre continuam iguais.
 | Avisar o patrão | Um toque na figura do que viu | `FIELD_NOTICE` |
 | Vários serviços | Escolhe uma vez pesar, vacinar, mudar pasto e número oficial; depois só passa o gado | um evento por serviço e animal |
 | Carregar o caminhão | Confere cada boi que sobe contra a lista do embarque | `SHIPMENT_CHECKPOINT` `LOADED` |
+| Apartar no brete | Separa por peso, sexo ou lote com uma seta grande | nada; `PADDOCK_CHANGE` só se a pessoa confirmar a mudança de pasto |
+| Magro ou gordo | Toca no desenho do corpo, nota de 1 a 5 | `BODY_SCORE` |
+| Anotar cobertura | Escolhe a vaca e o touro do rebanho | `BREEDING` |
+| Prenha ou vazia | Toca numa das duas figuras; só técnico e veterinário | `PREGNANCY_CHECK` |
 
 Ficam numa entrada só do Início, "Atalhos". Em Ajustes cada pessoa liga e desliga
 os seus; começam ligados. A permissão da sessão sempre filtra (Doc 20 §8), e o
@@ -51,6 +55,17 @@ Pastos.
   na viagem, com quantos subiram e quantos eram. Quem tira o animal do embarque é
   o site (cancelar e refazer) ou a conferência da chegada.
 - **DECISÃO — só a origem confere.** O motorista não vê a lista de animais (Doc 7).
+
+- **DECISÃO — apartar não é fato.** A seta usa o último peso, o sexo ou o lote
+  que o aparelho conhece; sem o dado, diz "não sei", nunca um lado padrão.
+- **DECISÃO — toque só com técnico ou veterinário** no app, mais restrito que a
+  API e o site, que aceitam também operador e produtor.
+- **DECISÃO — cio não se anota.** O catálogo não tem evento de cio; cobertura
+  pede o touro cadastrado, e sem ele a anotação é no site.
+- **DECISÃO — nota de corpo inteira no app** (1 a 5); o meio ponto fica no site.
+
+Na pesagem, a carência aparece em vermelho e não bloqueia, e depois de gravar a
+tela diz se engordou ou emagreceu contra o último peso conhecido.
 
 ## 3. Fazenda marcada, no que faltava
 
