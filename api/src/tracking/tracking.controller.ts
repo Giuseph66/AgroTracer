@@ -2,7 +2,7 @@ import {
   BadRequestException, Body, Controller, Get, HttpCode, Inject, NotFoundException,
   Param, ParseUUIDPipe, Post, Query, Req,
 } from '@nestjs/common';
-import { ArrayMaxSize, IsArray } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsOptional } from 'class-validator';
 import { Pool } from 'pg';
 
 import { AuthPrincipal } from '../auth/auth.types';
@@ -12,7 +12,7 @@ import { PG_POOL } from '../database/database.module';
 import { planHides, stateOf, tripTracked } from '../plans/plan';
 import { SettingsService } from '../settings/settings.service';
 import { ShipmentsService } from '../shipments/shipments.service';
-import { Item, journey, Said, seatOf } from './journey';
+import { Item, journey, Note, NOTE_KINDS, Said, seatOf } from './journey';
 import { Fix, LIVE_MS, plausible, segments, thin, walkedKm } from './track';
 
 type Scoped = { user: AuthPrincipal };
@@ -22,6 +22,19 @@ class PositionsDto {
   @IsArray({ message: 'mande a lista de pontos' })
   @ArrayMaxSize(500, { message: 'no máximo 500 pontos por vez' })
   points: unknown[];
+
+  @IsOptional()
+  @IsArray({ message: 'mande a lista de ocorrências' })
+  @ArrayMaxSize(500, { message: 'no máximo 500 ocorrências por vez' })
+  notes?: unknown[];
+}
+
+/** Ocorrência como veio do celular; nulo = desconhecida ou sem hora. */
+function noted(raw: unknown): Note | null {
+  const { kind, at } = (raw ?? {}) as Record<string, unknown>;
+  const time = typeof at === 'string' ? Date.parse(at) : NaN;
+  return typeof kind === 'string' && NOTE_KINDS.includes(kind) && !Number.isNaN(time)
+    ? { kind, at: new Date(time) } : null;
 }
 
 const tripPipe = new ParseUUIDPipe({
@@ -119,6 +132,15 @@ export class TrackingController {
     if (!tripOpen && Date.now() - latest > LATE_MS) return { data: { saved: 0, tripOpen } };
     const points = body.points.map(received).filter((point) => point !== null)
       .filter((point) => point.at.getTime() <= latest && point.at >= trip.dispatchedAt);
+    const notes = (body.notes ?? []).map(noted).filter((note) => note !== null)
+      .filter((note) => note.at.getTime() <= latest && note.at >= trip.dispatchedAt);
+    if (notes.length) {
+      await this.pool.query(
+        `INSERT INTO core.shipment_note (shipment_id, user_id, at, kind)
+         SELECT $1, $2, n.* FROM unnest($3::timestamptz[], $4::text[]) AS n
+         ON CONFLICT DO NOTHING`,
+        [shipmentId, user.actorId, notes.map((n) => n.at), notes.map((n) => n.kind)]);
+    }
     if (!points.length) return { data: { saved: 0, tripOpen } };
     const { rowCount } = await this.pool.query(
       `INSERT INTO core.shipment_position
@@ -257,7 +279,8 @@ export class TrackingController {
         : { rows: [] as Fix[] };
       const detail = await this.shipments.detail(
         { ...user, propertyId: access.focus ?? user.propertyId }, trip.shipmentId) as unknown as Detail;
-      const told = journey(segments(rows), detail.checkpoints.filter((c) => c.kind !== 'LOADED'), facts(detail));
+      const told = journey(segments(rows), detail.checkpoints.filter((c) => c.kind !== 'LOADED'), facts(detail),
+        Date.now(), access.watch ? await this.notes(trip.shipmentId) : []);
       const notice = [...detail.checkpoints].reverse().find((c) => c.kind !== 'LOADED') ?? null;
       return {
         ...trip,
@@ -269,6 +292,8 @@ export class TrackingController {
         stoppedSince: told.stoppedSince,
         leftKm: told.leftKm,
         walkedKm: told.walkedKm,
+        noGpsSince: told.noGpsSince,
+        trouble: told.trouble,
         etaAt: told.etaAt,
         notice,
       };
@@ -294,7 +319,8 @@ export class TrackingController {
       `SELECT sum(st.last_weight_kg) AS total FROM core.shipment_animal sa
          JOIN read_model.animal_state st ON st.animal_id = sa.animal_id
         WHERE sa.shipment_id = $1 AND $2`, [shipmentId, access.watch]);
-    const told = journey(segments(rows), shipment.checkpoints, facts(shipment));
+    const told = journey(segments(rows), shipment.checkpoints, facts(shipment), Date.now(),
+      access.watch ? await this.notes(shipmentId) : []);
     // Guia e anexos são papel da origem: nem o destino nem quem só dirige veem.
     const papers = access.paper ? await this.papers(shipmentId) : [];
     return {
@@ -309,6 +335,12 @@ export class TrackingController {
         generatedAt: new Date(),
       },
     };
+  }
+
+  private async notes(shipmentId: string): Promise<Note[]> {
+    const { rows } = await this.pool.query<Note>(
+      `SELECT kind, at FROM core.shipment_note WHERE shipment_id = $1 ORDER BY at`, [shipmentId]);
+    return rows;
   }
 
   /** A guia informada e os arquivos presos à viagem, na hora em que entraram. */

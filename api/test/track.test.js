@@ -59,3 +59,46 @@ test('parada medida ganha o motivo dito; salto vira linha tracejada', () => {
   assert.deepEqual(story.lines.map((line) => line.dashed), [false, true, false]);
   assert.ok(story.walkedKm < 30);
 });
+
+const facts = {
+  originName: 'A', originSpot: null, destinationName: 'B', destinationSpot: null,
+  dispatchedAt: new Date(START), receivedAt: null, cancelledAt: null,
+};
+const note = (minute, kind) => ({ kind, at: new Date(START + minute * 60_000) });
+const stay = (from, to) => [fix(from, -10, -50), fix(to, -10, -50)];
+
+test('sumir e voltar ao mesmo lugar é buraco, não parada', () => {
+  const told = journey([[...stay(0, 3), ...stay(90, 93)]], [], facts, START + 94 * 60_000);
+  assert.ok(told.items.some((item) => item.kind === 'NO_SIGNAL'));
+  assert.ok(!told.items.some((item) => item.kind === 'STOPPED'));
+  assert.ok(told.lines.some((line) => line.dashed));
+});
+
+test('ligado e sem GPS não é buraco nem parada medida', () => {
+  const alive = Array.from({ length: 23 }, (_, i) => note(4 + i * 4, 'ALIVE'));
+  const now = START + 95 * 60_000;
+  const told = journey([stay(0, 3)], [], facts, now, alive);
+  assert.equal(told.live, true);
+  assert.equal(told.noGpsSince.getTime(), START + 3 * 60_000);
+  const back = journey([[...stay(0, 3), ...stay(93, 94)]], [], facts, now, alive);
+  assert.ok(back.items.some((item) => item.kind === 'NO_GPS'));
+  assert.ok(!back.items.some((item) => item.kind === 'NO_SIGNAL'));
+  assert.ok(!back.lines.some((line) => line.dashed));
+});
+
+test('o que ficou sem internet e chegou depois preenche o caminho', () => {
+  const told = journey([road(0, 120, -10, -50)], [], facts, START + 200 * 60_000,
+    [note(10, 'NET_OFF'), note(110, 'NET_ON')]);
+  assert.ok(!told.lines.some((line) => line.dashed));
+  assert.equal(told.trouble, null);
+  assert.ok(told.items.some((item) => item.kind === 'NET_OFF' && item.source === 'PHONE'));
+});
+
+test('localização desligada vale até ligar ou chegar posição; posição falsa sai marcada', () => {
+  const at = (notes, fixes = stay(0, 3)) => journey([fixes], [], facts, START + 60 * 60_000, notes).trouble?.kind ?? null;
+  assert.equal(at([note(5, 'LOCATION_OFF')]), 'LOCATION_OFF');
+  assert.equal(at([note(5, 'LOCATION_OFF'), note(8, 'LOCATION_ON')]), null);
+  assert.equal(at([note(5, 'LOGOUT')], [...stay(0, 3), fix(20, -10, -50)]), null);
+  const told = journey([road(0, 30, -10, -50)], [], facts, START + 31 * 60_000, [note(10, 'MOCK_ON'), note(20, 'MOCK_OFF')]);
+  assert.equal(told.lines.filter((line) => line.fake).length, 1);
+});

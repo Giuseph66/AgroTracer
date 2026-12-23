@@ -18,6 +18,28 @@ const NEAR_M = 15_000;
 /** Quanto o aviso pode estar longe da parada medida e ainda ser dela. */
 const MATCH_MS = 20 * 60_000;
 
+/** O que o celular anotou de si mesmo (tabela `shipment_note`). */
+export type Note = { kind: string; at: Date };
+
+export const NOTE_KINDS = [
+  'ALIVE', 'LOCATION_OFF', 'LOCATION_ON', 'PERMISSION_OFF', 'PERMISSION_ON', 'PHONE_OFF', 'PHONE_ON',
+  'APP_CLOSED', 'AIRPLANE_ON', 'AIRPLANE_OFF', 'NET_OFF', 'NET_ON', 'MOCK_ON', 'MOCK_OFF',
+  'TRACKING_OFF', 'LOGOUT',
+];
+
+/** Problema que continua valendo: o que o desfaz. Uma posição nova também desfaz, menos a falsa. */
+const UNDONE: Record<string, string> = {
+  LOCATION_OFF: 'LOCATION_ON', PERMISSION_OFF: 'PERMISSION_ON', PHONE_OFF: 'PHONE_ON',
+  APP_CLOSED: '', TRACKING_OFF: '', LOGOUT: '', MOCK_ON: 'MOCK_OFF',
+};
+
+export function trouble(notes: Note[], last: Fix | undefined): Note | null {
+  const open = notes.filter((note) => note.kind in UNDONE &&
+    !notes.some((later) => later.kind === UNDONE[note.kind] && later.at >= note.at) &&
+    (note.kind === 'MOCK_ON' || !last || last.recordedAt.getTime() <= note.at.getTime() + 60_000));
+  return open.sort((a, b) => b.at.getTime() - a.at.getTime())[0] ?? null;
+}
+
 export type Said = {
   id: string;
   kind: string;
@@ -35,8 +57,8 @@ export type Said = {
 export type Item = {
   id: string;
   kind: string;
-  /** `SAID`: alguém avisou. `AUTO`: saiu do caminho do celular. `TRIP`: registro da viagem. */
-  source: 'SAID' | 'AUTO' | 'TRIP';
+  /** `SAID`: alguém avisou. `AUTO`: saiu do caminho do celular. `PHONE`: o celular anotou. `TRIP`: registro da viagem. */
+  source: 'SAID' | 'AUTO' | 'TRIP' | 'PHONE';
   at: Date;
   until?: Date;
   minutes?: number;
@@ -78,7 +100,8 @@ export function findStops(fixes: Fix[], now: number): Stop[] {
   const stops: Stop[] = [];
   for (let i = 0; i < fixes.length;) {
     let j = i + 1;
-    while (j < fixes.length && meters(fixes[i], fixes[j]) < STOP_M) j++;
+    // Um buraco corta a parada: quem sumiu e voltou ao mesmo lugar não estava "parado".
+    while (j < fixes.length && meters(fixes[i], fixes[j]) < STOP_M && since(fixes[j - 1], fixes[j]) <= SILENT_MS) j++;
     const [from, to] = [fixes[i].recordedAt, fixes[j - 1].recordedAt];
     if (to.getTime() - from.getTime() >= STOP_MS) {
       stops.push({
@@ -93,27 +116,49 @@ export function findStops(fixes: Fix[], now: number): Stop[] {
   return stops;
 }
 
-const silent = (a: Fix, b: Fix) =>
-  b.recordedAt.getTime() - a.recordedAt.getTime() > SILENT_MS && meters(a, b) > SILENT_M;
+const since = (a: Fix, b: Fix) => b.recordedAt.getTime() - a.recordedAt.getTime();
 
-type Line = { dashed: boolean; points: [number, number][] };
+/** O celular deu sinal de vida o tempo todo entre os dois pontos. */
+function covered(a: Fix, b: Fix, alive: number[]) {
+  let at = a.recordedAt.getTime();
+  for (const time of alive) {
+    if (time <= at || time >= b.recordedAt.getTime()) continue;
+    if (time - at > SILENT_MS) return false;
+    at = time;
+  }
+  return b.recordedAt.getTime() - at <= SILENT_MS;
+}
 
-/** Linha cheia onde houve sinal; tracejada onde só se sabe o começo e o fim. */
-export function lines(runs: Fix[][]): Line[] {
+/** Buraco: tempo demais sem ponto, tendo andado ou sem nenhum sinal de vida. */
+const gap = (a: Fix, b: Fix, alive: number[]) =>
+  since(a, b) > SILENT_MS && (meters(a, b) > SILENT_M || !covered(a, b, alive));
+
+type Line = { dashed: boolean; fake?: boolean; points: [number, number][] };
+
+/**
+ * Linha cheia onde houve ponto; tracejada onde não há nenhum (só se sabe o
+ * começo e o fim). Posição falsa sai marcada, e não como caminho normal.
+ */
+export function lines(runs: Fix[][], alive: number[] = [], faked: (fix: Fix) => boolean = () => false): Line[] {
   const out: Line[] = [];
   let solid: Fix[] = [];
+  let fake = false;
   let previous: Fix | undefined;
   const at = (fix: Fix): [number, number] => [fix.lat, fix.lon];
   const close = () => {
-    if (solid.length > 1) out.push({ dashed: false, points: thin(solid, 1500).map(at) });
+    if (solid.length > 1) out.push({ dashed: false, ...(fake && { fake }), points: thin(solid, 1500).map(at) });
     solid = [];
   };
   for (const run of runs) {
     for (const [i, fix] of run.entries()) {
-      if (previous && (i === 0 || silent(previous, fix))) {
+      if (previous && (i === 0 || gap(previous, fix, alive))) {
         close();
         out.push({ dashed: true, points: [at(previous), at(fix)] });
+      } else if (faked(fix) !== fake && previous) {
+        solid.push(fix);
+        close();
       }
+      fake = faked(fix);
       solid.push(fix);
       previous = fix;
     }
@@ -160,7 +205,7 @@ function fixAt(fixes: Fix[], at: Date): Fix | null {
   return best;
 }
 
-export function journey(runs: Fix[][], said: Said[], trip: TripFacts, now = Date.now()) {
+export function journey(runs: Fix[][], said: Said[], trip: TripFacts, now = Date.now(), notes: Note[] = []) {
   const fixes = runs.flat();
   const last = fixes[fixes.length - 1];
   const open = !trip.receivedAt && !trip.cancelledAt;
@@ -168,6 +213,22 @@ export function journey(runs: Fix[][], said: Said[], trip: TripFacts, now = Date
   const items: Item[] = [];
   const spot = (at: Spot | null | undefined) => ({ lat: at?.lat ?? null, lon: at?.lon ?? null });
   const where = (at: Spot | null) => at ? townAt(at) : null;
+  const inOrder = [...notes].sort((a, b) => a.at.getTime() - b.at.getTime());
+  const alive = inOrder.filter((note) => note.kind === 'ALIVE').map((note) => note.at.getTime());
+  const faked = (fix: Fix) => {
+    let on = false;
+    for (const note of inOrder) {
+      if (note.at > fix.recordedAt) break;
+      if (note.kind === 'MOCK_ON') on = true;
+      if (note.kind === 'MOCK_OFF') on = false;
+    }
+    return on;
+  };
+  for (const [i, note] of inOrder.entries()) {
+    if (note.kind === 'ALIVE') continue;
+    const own = fixAt(fixes, note.at);
+    items.push({ id: `phone-${i}`, kind: note.kind, source: 'PHONE', at: note.at, town: where(own), ...spot(own) });
+  }
 
   if (trip.dispatchedAt) {
     items.push({ id: 'left', kind: 'DEPARTED', source: 'TRIP', at: trip.dispatchedAt, place: trip.originName, ...spot(trip.originSpot ?? fixes[0]) });
@@ -228,9 +289,10 @@ export function journey(runs: Fix[][], said: Said[], trip: TripFacts, now = Date
 
   for (let i = 1; i < fixes.length; i++) {
     const [a, b] = [fixes[i - 1], fixes[i]];
-    if (silent(a, b)) {
+    const hole = gap(a, b, alive);
+    if (hole || since(a, b) > SILENT_MS) {
       items.push({
-        id: `silent-${i}`, kind: 'NO_SIGNAL', source: 'AUTO', at: a.recordedAt, until: b.recordedAt,
+        id: `silent-${i}`, kind: hole ? 'NO_SIGNAL' : 'NO_GPS', source: 'AUTO', at: a.recordedAt, until: b.recordedAt,
         minutes: Math.round((b.recordedAt.getTime() - a.recordedAt.getTime()) / 60_000), town: where(a), lat: a.lat, lon: a.lon,
       });
     }
@@ -239,11 +301,17 @@ export function journey(runs: Fix[][], said: Said[], trip: TripFacts, now = Date
 
   const walked = walkedKm(runs);
   const leftKm = open && goal && last ? Math.round(meters(last, goal) / 100) / 10 : null;
-  const live = open && !!last && now - last.recordedAt.getTime() < LIVE_MS;
+  const heard = alive[alive.length - 1];
+  const fresh = !!last && now - last.recordedAt.getTime() < LIVE_MS;
+  const breathing = heard !== undefined && now - heard < LIVE_MS;
+  const live = open && !!last && (fresh || breathing);
   const stopped = stops.find((s) => s.ongoing);
   return {
     items,
-    lines: lines(runs),
+    lines: lines(runs, alive, faked),
+    /** Ligado, mas sem GPS desde o último ponto. */
+    noGpsSince: open && !fresh && breathing && last ? last.recordedAt : null,
+    trouble: open ? trouble(inOrder, last) : null,
     last: last ? {
       lat: last.lat, lon: last.lon, recordedAt: last.recordedAt, speedKmh: last.speedKmh,
       heading: headingOf(fixes), town: townAt(last),
@@ -253,7 +321,7 @@ export function journey(runs: Fix[][], said: Said[], trip: TripFacts, now = Date
     walkedKm: walked,
     /** Em linha reta: por estrada é sempre mais. */
     leftKm,
-    etaAt: live && leftKm !== null ? eta(fixes, stops, walked, leftKm, now) : null,
+    etaAt: live && fresh && leftKm !== null ? eta(fixes, stops, walked, leftKm, now) : null,
   };
 }
 

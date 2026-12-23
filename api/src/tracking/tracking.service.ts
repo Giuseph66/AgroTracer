@@ -15,6 +15,12 @@ export class TrackingService {
 
   @Cron(CronExpression.EVERY_DAY_AT_4AM)
   async purge(): Promise<number> {
+    // As ocorrências do celular saem junto: contam o mesmo caminho.
+    await this.pool.query(
+      `DELETE FROM core.shipment_note n USING core.shipment s
+        WHERE s.id = n.shipment_id
+          AND COALESCE(s.received_at, s.cancelled_at) < now() - make_interval(days => $1)`,
+      [KEEP_DAYS]);
     const { rowCount } = await this.pool.query(
       `DELETE FROM core.shipment_position p USING core.shipment s
         WHERE s.id = p.shipment_id

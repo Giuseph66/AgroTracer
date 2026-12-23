@@ -131,6 +131,24 @@ const rulesFor = (settings: Settings): Rule[] => [
       ORDER BY last.animal_id, last.occurred_at DESC`,
   },
   {
+    // Só a origem: o caminho e o celular são dela. Falta de internet não entra.
+    key: 'truck-phone', roles: FARM, to: '/viagens', tone: 'urgent',
+    title: ['viagem com o celular sem mandar posição', 'viagens com o celular sem mandar posição'],
+    detail: 'Localização desligada, saída da conta ou posição falsa.',
+    open: (ref) => `/viagens/${ref}`,
+    sql: trips(`JOIN core.shipment s ON s.origin_property_id = p.prop AND s.status = 'DISPATCHED'
+      JOIN LATERAL (
+        SELECT n.at FROM core.shipment_note n
+         WHERE n.shipment_id = s.id
+           AND n.kind IN ('LOCATION_OFF', 'PERMISSION_OFF', 'PHONE_OFF', 'APP_CLOSED', 'TRACKING_OFF', 'LOGOUT', 'MOCK_ON')
+           AND NOT EXISTS (SELECT 1 FROM core.shipment_note u WHERE u.shipment_id = s.id AND u.at >= n.at
+                 AND u.kind = CASE n.kind WHEN 'LOCATION_OFF' THEN 'LOCATION_ON' WHEN 'PERMISSION_OFF' THEN 'PERMISSION_ON'
+                                          WHEN 'PHONE_OFF' THEN 'PHONE_ON' WHEN 'MOCK_ON' THEN 'MOCK_OFF' END)
+           AND (n.kind = 'MOCK_ON' OR NOT EXISTS (SELECT 1 FROM core.shipment_position x
+                 WHERE x.shipment_id = s.id AND x.recorded_at > n.at + interval '1 minute'))
+         ORDER BY n.at DESC LIMIT 1) w ON true`, { item: `s.id || ':' || w.at`, day: local('w.at') }),
+  },
+  {
     key: 'late-shipment', roles: MOVE, to: '/viagens', tone: 'urgent',
     title: ['embarque atrasado', 'embarques atrasados'],
     detail: 'Passou da hora prevista de chegada.',

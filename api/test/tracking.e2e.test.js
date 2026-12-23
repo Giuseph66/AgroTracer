@@ -357,3 +357,25 @@ test('viagem inteira: trecho novo vence o antigo, parada com motivo e quem pode 
   assert.ok(!ok(await call('/tracking/trips', { token: restricted })).trips.some((t) => t.shipmentId === id));
   assert.ok(!ok(await call('/tracking/trips', { token: other.token })).trips.some((t) => t.shipmentId === id));
 });
+
+test('ocorrências do celular sobem mesmo sem ponto e avisam só a origem', async () => {
+  const chauffeur = await newDriver('Motorista das ocorrências');
+  const id = await dispatch(chauffeur.id, destination);
+  const at = new Date(Date.now() - 30_000).toISOString();
+  const body = { points: [], notes: [{ kind: 'LOCATION_OFF', at }, { kind: 'INVENTADA', at }] };
+  const push = () => call(`/shipments/${id}/positions`, { token: chauffeur.token, body });
+  ok(await push());
+  ok(await push());
+  const { rows } = await db.query('SELECT kind FROM core.shipment_note WHERE shipment_id = $1', [id]);
+  assert.deepEqual(rows.map((row) => row.kind), ['LOCATION_OFF']);
+
+  const full = ok(await call(`/tracking/trips/${id}`, { token: boss }));
+  assert.equal(full.trouble.kind, 'LOCATION_OFF');
+  assert.ok(full.items.some((item) => item.kind === 'LOCATION_OFF' && item.source === 'PHONE'));
+  const arriving = ok(await call(`/tracking/trips/${id}`, { token: receiver }));
+  assert.equal(arriving.trouble, null);
+  assert.ok(!arriving.items.some((item) => item.source === 'PHONE'));
+  const alerts = async (token) => ok(await call('/alerts', { token })).find((item) => item.key === 'truck-phone');
+  assert.ok((await alerts(boss))?.count >= 1);
+  assert.equal(await alerts(chauffeur.token), undefined);
+});
