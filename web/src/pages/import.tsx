@@ -8,13 +8,15 @@ import { Link } from 'react-router-dom';
 import { ApiError, saveBlob, session } from '../lib/api';
 import { inHerd } from '../lib/animals';
 import { useAuth } from '../lib/auth';
-import { number, occurredAt, plural, today } from '../lib/format';
+import { date, number, occurredAt, plural, today } from '../lib/format';
 import { BREEDS } from '../lib/labels';
 import { useAnimals } from '../lib/queries';
 import { recordFact, type Fact } from '../lib/record';
+import { readBook, serialDay, type Book, type Table } from '../lib/spreadsheet';
 import type { Animal } from '../lib/types';
 import { uuidv7 } from '../lib/uuid';
 import { Badge, Button, Card, Field, messageOf, Notice, PageHead } from '../ui/kit';
+import { Picker } from '../ui/picker';
 import { DataTable } from '../ui/table';
 
 /** Colunas que o cadastro entende; `names` são os títulos reconhecidos sozinhos. */
@@ -33,13 +35,16 @@ const FIELDS = [
 type FieldId = (typeof FIELDS)[number]['id'];
 type Mapping = Partial<Record<FieldId, number>>;
 type BirthType = 'BORN_ON_PROPERTY' | 'PURCHASED' | 'IMPORTED_RECORD';
-type Sheet = { name: string; header: string[]; lines: { line: number; animalId: string; cells: string[] }[] };
+/** A aba escolhida, com o id que cada linha leva para o cadastro. */
+type Sheet = { name: string; excel: boolean; header: string[]; lines: { line: number; animalId: string; cells: string[] }[] };
 type Row = {
   line: number;
   animalId: string;
   cells: string[];
   values: Record<FieldId, string>;
   problems: string[];
+  /** Nascimento entendido (aaaa-mm-dd); nulo quando falta ou não é um dia. */
+  birth: string | null;
   fact: Fact;
   weightKg: number | null;
 };
@@ -49,62 +54,17 @@ const MAX_LINES = 5000;
 const plain = (text: string) =>
   text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
-/** Excel em português salva em Windows-1252; o resto em UTF-8. */
-function decode(bytes: Uint8Array): string {
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  } catch {
-    return new TextDecoder('windows-1252').decode(bytes);
+/** A aba vira a planilha a conferir. Cada linha ganha o id uma vez só. */
+function sheetOf(file: string, book: Book, table: Table): Sheet {
+  if (table.lines.length > MAX_LINES) {
+    throw new Error(`A planilha tem mais de ${number(MAX_LINES)} linhas. Divida em arquivos menores.`);
   }
-}
-
-function parseCsv(source: string): string[][] {
-  let text = source.replace(/^\uFEFF/, '');
-  let separator = /^sep=(.)\r?\n/i.exec(text)?.[1];
-  if (separator) text = text.slice(text.indexOf('\n') + 1);
-  else {
-    const first = text.split(/\r?\n/, 1)[0]!.replace(/"[^"]*"/g, '');
-    const count = (mark: string) => first.split(mark).length;
-    separator = [';', ',', '\t'].reduce((best, mark) => count(mark) > count(best) ? mark : best);
-  }
-  const records: string[][] = [];
-  let record: string[] = [];
-  let cell = '';
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const char = text[i]!;
-    if (quoted) {
-      if (char !== '"') cell += char;
-      else if (text[i + 1] === '"') { cell += '"'; i++; }
-      else quoted = false;
-    } else if (char === '"' && cell === '') quoted = true;
-    else if (char === separator) { record.push(cell); cell = ''; }
-    else if (char === '\n' || char === '\r') {
-      if (char === '\r' && text[i + 1] === '\n') i++;
-      record.push(cell);
-      records.push(record);
-      record = [];
-      cell = '';
-    } else cell += char;
-  }
-  if (cell || record.length) records.push([...record, cell]);
-  return records;
-}
-
-async function readSheet(file: File): Promise<Sheet> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  // "PK" é .xlsx/.ods; D0 CF é o .xls antigo.
-  if ((bytes[0] === 0x50 && bytes[1] === 0x4b) || (bytes[0] === 0xd0 && bytes[1] === 0xcf)) {
-    throw new Error('Este arquivo é do Excel e o site não lê. No Excel, use "Salvar como", escolha "CSV (separado por vírgulas)" e traga o arquivo novo.');
-  }
-  const records = parseCsv(decode(bytes));
-  const header = records[0]?.map((title) => title.trim()) ?? [];
-  const lines = records.slice(1)
-    .map((cells, index) => ({ line: index + 2, animalId: uuidv7(), cells }))
-    .filter((item) => item.cells.some((cell) => cell.trim()));
-  if (lines.length === 0) throw new Error('A planilha não tem linhas de animais abaixo dos títulos.');
-  if (lines.length > MAX_LINES) throw new Error(`A planilha tem mais de ${number(MAX_LINES)} linhas. Divida em arquivos menores.`);
-  return { name: file.name, header, lines };
+  return {
+    name: file,
+    excel: book.excel,
+    header: table.header,
+    lines: table.lines.map((item) => ({ ...item, animalId: uuidv7() })),
+  };
 }
 
 function guess(header: string[]): Mapping {
@@ -146,6 +106,11 @@ function check(sheet: Sheet, mapping: Mapping, birthType: BirthType | '', herd: 
     values.chip = values.chip.replace(/\s/g, '');
     values.chip2 = values.chip2.replace(/\s/g, '');
     values.official = values.official.replace(/\s/g, '');
+    // No Excel a data pode ter ficado sem formato: chega o número do dia (de 1990 para cá).
+    const serial = Number(values.birth);
+    if (sheet.excel && /^\d{5}$/.test(values.birth) && serial >= 32874 && serialDay(serial, false)) {
+      values.birth = serialDay(serial, false);
+    }
     return { line, animalId, cells, values };
   });
 
@@ -220,9 +185,13 @@ function check(sheet: Sheet, mapping: Mapping, birthType: BirthType | '', herd: 
         ],
       },
     };
-    return { line, animalId, cells, values, problems, fact, weightKg };
+    return { line, animalId, cells, values, problems, birth, fact, weightKg };
   });
 }
+
+/** Na conferência aparece o que o sistema entendeu; o que não entendeu, como veio. */
+const sexName = (text: string) => ({ M: 'Macho', F: 'Fêmea' })[SEXES[plain(text)] as 'M' | 'F'] ?? (text || '—');
+const breedName = (text: string) => BREEDS[BREED_CODES.get(plain(text)) ?? ''] ?? (text || '—');
 
 /** Planilha para baixar. Texto começado por = + - @ viraria fórmula. */
 function saveCsv(lines: string[][], filename: string) {
@@ -260,6 +229,9 @@ function Content() {
   const animals = useAnimals();
   const withChip = allows('CHIP');
   const [sheet, setSheet] = useState<Sheet | null>(null);
+  /** O arquivo aberto, para trocar de aba sem escolher de novo. */
+  const [file, setFile] = useState<{ name: string; book: Book; tab: number } | null>(null);
+  const [reading, setReading] = useState(false);
   const [mapping, setMapping] = useState<Mapping>({});
   const [birthType, setBirthType] = useState<BirthType | ''>('');
   const [weighDay, setWeighDay] = useState(today);
@@ -278,20 +250,43 @@ function Content() {
   const canWeigh = canRecord('WEIGHING');
   const hasWeight = mapping.weight !== undefined;
 
-  const open = async (file: File | undefined) => {
-    if (!file) return;
+  /** Só o último arquivo escolhido vale: ler um grande demora mais que um pequeno. */
+  const turn = useRef(0);
+
+  const start = () => {
     setFileProblem('');
     setSheet(null);
     setJob(null);
     setOnlyBad(false);
+  };
+  const choose = (name: string, book: Book, tab: number) => {
+    start();
+    setFile({ name, book, tab });
     try {
-      const next = await readSheet(file);
+      const next = sheetOf(name, book, book.tables[tab]!);
       setMapping(guess(next.header));
       setSheet(next);
       // A conferência precisa do rebanho de agora, não do que ficou guardado.
       void animals.refetch();
     } catch (error) {
       setFileProblem(messageOf(error));
+    }
+  };
+  const open = async (chosen: File | undefined) => {
+    if (!chosen) return;
+    const mine = ++turn.current;
+    start();
+    setFile(null);
+    setReading(true);
+    try {
+      const book = await readBook(chosen);
+      // Abre na aba que tem a coluna do brinco; a primeira costuma ser capa ou resumo.
+      const animalsTab = book.tables.findIndex((item) => guess(item.header).tag !== undefined);
+      if (mine === turn.current) choose(chosen.name, book, Math.max(0, animalsTab));
+    } catch (error) {
+      if (mine === turn.current) setFileProblem(messageOf(error));
+    } finally {
+      if (mine === turn.current) setReading(false);
     }
   };
 
@@ -319,20 +314,35 @@ function Content() {
             <div className="form">
               {fileProblem && <Notice tone="warn">{fileProblem}</Notice>}
               <p>
-                Use um arquivo CSV com os títulos na primeira linha, um animal por linha. No Excel: "Salvar como" e
-                escolha "CSV". Deixe as colunas de chip e número oficial como texto, senão o Excel muda os números.
+                Use a planilha do Excel (.xlsx) ou um arquivo CSV, com os títulos na primeira linha e um animal por
+                linha. Deixe as colunas de brinco, chip e número oficial como texto, para os números não mudarem.
               </p>
               <input
                 className="import-file"
                 type="file"
-                accept=".csv,.txt,text/csv"
+                accept=".csv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 aria-label="Arquivo da planilha"
                 onChange={(event) => {
                   void open(event.target.files?.[0]);
                   event.target.value = '';
                 }}
               />
-              {sheet && <p><strong>{sheet.name}</strong>: {plural(sheet.lines.length, 'linha', 'linhas')}.</p>}
+              {reading && <p className="soft" role="status">Abrindo o arquivo…</p>}
+              {file && file.book.tables.length > 1 && (
+                <div className="field">
+                  <span>Aba dos animais</span>
+                  <Picker
+                    label="Aba dos animais"
+                    value={String(file.tab)}
+                    options={file.book.tables.map((table, index) => ({
+                      value: String(index),
+                      label: `${table.name} (${plural(table.lines.length, 'linha', 'linhas')})`,
+                    }))}
+                    onChange={(value) => choose(file.name, file.book, Number(value))}
+                  />
+                </div>
+              )}
+              {sheet && <p className="import-name"><strong>{sheet.name}</strong>: {plural(sheet.lines.length, 'linha', 'linhas')}.</p>}
             </div>
           </Card>
         )}
@@ -344,30 +354,42 @@ function Content() {
                 <Notice tone="warn">Seu plano não inclui chip: a coluna do chip não será gravada.</Notice>
               )}
               <div className="import-map">
-                {FIELDS.filter((field) => withChip || (field.id !== 'chip' && field.id !== 'chip2')).map((field) => (
-                  <Field key={field.id} label={field.label} hint={field.id === 'tag' || field.id === 'sex' ? 'Precisa ter' : undefined}>
-                    <select
-                      value={mapping[field.id] ?? ''}
-                      onChange={(event) => {
-                        const value = event.target.value;
-                        setMapping((current) => ({ ...current, [field.id]: value === '' ? undefined : Number(value) }));
-                      }}
-                    >
-                      <option value="">Não tem</option>
-                      {sheet.header.map((title, index) => <option key={index} value={index}>{title || `Coluna ${index + 1}`}</option>)}
-                    </select>
-                  </Field>
-                ))}
+                {FIELDS.filter((field) => withChip || (field.id !== 'chip' && field.id !== 'chip2')).map((field) => {
+                  const chosen = mapping[field.id];
+                  // O primeiro valor de verdade da coluna, para a pessoa ver se escolheu certo.
+                  const sample = chosen === undefined ? '' : sheet.lines.find((item) => item.cells[chosen]?.trim())?.cells[chosen] ?? '';
+                  return (
+                    <div key={field.id} className="field">
+                      <span>{field.label}{(field.id === 'tag' || field.id === 'sex') && ' (precisa ter)'}</span>
+                      <Picker
+                        label={field.label}
+                        value={chosen === undefined ? '' : String(chosen)}
+                        options={[
+                          { value: '', label: 'Não tem' },
+                          ...sheet.header.map((title, index) => ({ value: String(index), label: title || `Coluna ${index + 1}` })),
+                        ]}
+                        onChange={(value) => setMapping((current) => ({ ...current, [field.id]: value === '' ? undefined : Number(value) }))}
+                      />
+                      {sample && <small className="break">Na planilha: {sample}</small>}
+                    </div>
+                  );
+                })}
               </div>
               <div className="form-row">
-                <Field label="Como esses animais entraram">
-                  <select value={birthType} onChange={(event) => setBirthType(event.target.value as BirthType | '')}>
-                    <option value="">Escolha</option>
-                    <option value="BORN_ON_PROPERTY">Nasceram na fazenda</option>
-                    <option value="PURCHASED">Foram comprados</option>
-                    <option value="IMPORTED_RECORD">Registro trazido de fora</option>
-                  </select>
-                </Field>
+                <div className="field">
+                  <span>Como esses animais entraram</span>
+                  <Picker
+                    label="Como esses animais entraram"
+                    value={birthType}
+                    options={[
+                      { value: '', label: 'Escolha' },
+                      { value: 'BORN_ON_PROPERTY', label: 'Nasceram na fazenda' },
+                      { value: 'PURCHASED', label: 'Foram comprados' },
+                      { value: 'IMPORTED_RECORD', label: 'Registro trazido de fora' },
+                    ]}
+                    onChange={(value) => setBirthType(value as BirthType | '')}
+                  />
+                </div>
                 {hasWeight && canWeigh && (
                   <Field label="Dia em que foram pesados">
                     <input type="date" max={today()} value={weighDay} onChange={(event) => setWeighDay(event.target.value)} />
@@ -420,12 +442,13 @@ function Content() {
                         ? <div className="import-problem">{row.problems.join('. ')}</div>
                         : <Badge tone="ok">Pronta</Badge>,
                     },
-                    { id: 'sex', label: 'Sexo', render: (row) => row.values.sex || '—' },
-                    { id: 'breed', label: 'Raça', render: (row) => row.values.breed || '—' },
-                    { id: 'birth', label: 'Nascimento', render: (row) => row.values.birth || '—' },
+                    { id: 'sex', label: 'Sexo', render: (row) => sexName(row.values.sex) },
+                    { id: 'breed', label: 'Raça', render: (row) => breedName(row.values.breed) },
+                    { id: 'birth', label: 'Nascimento', render: (row) => row.birth ? date(row.birth) : row.values.birth || '—' },
                     { id: 'lot', label: 'Lote', render: (row) => row.values.lot || '—' },
                     { id: 'chip', label: 'Chip', render: (row) => <span className="mono">{[row.values.chip, row.values.chip2].filter(Boolean).join(' ') || '—'}</span> },
-                    { id: 'weight', label: 'Peso', render: (row) => row.values.weight || '—' },
+                    { id: 'official', label: 'Número oficial', render: (row) => <span className="mono">{row.values.official || '—'}</span> },
+                    { id: 'weight', label: 'Peso', render: (row) => row.weightKg !== null && !Number.isNaN(row.weightKg) ? `${row.weightKg.toLocaleString('pt-BR')} kg` : row.values.weight || '—' },
                   ]}
                 />
                 <div className="card-body form">
@@ -453,7 +476,7 @@ function Content() {
             rows={job.rows}
             bad={job.bad}
             weighDay={canWeigh ? weighDay : null}
-            onDone={() => { setJob(null); setSheet(null); }}
+            onDone={() => { setJob(null); setSheet(null); setFile(null); }}
           />
         )}
       </div>
