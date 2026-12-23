@@ -220,8 +220,10 @@ As logos novas estão em SVG, iguais em `app/assets/branding/logos/` e
 `web/public/logos/`: `soberano.svg` (principal), `soberano-boi.svg` (escudo) e
 uma por cadeia (`soberano-bovinos`, `-suinos`, `-aves`, `-peixes`, `-ovinos`,
 `-caprinos`, `-bubalinos`, `-abelhas`). Todas as molduras são hexágonos
-regulares. **As telas, o favicon e o ícone do app ainda usam a marca anterior**;
-o app não declara a pasta no `pubspec.yaml` nem tem leitor de SVG.
+regulares. O escudo do touro é a marca das telas: login, carregamento, menu,
+favicon e ícones do app (os PNG do app são renderizados a partir de
+`soberano-boi.svg`, porque o app não tem leitor de SVG). As demais logos ainda
+não aparecem em tela.
 
 ### 2.4 Paridade de hash (crítico)
 
