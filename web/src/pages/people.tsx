@@ -20,7 +20,7 @@ import {
 } from '../ui/driver-link';
 import { similarName } from '../lib/similar';
 
-type Member = DriverPerson & {
+export type Member = DriverPerson & {
   /** Só algarismos, com DDD. */
   phone: string | null;
   twoStep: boolean;
@@ -39,7 +39,7 @@ const isPlatform = (user: Principal) => user.organizationType === 'FOUNDATION';
 const keyOf = (role: Role) => role.id ?? role.code!;
 
 /** Papel de administrador da organização sem corte: não se marca fazenda. */
-const seesAllFarms = (ready: string[], customIds: string[], roles: Role[] = []) => ready.includes('ADMO') ||
+export const seesAllFarms = (ready: string[], customIds: string[], roles: Role[] = []) => ready.includes('ADMO') ||
   roles.some((role) => customIds.includes(role.id ?? '') && role.baseRoles.includes('ADMO') && Object.keys(role.limits).length === 0);
 
 export function PeoplePage() {
@@ -340,7 +340,7 @@ function NoAccessDrivers({ people, unlinked }: { people: Member[] | undefined; u
   );
 }
 
-function PersonDialog({ person, self, roles, onClose, onSaved }: {
+export function PersonDialog({ person, self, roles, onClose, onSaved }: {
   person?: Member;
   self?: boolean;
   roles: ReturnType<typeof useList<Role[]>>;

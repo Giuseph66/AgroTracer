@@ -8,17 +8,17 @@ export type Grant = { role: string; limits: Limits };
 
 export const AREAS: { key: Area; label: string; covers: string }[] = [
   { key: 'HERD', label: 'Animais e pastos', covers: 'Cadastro, brinco, peso, lote, pasto e morte' },
-  { key: 'HEALTH', label: 'Sanidade', covers: 'Vacina, remédio, exame, quarentena e calendário' },
+  { key: 'HEALTH', label: 'Vacinas e remédios', covers: 'Vacina, remédio, exame, quarentena e calendário' },
   { key: 'REPRODUCTION', label: 'Reprodução', covers: 'Cobertura, toque e parto' },
-  { key: 'TROUGH', label: 'Cocho', covers: 'Leitura de cocho e dieta' },
-  { key: 'SHIPMENTS', label: 'Embarques', covers: 'Embarque, viagem, GTA, caminhão e motorista' },
+  { key: 'TROUGH', label: 'Cocho', covers: 'Leitura de cocho e trato' },
+  { key: 'SHIPMENTS', label: 'Embarques e viagens', covers: 'Embarque, viagem, GTA, caminhão e motorista' },
   { key: 'SLAUGHTER', label: 'Abate', covers: 'Abate, carcaça e cortes' },
   { key: 'NOTICES', label: 'Avisos', covers: 'Avisos do campo e pendências' },
   { key: 'DOCUMENTS', label: 'Documentos', covers: 'Arquivos, fotos, notas e laudos' },
-  { key: 'REGISTRY', label: 'Cadastros', covers: 'Propriedades e parceiros' },
+  { key: 'REGISTRY', label: 'Fazendas e parceiros', covers: 'Propriedades e com quem se negocia' },
   { key: 'REPORTS', label: 'Relatórios', covers: 'Relatórios, indicadores e provas' },
-  { key: 'PEOPLE', label: 'Pessoas', covers: 'Pessoas, papéis e aparelhos' },
-  { key: 'ORGANIZATION', label: 'Organização', covers: 'Dados da empresa, regras e quem mexeu' },
+  { key: 'PEOPLE', label: 'Pessoas e celulares', covers: 'Pessoas, papéis e aparelhos' },
+  { key: 'ORGANIZATION', label: 'Dados da fazenda', covers: 'Dados da empresa, regras e quem mexeu' },
 ];
 
 const RANK: Record<Level, number> = { NONE: 0, READ: 1, WRITE: 2 };

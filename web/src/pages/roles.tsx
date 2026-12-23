@@ -1,108 +1,101 @@
+/**
+ * Papéis e acessos responde três perguntas: o que esta pessoa faz (por pessoa),
+ * quem mexe nisto (por assunto) e que papéis existem.
+ */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, Copy, Drumstick, Building2, FileBarChart, FileText, LockKeyhole, Megaphone, Pencil, Plus, Trash2, Users, type LucideIcon } from 'lucide-react';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { ArrowLeft, Copy, Lock, Pencil, Plus, Scissors, Trash2, UserRoundCog } from 'lucide-react';
+import { useCallback, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 
-import { PAGES } from '../app';
 import { send } from '../lib/api';
-import { AREAS, atLeast, isAdmin, isFullAdmin, lower, seesPage, type Area, type Level, type Limits } from '../lib/areas';
+import { AREAS, isAdmin, isFullAdmin, isOnlyOperator, type Area } from '../lib/areas';
 import { useAuth } from '../lib/auth';
 import { plural } from '../lib/format';
-import { useList } from '../lib/queries';
-import { roleText, TEMPLATES, type RoleDraft } from '../lib/roles';
+import { usePageSearch } from '../lib/page-search';
+import { useList, useProperties } from '../lib/queries';
+import { asOneRole, DEEDS, draftGrants, keyOf } from '../lib/roles';
 import { inSupport } from '../lib/support';
 import type { Role } from '../lib/types';
-import { Barn, Calf, Cow, Needle, Trough, Truck } from '../ui/field-icons';
-import { Button, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
+import { Avatar, Badge, Button, Card, Dialog, Empty, Loaded, messageOf, Notice, PageHead, Tabs, useToast } from '../ui/kit';
+import { PersonDialog, seesAllFarms, type Member } from './people';
+import { RoleEditor, type Start } from './roles-editor';
+import { AccessView, AREA_ICONS, crewOf, grantsOfPerson, MenuLine, roleIcon, roleSentence, type Crew } from './roles-view';
 import './roles.css';
 
-const ICONS: Record<Area, LucideIcon> = {
-  HERD: Cow, HEALTH: Needle, REPRODUCTION: Calf, TROUGH: Trough, SHIPMENTS: Truck, SLAUGHTER: Drumstick,
-  NOTICES: Megaphone, DOCUMENTS: FileText, REGISTRY: Barn, REPORTS: FileBarChart, PEOPLE: Users, ORGANIZATION: Building2,
-};
-const LEVELS: { value: Level; label: string }[] = [
-  { value: 'WRITE', label: 'Vê e registra' }, { value: 'READ', label: 'Só vê' }, { value: 'NONE', label: 'Não vê' },
+type Tab = 'pessoa' | 'assunto' | 'papeis';
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'pessoa', label: 'Por pessoa' }, { id: 'assunto', label: 'Por assunto' }, { id: 'papeis', label: 'Papéis' },
 ];
-const BLANK: RoleDraft = { name: '', description: '', baseRoles: [], limits: {} };
-
-const names = (areas: Record<Area, Level>, level: Level) =>
-  AREAS.filter(({ key }) => areas[key] === level).map((area) => area.label.toLowerCase()).join(', ');
-
-type Editing = { role?: Role; draft: RoleDraft };
 
 export function RolesPage() {
   const { user, writes } = useAuth();
   const roles = useList<Role[]>(['roles'], '/admin/roles');
-  const [editing, setEditing] = useState<Editing | null>(null);
+  const people = useList<Member[]>(['people'], '/admin/users');
+  const [params, setParams] = useSearchParams();
+  const [editing, setEditing] = useState<Start | null>(null);
+  const [changing, setChanging] = useState<Member | null>(null);
+  const [sheet, setSheet] = useState<Role | null>(null);
   const [removing, setRemoving] = useState<Role | null>(null);
+  const tab = TABS.find((item) => item.id === params.get('aba'))?.id ?? 'pessoa';
   const manages = writes('PEOPLE');
   // A API recusa: papel de administração só passa pela mão de quem administra tudo.
   const barred = (codes: string[]) => isAdmin(codes) && (inSupport(user) || !isFullAdmin(user.grants));
-
-  const copy = (role: Role): Editing => ({
-    draft: { name: '', description: role.custom ? role.description ?? '' : '', baseRoles: role.baseRoles, limits: role.limits },
-  });
+  // Partes que o plano do cliente não inclui. Hoje o sistema não tem planos.
+  const offPlan: Area[] = [];
+  const crew = roles.data && people.data ? crewOf(roles.data, people.data, offPlan) : null;
 
   return (
     <>
       <PageHead
         title="Papéis e acessos"
-        actions={manages && <Button variant="primary" icon={Plus} data-guia="papeis-novo" disabled={!roles.data} onClick={() => setEditing({ draft: BLANK })}>Criar papel</Button>}
+        actions={manages && <Button variant="primary" icon={Plus} data-guia="papeis-novo" disabled={!crew} onClick={() => setEditing({ kind: 'new' })}>Criar papel do meu jeito</Button>}
       >
-        O papel diz o que cada pessoa vê e registra. Os prontos não mudam; copie um e tire o que não serve.
+        Veja o que cada pessoa pode ver e anotar no sistema.{manages && ' E tire o que ela não deve.'}
       </PageHead>
-      <Loaded query={roles}>{(list) => {
-        const ready = list.filter((role) => role.code && role.code !== 'PUBL' && role.code !== 'ADMP');
-        const custom = list.filter((role) => role.custom);
-        return (
-          <div className="stack">
-            <section>
-              <h2 className="roles-title">Papéis prontos</h2>
-              <div className="roles-grid">
-                {ready.map((role) => (
-                  <RoleCard key={role.code} role={role} text={roleText(role.code!) ?? role.description}>
-                    {manages && !barred(role.baseRoles) && (
-                      <Button small icon={Copy} aria-label={`Copiar e ajustar ${role.name}`} onClick={() => setEditing(copy(role))}>Copiar e ajustar</Button>
-                    )}
-                  </RoleCard>
-                ))}
-              </div>
-            </section>
-            <section>
-              <h2 className="roles-title">Papéis da fazenda</h2>
-              {custom.length === 0 && <p className="soft">{manages ? 'Nenhum criado ainda. Comece por um modelo e ajuste antes de salvar.' : 'Nenhum criado ainda.'}</p>}
-              <div className="roles-grid">
-                {custom.map((role) => (
-                  <RoleCard key={role.id} role={role} text={role.description}>
-                    {manages && !barred(role.baseRoles) && (
-                      <div className="row role-own">
-                        <Button small icon={Pencil} aria-label={`Mudar ${role.name}`} onClick={() => setEditing({
-                          role, draft: { name: role.name, description: role.description ?? '', baseRoles: role.baseRoles, limits: role.limits },
-                        })}>Mudar</Button>
-                        <Button small icon={Copy} aria-label={`Copiar ${role.name}`} onClick={() => setEditing(copy(role))}>Copiar</Button>
-                        <Button small variant="quiet" icon={Trash2} aria-label={`Excluir ${role.name}`} onClick={() => setRemoving(role)}>Excluir</Button>
-                      </div>
-                    )}
-                  </RoleCard>
-                ))}
-                {manages && custom.length === 0 && TEMPLATES.filter((item) => !barred(item.baseRoles)).map((item) => (
-                  <button key={item.name} type="button" className="role-template" onClick={() => setEditing({ draft: item })}>
-                    <strong>{item.name}</strong>
-                    <span>{item.description}</span>
-                    <b><Plus size={17} aria-hidden />Usar este modelo</b>
-                  </button>
-                ))}
-              </div>
-            </section>
-          </div>
-        );
-      }}</Loaded>
-      {editing && roles.data && (
-        <RoleDialog
-          {...editing}
-          ready={roles.data.filter((role) => role.code && role.code !== 'PUBL' && role.code !== 'ADMP')}
-          barred={barred}
-          onClose={() => setEditing(null)}
+      <div className="roles-tabs" data-guia="papeis-abas">
+        <Tabs value={tab} tabs={TABS} onChange={(id) => setParams(id === 'pessoa' ? {} : { aba: id })} />
+      </div>
+      <Loaded query={roles}>{() => (
+        <Loaded query={people}>{() => !crew ? null : tab === 'pessoa' ? (
+          <PeopleTab
+            crew={crew}
+            selected={params.get('pessoa')}
+            manages={manages}
+            barred={barred}
+            onCut={(person) => setEditing({ kind: 'cut', person })}
+            onChange={setChanging}
+          />
+        ) : tab === 'assunto' ? (
+          <SubjectTab crew={crew} area={AREAS.find((item) => item.key === params.get('assunto'))?.key ?? 'HERD'} />
+        ) : (
+          <RolesTab
+            crew={crew}
+            manages={manages}
+            barred={barred}
+            onSee={setSheet}
+            onEdit={(role) => setEditing({ kind: 'edit', role })}
+            onRemove={setRemoving}
+          />
+        )}</Loaded>
+      )}</Loaded>
+
+      {sheet && crew && (
+        <RoleSheet
+          role={sheet}
+          crew={crew}
+          can={manages && !barred(sheet.baseRoles)}
+          onClose={() => setSheet(null)}
+          onStart={(start) => { setSheet(null); setEditing(start); }}
+        />
+      )}
+      {editing && crew && <RoleEditor start={editing} crew={crew} barred={barred} onClose={() => setEditing(null)} />}
+      {changing && (
+        <PersonDialog
+          person={changing}
+          self={changing.id === user.actorId}
+          roles={roles}
+          onClose={() => setChanging(null)}
+          onSaved={() => setChanging(null)}
         />
       )}
       {removing && <RemoveDialog role={removing} onClose={() => setRemoving(null)} />}
@@ -110,202 +103,291 @@ export function RolesPage() {
   );
 }
 
-function RoleCard({ role, text, children }: { role: Role; text: string | null; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const [does, reads, blind] = [names(role.areas, 'WRITE'), names(role.areas, 'READ'), names(role.areas, 'NONE')];
+const personText = (person: Member) => `${person.name} ${person.roleNames.join(' ')}`;
+
+function PeopleTab({ crew, selected, manages, barred, onCut, onChange }: {
+  crew: Crew;
+  selected: string | null;
+  manages: boolean;
+  barred: (codes: string[]) => boolean;
+  onCut: (person: Member) => void;
+  onChange: (person: Member) => void;
+}) {
+  const [, setParams] = useSearchParams();
+  const { rows, query, clear } = usePageSearch(crew.people, personText);
+  const picked = crew.people.find((person) => person.id === selected);
+  const shown = picked ?? rows[0];
+  if (!crew.people.length) {
+    return <Card><Empty title="Ninguém cadastrado" action={<Link className="btn primary" to="/pessoas">Cadastrar pessoa</Link>}>Cadastre a primeira pessoa para dizer o que ela pode.</Empty></Card>;
+  }
+  const here = rows.filter((person) => person.status === 'ACTIVE');
+  const away = rows.filter((person) => person.status !== 'ACTIVE');
+  const line = (person: Member) => (
+    <li key={person.id}>
+      <button
+        type="button"
+        aria-current={shown?.id === person.id}
+        onClick={() => { setParams({ pessoa: person.id }); window.scrollTo(0, 0); }}
+      >
+        <Avatar name={person.name} size={38} />
+        <span><strong>{person.name}</strong><small>{person.roleNames.join(', ')}</small></span>
+      </button>
+    </li>
+  );
   return (
-    <article className="role-card" data-guia="papeis-lista">
-      <h3>{role.name}</h3>
-      {text && <p>{text}</p>}
-      <p className="soft small">
-        {role.people > 0
-          ? <Link to="/pessoas">{plural(role.people, 'pessoa tem', 'pessoas têm')}</Link>
-          : 'Ninguém tem este papel'}
-      </p>
-      <div className="role-foot">
-        <button type="button" className="role-more" data-guia="papeis-areas" aria-expanded={open} onClick={() => setOpen(!open)}>
-          O que faz<ChevronDown size={17} aria-hidden />
-        </button>
-        {children}
+    <div className={`split${picked ? ' open' : ''}`}>
+      <div className="card who" data-guia="papeis-pessoas">
+        <h2>Toque num nome</h2>
+        {rows.length === 0 ? <Empty title="Nenhum nome com essa busca" action={<Button onClick={clear}>Limpar a busca</Button>}>Procurou por “{query}”.</Empty> : (
+          <>
+            <ul>{here.map(line)}</ul>
+            {away.length > 0 && (
+              // Quem não entra fica guardado; a busca e o endereço abrem a gaveta.
+              <details className="who-away" open={!!query || (!!picked && picked.status !== 'ACTIVE')}>
+                <summary>Suspensas, não entram ({away.length})</summary>
+                <ul>{away.map(line)}</ul>
+              </details>
+            )}
+          </>
+        )}
       </div>
-      {open && (
-        <dl>
-          {does && <div><dt>Vê e registra</dt><dd>{does}</dd></div>}
-          {reads && <div><dt>Só vê</dt><dd>{reads}</dd></div>}
-          {blind && <div><dt>Não vê</dt><dd>{blind}</dd></div>}
-        </dl>
+      {shown && (
+        <div className="split-detail">
+          <Button small icon={ArrowLeft} className="split-back" onClick={() => setParams({})}>Todas as pessoas</Button>
+          <PersonSheet key={shown.id} person={shown} crew={crew} manages={manages} barred={barred} onCut={onCut} onChange={onChange} />
+        </div>
       )}
+    </div>
+  );
+}
+
+function PersonSheet({ person, crew, manages, barred, onCut, onChange }: {
+  person: Member;
+  crew: Crew;
+  manages: boolean;
+  barred: (codes: string[]) => boolean;
+  onCut: (person: Member) => void;
+  onChange: (person: Member) => void;
+}) {
+  const properties = useProperties();
+  const grants = grantsOfPerson(person, crew.roles);
+  const access = crew.access(grants);
+  const locked = barred(person.roles);
+  const one = asOneRole(grants);
+  const everyFarm = !person.propertyIds.length || seesAllFarms(person.readyRoles, person.customRoleIds, crew.roles);
+  const names = person.propertyIds.map((id) => properties.data?.find((item) => item.id === id)?.name);
+  const farms = everyFarm ? 'Trabalha em todas as fazendas'
+    : names.every(Boolean) ? `Só em ${names.join(' e ')}` : `Só em ${plural(names.length, 'fazenda', 'fazendas')}`;
+  const driverOnly = person.roles.length > 0 && person.roles.every((role) => role === 'TRAN');
+
+  return (
+    <article className="card sheet" data-guia="papeis-acesso">
+      <header className="sheet-head">
+        <Avatar name={person.name} size={52} />
+        <div>
+          <h2>{person.name}</h2>
+          <p className="sheet-roles">{person.roleNames.map((name) => <Badge key={name} tone="tag">{name}</Badge>)}</p>
+          <p className="soft small">{farms}</p>
+        </div>
+      </header>
+      {person.status !== 'ACTIVE' && <Notice tone="warn">Acesso suspenso: hoje não entra. Abaixo, o que teria se voltasse.</Notice>}
+      {manages && !locked && (
+        <div className="row sheet-actions">
+          {one && <Button variant="primary" icon={Scissors} data-guia="papeis-tirar" onClick={() => onCut(person)}>Tirar algum acesso</Button>}
+          <Button icon={UserRoundCog} onClick={() => onChange(person)}>Mudar o papel</Button>
+        </div>
+      )}
+      {manages && locked && <p className="soft small"><Lock size={14} aria-hidden /> Só um administrador com acesso completo muda esta conta.</p>}
+      {person.roleNames.length > 1 && (
+        <p className="soft small">
+          Vale a soma dos {person.roleNames.length} papéis.{manages && !locked && !one && ' Para tirar algo, use Mudar o papel.'}
+        </p>
+      )}
+      {driverOnly && <p className="soft small">Só vê as viagens em que é motorista.</p>}
+      <AccessView access={access} />
+      {isOnlyOperator(grants) && <p className="soft small">No site, o operador só tem as telas do curral. O resto é no celular.</p>}
+      <MenuLine crew={crew} grants={grants} someFarms={!everyFarm} />
     </article>
   );
 }
 
-function RoleDialog({ role, draft: start, ready, barred, onClose }: Editing & {
-  ready: Role[];
+function SubjectTab({ crew, area }: { crew: Crew; area: Area }) {
+  const [, setParams] = useSearchParams();
+  const { rows, query, clear } = usePageSearch(crew.people.filter((person) => person.status === 'ACTIVE'), personText);
+  const who = rows.map((person) => ({ person, part: crew.access(grantsOfPerson(person, crew.roles))[area] }));
+  const info = AREAS.find((item) => item.key === area)!;
+  const deeds = DEEDS.filter((deed) => deed.area === area);
+  const off = crew.offPlan.includes(area);
+  const Figure = AREA_ICONS[area];
+  const names = (people: Member[]) => (
+    <ul className="access-chips">
+      {people.map((person) => (
+        <li key={person.id}>
+          <Link to={`?pessoa=${person.id}`}><Avatar name={person.name} size={28} />{person.name}</Link>
+        </li>
+      ))}
+    </ul>
+  );
+
+  return (
+    <div className="stack">
+      <div className="subjects" role="group" aria-label="Escolha o assunto">
+        {AREAS.map(({ key, label }) => {
+          const Icon = AREA_ICONS[key];
+          return (
+            <button key={key} type="button" aria-pressed={key === area} onClick={() => setParams({ aba: 'assunto', assunto: key }, { replace: true })}>
+              <Icon size={26} aria-hidden />{label}
+            </button>
+          );
+        })}
+      </div>
+      <article className="card sheet" aria-live="polite">
+        <header className="sheet-head">
+          <span className="role-figure"><Figure size={28} aria-hidden /></span>
+          <div>
+            <h2>Quem mexe em {info.label.toLowerCase()}?</h2>
+            <p className="soft small">{info.covers}</p>
+          </div>
+        </header>
+        {off ? <Notice>Esta parte não está incluída no plano. Ninguém vê.</Notice> : rows.length === 0 ? (
+          <Empty title="Nenhum nome com essa busca" action={<Button onClick={clear}>Limpar a busca</Button>}>Procurou por “{query}”.</Empty>
+        ) : (
+          <>
+            <div className="access">
+              {([['WRITE', 'Anotam e mudam', 'Ninguém anota aqui.'], ['READ', 'Só olham', 'Ninguém só olha.'], ['NONE', 'Não veem', 'Todos veem.']] as const)
+                .map(([reach, title, none]) => {
+                  const list = who.filter(({ part }) => part.reach === reach).map(({ person }) => person);
+                  return (
+                    <section key={reach} className={`access-group ${reach.toLowerCase()}`}>
+                      <h3>{title}<b>{list.length}</b></h3>
+                      {list.length ? names(list) : <p className="access-none">{none}</p>}
+                    </section>
+                  );
+                })}
+            </div>
+            {deeds.length > 0 && (
+              <section className="each">
+                <h3>Quem faz cada coisa</h3>
+                <dl>
+                  {deeds.map((deed) => {
+                    const doers = who.flatMap(({ person, part }) => {
+                      const done = part.deeds.find((item) => item.text === deed.text);
+                      return done ? [`${person.name}${done.onPhone ? ' (no celular)' : ''}`] : [];
+                    });
+                    return (
+                      <div key={deed.text}>
+                        <dt>{deed.text}</dt>
+                        <dd>{doers.length ? doers.join(', ') : <span className="soft">Ninguém</span>}</dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              </section>
+            )}
+          </>
+        )}
+      </article>
+    </div>
+  );
+}
+
+/** Os nomes de quem tem o papel, cada um levando ao acesso da pessoa. */
+function Holders({ role, crew }: { role: Role; crew: Crew }) {
+  const { active, suspended } = crew.holders(role);
+  const away = suspended.length > 0 && <span className="soft small">{plural(suspended.length, 'suspensa', 'suspensas')}</span>;
+  if (!active.length) return <p className="holders"><span className="soft small">Ninguém usa hoje.</span> {away}</p>;
+  return (
+    <p className="holders">
+      {active.slice(0, 4).map((person) => <Link key={person.id} to={`?pessoa=${person.id}`}><Avatar name={person.name} size={26} />{person.name}</Link>)}
+      {active.length > 4 && <span className="soft small">e mais {active.length - 4}</span>}
+      {away}
+    </p>
+  );
+}
+
+function RolesTab({ crew, manages, barred, onSee, onEdit, onRemove }: {
+  crew: Crew;
+  manages: boolean;
   barred: (codes: string[]) => boolean;
-  onClose: () => void;
+  onSee: (role: Role) => void;
+  onEdit: (role: Role) => void;
+  onRemove: (role: Role) => void;
 }) {
-  const client = useQueryClient();
-  const toast = useToast();
-  const [draft, setDraft] = useState(start);
-  const [invalid, setInvalid] = useState('');
-  const { name, description, baseRoles, limits } = draft;
-  const change = (patch: Partial<RoleDraft>) => setDraft((current) => ({ ...current, ...patch }));
-
-  const base = ready.filter((item) => baseRoles.includes(item.code!));
-  const reach = (area: Area): Level => base.map((item) => item.areas[area])
-    .reduce<Level>((best, level) => (atLeast(level, best) ? level : best), 'NONE');
-  const level = (area: Area) => lower(limits[area] ?? 'WRITE', reach(area));
-  const set = (area: Area, value: Level) => {
-    const { [area]: _, ...rest } = limits;
-    change({ limits: value === reach(area) ? rest : { ...rest, [area]: value } });
-  };
-  const pages = PAGES.filter((page) => seesPage(baseRoles.map((code) => ({ role: code, limits })), page));
-  const people = role?.people ?? 0;
-
-  const save = useMutation({
-    mutationFn: () => {
-      const body = {
-        name: name.trim(), description: description.trim(), baseRoles,
-        // Corte guardado de um papel de partida que já saiu não vai junto.
-        limits: Object.fromEntries(Object.entries(limits).filter(([area]) => reach(area as Area) !== 'NONE')) as Limits,
-      };
-      return role ? send('PATCH', `/admin/roles/${role.id}`, body) : send('POST', '/admin/roles', body);
-    },
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ['roles'] });
-      void client.invalidateQueries({ queryKey: ['people'] });
-      void client.invalidateQueries({ queryKey: ['me'] });
-      toast(role ? 'Papel salvo.' : 'Papel criado. Agora dê o papel a alguém em Pessoas.');
-      onClose();
-    },
-  });
-  const submit = () => {
-    if (save.isPending) return;
-    const problem = baseRoles.length === 0 ? 'Marque de que papel este parte.'
-      : name.trim().length < 2 ? 'Dê um nome ao papel.'
-        : pages.length === 0 ? 'Deixe o papel ver pelo menos uma parte.' : '';
-    setInvalid(problem);
-    if (!problem) save.mutate();
+  const all = [...crew.roles.filter((role) => role.custom), ...crew.ready];
+  const text = useCallback((role: Role) => {
+    const { active } = crew.holders(role);
+    return `${role.name} ${roleSentence(role, crew)} ${active.map((person) => person.name).join(' ')}`;
+  }, [crew]);
+  const { rows, query, clear } = usePageSearch(all, text);
+  const used = rows.filter((role) => role.custom || Object.values(crew.holders(role)).some((list) => list.length > 0));
+  const idle = rows.filter((role) => !used.includes(role));
+  const card = (role: Role) => {
+    const Figure = roleIcon(role);
+    return (
+      <article key={keyOf(role)} className="card role-card">
+        <header>
+          <span className="role-figure"><Figure size={26} aria-hidden /></span>
+          <div>
+            <h3>{role.name}</h3>
+            {role.custom && <Badge>Criado aqui</Badge>}
+          </div>
+        </header>
+        <p>{roleSentence(role, crew)}</p>
+        <Holders role={role} crew={crew} />
+        <div className="role-foot">
+          <Button small aria-label={`Ver o que pode: ${role.name}`} onClick={() => onSee(role)}>Ver o que pode</Button>
+          {role.custom && manages && !barred(role.baseRoles) && (
+            <>
+              <Button small icon={Pencil} aria-label={`Mudar ${role.name}`} onClick={() => onEdit(role)}>Mudar</Button>
+              <Button small variant="quiet" icon={Trash2} aria-label={`Excluir ${role.name}`} title="Excluir" onClick={() => onRemove(role)} />
+            </>
+          )}
+        </div>
+      </article>
+    );
   };
 
-  const blind = level('HERD') === 'NONE' && (['HEALTH', 'REPRODUCTION', 'TROUGH', 'SHIPMENTS'] as Area[]).some((area) => level(area) === 'WRITE');
-  const calf = level('REPRODUCTION') === 'WRITE' && level('HERD') === 'READ';
-  const sums = [level('HERD') !== 'NONE' && 'o Painel', level('REPORTS') !== 'NONE' && 'os Relatórios'].filter(Boolean).join(' e ');
-  const leaks = sums !== '' && AREAS.some(({ key }) => reach(key) !== 'NONE' && level(key) === 'NONE');
-  const lends = isAdmin(baseRoles) && level('PEOPLE') === 'WRITE' && AREAS.some(({ key }) => level(key) !== reach(key));
+  if (!rows.length) return <Card><Empty title="Nenhum papel com essa busca" action={<Button onClick={clear}>Limpar a busca</Button>}>Procurou por “{query}”.</Empty></Card>;
+  return (
+    <div className="stack">
+      <p className="soft">O papel é o que a pessoa faz na fazenda. Ele diz o que ela vê e anota.</p>
+      {used.length > 0 && <div className="roles-grid">{used.map(card)}</div>}
+      {idle.length > 0 && (
+        <details className="idle" open={!!query}>
+          <summary>Papéis prontos que ninguém usa ({idle.length})</summary>
+          <div className="roles-grid">{idle.map(card)}</div>
+        </details>
+      )}
+    </div>
+  );
+}
 
+function RoleSheet({ role, crew, can, onClose, onStart }: {
+  role: Role;
+  crew: Crew;
+  can: boolean;
+  onClose: () => void;
+  onStart: (start: Start) => void;
+}) {
+  const grants = draftGrants(role.baseRoles, role.limits);
   return (
     <Dialog
       wide
-      title={role ? `Mudar ${role.name}` : 'Criar papel'}
+      title={role.name}
       onClose={onClose}
-      onSubmit={submit}
       footer={(
         <>
-          <Button onClick={onClose}>Cancelar</Button>
-          <Button type="submit" variant="primary" busy={save.isPending}>
-            {!role ? 'Criar papel' : people > 0 ? `Salvar para ${plural(people, 'pessoa', 'pessoas')}` : 'Salvar papel'}
-          </Button>
+          {can ? <Button icon={Copy} onClick={() => onStart({ kind: 'copy', base: role.baseRoles, limits: role.limits })}>Fazer um parecido</Button>
+            : <Button onClick={onClose}>Fechar</Button>}
+          {can && role.custom && <Button variant="primary" icon={Pencil} onClick={() => onStart({ kind: 'edit', role })}>Mudar este papel</Button>}
         </>
       )}
     >
-      <div className="form">
-        {(invalid || save.error) && <Notice tone="warn">{invalid || messageOf(save.error)}</Notice>}
-        {!role && (
-          <div role="group" aria-label="Modelos">
-            <p className="roles-label">Comece por um modelo, se quiser</p>
-            <div className="role-chips">
-              {TEMPLATES.filter((item) => !barred(item.baseRoles)).map((item) => (
-                <button key={item.name} type="button" aria-pressed={draft === item} onClick={() => setDraft(item)}>{item.name}</button>
-              ))}
-            </div>
-          </div>
-        )}
-        <div className="form-row">
-          <Field label="Nome do papel">
-            <input value={name} maxLength={60} placeholder="Ex.: Peão do retiro" onChange={(event) => change({ name: event.target.value })} autoComplete="off" />
-          </Field>
-          <Field label="Para que serve">
-            <input value={description} maxLength={200} onChange={(event) => change({ description: event.target.value })} autoComplete="off" />
-          </Field>
-        </div>
-        <fieldset className="role-base">
-          <legend className="roles-label">Parte de</legend>
-          <p className="soft small">Pode ser mais de um. O papel novo nunca faz mais do que eles.</p>
-          <div className="role-chips">
-            {ready.map((item) => (
-              <label key={item.code}>
-                <input
-                  type="checkbox"
-                  checked={baseRoles.includes(item.code!)}
-                  disabled={barred(item.baseRoles)}
-                  onChange={(event) => change({
-                    baseRoles: event.target.checked ? [...baseRoles, item.code!] : baseRoles.filter((code) => code !== item.code),
-                  })}
-                />
-                {item.name}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        {base.length > 0 && (
-          <div>
-            <p className="roles-label">O que pode em cada parte</p>
-            <div className="role-areas">
-              {AREAS.map(({ key, label, covers }) => {
-                const Icon = ICONS[key];
-                const max = reach(key);
-                return (
-                  <fieldset key={key} className={max === 'NONE' ? 'locked' : ''}>
-                    <legend className="sr-only">{label}</legend>
-                    <div className="role-area">
-                      <Icon size={22} aria-hidden />
-                      <div><strong>{label}</strong><small>{covers}</small></div>
-                    </div>
-                    {max === 'NONE'
-                      ? <p><LockKeyhole size={16} aria-hidden />{base.map((item) => item.name).join(' e ')} não chega aqui.</p>
-                      : (
-                        <div className="role-levels">
-                          {LEVELS.map((option) => (
-                            <label key={option.value}>
-                              <input
-                                type="radio" name={`area-${key}`}
-                                disabled={!atLeast(max, option.value)}
-                                checked={level(key) === option.value}
-                                onChange={() => set(key, option.value)}
-                              />
-                              {option.label}
-                            </label>
-                          ))}
-                          {max === 'READ' && (
-                            <small>{key === 'REPORTS' ? 'Aqui não há o que registrar.' : `${base.map((item) => item.name).join(' e ')} só vê esta parte.`}</small>
-                          )}
-                        </div>
-                      )}
-                  </fieldset>
-                );
-              })}
-            </div>
-          </div>
-        )}
-        {blind && <Notice tone="warn">Sem ver os animais, a pessoa não consegue escolher o gado para vacinar, embarcar ou anotar. Deixe Animais e pastos em “Só vê”.</Notice>}
-        {calf && <Notice>Para cadastrar o bezerro na hora do parto, a pessoa também precisa registrar em Animais e pastos.</Notice>}
-        {leaks && <Notice>Atenção: {sums} {sums === 'o Painel' ? 'mostra' : 'mostram'} números de todas as partes, mesmo das que este papel não vê.</Notice>}
-        {lends && <Notice>Quem cuida das pessoas pode dar papéis que ele mesmo não tem, menos o de administrador.</Notice>}
-        {base.length > 0 && (
-          <section className="role-menu" aria-live="polite">
-            <p className="roles-label">Quem tiver este papel vai ver no menu</p>
-            {pages.length === 0
-              ? <Empty title="Nada">Deixe pelo menos uma parte em “Só vê”.</Empty>
-              : <ul>{pages.map((page) => <li key={page.path}><page.icon size={17} aria-hidden />{page.short ?? page.label}</li>)}</ul>}
-          </section>
-        )}
-        {people > 0 && (
-          <Notice>
-            {plural(people, 'pessoa tem', 'pessoas têm')} este papel. A mudança vale já na próxima ação no site e no celular.
-            O que foi registrado antes, mesmo sem internet, continua valendo.
-          </Notice>
-        )}
+      <div className="stack">
+        <p>{roleSentence(role, crew)}</p>
+        <Holders role={role} crew={crew} />
+        <AccessView access={crew.access(grants)} />
+        <MenuLine crew={crew} grants={grants} />
       </div>
     </Dialog>
   );
