@@ -43,6 +43,22 @@ class ApiClient {
     return data.cast<String, Object?>();
   }
 
+  /// Aceite do termo. Não é fato do rebanho: vai direto, fora da fila.
+  Future<bool> acceptTerms(String version, DateTime at) async {
+    final res = await _client
+        .post(
+          Uri.parse('$baseUrl/v1/me/terms'),
+          headers: {..._headers, 'content-type': 'application/json'},
+          body: jsonEncode({
+            'version': version,
+            'acceptedAt': at.toUtc().toIso8601String(),
+          }),
+        )
+        .timeout(const Duration(seconds: 10));
+    _checkUnauthorized(res);
+    return res.statusCode == 200 || res.statusCode == 201;
+  }
+
   Future<List<Animal>> animals(String propertyId) async {
     final res = await _client
         .get(

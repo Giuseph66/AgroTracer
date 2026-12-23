@@ -19,6 +19,7 @@ import '../profile/profile_screen.dart';
 import '../shortcuts/shortcut_actions.dart';
 import '../shortcuts/shortcuts_screen.dart';
 import 'logout_screen.dart';
+import 'privacy_screen.dart';
 
 /// Ajustes: quem está operando, se a fila está subindo, e o essencial deste
 /// aparelho — sem repetir o que já aparece em outras telas.
@@ -153,6 +154,13 @@ class _GuidedSettings extends StatelessWidget {
                             onTap: () => _learnAgain(context),
                           ),
                           GuidedPicture(
+                            key: const ValueKey('settings-privacy'),
+                            icon: Icons.shield_outlined,
+                            label: 'Meus dados',
+                            selected: false,
+                            onTap: () => _openPrivacy(context),
+                          ),
+                          GuidedPicture(
                             key: const ValueKey('settings-logout'),
                             icon: Icons.logout,
                             label: 'Sair',
@@ -218,6 +226,10 @@ void _chooseLetter(BuildContext context) => Navigator.of(context).push(
 void _chooseShortcuts(BuildContext context) => Navigator.of(
   context,
 ).push(MaterialPageRoute(builder: (_) => const ShortcutSettingsScreen()));
+
+void _openPrivacy(BuildContext context) => Navigator.of(
+  context,
+).push(MaterialPageRoute(builder: (_) => const PrivacyScreen()));
 
 void _learnAgain(BuildContext context) => Navigator.of(context).push(
   MaterialPageRoute(
@@ -370,6 +382,15 @@ class _FullSettings extends StatelessWidget {
                           title: const Text('Aprender de novo'),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => _learnAgain(context),
+                        ),
+                        const Divider(height: 1),
+                        ListTile(
+                          key: const ValueKey('settings-privacy'),
+                          minTileHeight: TaMetrics.tap,
+                          leading: const Icon(Icons.shield_outlined),
+                          title: const Text('Meus dados'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => _openPrivacy(context),
                         ),
                       ],
                     ),
