@@ -35,10 +35,17 @@ export const isAdmin = (codes: string[]) => codes.includes('ADMO') || codes.incl
 export const isFullAdmin = (grants: Grant[]) =>
   grants.some(({ role, limits }) => isAdmin([role]) && Object.keys(limits).length === 0);
 
+/** No site o operador vê o curral e a estrada; o resto do trabalho dele é no aplicativo. */
+const OPERATOR_PAGES = ['/', '/rebanho', '/pastos', '/lotes', '/cocho', '/embarques', '/viagens', '/avisos', '/registros'];
+/** Só operador: quem acumula outro papel da fazenda vê o menu inteiro. */
+export const isOnlyOperator = (grants: Grant[]) => grants.some(({ role }) => role === 'OPER') &&
+  grants.every(({ role }) => ['OPER', 'TRAN', 'PUBL'].includes(role));
+
 /** A página aparece para quem tem um dos papéis dela sem corte na área. */
 export function seesPage(
-  grants: Grant[], page: { roles: string[]; area: Area | Area[]; level?: Level },
+  grants: Grant[], page: { path?: string; roles: string[]; area: Area | Area[]; level?: Level },
 ): boolean {
+  if (page.path && isOnlyOperator(grants) && !OPERATOR_PAGES.includes(page.path)) return false;
   return [page.area].flat().some((area) =>
     rolesIn(grants, area, page.level ?? 'READ').some((role) => page.roles.includes(role)));
 }

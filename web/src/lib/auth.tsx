@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useNavigate } from 'react-router-dom';
 
 import { messageOf, useToast } from '../ui/kit';
-import { atLeast, rolesIn, type Area } from './areas';
+import { atLeast, isOnlyOperator, rolesIn, type Area } from './areas';
 import { ApiError, get, send, session, whenSessionExpires, whenSupportEnds, whenSuspended } from './api';
 import { setFarmClock } from './format';
 import type { Principal } from './types';
@@ -145,7 +145,8 @@ export function AuthGate({ login, loading, failed, suspended, newPassword, child
     canRecord: (type) => me.data.types.has(type),
     can: (permission) => me.data.user.permissions.includes(permission),
     hasRole: (...roles) => roles.some((role) => me.data.user.roles.includes(role)),
-    sees: (area) => atLeast(me.data.user.areas[area], 'READ'),
+    // O operador não tem a página de provas no menu: os atalhos para ela somem junto.
+    sees: (area) => atLeast(me.data.user.areas[area], 'READ') && !(area === 'REPORTS' && isOnlyOperator(me.data.user.grants)),
     writes: (area) => atLeast(me.data.user.areas[area], 'WRITE'),
     chooseProperty: (id) => {
       session.setProperty(id);

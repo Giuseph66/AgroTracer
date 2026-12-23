@@ -261,7 +261,7 @@ function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
                   },
                   { id: 'detail', wide: true, label: 'Detalhe', render: (event) => describe(event.eventType, event.payload, { paddock: paddockName, product: productName }) },
                   { id: 'who', label: 'Quem', render: (event) => event.actorName },
-                  { id: 'proof', label: 'Prova', render: (event) => <Link to={`/provas?registro=${event.eventId}`}><Code value={event.payloadHash} /></Link> },
+                  ...(sees('REPORTS') ? [{ id: 'proof', label: 'Prova', render: (event: (typeof events)[number]) => <Link to={`/provas?registro=${event.eventId}`}><Code value={event.payloadHash} /></Link> }] : []),
                 ]}
               />
             )}

@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom';
 
 import { FirstSteps } from '../help/first-steps';
 import { ApiError, get } from '../lib/api';
+import { isOnlyOperator } from '../lib/areas';
 import { useAuth } from '../lib/auth';
 import { ago, date, NONE, number, plural, today } from '../lib/format';
 import { CHECKPOINTS, EVENTS, label } from '../lib/labels';
@@ -48,6 +49,8 @@ export function DashboardPage() {
   const [panel, save] = usePanel();
   const [arranging, setArranging] = useState(false);
   const gone = useGone(farm);
+  // Estes quadros levam a páginas que o menu do operador não tem.
+  if (isOnlyOperator(user.grants)) for (const id of ['attention', 'agenda', 'gain', 'activity', 'types'] as const) gone.add(id);
   const known = BLOCKS.filter((block) => !gone.has(block.id));
   const shown = panel.order.filter((id) => !panel.hidden.includes(id) && !gone.has(id));
 

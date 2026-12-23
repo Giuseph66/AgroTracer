@@ -40,3 +40,11 @@ test('modelos só citam partes que existem', () => {
     for (const area of Object.keys(limits)) assert.ok(keys.includes(area as never), `${name}: ${area}`);
   }
 });
+
+test('o operador de curral tem o menu curto; quem acumula papel vê tudo', () => {
+  const page = (path: string) => ({ path, roles: ['OPER', 'PROD'], area: 'HERD' as const });
+  const only = [{ role: 'OPER', limits: {} }];
+  assert.equal(seesPage(only, page('/rebanho')), true);
+  assert.equal(seesPage(only, page('/documentos')), false);
+  assert.equal(seesPage([...only, { role: 'PROD', limits: {} }], page('/documentos')), true);
+});

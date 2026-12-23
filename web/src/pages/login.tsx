@@ -60,7 +60,7 @@ export function LoginPage({ onDone }: { onDone: () => void }) {
   return (
     <Entrance className="login">
       <header className="login-brand">
-        <img src="/emblem.webp" width={520} height={472} alt="" />
+        <img src="/logos/soberano-boi.svg" width={1074} height={1220} alt="" />
         <h1>Soberano</h1>
         <p>Do brinco ao embarque, tudo anotado.</p>
       </header>

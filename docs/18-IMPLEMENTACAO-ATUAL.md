@@ -208,6 +208,8 @@ Guia de escrita em `web/PAGES.md`. Estrutura em `web/src/`:
 | `pages/routes.tsx` | Mapa das viagens com a posição do celular do motorista |
 | `pages/insights.tsx`, `pages/trough.tsx`, `pages/roles.tsx`, `pages/proofs.tsx` | Indicadores, Leitura de cocho, Papéis e acessos, Blockchain |
 | `help/` | Boas-vindas, primeiros passos, passeio pelas telas (alvos em `data-guia`) e ajudante que responde com o conteúdo do próprio site |
+
+No site, quem é só operador vê um menu curto: painel, animais, pastos, lotes, cocho, embarques, viagens, avisos e registros (`web/src/lib/areas.ts`). Quem acumula outro papel vê tudo; o aplicativo e o que a API aceita não mudam.
 | `pages/people.tsx` | Pessoas do cliente: papéis, fazendas em que trabalha, telefone, código do celular, texto pronto de WhatsApp |
 | `pages/organization.tsx` | Dados do cliente, quem do suporte já entrou, chaves de integração, cópia dos dados |
 | `lib/auth.tsx`, `lib/api.ts`, `lib/support.ts` | Sessão, cabeçalho de suporte e o que a tela não oferece durante o suporte |
