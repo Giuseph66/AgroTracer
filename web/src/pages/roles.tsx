@@ -127,15 +127,21 @@ function PeopleTab({ crew, selected, manages, barred, onCut, onChange }: {
       <button
         type="button"
         aria-current={shown?.id === person.id}
-        onClick={() => { setParams({ pessoa: person.id }); window.scrollTo(0, 0); }}
+        onClick={() => {
+          // No celular a ficha toma o lugar da lista: a busca já cumpriu o papel dela.
+          if (window.matchMedia('(max-width: 960px)').matches) clear();
+          setParams({ pessoa: person.id });
+          window.scrollTo(0, 0);
+        }}
       >
         <Avatar name={person.name} size={38} />
         <span><strong>{person.name}</strong><small>{person.roleNames.join(', ')}</small></span>
       </button>
     </li>
   );
+  // Quem procura precisa ver a lista, mesmo com uma ficha aberta.
   return (
-    <div className={`split${picked ? ' open' : ''}`}>
+    <div className={`split${picked && !query ? ' open' : ''}`}>
       <div className="card who" data-guia="papeis-pessoas">
         <h2>Toque num nome</h2>
         {rows.length === 0 ? <Empty title="Nenhum nome com essa busca" action={<Button onClick={clear}>Limpar a busca</Button>}>Procurou por “{query}”.</Empty> : (
