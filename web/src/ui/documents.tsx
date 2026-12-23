@@ -534,7 +534,7 @@ export function DocumentField({ label, documentClass, value, onChange, shipmentI
             </select>
           )}
           {query.error && !query.data && <small>{messageOf(query.error)}</small>}
-          {hasRole(...UPLOAD_ROLES) && writes('DOCUMENTS') && allows('DOCUMENTS') && (
+          {hasRole(...UPLOAD_ROLES) && writes('DOCUMENTS') && (allows('DOCUMENTS') || !!shipmentId) && (
             <div className="row">
               <Button icon={Upload} onClick={() => { setError(''); setDraft(emptyDraft(documentClass)); }}>Enviar arquivo</Button>
             </div>
