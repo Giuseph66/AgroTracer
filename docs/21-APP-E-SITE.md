@@ -88,7 +88,10 @@ mesmo aparelho fica guardado e só sobe quando ela entrar de novo
 ## 6. Em aberto
 
 - Voz e leitor de chip ainda não foram conferidos num aparelho Android físico. O
-  app foi testado no navegador; o APK desta versão não foi gerado.
+  app foi testado no navegador, e o APK num emulador Android 16.
+- O rastreio passou no emulador com a tela apagada e sem internet, por pouco mais
+  de um minuto cada. Falta viagem longa em celular na bateria: o Android pode
+  segurar o aplicativo para economizar.
 - Balança: o peso é digitado; não há integração com indicador de balança.
 - O operador (OPER) não registra morte: o Doc 5 reserva a PROD e VETE. Se o
   campo pedir, é mudança de regra, não de tela.

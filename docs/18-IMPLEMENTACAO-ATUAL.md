@@ -282,6 +282,7 @@ produção.
 | 27 | `DATA_SECRET=` vazio cifrava com chave vazia | `??` não trata texto vazio | Vazio vale como ausente; curto impede a subida em produção | `totp.test.js` |
 | 28 | Planilha ou dossiê recusado respondia 500 | O tipo do arquivo era posto antes da recusa | O tipo vai junto do arquivo | `platform.e2e.test.js` |
 | 29 | Encerrar um acesso de suporte alheio ou já fechado respondia que encerrou | A resposta não olhava se alguma linha mudou | `ended` diz o que aconteceu | `platform.e2e.test.js` "um cliente não enxerga" |
+| 30 | O aplicativo dizia "A fazenda vê onde você está" sem mandar nenhum ponto | O pedido de posição pela biblioteca do Google Play morria sem erro, e a tela só olhava se o rastreio estava ligado | Pedido direto ao serviço de local do Android; GPS mudo aparece como "Procurando o GPS" e o pedido é refeito quando o app volta à tela | `trip_tracker_test.dart` "GPS mudo não passa por rastreio funcionando" |
 
 Nenhum bug conhecido em aberto na data de referência. Pontos menores e o que
 depende de terceiros estão em `docs/afazeres/`.
