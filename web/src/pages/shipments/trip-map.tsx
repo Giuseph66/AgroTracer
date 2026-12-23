@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Truck } from '../../ui/field-icons';
 import { Button, Notice } from '../../ui/kit';
 import { itemTitle, span, type Item } from './journey';
+import { addBaseMap } from '../../ui/base-map';
 
 /** Texto de gente vai como texto, nunca como HTML. */
 const text = (value: string) => Object.assign(document.createElement('span'), { textContent: value });
@@ -49,10 +50,7 @@ export function TripMap({ lines, items, origin, destination, truck, focus }: Pro
 
   useEffect(() => {
     const map = L.map(element.current!, { center: [-14.2, -51.9], zoom: 4 });
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', maxZoom: 19 })
-      .on('tileerror', () => setNoTiles(true))
-      .on('tileload', () => setNoTiles(false))
-      .addTo(map);
+    addBaseMap(map, 'mapa', setNoTiles);
     L.control.scale({ imperial: false }).addTo(map);
     roadLayer.current.addTo(map);
     markLayer.current.addTo(map);
