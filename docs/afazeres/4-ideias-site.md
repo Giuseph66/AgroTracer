@@ -20,7 +20,7 @@ Tamanho: **P** pequeno, **M** médio, **G** grande.
 ## Para quem vende o sistema
 
 - [ ] **Cobrança.** Vencimento, situação e aviso antes de suspender. Começa manual; boleto ou Pix automático pede contrato. (M/G)
-- [ ] **Planos e limites.** Cabeças, pessoas e celulares por cliente. (M)
+- [x] **Planos e limites.** Cabeças, pessoas e celulares por cliente. _(23/12/2026, ver Doc 26)_ (M)
 - [ ] **Implantação guiada.** Mostra o que falta em cada cliente: fazenda, pessoas, rebanho, primeiro celular, primeira pesagem. (P)
 - [ ] **Saúde de cada cliente.** Celular parado, registro recusado e espaço usado, sem abrir o conteúdo. (M)
 - [ ] **Comunicados.** Faixa no site e aviso falado no aplicativo. (M)

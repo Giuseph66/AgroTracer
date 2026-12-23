@@ -401,6 +401,16 @@ coisa) e **Papéis** (o que cada um faz e quem tem). A regra de acesso não mudo
 - Parte fora do plano do cliente aparece como "Não incluído no plano": a lista é `offPlan` em `pages/roles.tsx`, hoje
   vazia.
 
+### Planos, limites e fazenda autorizada (23/12/2026)
+
+Regras em Doc 26. O administrador do sistema cria planos (cada parte em "Usa",
+"Só consulta" ou "Não aparece", mais limites de pessoas, celulares, fazendas e
+animais) e autoriza fazenda nova ou mudança de identidade de fazenda. O plano
+vale por cima dos papéis e só tira. Cliente sem plano segue com tudo liberado.
+Registro feito no campo nunca é recusado; o que sai fora do plano é contado em
+`core.plan_outside`. No aplicativo o plano só esconde ações que criam registro:
+receber, parto, morte e aviso ficam sempre. Migração 028.
+
 ## 3. Como rodar
 
 Ver `README.md` (raiz). Resumo: compose (banco 5433) → `api: npm run build &&
