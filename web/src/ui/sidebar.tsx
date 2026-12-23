@@ -4,7 +4,10 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 
 import type { Area, Level } from '../lib/areas';
 import { useAuth } from '../lib/auth';
+import { newCount } from '../lib/inbox';
+import { useInbox } from '../lib/inbox-data';
 import { useConflicts, useNotices } from '../lib/queries';
+import { usePreferences } from '../lib/settings';
 import { plain } from '../lib/text';
 import { Avatar } from './kit';
 
@@ -48,10 +51,16 @@ function savedGroups(): string[] {
 export function WaitingCount({ paths }: { paths: string[] }) {
   const wantsConflicts = paths.includes('/pendencias');
   const wantsNotices = paths.includes('/avisos');
+  const wantsInbox = paths.includes('/notificacoes');
+  const inbox = useInbox(wantsInbox).data;
+  const muted = usePreferences().data?.mutedAlerts;
   const conflicts = useConflicts(wantsConflicts).data;
   const notices = useNotices('open', wantsNotices).data;
   const pending = wantsConflicts ? conflicts?.length ?? 0 : 0;
   const open = wantsNotices ? notices?.length ?? 0 : 0;
+  // O mesmo número do sino.
+  const news = wantsInbox && inbox ? newCount(inbox.items, muted) : 0;
+  if (news > 0) return <span className="nav-count">{news}<span className="sr-only"> avisos novos</span></span>;
   if (pending + open === 0) return null;
   const words = [open > 0 && 'avisos do campo', pending > 0 && 'pendências'].filter(Boolean).join(' e ');
   return <span className="nav-count">{pending + open}<span className="sr-only"> {words}</span></span>;

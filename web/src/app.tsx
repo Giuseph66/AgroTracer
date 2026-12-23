@@ -1,5 +1,5 @@
 import {
-  Boxes, Building2, CalendarDays, ChartColumn, ClipboardList, Drumstick, FileSpreadsheet, FileText, FlaskConical, Handshake, History, KeyRound, LogOut, MapPinned, Megaphone, Menu, ScrollText, FileBarChart, LayoutDashboard, ShieldCheck,
+  Bell, Boxes, Building2, CalendarDays, ChartColumn, ClipboardList, Drumstick, FileSpreadsheet, FileText, FlaskConical, Handshake, History, KeyRound, LogOut, MapPinned, Megaphone, Menu, ScrollText, FileBarChart, LayoutDashboard, ShieldCheck,
   Smartphone, TriangleAlert, UserRoundCog, Users,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
@@ -38,6 +38,7 @@ const ShipmentsPage = page(() => import('./pages/shipments'), 'ShipmentsPage');
 const JournalPage = page(() => import('./pages/journal'), 'JournalPage');
 const ConflictsPage = page(() => import('./pages/conflicts'), 'ConflictsPage');
 const NoticesPage = page(() => import('./pages/notices'), 'NoticesPage');
+const InboxPage = page(() => import('./pages/inbox'), 'InboxPage');
 const PeoplePage = page(() => import('./pages/people'), 'PeoplePage');
 const DevicesPage = page(() => import('./pages/devices'), 'DevicesPage');
 const PropertiesPage = page(() => import('./pages/properties'), 'PropertiesPage');
@@ -85,6 +86,7 @@ const FACTS: Area[] = ['HERD', 'HEALTH', 'REPRODUCTION', 'TROUGH', 'SHIPMENTS', 
 
 export const PAGES: Page[] = [
   { path: '/', label: 'Painel', icon: LayoutDashboard, group: '', roles: STAFF, area: 'HERD', screen: DashboardPage, words: 'início começo resumo hoje precisa de você' },
+  { path: '/notificacoes', label: 'Avisos', icon: Bell, group: '', roles: STAFF, area: ['HERD', 'HEALTH', 'SHIPMENTS', 'NOTICES', 'DOCUMENTS'], screen: InboxPage, words: 'notificação notificações sino precisa de você alerta lembrete urgente' },
   { path: '/indicadores', label: 'Indicadores', icon: ChartColumn, group: '', roles: FARM, area: 'REPORTS', screen: InsightsPage, words: 'gráficos dashboard desempenho números ganho de peso gmd evolução' },
   { path: '/rebanho', label: 'Animais', icon: Cow, group: HERD, roles: STAFF, area: 'HERD', screen: HerdPage, words: 'boi vaca gado rebanho brinco chip peso cadastrar animal' },
   { path: '/pastos', label: 'Pastos', icon: Fence, group: HERD, roles: FARM, area: 'HERD', screen: PaddocksPage, words: 'piquete área mapa cerca lotação' },
@@ -98,7 +100,7 @@ export const PAGES: Page[] = [
   { path: '/viagens', label: 'Viagens', icon: MapPinned, group: ROADS, roles: ROAD, area: 'SHIPMENTS', screen: RoutesPage, words: 'rastrear mapa onde está caminhão ao vivo tempo real chegada' },
   { path: '/gta', label: 'GTA', icon: ScrollText, group: ROADS, roles: ROAD, area: 'SHIPMENTS', screen: GtaPage, words: 'guia de trânsito animal documento validade' },
   { path: '/frota', label: 'Frota', icon: Truck, group: ROADS, roles: STAFF, area: 'SHIPMENTS', screen: FleetPage, words: 'caminhão motorista placa cnh veículo transportadora código do motorista' },
-  { path: '/avisos', label: 'Avisos do campo', short: 'Avisos', icon: Megaphone, group: DAILY, roles: STAFF, area: 'NOTICES', screen: NoticesPage, words: 'cerca quebrada sem água doente sumiu' },
+  { path: '/avisos', label: 'Avisos do campo', short: 'Campo', icon: Megaphone, group: DAILY, roles: STAFF, area: 'NOTICES', screen: NoticesPage, words: 'cerca quebrada sem água doente sumiu' },
   { path: '/pendencias', label: 'Pendências', icon: TriangleAlert, group: DAILY, roles: STAFF.filter((role) => role !== 'CERT'), area: 'NOTICES', screen: ConflictsPage, words: 'conflito recusado problema resolver erro' },
   { path: '/registros', label: 'Registros do campo', icon: ClipboardList, group: DAILY, roles: FARM, area: FACTS, screen: JournalPage, words: 'histórico o que foi feito diário' },
   { path: '/abate', label: 'Abate', icon: Drumstick, group: DAILY, roles: ['PROD', 'TECN', 'VETE', 'FRIG', 'CERT', 'AUDI', 'ADMO', 'ADMP'], area: 'SLAUGHTER', screen: SlaughterPage, words: 'frigorífico carcaça corte carne qr' },

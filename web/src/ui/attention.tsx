@@ -4,9 +4,13 @@ import {
   Megaphone, Radio, Scale, ShieldAlert, Smartphone, Syringe, Tag, TriangleAlert, Truck, type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
+import { useAuth } from '../lib/auth';
+import { useNotify } from '../lib/desktop';
 import { number, plural } from '../lib/format';
+import { arrivals, forBell, idOf, isMuted, newCount, ruleOf, type Notification } from '../lib/inbox';
+import { useInbox, useMark } from '../lib/inbox-data';
 import { useList } from '../lib/queries';
 import { usePreferences } from '../lib/settings';
 import { Button, Empty, Loaded } from './kit';
@@ -17,17 +21,13 @@ type Alert = { key: string; tone: 'urgent' | 'warn' | 'info'; title: string; det
 // Começa com 'dashboard' para ser recarregado junto com o painel.
 export const useAlerts = () => useList<Alert[]>(['dashboard', 'alerts'], '/alerts');
 
-const ICONS: Record<string, LucideIcon> = {
+export const ICONS: Record<string, LucideIcon> = {
   'positive-exam': FlaskConical, 'late-shipment': Clock, 'no-gta': FileWarning, 'gta-expiring': FileWarning,
   'missing-arrival': PackageX, conflicts: TriangleAlert, 'late-vaccine': Syringe, 'pending-exam': FlaskConical,
   quarantine: ShieldAlert, calving: Baby, 'withdrawal-ending': CalendarClock, 'silent-devices': Smartphone,
   documents: FileText, 'driver-license': Truck, 'vehicle-license': Truck, rntrc: FileText, 'sale-weight': Scale,
-  'field-notices': Megaphone, 'no-chip': Radio, 'no-official': Tag, 'no-weight': Scale,
+  'field-notices': Megaphone, 'urgent-notices': Megaphone, 'no-chip': Radio, 'no-official': Tag, 'no-weight': Scale,
 };
-
-/** Aviso que a pessoa tirou do sino. O que ficou urgente, por já ter vencido, sempre aparece. */
-const isMuted = (item: Alert, muted: string[] | undefined) =>
-  item.tone !== 'urgent' && !!muted?.includes(item.key.split(':')[0]!);
 
 /** `muted`: tipos que a pessoa desligou do sino. No Painel a lista vai inteira. */
 export function AttentionList({ onPick, muted }: { onPick?: () => void; muted?: string[] }) {
@@ -66,23 +66,60 @@ export function AttentionList({ onPick, muted }: { onPick?: () => void; muted?: 
   );
 }
 
+/** Abrir um aviso de outra fazenda troca a fazenda em foco antes. */
+export function useOpenNotification() {
+  const { user, chooseProperty } = useAuth();
+  const navigate = useNavigate();
+  const mark = useMark();
+  return (item: Notification, to = item.to) => {
+    if (item.status === 'NEW' && !user.support) mark.mutate({ action: 'seen', items: [item] });
+    if (item.farmId && item.farmId !== user.propertyId) chooseProperty(item.farmId);
+    navigate(to);
+  };
+}
+
+/** Aviso do navegador quando chega coisa nova e a aba não está na frente. */
+function useDesktopNotices(items: Notification[] | undefined, muted: string[]) {
+  const { user } = useAuth();
+  const on = useNotify(user.actorId);
+  const before = useRef<Map<string, number> | null>(null);
+  useEffect(() => {
+    if (!items) return;
+    const { now, fresh } = arrivals(before.current, items, muted);
+    before.current = now;
+    if (!on || document.visibilityState === 'visible') return;
+    for (const item of fresh) {
+      const notice = new Notification(`${item.count} ${item.title}`, {
+        body: item.farmName ?? item.detail, tag: idOf(item), icon: '/favicon.svg',
+      });
+      notice.onclick = () => { window.focus(); notice.close(); };
+    }
+  }, [items, muted, on]);
+}
+
+const NONE: string[] = [];
+const IN_BELL = 5;
+
 export function NoticeBell() {
-  // Só o que pede ação entra no número do sino; o resto é lembrete.
-  const { mutedAlerts = [] } = usePreferences().data ?? {};
-  const count = useAlerts().data?.filter((item) => item.tone !== 'info' && !isMuted(item, mutedAlerts)).length ?? 0;
-  const [open, setOpen] = useState(false);
+  const { mutedAlerts = NONE } = usePreferences().data ?? {};
+  const query = useInbox();
+  const items = query.data?.items;
+  const count = items ? newCount(items, mutedAlerts) : 0;
+  const open = useOpenNotification();
+  useDesktopNotices(items, mutedAlerts);
+  const [shown, setShown] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
 
-  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => setShown(false), [pathname]);
   useEffect(() => {
-    if (!open) return;
+    if (!shown) return;
     const outside = (event: PointerEvent) => {
-      if (!box.current?.contains(event.target as Node)) setOpen(false);
+      if (!box.current?.contains(event.target as Node)) setShown(false);
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      setOpen(false);
+      setShown(false);
       box.current?.querySelector('button')?.focus();
     };
     document.addEventListener('pointerdown', outside);
@@ -91,19 +128,50 @@ export function NoticeBell() {
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('keydown', escape);
     };
-  }, [open]);
+  }, [shown]);
 
+  const label = count > 0 ? `Avisos: ${plural(count, 'novo', 'novos')}` : 'Avisos';
   return (
     <div className="bell" ref={box}>
-      <Button icon={Bell} aria-label={count > 0 ? `Avisos: ${count}` : 'Avisos'} aria-expanded={open} onClick={() => setOpen(!open)}>
-        {count > 0 && <span className="bell-count" aria-hidden>{count}</span>}
+      <Button icon={Bell} aria-label={label} title={label} aria-expanded={shown} onClick={() => setShown(!shown)}>
+        {count > 0 && <span className="bell-count" aria-hidden>{count > 99 ? '99+' : count}</span>}
       </Button>
-      {open && (
+      {shown && (
         <section className="bell-panel" aria-label="Avisos">
-          <h2>Precisa de você</h2>
-          <AttentionList muted={mutedAlerts} onPick={() => setOpen(false)} />
+          <h2>Avisos</h2>
+          <Loaded query={query}>
+            {(inbox) => {
+              const list = forBell(inbox.items, mutedAlerts);
+              if (list.length === 0) return <Empty title="Tudo em dia">Nada precisa de você agora.</Empty>;
+              return (
+                <div className="todo">
+                  {list.slice(0, IN_BELL).map((item) => {
+                    const Icon = ICONS[ruleOf(item)] ?? ClipboardList;
+                    return (
+                      <Link
+                        key={idOf(item)} to={item.to} className={item.tone === 'info' ? '' : 'warn'}
+                        onClick={(event) => { event.preventDefault(); setShown(false); open(item); }}
+                      >
+                        <b>{number(item.count)}</b>
+                        <Icon size={20} aria-hidden />
+                        <span>
+                          {item.status === 'NEW' && <em className="bell-new">Novo </em>}
+                          {item.tone === 'urgent' && <strong className="urgent">Urgente: </strong>}
+                          {item.title}
+                          <small className="soft">{inbox.farms.length > 1 && item.farmName ? item.farmName : item.detail}</small>
+                        </span>
+                        <ChevronRight size={18} aria-hidden />
+                      </Link>
+                    );
+                  })}
+                </div>
+              );
+            }}
+          </Loaded>
+          <Link className="bell-all" to="/notificacoes" onClick={() => setShown(false)}>Ver todos os avisos</Link>
         </section>
       )}
     </div>
   );
 }
+

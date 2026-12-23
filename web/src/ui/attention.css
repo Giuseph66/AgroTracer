@@ -2,3 +2,5 @@
 .todo a span small { display: block; }
 .todo a span .urgent { color: var(--clay-ink); }
 .bell-panel { overflow-x: hidden; }
+.bell-new { font-style: normal; font-size: calc(12px * var(--fs)); font-weight: 700; background: var(--tag); color: var(--stamp); border-radius: 6px; padding: 1px 6px; margin-right: 4px; }
+.bell-all { display: block; position: sticky; bottom: 0; padding: 13px; text-align: center; font-weight: 700; background: var(--paper); border-top: 1px solid var(--line); }

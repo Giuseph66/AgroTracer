@@ -179,7 +179,7 @@ function BellKinds({ muted, onChange }: { muted: string[]; onChange: (muted: str
           const fixed = kinds.filter((kind) => kind.tone === 'urgent');
           return (
             <div className="stack">
-              <p className="soft">O que você desligar sai do sino e continua no Painel. Se um prazo já venceu, o aviso volta a aparecer.</p>
+              <p className="soft">O que você desligar sai do sino e da tela Avisos, e continua no Painel. Se um prazo já venceu, o aviso volta a aparecer.</p>
               <div className="kinds" data-guia="ajustes-sino">
                 {free.map((kind) => (
                   <label key={kind.key} className="switch-row">
