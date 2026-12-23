@@ -96,6 +96,7 @@ export const DEEDS: Deed[] = [
   { area: 'SLAUGHTER', text: 'Separar os cortes', roles: ['FRIG'], events: ['CUT_LOT_CREATED'] },
 
   { area: 'NOTICES', text: 'Mandar aviso', roles: HERD, events: ['FIELD_NOTICE'] },
+  { area: 'NOTICES', text: 'Responder aviso', roles: ['OPER', 'PROD', 'TECN', 'VETE', 'ADMO', 'ADMP'] },
   { area: 'NOTICES', text: 'Resolver aviso', roles: ['PROD', 'TECN', 'VETE', 'ADMO'] },
 
   { area: 'DOCUMENTS', text: 'Juntar arquivo e foto', roles: [...HERD, 'FRIG', 'ADMO'], events: ['DOCUMENT_ATTACHED'] },
