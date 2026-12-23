@@ -13,8 +13,9 @@ import { useAuth } from '../../lib/auth';
 import { onlyDrives } from '../../lib/driver';
 import { date, dateTime, number, plural, time } from '../../lib/format';
 import { label, SHIPMENT_STATUS } from '../../lib/labels';
+import { useLiveOn } from '../../lib/live';
 import { Badge, Button, Card, Loaded, Notice, PageHead } from '../../ui/kit';
-import { itemSource, itemTitle, itemWhen, km, since, situation, span, TRIP_POLL_MS, tripKeys, useServerNow, type Item, type Journey } from './journey';
+import { itemSource, itemTitle, itemWhen, km, since, situation, span, TRIP_CLOCK_MS, TRIP_POLL_MS, tripKeys, useServerNow, type Item, type Journey } from './journey';
 import { statusTone } from './parts';
 import { Trip, TripActions } from './trip';
 import { TripMap, type MapFocus } from './trip-map';
@@ -27,11 +28,12 @@ const ICONS: Record<string, LucideIcon> = {
 /** Uma viagem em tela cheia: onde está, o que já aconteceu e o que vai no caminhão. */
 export function JourneyPage() {
   const { shipmentId } = useParams();
+  const every = useLiveOn() ? TRIP_CLOCK_MS : TRIP_POLL_MS;
   const query = useQuery({
     queryKey: tripKeys.one(shipmentId),
     queryFn: async () => (await get<{ data: Journey }>(`/tracking/trips/${shipmentId}`)).data,
     // Terminada, não muda mais sozinha.
-    refetchInterval: (current) => current.state.data && current.state.data.shipment.status !== 'DISPATCHED' ? false : TRIP_POLL_MS,
+    refetchInterval: (current) => current.state.data && current.state.data.shipment.status !== 'DISPATCHED' ? false : every,
   });
   return (
     <>

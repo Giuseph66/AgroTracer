@@ -12,6 +12,7 @@ import { useAuth } from '../lib/auth';
 import { onlyDrives } from '../lib/driver';
 import { date, dateTime, number, plural, time } from '../lib/format';
 import { CHECKPOINTS, label, reasonText } from '../lib/labels';
+import { useLiveOn } from '../lib/live';
 import { usePageSearch } from '../lib/page-search';
 import { useList } from '../lib/queries';
 import { inSupport } from '../lib/support';
@@ -19,7 +20,7 @@ import { Bars } from '../ui/charts';
 import { Truck } from '../ui/field-icons';
 import { Badge, Button, Card, Empty, Loaded, Notice, PageHead } from '../ui/kit';
 import { CheckpointForm } from './shipments';
-import { km, since, situation, TRIP_POLL_MS, tripKeys, useServerNow, type OpenTrip, type OpenTrips } from './shipments/journey';
+import { km, since, situation, TRIP_CLOCK_MS, TRIP_POLL_MS, tripKeys, useServerNow, type OpenTrip, type OpenTrips } from './shipments/journey';
 
 type Stats = {
   byStatus: { status: string; count: number }[];
@@ -33,10 +34,11 @@ type Stats = {
 
 export function RoutesPage() {
   const drives = onlyDrives(useAuth().user.roles);
+  const every = useLiveOn() ? TRIP_CLOCK_MS : TRIP_POLL_MS;
   const query = useQuery({
     queryKey: tripKeys.open,
     queryFn: async () => (await get<{ data: OpenTrips }>('/tracking/trips')).data,
-    refetchInterval: TRIP_POLL_MS,
+    refetchInterval: every,
   });
   return (
     <>

@@ -3,7 +3,7 @@
  * sempre. Caiu o canal, volta a consultar de tempos em tempos (web/PAGES.md).
  */
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 
 import { ApiError, session, stream } from './api';
 import { useAuth } from './auth';
@@ -14,8 +14,8 @@ export type Topic = 'avisos' | 'viagem' | 'posicao' | 'pendencias' | 'aparelhos'
 /** O que cada assunto deixa velho. Tela com chave própria usa `useLive`. */
 const STALE: Record<Topic, QueryKey[]> = {
   avisos: [['notices'], ['alerts'], ['dashboard']],
-  viagem: [['shipments'], ['tracking-live'], ['track'], ['alerts'], ['dashboard']],
-  posicao: [['tracking-live'], ['track']],
+  viagem: [['shipments'], ['tracking-trips'], ['journey'], ['alerts'], ['dashboard']],
+  posicao: [['tracking-trips'], ['journey']],
   pendencias: [['conflicts'], ['alerts'], ['dashboard']],
   aparelhos: [['devices'], ['alerts'], ['dashboard']],
   alertas: [['alerts'], ['dashboard']],
@@ -30,6 +30,22 @@ const SLEEP_MS = 30_000;
 /** Muita mudança junta vira uma busca só, no máximo uma por segundo. */
 const GATHER_MS = 200;
 const APART_MS = 1000;
+
+let isLive = false;
+const watchers = new Set<() => void>();
+function setLive(next: boolean) {
+  if (next === isLive) return;
+  isLive = next;
+  watchers.forEach((watch) => watch());
+}
+/**
+ * Verdadeiro com o canal de pé. Tela cujo texto também muda só com o passar do
+ * tempo ainda consulta, mais devagar.
+ */
+export const useLiveOn = () => useSyncExternalStore(
+  (watch) => { watchers.add(watch); return () => { watchers.delete(watch); }; },
+  () => isLive,
+);
 
 type Handler = (topic: Topic, id?: string) => void;
 const handlers = new Set<Handler>();
@@ -112,6 +128,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
           for (const { event, data } of read.messages) {
             if (event === 'ready') {
               connected = true;
+              setLive(true);
               // Pode ter mudado coisa enquanto o canal estava fora.
               everything();
               continue;
@@ -142,6 +159,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         }
         if (connected) attempt = 0;
         connected = false;
+        setLive(false);
         if (!alive || asleep) continue;
         await new Promise<void>((resolve) => {
           const later = window.setTimeout(resolve, retryDelay(attempt++));
@@ -183,6 +201,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     void run();
     return () => {
       alive = false;
+      setLive(false);
       clearTimeout(timer);
       clearTimeout(sleeper);
       clearInterval(poll);

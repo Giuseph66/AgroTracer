@@ -62,8 +62,10 @@ export const tripKeys = {
   one: (shipmentId: string | undefined) => ['journey', shipmentId] as const,
 };
 
-/** Enquanto não há canal de tempo real, a tela pergunta de novo neste intervalo. */
+/** Sem o canal de tempo real, a tela pergunta de novo neste intervalo. */
 export const TRIP_POLL_MS = 10_000;
+/** Com o canal, só o que muda com o relógio (parado, sem sinal) pede consulta. */
+export const TRIP_CLOCK_MS = 60_000;
 
 /** Relógio do servidor, andando de um em um segundo entre uma leitura e outra. */
 export function useServerNow(generatedAt: string | undefined, readAt: number): number {
