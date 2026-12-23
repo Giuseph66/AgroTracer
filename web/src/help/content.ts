@@ -614,7 +614,7 @@ export const QUESTIONS: Question[] = [
     answer: 'Em Viagens, no mapa. O celular do motorista manda o caminho enquanto a viagem está aberta.',
     steps: ['Abra Viagens.', 'No caminhão que quer, toque em Abrir viagem.', 'Veja se diz Andando, Parado ou há quanto tempo está Sem posição.', 'Sem internet na estrada, o caminho chega depois.'],
     go: '/viagens',
-    show: [{ on: ['guia:viagens-mapa', '.page-head h1'], title: 'O caminho no mapa', text: 'Ao vivo é agora. Sem posição diz há quanto tempo não chega nada: pode ser internet, GPS ou o aplicativo fechado. Sem viagem aberta, não há mapa.' }],
+    show: [{ on: ['guia:viagens-mapa', '.page-head h1'], title: 'O caminho no mapa', text: 'Ao vivo é agora. Sem posição diz há quanto tempo não chega nada: pode ser internet, GPS ou o aplicativo fechado. Linha tracejada é buraco, não é o caminho. O que o celular registra (localização desligada, saída da conta) aparece na história da viagem. Sem viagem aberta, não há mapa.' }],
     related: ['motorista-codigo', 'motorista-rastreio', 'embarque-chegou'],
   },
   {

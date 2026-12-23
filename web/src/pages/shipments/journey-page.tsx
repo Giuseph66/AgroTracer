@@ -23,6 +23,8 @@ import { TripMap, type MapFocus } from './trip-map';
 const ICONS: Record<string, LucideIcon> = {
   GTA: FileText, DOCUMENT: FileText, LOADED: Package, DEPARTED: Flag, PASSED: Signpost, STOPPED: CircleParking, RESUMED: Play,
   PROBLEM: TriangleAlert, NEAR: MapPin, NO_SIGNAL: WifiOff, ARRIVED: CircleCheck, CANCELLED: CircleAlert,
+  NO_GPS: MapPin, LOCATION_OFF: TriangleAlert, PERMISSION_OFF: TriangleAlert, MOCK_ON: TriangleAlert, LOGOUT: TriangleAlert,
+  TRACKING_OFF: TriangleAlert, APP_CLOSED: TriangleAlert, PHONE_OFF: TriangleAlert, NET_OFF: WifiOff, AIRPLANE_ON: WifiOff,
 };
 
 /** Uma viagem em tela cheia: onde está, o que já aconteceu e o que vai no caminhão. */
@@ -94,7 +96,7 @@ function Opened({ journey, readAt, offline }: { journey: Journey; readAt: number
               )}
             </span>
           </p>
-          {journey.watch && state.kind === 'old' && !offline && (
+          {journey.watch && state.kind === 'old' && !offline && !journey.trouble && (
             <div className="trip-quiet">
               <p>Pode ser falta de internet, GPS desligado ou o aplicativo fechado no celular. O caminho guardado sobe quando voltar.</p>
               {shipment.driverPhone && !drives && (
@@ -129,7 +131,7 @@ function Opened({ journey, readAt, offline }: { journey: Journey; readAt: number
             <Notice>Ainda não há caminho no mapa. Ele aparece quando o celular do motorista mandar a posição.</Notice>
           )}
           {journey.watch && journey.lines.some((line) => line.dashed) && (
-            <p className="small soft">Linha tracejada: trecho sem sinal. Não é por onde o caminhão passou.</p>
+            <p className="small soft">Linha tracejada: buraco sem nenhum ponto. Liga o antes ao depois e não é o caminho.</p>
           )}
         </div>
         <Card title="Como está indo">
@@ -141,7 +143,7 @@ function Opened({ journey, readAt, offline }: { journey: Journey; readAt: number
           </ol>
           {items.length === 0 && <p className="soft">Nada registrado ainda.</p>}
           <p className="soft small">
-            O mais novo em cima. "Automático" sai do caminho do celular; o resto alguém avisou.
+            O mais novo em cima. "Automático" sai do caminho; "o celular registrou" é o próprio aparelho; o resto alguém avisou.
           </p>
         </Card>
       </div>
@@ -173,7 +175,7 @@ function Line({ item, picked, onPick }: { item: Item; picked: boolean; onPick?: 
     </>
   );
   return (
-    <li className={`${item.kind === 'PROBLEM' ? 'problem' : ''} ${picked ? 'picked' : ''}`}>
+    <li className={`${item.kind === 'PROBLEM' || ['LOCATION_OFF', 'PERMISSION_OFF', 'MOCK_ON', 'LOGOUT', 'TRACKING_OFF'].includes(item.kind) ? 'problem' : ''} ${picked ? 'picked' : ''}`}>
       {onPick ? <button type="button" onClick={onPick} title="Mostrar no mapa">{body}</button> : <div>{body}</div>}
     </li>
   );

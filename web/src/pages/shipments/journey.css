@@ -29,6 +29,7 @@
 .trip-casing { stroke: #fff; stroke-width: 9px; fill: none; }
 .trip-line { stroke: color-mix(in srgb, var(--sky) 75%, var(--stamp)); stroke-width: 5px; fill: none; }
 .trip-gap { stroke: var(--stamp); stroke-width: 3px; stroke-dasharray: 3 10; fill: none; }
+.trip-fake { stroke: var(--clay); stroke-width: 5px; stroke-dasharray: 10 6; fill: none; }
 .trip-dot { stroke: var(--stamp); stroke-width: 2px; fill-opacity: 1; }
 .trip-dot.origin { fill: var(--sage); }
 .trip-dot.destination { fill: var(--clay); }

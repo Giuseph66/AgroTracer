@@ -16,7 +16,7 @@ type Spot = [number, number];
 export type MapFocus = { id: string; at: Spot; nonce: number };
 
 type Props = {
-  lines: { dashed: boolean; points: Spot[] }[];
+  lines: { dashed: boolean; fake?: boolean; points: Spot[] }[];
   items: Item[];
   origin: { at: Spot; name: string } | null;
   destination: { at: Spot; name: string } | null;
@@ -71,8 +71,8 @@ export function TripMap({ lines, items, origin, destination, truck, focus }: Pro
     for (const line of lines) {
       // Por baixo um contorno claro: a linha aparece em cima de qualquer desenho do mapa.
       if (!line.dashed) L.polyline(line.points, { className: 'trip-casing', interactive: false }).addTo(roadLayer.current);
-      L.polyline(line.points, { className: line.dashed ? 'trip-gap' : 'trip-line', interactive: line.dashed })
-        .bindTooltip(text('Trecho sem sinal: a linha só liga o antes ao depois'), { sticky: true })
+      L.polyline(line.points, { className: line.dashed ? 'trip-gap' : line.fake ? 'trip-fake' : 'trip-line', interactive: line.dashed })
+        .bindTooltip(text('Buraco sem nenhum ponto: a linha só liga o antes ao depois, não é o caminho'), { sticky: true })
         .addTo(roadLayer.current);
     }
   }, [roadKey]);

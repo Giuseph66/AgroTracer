@@ -36,7 +36,7 @@ export type Subject = keyof typeof SUBJECTS;
 const SUBJECT_OF: Record<string, Subject> = {
   'urgent-notices': 'campo', 'field-notices': 'campo',
   'positive-exam': 'saude', 'pending-exam': 'saude', 'late-vaccine': 'saude', quarantine: 'saude', 'withdrawal-ending': 'saude',
-  'late-shipment': 'viagem', 'no-gta': 'viagem', 'gta-expiring': 'viagem', 'missing-arrival': 'viagem',
+  'truck-phone': 'viagem', 'late-shipment': 'viagem', 'no-gta': 'viagem', 'gta-expiring': 'viagem', 'missing-arrival': 'viagem',
   calving: 'cria',
   documents: 'papel', 'driver-license': 'papel', 'vehicle-license': 'papel', rntrc: 'papel',
   conflicts: 'aparelho', 'silent-devices': 'aparelho',
@@ -46,7 +46,7 @@ export const subjectOf = (item: Pick<Notification, 'key'>): Subject => SUBJECT_O
 /** O que o botão diz que vai acontecer. */
 const ACTIONS: Record<string, string> = {
   'urgent-notices': 'Ver os avisos', 'field-notices': 'Ver os avisos', 'positive-exam': 'Ver os exames',
-  'late-shipment': 'Ver a viagem', 'no-gta': 'Informar a guia', 'gta-expiring': 'Ver as guias',
+  'truck-phone': 'Ver a viagem', 'late-shipment': 'Ver a viagem', 'no-gta': 'Informar a guia', 'gta-expiring': 'Ver as guias',
   'missing-arrival': 'Ver os embarques', conflicts: 'Resolver os envios', 'late-vaccine': 'Vacinar',
   'pending-exam': 'Informar resultado', quarantine: 'Ver os animais', calving: 'Ver os partos',
   'withdrawal-ending': 'Ver os animais', 'silent-devices': 'Ver os celulares', documents: 'Ver os documentos',
