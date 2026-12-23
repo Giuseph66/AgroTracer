@@ -89,6 +89,8 @@ function Editor({ id, initial, tab, setTab }: {
   const [saved, setSaved] = useState(() => JSON.stringify([initial.shipmentId, { ...emptyInvoice(), ...initial.data }]));
   const [hidden, setHidden] = useState(false);
   const [discarding, setDiscarding] = useState(false);
+  /** A troca de embarque manteve itens já mexidos: eles podem ser do embarque anterior. */
+  const [checkItems, setCheckItems] = useState(false);
   const dirty = JSON.stringify([shipmentId, data]) !== saved;
   const guard = useLeaveGuard(dirty, (path) => path.startsWith('/nota-fiscal/rascunho/'));
 
@@ -122,7 +124,9 @@ function Editor({ id, initial, tab, setTab }: {
     }),
     onSuccess: ({ next, fresh, old }) => {
       setShipment(next);
-      setData((current) => fillFrom(current, fresh, old));
+      const filledIn = fillFrom(data, fresh, old);
+      setCheckItems(fresh.items.length > 0 && JSON.stringify(filledIn.items) !== JSON.stringify(fresh.items));
+      setData(filledIn);
     },
     onError: (error) => toast(messageOf(error)),
   });
@@ -193,13 +197,16 @@ function Editor({ id, initial, tab, setTab }: {
                   <span>Preencher pelo embarque</span>
                   <Picker
                     label="Embarque" value={shipmentId ?? ''} options={options}
-                    onChange={(value) => { if (canWrite) fill.mutate(value || null); }}
+                    onChange={(value) => { if (canWrite && !save.isPending) fill.mutate(value || null); }}
                   />
                   <small>Só entra o que o sistema sabe e o que você ainda não escreveu. O resto fica em branco.</small>
                 </div>
+                {checkItems && (
+                  <Notice tone="warn">Os itens já escritos ficaram como estavam. Confira se são deste embarque.</Notice>
+                )}
               </div>
             </Card>
-            <fieldset className="stack nf-fields" disabled={!canWrite || fill.isPending}>
+            <fieldset className="stack nf-fields" disabled={!canWrite || fill.isPending || save.isPending}>
               <Form data={data} onChange={setData} />
             </fieldset>
           </div>

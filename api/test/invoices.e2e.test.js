@@ -124,6 +124,7 @@ test('o embarque preenche o que se sabe e deixa o resto vazio', async () => {
 
 test('rascunho não é a nota do embarque: a saída continua travada', async () => {
   const settings = (value) => call('/settings', farm, { values: { 'shipment.requireInvoice': value } }, 'PATCH');
+  const before = (await call('/settings', farm)).body.data.values['shipment.requireInvoice'];
   assert.equal((await settings('BLOCK')).status, 200);
   try {
     const { shipmentId, animalIds } = await folder(['F']);
@@ -139,7 +140,7 @@ test('rascunho não é a nota do embarque: a saída continua travada', async () 
     });
     assert.equal(out.code, 'ERR-MOV-009', JSON.stringify(out));
   } finally {
-    await settings('WARN');
+    await settings(before);
   }
 });
 
@@ -163,10 +164,13 @@ test('chave, CNPJ e campos conferidos; o que é errado é 400', async () => {
   ]) {
     assert.equal((await draft(farm, data)).status, 400, JSON.stringify(data).slice(0, 80));
   }
-  const saved = await draft(farm, { number: ' 1\u00002 ', issuer: { cnpj: '11.222.333/0001-81' }, accessKey: good });
+  // Como se cola da nota: em grupos de quatro.
+  const grouped = good.replace(/(.{4})/g, '$1 ').trim();
+  const saved = await draft(farm, { number: ' 1\u00002\ud800 ', issuer: { cnpj: '11.222.333/0001-81' }, accessKey: grouped });
   assert.equal(saved.status, 201, JSON.stringify(saved.body));
   assert.equal(saved.body.data.data.number, '12');
   assert.equal(saved.body.data.data.issuer.cnpj, '11222333000181');
+  assert.equal(saved.body.data.data.accessKey, good);
 });
 
 test('só quem responde pela conta, na própria organização; auditoria sem valor', async () => {
@@ -209,4 +213,20 @@ test('notas guardadas: só a versão mais nova, ligada ao embarque da anterior',
   assert.equal(row.issuedOn, '2026-12-20');
   assert.deepEqual(row.shipments, [{ shipmentId, destinationName: 'Frigorífico da nota' }]);
   assert.ok(!(await call('/invoices', outsider)).body.data.some((item) => item.id === second.id));
+});
+
+test('pasta descartada não trava o rascunho; cadastro torto não derruba o preenchimento', async () => {
+  const { shipmentId } = await folder(['F']);
+  await db.query(`UPDATE core.partner SET cnpj = '123', phone = $2 WHERE id = $1`, [partner, '9'.repeat(60)]);
+  try {
+    const filled = await call(`/invoices/prefill?shipmentId=${shipmentId}`, farm);
+    assert.equal(filled.status, 200, JSON.stringify(filled.body));
+    assert.deepEqual([filled.body.data.recipient.cnpj, filled.body.data.recipient.phone.length], ['', 20]);
+    const made = (await draft(farm, filled.body.data, shipmentId)).body.data;
+    assert.equal((await call(`/shipments/drafts/${shipmentId}`, farm, undefined, 'DELETE')).status, 200);
+    const again = await draft(farm, { ...made.data, number: '8' }, shipmentId, made.id);
+    assert.equal(again.status, 200, JSON.stringify(again.body));
+  } finally {
+    await db.query(`UPDATE core.partner SET cnpj = '11222333000181', phone = NULL WHERE id = $1`, [partner]);
+  }
 });

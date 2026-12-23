@@ -9,6 +9,7 @@ const { payloadHash } = require('../dist/events/canonical.js');
 /** Uma organização não alcança o gado, o embarque nem os avisos de outra. */
 const BASE = process.env.TRACEAGRO_API ?? 'http://localhost:3999';
 const { newFarm } = require('./helpers/farm.js');
+const { nfe } = require('./helpers/nfe.js');
 const ORG = '22222222-2222-4222-8222-222222222222';
 const PROPERTY_A = '66666666-6666-4666-8666-666666666666';
 
@@ -619,5 +620,29 @@ test('nota fiscal: rascunho e notas não saem da organização nem das fazendas 
   assert.equal((await call(path, { token: limited })).status, 404);
   const list = (await call('/invoices/drafts', { token: limited })).body.data;
   assert.ok(!list.some((row) => row.id === made.body.data.id));
+
+  // Nota presa a um embarque da primeira fazenda, guardada por quem alcança todas.
+  const shipmentId = uuidv7();
+  assert.equal((await record(a, 'SHIPMENT_DISPATCHED', {
+    subjectId: shipmentId,
+    payload: { animalIds: [await newAnimal(a)], destinationPropertyId: other.property, purpose: 'VENDA' },
+  })).status, 'ACCEPTED');
+  const stored = await (await fetch(`${BASE}/v1/documents?documentClass=INVOICE&title=Nota`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${a.accessToken}`, 'content-type': 'application/octet-stream' },
+    body: nfe({ number: 9100 }),
+  })).json();
+  assert.equal((await record(a, 'DOCUMENT_ATTACHED', {
+    subjectId: shipmentId,
+    payload: {
+      documentId: stored.data.id, subjectType: 'SHIPMENT', subjectId: shipmentId,
+      documentClass: 'INVOICE', sha256: stored.data.sha256,
+    },
+  })).status, 'ACCEPTED');
+  const sees = async (token) => (await call('/invoices', { token })).body.data.some((row) => row.id === stored.data.id);
+  assert.equal(await sees(a.accessToken), true);
+  assert.equal(await sees(limited), false);
+  assert.equal(await sees(b.accessToken), false);
+  assert.equal((await call(`/invoices/prefill?shipmentId=${shipmentId}`, { token: limited })).status, 404);
   await db.query('UPDATE core.property SET active = false WHERE id = $1', [farm]);
 });

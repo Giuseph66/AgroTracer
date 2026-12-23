@@ -11,7 +11,7 @@ import { documentInFarms } from '../auth/farm-scope';
 import { refuseSupport, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
-import { cleanDraft, DraftData, MAX_ITEMS } from './draft-data';
+import { cleanDraft, DraftData, fit, MAX_ITEMS } from './draft-data';
 
 type Scoped = { user: AuthPrincipal };
 
@@ -109,7 +109,7 @@ export class InvoicesController {
                 p.municipality AS city, p.uf
            FROM core.property p JOIN core.organization o ON o.id = p.organization_id
           WHERE p.id = $1 AND o.id = $2`, [user.propertyId, user.organizationId]);
-      return { data: cleanDraft({ direction: 'out', issuer: filled(rows[0]) }) };
+      return { data: cleanDraft({ direction: 'out', issuer: registered(rows[0]) }) };
     }
     await this.shipmentFarm(user, shipmentId);
     const { rows: [trip] } = await this.pool.query(
@@ -183,9 +183,11 @@ export class InvoicesController {
   @Patch('drafts/:id')
   async update(@Param('id', ParseUUIDPipe) id: string, @Body() body: DraftDto, @Req() request: Scoped) {
     const user = this.writer(request);
-    await this.find(user, id);
+    const current = await this.find(user, id);
     const data = cleanDraft(body.data);
-    const farm = body.shipmentId ? await this.shipmentFarm(user, body.shipmentId) : null;
+    // O embarque já ligado não se confere de novo: a pasta descartada não trava o rascunho.
+    const farm = body.shipmentId && body.shipmentId !== current.shipmentId
+      ? await this.shipmentFarm(user, body.shipmentId) : null;
     await this.pool.query(
       `UPDATE core.invoice_draft
           SET data = $3, shipment_id = $4, property_id = COALESCE($5, property_id),
@@ -254,12 +256,14 @@ type Trip = {
 type Head = { sex: string | null; weight: number | null; tag: string | null };
 
 const text = (value: string | null | undefined, max: number) => (value ?? '').slice(0, max);
-/** Cadastro antigo pode ter CNPJ pela metade: vai vazio, para não travar o rascunho. */
+/** Cadastro antigo pode passar do limite do campo ou ter CNPJ pela metade: não trava o rascunho. */
+function registered(row: Record<string, unknown> | null | undefined) {
+  return Object.fromEntries(Object.entries(filled(row)).map(([key, value]) =>
+    [key, key === 'cnpj' ? cnpjOf(value) : fit(key as Parameters<typeof fit>[0], value)]));
+}
 const cnpjOf = (value: unknown) => /^[0-9A-Z]{12}\d{2}$/.test(String(value ?? '')) ? String(value) : '';
 
 function fromShipment(trip: Trip, animals: Head[]) {
-  const issuer = filled(trip.issuer);
-  const recipient = filled(trip.recipient);
   const groups = [['M', 'Gado bovino macho'], ['F', 'Gado bovino fêmea'], [null, 'Gado bovino']] as const;
   const items = groups.map(([sex, description]) => ({
     description,
@@ -280,8 +284,8 @@ function fromShipment(trip: Trip, animals: Head[]) {
     direction: 'out',
     leftOn: trip.leftOn ?? '',
     operation: trip.purpose === 'VENDA' ? 'Venda de gado' : '',
-    issuer: { ...issuer, cnpj: cnpjOf(issuer.cnpj), ie: text(issuer.ie as string, 20), phone: text(issuer.phone as string, 20) },
-    recipient: { ...recipient, cnpj: cnpjOf(recipient.cnpj), ie: text(recipient.ie as string, 20), phone: text(recipient.phone as string, 20) },
+    issuer: registered(trip.issuer),
+    recipient: registered(trip.recipient),
     items,
     transport: {
       carrier: text(trip.carrier, 120), cnpj: cnpjOf(trip.carrierCnpj), plate: text(trip.plate, 8),

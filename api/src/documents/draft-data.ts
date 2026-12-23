@@ -9,7 +9,8 @@ import { validKey } from './nfe';
  */
 const PARTY = { name: 120, cnpj: 18, ie: 20, address: 200, city: 80, uf: 2, zip: 9, phone: 20 };
 const SHAPE = {
-  number: 9, series: 3, issuedOn: 10, leftOn: 10, direction: 3, operation: 60, accessKey: 44,
+  number: 9, series: 3, issuedOn: 10, leftOn: 10, direction: 3, operation: 60, // com folga para a chave colada em grupos de quatro; quem decide é o dígito
+  accessKey: 60,
   issuer: { ...PARTY, ieSt: 20, regime: 40 },
   recipient: { ...PARTY, district: 80 },
   items: [{ code: 20, description: 120, ncm: 10, cfop: 5, cst: 4, unit: 6, quantity: 16, price: 16 }],
@@ -31,13 +32,29 @@ export type DraftData = {
 
 const bad = (message: string) => new BadRequestException(message);
 
+/** O nome de cada campo na tela, para a recusa dizer onde está o problema. */
+const LABELS: Record<string, string> = {
+  number: 'número', series: 'série', issuedOn: 'data de emissão', leftOn: 'data de saída', direction: 'tipo de operação',
+  operation: 'natureza da operação', accessKey: 'chave de acesso', name: 'nome', cnpj: 'CNPJ', ie: 'inscrição estadual',
+  ieSt: 'IE do substituto', regime: 'regime tributário', address: 'endereço', district: 'bairro', city: 'município',
+  uf: 'UF', zip: 'CEP', phone: 'telefone', code: 'código', description: 'descrição', ncm: 'NCM', cfop: 'CFOP', cst: 'CST',
+  unit: 'unidade', quantity: 'quantidade', price: 'valor unitário', icmsBase: 'base do ICMS', icms: 'valor do ICMS',
+  freight: 'frete', insurance: 'seguro', discount: 'desconto', other: 'outras despesas', ipi: 'IPI', mode: 'frete por conta',
+  carrier: 'transportador', plate: 'placa', volumes: 'quantidade de volumes', kind: 'espécie', grossKg: 'peso bruto',
+  netKg: 'peso líquido', notes: 'informações complementares',
+};
+
+/** Corta no limite do campo o que vem do cadastro. */
+export const fit = (field: keyof typeof PARTY | 'district', value: unknown) =>
+  String(value ?? '').slice(0, field === 'district' ? 80 : PARTY[field]);
+
 function walk(value: unknown, shape: unknown, name: string): unknown {
   if (typeof shape === 'number') {
     if (value === undefined || value === null) return '';
-    if (typeof value !== 'string') throw bad(`o campo ${name} veio em formato errado`);
+    if (typeof value !== 'string') throw bad(`o campo ${LABELS[name] ?? name} veio em formato errado`);
     // O Postgres recusa o caractere nulo; quebra de linha só serve nas observações.
-    const text = value.replace(name === 'notes' ? /[^\P{Cc}\n]/gu : /\p{Cc}/gu, '').trim();
-    if (text.length > shape) throw bad(`o campo ${name} passa de ${shape} letras`);
+    const text = value.replace(name === 'notes' ? /[^\P{Cc}\n]|\p{Cs}/gu : /[\p{Cc}\p{Cs}]/gu, '').trim();
+    if (text.length > shape) throw bad(`o campo ${LABELS[name] ?? name} passa de ${shape} letras`);
     return text;
   }
   if (Array.isArray(shape)) {
@@ -47,7 +64,7 @@ function walk(value: unknown, shape: unknown, name: string): unknown {
     return list.map((item) => walk(item, shape[0], 'item'));
   }
   const given = (value ?? {}) as Record<string, unknown>;
-  if (typeof given !== 'object' || Array.isArray(given)) throw bad(`o campo ${name} veio em formato errado`);
+  if (typeof given !== 'object' || Array.isArray(given)) throw bad(`o campo ${LABELS[name] ?? name} veio em formato errado`);
   const known = shape as Record<string, unknown>;
   if (Object.keys(given).some((key) => !Object.hasOwn(known, key))) throw bad('o rascunho tem um campo desconhecido');
   return Object.fromEntries(Object.entries(known).map(([key, inner]) => [key, walk(given[key], inner, key)]));
