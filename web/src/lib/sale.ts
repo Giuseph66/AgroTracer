@@ -24,6 +24,10 @@ export function saleForecast(animals: Weighed[], target: number, today: string):
     return [{ kg: Number(animal.lastWeightKg), day: Date.parse(animal.lastWeightAt.slice(0, 10)) / DAY, gain: Number(animal.gmdKgDay) }];
   });
   const base = { measured: measured.length, total: animals.length, date: null };
+  // Todos pesados e a média já no alvo: não precisa de ganho para saber.
+  const weights = animals.flatMap((animal) => animal.lastWeightKg === null ? [] : [Number(animal.lastWeightKg)]);
+  if (weights.length > 0 && weights.length === animals.length
+    && weights.reduce((sum, kg) => sum + kg, 0) / weights.length >= target) return { ...base, state: 'READY' };
   if (measured.length === 0) return { ...base, state: 'NO_GAIN' };
   const mean = (value: (item: typeof measured[number]) => number) =>
     measured.reduce((sum, item) => sum + value(item), 0) / measured.length;
@@ -50,6 +54,7 @@ export function saleText({ state, date: when, measured, total }: Forecast): { ma
   }[state];
   const basis = state === 'NO_GAIN'
     ? 'Cada animal precisa de dois pesos em dias diferentes.'
+    : state === 'READY' && measured < total ? 'Pela média do último peso de cada animal.'
     : `${state === 'CHECK' ? `Pela conta, chegou em ${date(when)}. ` : ''}Pela média de ${measured} de ${plural(total, 'animal', 'animais')} com ganho medido.`;
   return { main, basis };
 }
