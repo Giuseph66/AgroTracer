@@ -314,11 +314,12 @@ export class OperationsRepository {
         await client.query(
           `INSERT INTO read_model.shipment_checkpoint
              (event_id, shipment_id, kind, place, note, lat, lon, occurred_at,
-              loaded_count, expected_count)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+              loaded_count, expected_count, reason)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
           [e.eventId, shipmentOf(e), str(p['kind']), str(p['place'])!.trim(), str(p['note']) ?? null,
             num(p['lat']) ?? null, num(p['lon']) ?? null, e.occurredAt,
-            ...(p['kind'] === 'LOADED' ? [num(p['loadedCount']), num(p['expectedCount'])] : [null, null])]);
+            ...(p['kind'] === 'LOADED' ? [num(p['loadedCount']), num(p['expectedCount'])] : [null, null]),
+            str(p['reason']) ?? null]);
         return;
 
       case EventType.SHIPMENT_DISPATCHED:

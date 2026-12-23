@@ -13,6 +13,11 @@ export const EXAM_TYPES = [
 ];
 export const EXAM_RESULTS = ['PENDING', 'NEGATIVE', 'POSITIVE', 'INCONCLUSIVE'];
 export const CHECKPOINT_KINDS = ['PASSED', 'STOPPED', 'RESUMED', 'PROBLEM', 'NEAR', 'LOADED'];
+// Por que parou ou o que deu errado. Opcional: celular antigo manda sem.
+export const CHECKPOINT_REASONS: Record<string, string[]> = {
+  STOPPED: ['SLEEP', 'MEAL', 'FUEL', 'CATTLE', 'INSPECTION', 'BREAKDOWN', 'REST', 'OTHER'],
+  PROBLEM: ['BREAKDOWN', 'ANIMAL_DOWN', 'ROAD_CLOSED', 'OTHER'],
+};
 /**
  * Finalidades de embarque. Lista fechada: a trava sanitária do abate (R18)
  * depende da palavra exata, e texto livre passaria por ela.
@@ -196,6 +201,11 @@ export async function checkOperationRules(
       if (!CHECKPOINT_KINDS.includes(str(e.payload['kind']) ?? '') ||
           !str(e.payload['place'])?.trim()) {
         return rejected('ERR-EVT-DATA', 'informe o que aconteceu e onde');
+      }
+      const reason = e.payload['reason'];
+      if (reason !== undefined &&
+          !CHECKPOINT_REASONS[str(e.payload['kind'])!]?.includes(str(reason) ?? '')) {
+        return rejected('ERR-EVT-DATA', 'esse motivo não vale para este aviso');
       }
       if (loadingUp) {
         const [loaded, expected] = [num(e.payload['loadedCount']), num(e.payload['expectedCount'])];

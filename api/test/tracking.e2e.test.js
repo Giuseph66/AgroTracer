@@ -308,3 +308,45 @@ test('viagem encerrada só aceita o caminho atrasado e, 90 dias depois, as posi�
   await service.purge();
   assert.equal(await stored(), 0);
 });
+
+test('viagem inteira: trecho novo vence o antigo, parada com motivo e quem pode ver', async () => {
+  const chauffeur = await newDriver('Motorista da viagem inteira');
+  const id = await dispatch(chauffeur.id, destination);
+  // Um trecho antigo grande e três pontos recentes muito longe dali.
+  ok(await send(chauffeur, id, Array.from({ length: 40 }, (_, i) => point(100 - i))));
+  ok(await send(chauffeur, id, [3, 2, 1].map((ago) => point(ago, { lat: -12.5, lon: -55.7 - ago * 0.001 }))));
+
+  await record(chauffeur.token, 'SHIPMENT_CHECKPOINT', {
+    subjectId: id, payload: { shipmentId: id, kind: 'STOPPED', place: 'No posto', reason: 'SLEEP' },
+  });
+  const refused = await call('/events/web', { token: chauffeur.token, body: {
+    eventType: 'SHIPMENT_CHECKPOINT', subjectId: id,
+    payload: { shipmentId: id, kind: 'STOPPED', place: 'No posto', reason: 'ROAD_CLOSED' },
+  } });
+  assert.notEqual(refused.body.status, 'ACCEPTED');
+
+  const full = ok(await call(`/tracking/trips/${id}`, { token: boss }));
+  assert.equal(full.watch, true);
+  assert.equal(full.last.lat, -12.5);
+  assert.ok(full.walkedKm < 100, 'o salto não entra na distância');
+  assert.ok(full.lines.some((line) => line.dashed));
+  const stop = full.items.find((item) => item.kind === 'STOPPED' && item.source === 'SAID');
+  assert.equal(stop.reason, 'SLEEP');
+  assert.equal(stop.byDriver, true);
+  // A posição atual também é a nova na lista e no mapa geral.
+  assert.equal((await live(boss)).trips.find((t) => t.shipmentId === id).last.lat, -12.5);
+  const listed = ok(await call('/tracking/trips', { token: boss })).trips.find((t) => t.shipmentId === id);
+  assert.equal(listed.last.lat, -12.5);
+  assert.equal(listed.notice.reason, 'SLEEP');
+
+  // Destino vê a viagem sem o caminho; o resto não vê nada.
+  const arriving = ok(await call(`/tracking/trips/${id}`, { token: receiver }));
+  assert.equal(arriving.watch, false);
+  assert.equal(arriving.last, null);
+  assert.deepEqual(arriving.lines, []);
+  assert.equal(arriving.shipment.driverName, null);
+  assert.equal((await call(`/tracking/trips/${id}`, { token: restricted })).status, 404);
+  assert.equal((await call(`/tracking/trips/${id}`, { token: other.token })).status, 404);
+  assert.ok(!ok(await call('/tracking/trips', { token: restricted })).trips.some((t) => t.shipmentId === id));
+  assert.ok(!ok(await call('/tracking/trips', { token: other.token })).trips.some((t) => t.shipmentId === id));
+});

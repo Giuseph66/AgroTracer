@@ -185,9 +185,20 @@ entregue fica `CLOSED` ("Saiu da fazenda"); o que faltou volta por
 PROPERTY_ENTRY da origem.
 SHIPMENT_CANCELLED: **shipmentId**, **reason**. Só a origem, só em viagem.
 SHIPMENT_CHECKPOINT: **shipmentId**, **kind** (`PASSED/STOPPED/RESUMED/PROBLEM/NEAR/LOADED`),
-**place**, note, lat e lon juntos. `LOADED` é da origem e leva **loadedCount** e
+**place**, reason, note, lat e lon juntos. `LOADED` é da origem e leva **loadedCount** e
 **expectedCount**. É aviso de quem está na estrada, não
-rastreador.
+rastreador. `reason` é opcional (celular antigo não manda) e só vale em:
+`STOPPED` = `SLEEP/MEAL/FUEL/CATTLE/INSPECTION/BREAKDOWN/REST/OTHER`;
+`PROBLEM` = `BREAKDOWN/ANIMAL_DOWN/ROAD_CLOSED/OTHER`.
+Desde 23/12/2026 o app e o site só oferecem `STOPPED` e `PROBLEM`; os demais tipos
+continuam aceitos e aparecem no histórico.
+
+**DECISÃO — avisos automáticos não são evento.** Passou pela cidade, parou há N
+minutos, voltou a andar, ficou sem sinal e está chegando são **derivados na
+leitura** do caminho do celular (`GET /v1/tracking/trips/:id`, AGENTS §3.1): não
+são gravados, não vão ao livro e aparecem marcados como "automático". As cidades
+vêm de uma lista curta em `api/src/tracking/towns.ts` (sede do município,
+coordenada pública), para não mandar a posição a serviço de fora.
 GTA_REGISTERED: **shipmentId**, **gtaNumber**, **gtaUf**, gtaSeries, issuedOn,
 validUntil, animalCount, documentId. Número já usado em outro embarque é
 `ERR-GTA-001`; guia nova do mesmo embarque substitui a anterior, que fica no

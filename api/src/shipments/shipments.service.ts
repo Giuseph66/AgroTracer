@@ -55,7 +55,7 @@ const SHIPMENT = `
          -- atraso conta por dia: a previsão é uma data, não uma hora
          COALESCE(s.status = 'DISPATCHED' AND (s.expected_arrival AT TIME ZONE $3)::date
            < (now() AT TIME ZONE $3)::date, false) AS late,
-         (SELECT json_build_object('kind', c.kind, 'place', c.place, 'note', c.note,
+         (SELECT json_build_object('kind', c.kind, 'place', c.place, 'note', c.note, 'reason', c.reason,
                                    'occurredAt', c.occurred_at,
                                    'loadedCount', c.loaded_count, 'expectedCount', c.expected_count)
             FROM read_model.shipment_checkpoint c
@@ -174,7 +174,9 @@ export class ShipmentsService {
           WHERE s.id = $1`, [shipmentId, organizationId]),
       // O lugar escrito é da viagem; a coordenada, só de quem a informou.
       this.pool.query(
-        `SELECT c.event_id AS id, c.kind, c.place, c.note, c.occurred_at AS "occurredAt",
+        `SELECT c.event_id AS id, c.kind, c.place, c.note, c.reason, c.occurred_at AS "occurredAt",
+                EXISTS (SELECT 1 FROM core.shipment s JOIN core.driver d ON d.id = s.driver_id
+                         WHERE s.id = c.shipment_id AND d.user_id = e.actor_id) AS "byDriver",
                 c.loaded_count AS "loadedCount", c.expected_count AS "expectedCount",
                 CASE WHEN e.organization_id = $2 THEN c.lat::float8 END AS lat,
                 CASE WHEN e.organization_id = $2 THEN c.lon::float8 END AS lon

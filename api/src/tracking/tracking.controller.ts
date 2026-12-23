@@ -6,11 +6,13 @@ import { ArrayMaxSize, IsArray } from 'class-validator';
 import { Pool } from 'pg';
 
 import { AuthPrincipal } from '../auth/auth.types';
+import { farmZone } from '../auth/farm-zone';
 import { FARM_STAFF, onlyDrives, refuseSupport, requireRole } from '../auth/require-role';
 import { PG_POOL } from '../database/database.module';
 import { SettingsService } from '../settings/settings.service';
 import { ShipmentsService } from '../shipments/shipments.service';
-import { distanceKm, Fix, LIVE_MS, plausible, thin } from './track';
+import { journey, Said, seatOf } from './journey';
+import { Fix, LIVE_MS, plausible, segments, thin, walkedKm } from './track';
 
 type Scoped = { user: AuthPrincipal };
 
@@ -47,7 +49,32 @@ function received(raw: unknown) {
 }
 
 const FIX = `lat::float8 AS lat, lon::float8 AS lon, recorded_at AS "recordedAt",
-  received_at AS "receivedAt", round(speed_kmh::numeric, 1)::float8 AS "speedKmh"`;
+  received_at AS "receivedAt", round(speed_kmh::numeric, 1)::float8 AS "speedKmh",
+  heading::float8 AS heading`;
+
+type Detail = {
+  originName: string; destinationName: string | null;
+  destinationMunicipality: string | null; destinationUf: string | null;
+  originLat: number | null; originLon: number | null;
+  destinationLat: number | null; destinationLon: number | null;
+  dispatchedAt: Date | null; receivedAt: Date | null; cancelledAt: Date | null;
+  checkpoints: Said[];
+};
+
+const spot = (lat: number | null, lon: number | null) =>
+  lat === null || lon === null ? null : { lat, lon };
+
+const facts = (trip: Detail) => ({
+  originName: trip.originName,
+  originSpot: spot(trip.originLat, trip.originLon),
+  destinationName: trip.destinationName,
+  // Destino sem ponto marcado vale a cidade dele.
+  destinationSpot: spot(trip.destinationLat, trip.destinationLon)
+    ?? seatOf(trip.destinationMunicipality, trip.destinationUf),
+  dispatchedAt: trip.dispatchedAt,
+  receivedAt: trip.receivedAt,
+  cancelledAt: trip.cancelledAt,
+});
 
 const isLive = (fix: Fix | undefined) => !!fix && Date.now() - fix.recordedAt.getTime() < LIVE_MS;
 
@@ -125,7 +152,8 @@ export class TrackingController {
     const { rows } = await this.pool.query<Fix>(
       `SELECT ${FIX} FROM core.shipment_position WHERE shipment_id = $1 ORDER BY recorded_at`,
       [shipmentId]);
-    const good = plausible(rows);
+    const runs = segments(rows);
+    const good = runs.flat();
     const last = good[good.length - 1];
     // Folga de 10 s: um envio que ainda estava gravando não se perde.
     const fresh = after === null ? good : good.filter((fix) => fix.receivedAt.getTime() >= after - 10_000);
@@ -133,7 +161,7 @@ export class TrackingController {
       data: {
         points: thin(fresh).map(({ lat, lon, recordedAt, speedKmh }) => ({ lat, lon, recordedAt, speedKmh })),
         last: last ?? null,
-        distanceKm: good.length ? distanceKm(good) : 0,
+        distanceKm: walkedKm(runs),
         live: trips[0].status === 'DISPATCHED' && isLive(last),
         /** Use como `since` na próxima leitura. */
         cursor: rows.length
@@ -197,6 +225,122 @@ export class TrackingController {
           };
         }),
       },
+    };
+  }
+
+  /**
+   * Viagens na estrada de todas as fazendas da pessoa, com onde cada uma está.
+   * A fazenda em foco não esconde caminhão: quem tem duas vê as duas.
+   */
+  @Get('tracking/trips')
+  async trips(@Req() request: Scoped) {
+    const { user } = request;
+    requireRole(user, [...FARM_STAFF, 'TRAN']);
+    const farms = onlyDrives(user) ? [user.propertyId] : (await this.pool.query<{ id: string }>(
+      `SELECT id FROM core.property
+        WHERE organization_id = $1 AND ($2::uuid[] IS NULL OR id = ANY($2))`,
+      [user.organizationId, user.propertyIds])).rows.map((farm) => farm.id);
+    const found = (await Promise.all(farms.map((propertyId) =>
+      this.shipments.list({ ...user, propertyId }, false, 'DISPATCHED')))).flat() as unknown as { shipmentId: string }[];
+    // Entre duas fazendas da mesma pessoa a viagem vem duas vezes: uma basta.
+    const open = [...new Map(found.map((trip) => [trip.shipmentId, trip])).values()];
+    const enabled = (await this.settings.get(user.organizationId))['tracking.enabled'];
+    const trips = await Promise.all(open.map(async (trip) => {
+      const access = await this.watching(user, trip.shipmentId);
+      const { rows } = access.watch
+        ? await this.pool.query<Fix>(
+          `SELECT * FROM (SELECT ${FIX} FROM core.shipment_position WHERE shipment_id = $1
+             ORDER BY recorded_at DESC LIMIT 600) p ORDER BY "recordedAt"`, [trip.shipmentId])
+        : { rows: [] as Fix[] };
+      const detail = await this.shipments.detail(
+        { ...user, propertyId: access.focus ?? user.propertyId }, trip.shipmentId) as unknown as Detail;
+      const told = journey(segments(rows), detail.checkpoints.filter((c) => c.kind !== 'LOADED'), facts(detail));
+      const notice = [...detail.checkpoints].reverse().find((c) => c.kind !== 'LOADED') ?? null;
+      return {
+        ...trip,
+        /** Falso: viagem que chega de outra organização; quem acompanha é ela. */
+        watch: access.watch,
+        driverAccess: access.watch ? access.driver : null,
+        last: told.last,
+        live: told.live,
+        stoppedSince: told.stoppedSince,
+        leftKm: told.leftKm,
+        walkedKm: told.walkedKm,
+        etaAt: told.etaAt,
+        notice,
+      };
+    }));
+    return { data: { enabled, trips, generatedAt: new Date() } };
+  }
+
+  /** Uma viagem inteira: a pasta, o caminho e a história. Vale em qualquer fazenda da pessoa. */
+  @Get('tracking/trips/:shipmentId')
+  async trip(@Param('shipmentId', tripPipe) shipmentId: string, @Req() request: Scoped) {
+    const { user } = request;
+    requireRole(user, [...FARM_STAFF, 'TRAN']);
+    const access = await this.watching(user, shipmentId);
+    if (!access.focus) throw notFound();
+    const shipment = await this.shipments.detail(
+      { ...user, propertyId: access.focus, timeZone: access.timeZone }, shipmentId) as unknown as Detail;
+    const { rows } = access.watch
+      ? await this.pool.query<Fix>(
+        `SELECT ${FIX} FROM core.shipment_position WHERE shipment_id = $1 ORDER BY recorded_at`, [shipmentId])
+      : { rows: [] as Fix[] };
+    // O peso é da fazenda dona do gado; a lista já sabe somar.
+    const { rows: weight } = await this.pool.query<{ total: string | null }>(
+      `SELECT sum(st.last_weight_kg) AS total FROM core.shipment_animal sa
+         JOIN read_model.animal_state st ON st.animal_id = sa.animal_id
+        WHERE sa.shipment_id = $1 AND $2`, [shipmentId, access.watch]);
+    return {
+      data: {
+        shipment: { ...shipment, totalWeightKg: weight[0].total },
+        watch: access.watch,
+        farmId: access.focus,
+        driverAccess: access.watch ? access.driver : null,
+        enabled: (await this.settings.get(user.organizationId))['tracking.enabled'],
+        ...journey(segments(rows), shipment.checkpoints, facts(shipment)),
+        generatedAt: new Date(),
+      },
+    };
+  }
+
+  /**
+   * Quem pode o quê numa viagem que já saiu. O caminho é da organização de
+   * origem (fazenda permitida) e do próprio motorista; a fazenda de destino
+   * vê a viagem, sem o caminho (AGENTS §3.6).
+   */
+  private async watching(user: AuthPrincipal, shipmentId: string) {
+    const staff = FARM_STAFF.some((role) => user.roles.includes(role));
+    const allowed = (farm: string | null) =>
+      !!farm && (user.propertyIds === null || user.propertyIds.includes(farm));
+    const { rows } = await this.pool.query(
+      `SELECT o.id AS "originId", o.uf AS "originUf", o.organization_id AS "originOrg",
+              dp.id AS "destinationId", dp.uf AS "destinationUf", dp.organization_id AS "destinationOrg",
+              COALESCE(d.active AND d.user_id = $2 AND d.organization_id = $3, false) AS drives,
+              CASE WHEN d.id IS NULL THEN 'NONE'
+                   WHEN EXISTS (
+                     SELECT 1 FROM core.app_user u
+                       JOIN core.user_role_binding b
+                         ON b.user_id = u.id AND b.organization_id = u.organization_id
+                      WHERE u.id = d.user_id AND u.status = 'ACTIVE' AND b.role_code = 'TRAN'
+                        AND b.valid_to IS NULL) THEN 'ACCESS'
+                   ELSE 'NO_ACCESS' END AS driver
+         FROM core.shipment s
+         JOIN core.property o ON o.id = s.origin_property_id
+         LEFT JOIN core.property dp ON dp.id = s.destination_property_id
+         LEFT JOIN core.driver d ON d.id = s.driver_id
+        WHERE s.id = $1 AND s.dispatched_at IS NOT NULL`,
+      [shipmentId, user.actorId, user.organizationId]);
+    const row = rows[0];
+    const origin = !!row && staff && row.originOrg === user.organizationId && allowed(row.originId);
+    const destination = !!row && staff && row.destinationOrg === user.organizationId && allowed(row.destinationId);
+    const drives = !!row?.drives;
+    const watch = origin || drives;
+    return {
+      watch,
+      driver: row?.driver as string | undefined,
+      focus: (watch ? row.originId : destination ? row.destinationId : null) as string | null,
+      timeZone: farmZone(watch ? row?.originUf : row?.destinationUf),
     };
   }
 
