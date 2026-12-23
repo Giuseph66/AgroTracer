@@ -1,0 +1,30 @@
+# Revisão do site, 23/12/2026
+
+O que apareceu ao percorrer o site tela por tela. Tamanho: **P** pequeno, **M** médio, **G** grande.
+
+## Em obra
+
+- [x] **Busca do alto serve para a tela aberta**, além de achar o animal. _(23/12/2026)_ (M)
+- [x] **Escolher quantas linhas por página**, de 15 a 500, em toda tabela. _(23/12/2026)_ (P)
+- [ ] **Busca e filtro onde falta:** pastos, cocho por lote, vacinas e remédios, calendário, exames, embarques. (M)
+- [ ] **Abate com painel do período**, busca e páginas. (M)
+- [ ] **Pendências mais completas.** (M)
+- [ ] **Histórico com cada parceiro:** compras, vendas, transporte e combinados. (M)
+- [ ] **Pessoas com busca e filtro.** (P)
+- [ ] **Motorista é uma pessoa só.** A frota mostra um número e Pessoas mostra outro. (M)
+- [ ] **Aparelhos para fazenda com muita gente:** busca, filtro, detalhe com endereço de rede e histórico. (M)
+- [ ] **Termo de uso** dizendo que o aparelho é rastreado e o que fica guardado. O texto precisa da revisão de advogado. (P)
+- [ ] **Quem mexeu abre o detalhe** do que mudou e traz o que veio dos aparelhos. (M)
+- [ ] **Papéis e acessos refeita.** Quem abre não entende para que serve. (G)
+- [ ] **Administrador do sistema com planos:** o que cada cliente pode ver e quanto pode usar. Vale por cima dos papéis da fazenda. (G)
+- [ ] **Fazenda nova só com autorização do administrador do sistema.** (P)
+- [ ] **Avisos com tela própria**, filtro por tipo e dia, ligar ou chamar no WhatsApp quem avisou. (G)
+- [ ] **Avisos e viagens em tempo real**, sem recarregar a página. (G)
+- [ ] **Site trava ao selecionar texto.** (P)
+
+## Para dar atenção depois
+
+- [ ] **Trazer planilha.** Rever a tela inteira. (M)
+- [ ] **Blockchain.** Rever o que a tela mostra e para quem. (M)
+- [ ] **Relatórios.** Rever quando o resto estiver pronto. (M)
+- [ ] **Cobrança dos planos.** O plano controla o acesso; cobrar continua fora do sistema. (G)
