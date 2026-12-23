@@ -1,9 +1,11 @@
-import { Download, Plus, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Download, Plus } from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
-import { average, calfWithoutBrucellosis, inHerd, inWithdrawal, phase, phaseOf, PHASES, StatusBadges } from '../lib/animals';
+import { average, calfWithoutBrucellosis, inHerd, inWithdrawal, phase, phaseOf, PHASES, StatusBadges, statusWords } from '../lib/animals';
 import { download } from '../lib/api';
+import { words } from '../lib/find';
+import { usePageSearch } from '../lib/page-search';
 import { useAuth } from '../lib/auth';
 import { age, ago, kg, NONE, number, today } from '../lib/format';
 import { BREEDS, label } from '../lib/labels';
@@ -89,7 +91,6 @@ function Herd({ animals }: { animals: Animal[] }) {
   const navigate = useNavigate();
   const paddocks = usePaddocks().data;
   const [params, setParams] = useSearchParams();
-  const [search, setSearch] = useState('');
   const list = situations(useTerm('alerts.noWeightDays', 60));
   const situation = list.find((item) => item.id === params.get('situacao')) ?? list[0]!;
   const paddockId = params.get('pasto') ?? '';
@@ -103,23 +104,24 @@ function Herd({ animals }: { animals: Animal[] }) {
     return next;
   }, { replace: true });
 
+  const chosen = useMemo(() => animals.filter((animal) =>
+    situation.match(animal) &&
+    (!paddockId || animal.paddockId === paddockId) &&
+    (!phaseId || (phaseOf(animal)?.id ?? 'sem') === phaseId)), [animals, situation, paddockId, phaseId]);
+  const text = useCallback((animal: Animal) => words(
+    animal.visualTagNumber, animal.rfidCode, animal.secondaryRfidCode, animal.officialAnimalId, animal.herdLot,
+    animal.sex === 'F' ? 'Fêmea' : 'Macho', animal.breedCode && label(BREEDS, animal.breedCode), phase(animal),
+    statusWords(animal), paddocks?.find((paddock) => paddock.id === animal.paddockId)?.name,
+  ), [paddocks]);
+  // A busca do alto vale para a lista e para os números em cima dela.
+  const { rows, query, clear: clearSearch } = usePageSearch(chosen, text);
   const clear = () => {
-    setSearch('');
+    clearSearch();
     setParams({}, { replace: true });
   };
 
-  const rows = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return animals.filter((animal) =>
-      situation.match(animal) &&
-      (!paddockId || animal.paddockId === paddockId) &&
-      (!phaseId || (phaseOf(animal)?.id ?? 'sem') === phaseId) &&
-      (!term || [animal.visualTagNumber, animal.rfidCode, animal.secondaryRfidCode, animal.officialAnimalId, animal.herdLot]
-        .some((value) => value?.toLowerCase().includes(term))));
-  }, [animals, situation, paddockId, phaseId, search]);
-
   const columns = useMemo(() => tableColumns(paddocks), [paddocks]);
-  const filtered = !!(search.trim() || situation.id || paddockId || phaseId);
+  const filtered = !!(query || situation.id || paddockId || phaseId);
 
   return (
     <>
@@ -134,12 +136,6 @@ function Herd({ animals }: { animals: Animal[] }) {
         <div className="stat"><span>Com número oficial</span><strong>{number(rows.filter((a) => a.officialAnimalId).length)}</strong></div>
       </div>
       <div className="filters">
-        <Field label="Procurar" className="grow">
-          <div className="search" style={{ margin: 0, width: '100%' }}>
-            <Search size={18} aria-hidden />
-            <input type="search" style={{ paddingLeft: 38 }} placeholder="Brinco, chip ou lote" value={search} onChange={(event) => setSearch(event.target.value)} />
-          </div>
-        </Field>
         <Field label="Situação">
           <select value={situation.id} onChange={(event) => setParam('situacao', event.target.value)}>
             {list.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
@@ -172,11 +168,12 @@ function Herd({ animals }: { animals: Animal[] }) {
             columns={columns}
             rowKey={(animal) => animal.animalId}
             onOpen={(animal) => navigate(`/rebanho/${animal.animalId}`)}
+            searchable={false}
             noun={['animal', 'animais']}
           />
         )
         : filtered
-          ? <Empty title="Nenhum animal com esse filtro" action={<Button onClick={clear}>Limpar filtros</Button>} />
+          ? <Empty title={query ? `Nenhum animal com “${query}”` : 'Nenhum animal com esse filtro'} action={<Button onClick={clear}>{query ? 'Limpar busca e filtros' : 'Limpar filtros'}</Button>} />
           : (
             <Empty title="Nenhum animal no rebanho" action={<Button onClick={() => setParam('situacao', 'fora')}>Ver quem saiu</Button>}>
               Os animais cadastrados já saíram do rebanho.
@@ -219,7 +216,7 @@ function tableColumns(paddocks: Paddock[] | undefined): Column<Animal>[] {
       // Ordena pela idade da fase, não pelo nome.
       sort: (a) => { const stage = phaseOf(a); return stage ? PHASES.indexOf(stage) : null; },
     },
-    { id: 'status', label: 'Situação', render: (a) => <StatusBadges animal={a} /> },
+    { id: 'status', label: 'Situação', search: statusWords, render: (a) => <StatusBadges animal={a} /> },
     { id: 'paddock', label: 'Pasto', render: paddockName, sort: (a) => a.paddockId ? names.get(a.paddockId) ?? null : null },
     { id: 'lot', minor: true, label: 'Lote', render: (a) => a.herdLot || NONE, sort: (a) => a.herdLot || null },
     {

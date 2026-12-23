@@ -9,6 +9,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError, get } from '../lib/api';
 import { inHerd } from '../lib/animals';
 import { useAuth } from '../lib/auth';
+import { words } from '../lib/find';
+import { usePageSearch, useSearchBox } from '../lib/page-search';
 import { date, dateTime, NONE, number, plural } from '../lib/format';
 import { EVENTS, label, SHIPMENT_STATUS } from '../lib/labels';
 import { useAnimals, useShipments } from '../lib/queries';
@@ -204,14 +206,19 @@ function Finder({ network }: { network: Network | undefined }) {
   const id = chosen ? params.get(chosen)!.trim() : '';
   const asked = params.get('ver') as Kind | null;
   const kind: Kind = chosen ?? (params.has('registro') ? 'codigo' : asked && ['viagem', 'lote', 'animal', 'codigo'].includes(asked) ? asked : 'viagem');
-  const open = (next: 'viagem' | 'lote' | 'animal', value: string) => setParams({ [next]: value });
+  const { setQuery } = useSearchBox();
+  // A busca era da lista: dentro da prova ela esconderia os registros.
+  const open = (next: 'viagem' | 'lote' | 'animal', value: string) => {
+    setQuery('');
+    setParams({ [next]: value });
+  };
   return (
     <Card title="Abrir as provas" flush>
       <div className="proof-tabs" data-guia="provas-conferir">
         <Tabs<Kind>
           value={kind}
           tabs={[{ id: 'viagem', label: 'Viagem' }, { id: 'lote', label: 'Lote' }, { id: 'animal', label: 'Animal' }, { id: 'codigo', label: 'Código' }]}
-          onChange={(next) => setParams({ ver: next })}
+          onChange={(next) => { setQuery(''); setParams({ ver: next }); }}
         />
       </div>
       {chosen ? <ChainView key={`${chosen}:${id}`} kind={chosen} id={id} ready={!!network} onBack={() => setParams({ ver: chosen })} />
@@ -227,22 +234,16 @@ type Option = { id: string; figure: ReactNode; title: string; detail: string; ba
 
 const SHOWN = 8;
 
-/** Lista de escolha com busca: um toque abre a corrente. */
-function Picker({ options, placeholder, guia, onOpen }: { options: Option[]; placeholder: string; guia?: string; onOpen: (id: string) => void }) {
-  const [term, setTerm] = useState('');
+const optionText = (option: Option) => words(option.title, option.detail);
+
+/** Lista de escolha, que a busca do alto filtra: um toque abre a corrente. */
+function Picker({ options, guia, onOpen }: { options: Option[]; guia?: string; onOpen: (id: string) => void }) {
+  const { rows: found, query, clear } = usePageSearch(options, optionText);
   const [limit, setLimit] = useState(SHOWN);
-  const wanted = term.trim().toLocaleLowerCase('pt-BR');
-  const found = options.filter((option) => !wanted || `${option.title} ${option.detail}`.toLocaleLowerCase('pt-BR').includes(wanted));
+  useEffect(() => setLimit(SHOWN), [query]);
   return (
     <>
-      <div className="filters">
-        <div className="search proof-search">
-          <Search size={18} aria-hidden />
-          <input type="search" aria-label={placeholder} placeholder={placeholder} value={term}
-            onChange={(event) => { setTerm(event.target.value); setLimit(SHOWN); }} />
-        </div>
-      </div>
-      {found.length === 0 ? <Empty title="Nada com essa busca">Apague ou mude o que escreveu.</Empty> : (
+      {found.length === 0 ? <Empty title={`Nada com “${query}”`} action={<Button onClick={clear}>Limpar busca</Button>} /> : (
         <ul className="proof-pick">
           {found.slice(0, limit).map((option) => (
             <li key={option.id} data-guia={guia}>
@@ -275,7 +276,6 @@ function Trips({ onOpen }: { onOpen: (id: string) => void }) {
         ? <Empty title="Nenhuma viagem ainda">Quando o gado embarcar, as provas da viagem aparecem aqui.</Empty>
         : (
           <Picker
-            placeholder="Procurar viagem"
             guia="provas-viagem"
             onOpen={onOpen}
             options={trips.map((trip) => ({
@@ -305,7 +305,6 @@ function Lots({ onOpen }: { onOpen: (name: string) => void }) {
           ? <Empty title="Nenhum lote montado">Monte um lote na tela de Lotes para ver as provas dele juntas.</Empty>
           : (
             <Picker
-              placeholder="Procurar lote"
               onOpen={onOpen}
               options={[...lots].sort(([a], [b]) => a.localeCompare(b, 'pt-BR', { numeric: true })).map(([name, total]) => ({
                 id: name,
@@ -330,7 +329,6 @@ function Animals({ network, onOpen }: { network: Network | undefined; onOpen: (i
         ? <Empty title="Nenhum animal nesta propriedade">Cadastre os animais para acompanhar as provas.</Empty>
         : (
           <Picker
-            placeholder="Procurar pelo brinco"
             onOpen={onOpen}
             options={data.map((animal) => ({
               id: animal.animalId,

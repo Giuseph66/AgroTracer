@@ -40,6 +40,14 @@ export function average(values: Animal['lastWeightKg'][]): number | null {
   return known.length ? known.reduce((sum, value) => sum + value, 0) / known.length : null;
 }
 
+/** O que as etiquetas de situação dizem, para a busca achar. */
+export function statusWords(animal: Animal): string {
+  return [
+    animal.quarantined && inHerd(animal) ? 'Em quarentena' : label(STATUS, animal.lifecycleStatus),
+    inHerd(animal) && inWithdrawal(animal) ? 'Em carência' : '',
+  ].filter(Boolean).join(' ');
+}
+
 export function StatusBadges({ animal }: { animal: Animal }) {
   return (
     <span className="row" style={{ gap: 5 }}>

@@ -1,9 +1,11 @@
 import { Upload } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import { useAuth } from '../lib/auth';
+import { words } from '../lib/find';
 import { plural } from '../lib/format';
+import { usePageSearch } from '../lib/page-search';
 import { DOCUMENT_CLASSES } from '../lib/labels';
 import { useDocuments } from '../lib/queries';
 import type { StoredDocument } from '../lib/types';
@@ -11,26 +13,16 @@ import { DocumentList, draftProblem, emptyDraft, NewDocumentFields, UPLOAD_ROLES
 import { Button, Card, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
 
 const PAGE = 30;
-const plain = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export function DocumentsPage() {
   const { hasRole } = useAuth();
   const query = useDocuments();
   const [params, setParams] = useSearchParams();
-  const [search, setSearch] = useState('');
-  const [shown, setShown] = useState(PAGE);
   const [sending, setSending] = useState<{ previous?: StoredDocument } | null>(null);
   const type = params.get('tipo') ?? '';
   const canUpload = hasRole(...UPLOAD_ROLES);
 
-  const setType = (value: string) => {
-    setShown(PAGE);
-    setParams(value ? { tipo: value } : {}, { replace: true });
-  };
-  const matches = (document: StoredDocument) =>
-    (!type || document.documentClass === type) &&
-    plain([document.title, document.number, document.issuer, document.fileName, ...document.links.map((link) => link.label)].join(' '))
-      .includes(plain(search.trim()));
+  const setType = (value: string) => setParams(value ? { tipo: value } : {}, { replace: true });
 
   return (
     <>
@@ -49,7 +41,6 @@ export function DocumentsPage() {
               </Empty>
             );
           }
-          const found = all.filter(matches);
           return (
             <>
               <div className="filters">
@@ -59,39 +50,53 @@ export function DocumentsPage() {
                     {Object.entries(DOCUMENT_CLASSES).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
                   </select>
                 </Field>
-                <Field label="Procurar" className="grow">
-                  <input
-                    type="search"
-                    value={search}
-                    placeholder="Nome, número ou brinco"
-                    onChange={(event) => { setSearch(event.target.value); setShown(PAGE); }}
-                  />
-                </Field>
               </div>
-              {found.length === 0
-                ? (
-                  <Empty title="Nenhum documento com esse filtro" action={<Button onClick={() => { setSearch(''); setType(''); }}>Limpar filtro</Button>} />
-                )
-                : (
-                  <>
-                    <DocumentList
-                      showLinks
-                      documents={found.slice(0, shown)}
-                      extra={(document) => canUpload && !document.replaced && (
-                        <Button small icon={Upload} onClick={() => setSending({ previous: document })}>Enviar versão nova</Button>
-                      )}
-                    />
-                    <div className="pager">
-                      <span>{plural(found.length, 'documento', 'documentos')}</span>
-                      {found.length > shown && <Button small onClick={() => setShown(shown + PAGE)}>Mostrar mais</Button>}
-                    </div>
-                  </>
+              <Found
+                all={all}
+                type={type}
+                onAllTypes={() => setType('')}
+                extra={(document) => canUpload && !document.replaced && (
+                  <Button small icon={Upload} onClick={() => setSending({ previous: document })}>Enviar versão nova</Button>
                 )}
+              />
             </>
           );
         }}</Loaded>
       </Card>
       {sending && <SendDialog previous={sending.previous} type={type} onClose={() => setSending(null)} />}
+    </>
+  );
+}
+
+function Found({ all, type, onAllTypes, extra }: {
+  all: StoredDocument[];
+  type: string;
+  onAllTypes: () => void;
+  extra: (document: StoredDocument) => ReactNode;
+}) {
+  const chosen = useMemo(() => all.filter((document) => !type || document.documentClass === type), [all, type]);
+  const text = useCallback((document: StoredDocument) => words(
+    document.title, document.number, document.issuer, document.fileName, DOCUMENT_CLASSES[document.documentClass],
+    document.createdByName, ...document.links.map((link) => link.label),
+  ), []);
+  const { rows: found, query, clear } = usePageSearch(chosen, text);
+  const [shown, setShown] = useState(PAGE);
+  useEffect(() => setShown(PAGE), [query, type]);
+  if (found.length === 0) {
+    return (
+      <Empty
+        title={query ? `Nenhum documento com “${query}”` : 'Nenhum documento desse tipo'}
+        action={<Button onClick={() => { clear(); onAllTypes(); }}>{query ? 'Limpar busca e filtro' : 'Limpar filtro'}</Button>}
+      />
+    );
+  }
+  return (
+    <>
+      <DocumentList showLinks documents={found.slice(0, shown)} extra={extra} />
+      <div className="pager">
+        <span>{plural(found.length, 'documento', 'documentos')}</span>
+        {found.length > shown && <Button small onClick={() => setShown(shown + PAGE)}>Mostrar mais</Button>}
+      </div>
     </>
   );
 }

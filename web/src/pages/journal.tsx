@@ -1,45 +1,52 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { get } from '../lib/api';
 import { describe } from '../lib/describe';
 import { dateTime, NONE, number, today } from '../lib/format';
 import { EVENTS, label } from '../lib/labels';
+import { useSearchBox } from '../lib/page-search';
 import { usePaddocks, useProducts } from '../lib/queries';
 import type { JournalEvent } from '../lib/types';
+import { PageSizeSelect, usePageSize } from '../ui/page-size';
 import { Badge, Button, Card, EarTag, Empty, Field, Loaded, PageHead } from '../ui/kit';
 
 type Journal = { data: JournalEvent[]; total: number; page: number; pageSize: number };
 
-const START = { type: '', from: '', to: '', q: '', page: 1 };
+const START = { type: '', from: '', to: '', page: 1 };
 
 /** Por onde o registro entrou. */
 const source = (row: { sourceSystem: string; deviceLabel: string | null }) => (row.sourceSystem === 'WEB' ? 'Site' : row.deviceLabel || 'Aparelho sem nome');
 
 export function JournalPage() {
   const [filters, setFilters] = useState(START);
-  const [search, setSearch] = useState('');
-
+  // O diário vem em páginas do servidor: a busca do alto vai junto no pedido.
+  const { query: typed, setQuery, report } = useSearchBox();
+  const [q, setQ] = useState('');
   useEffect(() => {
-    const timer = setTimeout(() => {
-      const q = search.trim();
-      setFilters((current) => (current.q === q ? current : { ...current, q, page: 1 }));
-    }, 300);
+    const timer = setTimeout(() => setQ(typed.trim()), 300);
     return () => clearTimeout(timer);
-  }, [search]);
+  }, [typed]);
+  const size = usePageSize();
+  useEffect(() => setFilters((current) => ({ ...current, page: 1 })), [q, size]);
 
   const query = useQuery({
-    queryKey: ['events', filters],
+    queryKey: ['events', filters, q, size],
     placeholderData: keepPreviousData,
     queryFn: () => {
-      const params = new URLSearchParams({ page: String(filters.page) });
-      for (const key of ['type', 'from', 'to', 'q'] as const) {
+      const params = new URLSearchParams({ page: String(filters.page), pageSize: String(size) });
+      for (const key of ['type', 'from', 'to'] as const) {
         if (filters[key]) params.set(key, filters[key]);
       }
+      if (q) params.set('q', q);
       return get<Journal>(`/events?${params}`);
     },
   });
+  const id = useId();
+  const total = query.data?.total;
+  useEffect(() => { if (total !== undefined) report(id, total); }, [id, total, report]);
+  useEffect(() => () => report(id, null), [id, report]);
 
   const paddocks = usePaddocks().data;
   const products = useProducts(true).data;
@@ -49,9 +56,10 @@ export function JournalPage() {
   };
 
   const change = (patch: Partial<typeof START>) => setFilters((current) => ({ ...current, ...patch, page: 1 }));
-  const filtered = !!(filters.type || filters.from || filters.to || filters.q);
+  const filtered = !!(filters.type || filters.from || filters.to || q);
   const clear = () => {
-    setSearch('');
+    setQuery('');
+    setQ('');
     setFilters(START);
   };
 
@@ -72,16 +80,13 @@ export function JournalPage() {
           <Field label="Até">
             <input type="date" value={filters.to} min={filters.from || undefined} max={today()} onChange={(event) => change({ to: event.target.value })} />
           </Field>
-          <Field label="Brinco ou pessoa" className="grow">
-            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
-          </Field>
-          {(filtered || search) && <Button variant="quiet" onClick={clear}>Limpar filtros</Button>}
+          {filtered && <Button variant="quiet" onClick={clear}>Limpar filtros</Button>}
         </div>
         <Loaded query={query}>
           {(result) => {
             if (result.data.length === 0) {
               return filtered
-                ? <Empty title="Nenhum registro com estes filtros" action={<Button onClick={clear}>Limpar filtros</Button>}>Mude o período, o tipo ou a busca.</Empty>
+                ? <Empty title={q ? `Nenhum registro com “${q}”` : 'Nenhum registro com estes filtros'} action={<Button onClick={clear}>{q ? 'Limpar busca e filtros' : 'Limpar filtros'}</Button>}>A busca acha brinco, pessoa, aparelho e observação.</Empty>
                 : <Empty title="Nenhum registro ainda">Quando o campo registrar e enviar, aparece aqui.</Empty>;
             }
             const pages = Math.max(1, Math.ceil(result.total / result.pageSize));
@@ -117,7 +122,8 @@ export function JournalPage() {
                   </table>
                 </div>
                 <div className="pager">
-                  <span>{number(result.total)} {result.total === 1 ? 'registro' : 'registros'}</span>
+                  <span>{number(result.total)} {result.total === 1 ? 'registro' : 'registros'}{q && `, com “${q}”`}</span>
+                  {result.total > 15 && <PageSizeSelect />}
                   {pages > 1 && (
                     <div className="row">
                       <Button small disabled={query.isPlaceholderData || result.page <= 1} onClick={() => setFilters({ ...filters, page: result.page - 1 })}>Anterior</Button>

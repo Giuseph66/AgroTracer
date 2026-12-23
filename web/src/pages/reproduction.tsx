@@ -1,12 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Baby, Heart, HeartPulse, Search, Syringe } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { Baby, Heart, HeartPulse, Syringe } from 'lucide-react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { inHerd, onFarm } from '../lib/animals';
 import { ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { words } from '../lib/find';
 import { age, date, NONE, number, occurredAt, plural, today } from '../lib/format';
+import { usePageSearch } from '../lib/page-search';
 import { BREEDS, label, PREGNANCY_RESULTS } from '../lib/labels';
 import { useAnimals, useList, usePaddocks } from '../lib/queries';
 import { recordFact, useRecord, type Fact } from '../lib/record';
@@ -105,12 +107,14 @@ function Due({ female }: { female: Female }) {
 }
 
 function Females({ females, onOpen }: { females: Female[]; onOpen: (female: Female) => void }) {
-  const [search, setSearch] = useState('');
   const [situation, setSituation] = useState<Situation | ''>('');
-  const term = search.trim().toLowerCase();
-  const rows = females.filter((female) =>
-    (!situation || female.situation === situation) &&
-    (!term || female.visualTagNumber?.toLowerCase().includes(term)));
+  const chosen = useMemo(() => females.filter((female) => !situation || female.situation === situation), [females, situation]);
+  const text = useCallback((female: Female) => words(
+    female.visualTagNumber, female.breedCode && label(BREEDS, female.breedCode), SITUATIONS[female.situation].name,
+    female.since && date(female.since), female.expectedCalving && date(female.expectedCalving),
+    female.suggestedCalving && date(female.suggestedCalving), ...female.history.map((row) => row.sire),
+  ), []);
+  const { rows, query, clear } = usePageSearch(chosen, text);
   return (
     <>
       <div className="stats" style={{ borderBottom: '1px solid var(--line)' }}>
@@ -122,12 +126,6 @@ function Females({ females, onOpen }: { females: Female[]; onOpen: (female: Fema
         ))}
       </div>
       <div className="filters">
-        <Field label="Procurar" className="grow">
-          <div className="search" style={{ margin: 0, width: '100%' }}>
-            <Search size={18} aria-hidden />
-            <input type="search" placeholder="Número do brinco" value={search} onChange={(event) => setSearch(event.target.value)} />
-          </div>
-        </Field>
         <Field label="Situação">
           <select value={situation} onChange={(event) => setSituation(event.target.value as Situation | '')}>
             <option value="">Todas</option>
@@ -136,12 +134,13 @@ function Females({ females, onOpen }: { females: Female[]; onOpen: (female: Fema
         </Field>
       </div>
       {rows.length === 0
-        ? <Empty title="Nenhuma fêmea com esse filtro" action={<Button onClick={() => { setSearch(''); setSituation(''); }}>Limpar filtros</Button>} />
+        ? <Empty title={query ? `Nenhuma fêmea com “${query}”` : 'Nenhuma fêmea com esse filtro'} action={<Button onClick={() => { clear(); setSituation(''); }}>{query ? 'Limpar busca e filtros' : 'Limpar filtros'}</Button>} />
         : (
           <div><DataTable
             rows={rows}
             rowKey={(female) => female.animalId}
             onOpen={onOpen}
+            searchable={false}
             noun={['fêmea', 'fêmeas']}
             columns={[
               { id: 'tag', label: 'Brinco', sort: (female) => female.visualTagNumber, render: (female) => <EarTag number={female.visualTagNumber} size={40} /> },

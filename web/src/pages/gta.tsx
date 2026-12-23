@@ -2,13 +2,15 @@ import './gta.css';
 
 import { Download, FilePlus2, Printer } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { download, saveBlob } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { onlyDrives } from '../lib/driver';
+import { words } from '../lib/find';
 import { date, NONE, number, plural, today } from '../lib/format';
+import { usePageSearch } from '../lib/page-search';
 import { useDocuments, useList } from '../lib/queries';
 import { useRecord } from '../lib/record';
 import { DocumentField } from '../ui/documents';
@@ -213,18 +215,21 @@ function GuideFile({ row }: { row: Row }) {
 
 function Content({ guides, missing, onEdit }: { guides: Row[]; missing: Trip[]; onEdit: (target: GtaTarget) => void }) {
   const { user, canRecord } = useAuth();
-  const [text, setText] = useState('');
   const [filter, setFilter] = useState('');
   const [printing, setPrinting] = useState(false);
   const canEdit = canRecord('GTA_REGISTERED');
 
-  const term = text.trim().toLowerCase();
-  const rows = guides.filter((row) => {
-    if (term && ![code(row), row.originName, row.destinationName].some((value) => value?.toLowerCase().includes(term))) return false;
+  const chosen = useMemo(() => guides.filter((row) => {
     if (filter === 'ALL') return true;
     if (filter === 'DIFFERENT') return differs(row);
     return filter ? row.situation === filter : !old(row);
-  });
+  }), [guides, filter]);
+  const guideText = useCallback((row: Row) => words(
+    code(row), route(row), situationText(row), row.issuedOn && date(row.issuedOn), row.validUntil && date(row.validUntil),
+  ), []);
+  const { rows, query, clear } = usePageSearch(chosen, guideText);
+  const tripText = useCallback((trip: Trip) => words(route(trip), 'sem guia', trip.dispatchedAt && date(trip.dispatchedAt)), []);
+  const waiting = usePageSearch(missing, tripText).rows;
   const total = (situation: Situation) => guides.filter((row) => row.situation === situation).length;
 
   /** A guia só pode ser informada na fazenda de onde o gado saiu. */
@@ -302,9 +307,9 @@ function Content({ guides, missing, onEdit }: { guides: Row[]; missing: Trip[]; 
         <Stat title="Valendo" value={total('VALID')} note="Em viagem" />
       </section>
 
-      {missing.length > 0 && (
+      {waiting.length > 0 && (
         <Card title="Viagens sem guia">
-          {missing.map((trip) => (
+          {waiting.map((trip) => (
             <div key={trip.shipmentId} className="gta-missing">
               <div>
                 <strong className="break">{route(trip)}</strong>
@@ -318,9 +323,6 @@ function Content({ guides, missing, onEdit }: { guides: Row[]; missing: Trip[]; 
 
       <Card flush>
         <div className="filters">
-          <Field label="Procurar" className="grow">
-            <input value={text} placeholder="Número, origem ou destino" onChange={(event) => setText(event.target.value)} />
-          </Field>
           <Field label="Situação">
             <select value={filter} onChange={(event) => setFilter(event.target.value)}>
               <option value="">Em uso e usadas</option>
@@ -335,9 +337,14 @@ function Content({ guides, missing, onEdit }: { guides: Row[]; missing: Trip[]; 
           <Button icon={Printer} disabled={rows.length === 0} onClick={print}>Imprimir</Button>
         </div>
         {rows.length > 0 ? (
-          <DataTable rows={rows} columns={columns} rowKey={(row) => row.id} pageSize={printing ? rows.length : undefined} noun={['guia', 'guias']} />
+          <DataTable rows={rows} columns={columns} rowKey={(row) => row.id} searchable={false} pageSize={printing ? rows.length : undefined} noun={['guia', 'guias']} />
         ) : guides.length > 0 ? (
-          <Empty title="Nenhuma guia com esse filtro">Mude a busca ou a situação.</Empty>
+          <Empty
+            title={query ? `Nenhuma guia com “${query}”` : 'Nenhuma guia com esse filtro'}
+            action={query ? <Button onClick={clear}>Limpar busca</Button> : undefined}
+          >
+            Mude a situação para Todas para olhar também as antigas.
+          </Empty>
         ) : (
           <Empty title="Nenhuma guia anotada">
             {onlyDrives(user.roles) ? 'Quando a fazenda anotar a guia da sua viagem, ela aparece aqui.' : 'Informe a GTA ao montar o embarque ou depois, pela viagem sem guia.'}

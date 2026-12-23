@@ -2,13 +2,15 @@ import './fleet.css';
 
 import { useQuery } from '@tanstack/react-query';
 import { Pencil, Plus, Smartphone } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { get } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { VEHICLE_KINDS } from '../lib/labels';
-import { plural } from '../lib/format';
+import { plural, phoneText } from '../lib/format';
+import { plate, words } from '../lib/find';
+import { usePageSearch, useSearchBox } from '../lib/page-search';
 import { useDrivers, usePartners, useVehicles } from '../lib/queries';
 import { useTerm } from '../lib/settings';
 import { inSupport } from '../lib/support';
@@ -19,7 +21,7 @@ import {
 } from '../ui/driver-link';
 import { Badge, Button, Card, Choice, Empty, Field, Loaded, messageOf, Notice, PageHead, Tabs, useToast } from '../ui/kit';
 import {
-  ActiveButton, AnttHint, changes, Expiry, expiry, FormDialog, inSituation, matches, Phone, SituationFilter,
+  ActiveButton, AnttHint, changes, Expiry, expiry, FormDialog, inSituation, Phone, SituationFilter,
   useCanEdit, useSaveRegistry, type Situation,
 } from './partners';
 
@@ -45,7 +47,7 @@ export function FleetPage() {
   const partners = carriers.data ?? [];
   const [vehicle, setVehicle] = useState<Vehicle | 'new' | null>(null);
   const [driver, setDriver] = useState<LinkedDriver | 'new' | null>(null);
-  const [search, setSearch] = useState('');
+  const { setQuery } = useSearchBox();
   const [situation, setSituation] = useState<Situation>('active');
   const { user, can } = useAuth();
   // O código abre o aplicativo como o motorista: o suporte não gera.
@@ -68,15 +70,11 @@ export function FleetPage() {
   });
   const carrierRntrc = (id: string | null) => partners.find((partner) => partner.id === id)?.rntrcValidUntil;
 
-  const filters = (placeholder: string) => (
+  const filters = (
     <div className="filters">
-      <Field label="Procurar" className="grow">
-        <input type="search" placeholder={placeholder} value={search} onChange={(event) => setSearch(event.target.value)} />
-      </Field>
       <SituationFilter value={situation} onChange={setSituation} />
     </div>
   );
-  const nothingFound = <Empty title="Nada com esses filtros">Mude a busca ou a situação.</Empty>;
 
   return (
     <>
@@ -92,7 +90,7 @@ export function FleetPage() {
         <Tabs<Tab>
           value={tab}
           onChange={(next) => {
-            setSearch('');
+            setQuery('');
             setParams(next === 'veiculos' ? {} : { aba: next }, { replace: true });
           }}
           tabs={[{ id: 'veiculos', label: 'Veículos' }, { id: 'motoristas', label: 'Motoristas' }]}
@@ -109,14 +107,12 @@ export function FleetPage() {
             if (all.length === 0) {
               return <Empty title="Nenhum veículo cadastrado">{canEdit ? 'Cadastre o primeiro pela placa.' : 'Peça ao responsável pela fazenda para cadastrar.'}</Empty>;
             }
-            const rows = all.filter((row) => inSituation(situation, row.active) &&
-              matches(search, row.plate, row.plate.replace(/^(.{3})/, '$1-'), row.description, row.carrierName));
             const late = all.filter((row) => row.active && (warns(row.licenseValidUntil) || warns(carrierRntrc(row.carrierPartnerId)))).length;
             return (
               <>
-                {filters('Placa ou transportadora')}
+                {filters}
                 <Warnings count={late} />
-                {rows.length === 0 ? nothingFound : (
+                <Found rows={all.filter((row) => inSituation(situation, row.active))} text={vehicleText}>{(rows) => (
                   <div className="reg-grid">
                     {rows.map((row) => (
                       <article key={row.id} className="reg-card">
@@ -140,7 +136,7 @@ export function FleetPage() {
                       </article>
                     ))}
                   </div>
-                )}
+                )}</Found>
               </>
             );
           }}</Loaded>
@@ -149,12 +145,10 @@ export function FleetPage() {
             if (all.length === 0) {
               return <Empty title="Nenhum motorista cadastrado">{canEdit ? 'Cadastre quem dirige os embarques.' : 'Peça ao responsável pela fazenda para cadastrar.'}</Empty>;
             }
-            const rows = (all as LinkedDriver[]).filter((row) => inSituation(situation, row.active) &&
-              matches(search, row.name, row.carrierName, row.phone));
             const late = all.filter((row) => row.active && (warns(row.licenseValidUntil) || warns(row.rntrcValidUntil) || warns(carrierRntrc(row.carrierPartnerId)))).length;
             return (
               <>
-                {filters('Nome, telefone ou transportadora')}
+                {filters}
                 <Warnings count={late} />
                 <p className="soft small fleet-count">
                   {driverCounts(all.filter((row) => row.active).length, (all as LinkedDriver[]).filter((row) => row.active && row.userId).length)}
@@ -172,7 +166,7 @@ export function FleetPage() {
                     </div>
                   </div>
                 )}
-                {rows.length === 0 ? nothingFound : (
+                <Found rows={(all as LinkedDriver[]).filter((row) => inSituation(situation, row.active))} text={driverText}>{(rows) => (
                   <div className="reg-grid">
                     {rows.map((row) => (
                       <article key={row.id} className="reg-card">
@@ -212,7 +206,7 @@ export function FleetPage() {
                       </article>
                     ))}
                   </div>
-                )}
+                )}</Found>
               </>
             );
           }}</Loaded>
@@ -225,6 +219,26 @@ export function FleetPage() {
       {recording && <LinkRecordDialog person={recording} drivers={free} onClose={() => setRecording(null)} />}
     </>
   );
+}
+
+const vehicleText = (row: Vehicle) =>
+  words(plate(row.plate), VEHICLE_KINDS[row.kind], row.description, row.carrierName, row.notes);
+const driverText = (row: LinkedDriver) => words(
+  row.name, row.userName, row.carrierName, row.phone, row.phone && phoneText(row.phone), row.licenseCategory, row.notes,
+);
+
+/** Cartões que sobraram da busca do alto; sem nenhum, diz o que não achou. */
+function Found<T>({ rows, text, children }: { rows: T[]; text: (row: T) => string; children: (rows: T[]) => ReactNode }) {
+  const found = usePageSearch(rows, text);
+  if (found.rows.length === 0) {
+    return (
+      <Empty
+        title={found.query ? `Nada com “${found.query}” aqui` : 'Nada com essa situação'}
+        action={found.query ? <Button onClick={found.clear}>Limpar busca</Button> : undefined}
+      />
+    );
+  }
+  return <>{children(found.rows)}</>;
 }
 
 /** Diz sem rodeio se o motorista entra no sistema. */

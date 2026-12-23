@@ -7,7 +7,7 @@
 .rep-scroll td:first-child { min-width: 112px; }
 .rep-official .table-wrap td, .rep-official .table-wrap th { padding-inline: 10px; }
 @media screen {
-  .rep-official .rep-more { display: none !important; }
+  .rep-official .rep-more, .rep .rep-hidden { display: none !important; }
 }
 @media print {
   .rep-downloads, .rep .page-head p { display: none; }

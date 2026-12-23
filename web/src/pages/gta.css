@@ -5,3 +5,5 @@
 .gta-badges { display: flex; flex-wrap: wrap; gap: 4px; }
 .gta-nowrap, .gta-nowrap .btn { white-space: nowrap; }
 @media print { .gta-nowrap .btn, .gta-missing .btn { display: none; } }
+/* O recado de trocar de fazenda é uma frase: no celular ela quebra a linha. */
+.gta-nowrap .small { white-space: normal; }

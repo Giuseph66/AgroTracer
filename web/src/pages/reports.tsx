@@ -1,11 +1,13 @@
 import { Download, Printer } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 
 import { download } from '../lib/api';
 import { inHerd } from '../lib/animals';
 import { useAuth } from '../lib/auth';
 import { date, NONE, number, today } from '../lib/format';
+import { words } from '../lib/find';
+import { usePageSearch } from '../lib/page-search';
 import { useAnimals, useList } from '../lib/queries';
 import { inSupport } from '../lib/support';
 import type { Animal } from '../lib/types';
@@ -137,7 +139,15 @@ function Report({ property, sheets }: { property: string; sheets: boolean }) {
   );
 }
 
+const rowText = (row: string[]) => row.join(' ');
+const pendingText = (animal: Animal) => words(
+  animalLabel(animal), animal.officialAnimalId, animal.rfidCode, animal.sex === 'F' ? 'Fêmea' : 'Macho', date(animal.birthDate),
+);
+
 function Result({ table, property, empty }: { table: Table; property: string; empty: string }) {
+  const { rows, query } = usePageSearch(table.rows, rowText);
+  // A busca só esconde na tela: o impresso é o relatório inteiro.
+  const found = useMemo(() => new Set(rows), [rows]);
   return (
     <>
       <div className="rep-head">
@@ -149,6 +159,11 @@ function Result({ table, property, empty }: { table: Table; property: string; em
           {table.summary.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}
         </dl>
       )}
+      {query && table.rows.length > 0 && (
+        <p className="rep-note soft small">
+          {rows.length === 0 ? `Nada com “${query}” neste relatório.` : `Mostrando ${number(rows.length)} de ${number(table.rows.length)} linhas, com “${query}”.`}
+        </p>
+      )}
       {table.rows.length === 0 ? <Empty title="Nada para mostrar">{empty}</Empty> : (
         // Todas as linhas na tela: o que se imprime é o relatório inteiro.
         <div className="table-wrap rep-scroll">
@@ -158,7 +173,7 @@ function Result({ table, property, empty }: { table: Table; property: string; em
             </thead>
             <tbody>
               {table.rows.map((row, index) => (
-                <tr key={index}>
+                <tr key={index} className={found.has(row) ? '' : 'rep-hidden'}>
                   {row.map((cell, at) => (
                     <td key={at} className={table.columns[at]?.kind === 'number' ? 'num' : ''}>{cell || NONE}</td>
                   ))}
@@ -249,11 +264,12 @@ const VALID_OFFICIAL = /^076\d{12}$/;
 function Official({ animals, property }: { animals: Animal[]; property: string }) {
   const [all, setAll] = useState(false);
   const total = animals.length;
+  const pending = useMemo(() => animals
+    .filter((animal) => !VALID_OFFICIAL.test(animal.officialAnimalId ?? ''))
+    .sort((a, b) => animalLabel(a).localeCompare(animalLabel(b), 'pt-BR', { numeric: true })), [animals]);
+  const { rows: found, query } = usePageSearch(pending, pendingText);
   if (total === 0) return <Empty title="Nenhum animal no rebanho">Cadastre os animais no campo para ver a situação.</Empty>;
   const valid = animals.filter((animal) => VALID_OFFICIAL.test(animal.officialAnimalId ?? '')).length;
-  const pending = animals
-    .filter((animal) => !VALID_OFFICIAL.test(animal.officialAnimalId ?? ''))
-    .sort((a, b) => animalLabel(a).localeCompare(animalLabel(b), 'pt-BR', { numeric: true }));
   const chip = animals.filter((animal) => animal.rfidCode).length;
   // Arredonda para baixo: 100% só quando não falta nenhum.
   const row = (text: string, value: number) => ({ label: `${text} (${number(Math.floor((value / total) * 100))}%)`, value });
@@ -279,7 +295,7 @@ function Official({ animals, property }: { animals: Animal[]; property: string }
               <thead><tr><th>Animal</th><th>Situação</th><th>Chip</th><th>Sexo</th><th>Nascimento</th></tr></thead>
               <tbody>
                 {pending.map((animal, index) => (
-                  <tr key={animal.animalId} className={!all && index >= 10 ? 'rep-more' : ''}>
+                  <tr key={animal.animalId} className={query ? found.includes(animal) ? '' : 'rep-hidden' : !all && index >= 10 ? 'rep-more' : ''}>
                     <td data-label="Animal"><div><Link to={`/rebanho/${animal.animalId}`}>{animalLabel(animal)}</Link></div></td>
                     <td data-label="Situação"><div>{animal.officialAnimalId ? `Fora do padrão: ${animal.officialAnimalId}` : 'Falta'}</div></td>
                     <td data-label="Chip" className="mono"><div>{animal.rfidCode ?? NONE}</div></td>
@@ -290,7 +306,8 @@ function Official({ animals, property }: { animals: Animal[]; property: string }
               </tbody>
             </table>
           </div>
-          {pending.length > 10 && (
+          {query && found.length === 0 && <p className="soft">Nada com “{query}” nesta lista.</p>}
+          {!query && pending.length > 10 && (
             <div className="row">
               <Button small onClick={() => setAll(!all)}>{all ? 'Mostrar menos' : `Mostrar os ${number(pending.length)}`}</Button>
             </div>

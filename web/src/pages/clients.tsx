@@ -1,11 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Copy, KeyRound, LifeBuoy, Lock, LockOpen, MessageCircle, Pencil, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { send } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { words } from '../lib/find';
 import { date, dateTime, NONE, number } from '../lib/format';
+import { usePageSearch } from '../lib/page-search';
 import { useList } from '../lib/queries';
 import type { Client, ClientDetail } from '../lib/types';
 import { Badge, Button, Card, Choice, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
@@ -21,7 +23,6 @@ const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO R
 
 const nameOf = (client: Client) => client.tradeName || client.legalName;
 const place = (client: Client) => [client.municipality, client.uf].filter(Boolean).join(', ');
-const plain = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 function Status({ client }: { client: Client }) {
   return client.status === 'ACTIVE' ? <Badge tone="ok">Ativo</Badge> : <Badge tone="warn" icon={Lock}>Suspenso</Badge>;
@@ -67,18 +68,16 @@ export function ClientsPage() {
 
 function ClientList({ list }: { list: Client[] }) {
   const navigate = useNavigate();
-  const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
-  const term = plain(search.trim());
-  const rows = list.filter((client) =>
-    (!status || client.status === status) &&
-    (!term || plain([client.tradeName, client.legalName, client.cnpj, client.municipality].filter(Boolean).join(' ')).includes(term)));
+  const chosen = useMemo(() => list.filter((client) => !status || client.status === status), [list, status]);
+  const text = useCallback((client: Client) => words(
+    client.tradeName, client.legalName, client.cnpj, client.cnpj?.replace(/\D/g, ''), client.municipality, client.uf,
+    client.phone, client.email, client.status === 'ACTIVE' ? 'Ativo' : 'Suspenso',
+  ), []);
+  const { rows, query, clear } = usePageSearch(chosen, text);
   return (
     <>
       <div className="filters">
-        <Field label="Procurar" className="grow">
-          <input type="search" placeholder="Nome, CNPJ ou município" value={search} onChange={(event) => setSearch(event.target.value)} />
-        </Field>
         <Field label="Situação">
           <select value={status} onChange={(event) => setStatus(event.target.value)}>
             <option value="">Todos</option>
@@ -88,11 +87,12 @@ function ClientList({ list }: { list: Client[] }) {
         </Field>
       </div>
       {rows.length === 0
-        ? <Empty title="Nada com esse filtro">Mude a busca ou escolha Todos.</Empty>
+        ? <Empty title={query ? `Nenhum cliente com “${query}”` : 'Nada com esse filtro'} action={query ? <Button onClick={clear}>Limpar busca</Button> : undefined}>Ou escolha Todos em Situação.</Empty>
         : (
           <DataTable
             rows={rows}
             rowKey={(client) => client.id}
+            searchable={false}
             noun={['cliente', 'clientes']}
             onOpen={(client) => navigate(`/clientes/${client.id}`)}
             columns={[

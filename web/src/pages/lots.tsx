@@ -1,13 +1,15 @@
 import './lots.css';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Boxes, Download, Plus, Search, ShieldCheck } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { ArrowLeft, Boxes, Download, Plus, ShieldCheck } from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { ApiError, saveBlob } from '../lib/api';
-import { average, inHerd, inWithdrawal, onFarm, phase, phaseOf, PHASES, StatusBadges } from '../lib/animals';
+import { average, inHerd, inWithdrawal, onFarm, phase, phaseOf, PHASES, StatusBadges, statusWords } from '../lib/animals';
 import { useAuth } from '../lib/auth';
+import { words } from '../lib/find';
+import { usePageSearch, useSearchBox } from '../lib/page-search';
 import { age, kg, NONE, number, plural, today } from '../lib/format';
 import { useAnimals, usePaddocks } from '../lib/queries';
 import { useRecord } from '../lib/record';
@@ -105,16 +107,20 @@ function Content() {
   const animals = useAnimals();
   const paddocks = usePaddocks().data;
   const [params, setParams] = useSearchParams();
-  const [search, setSearch] = useState('');
   const [action, setAction] = useState<Action | null>(null);
   const openName = params.get('lote');
-  const open = (name: string | null) => setParams(name ? { lote: name } : {});
+  const { setQuery } = useSearchBox();
+  const open = (name: string | null) => {
+    // A busca era da lista de lotes: dentro do lote ela esconderia os animais.
+    setQuery('');
+    setParams(name ? { lote: name } : {});
+  };
 
   const herd = useMemo(() => animals.data?.filter(inHerd) ?? [], [animals.data]);
   const lots = useMemo(() => lotsOf(herd, paddocks), [herd, paddocks]);
-  const term = search.trim().toLocaleLowerCase('pt-BR');
-  const rows = useMemo(() => lots.filter((lot) => !term ||
-    [lot.name, lot.paddocks].some((value) => value.toLocaleLowerCase('pt-BR').includes(term))), [lots, term]);
+  const lotText = useCallback((lot: Lot) => words(lot.name, lot.paddocks, lot.phase, lot.alerts > 0 && 'alerta'), []);
+  // Dentro de um lote a busca é da tabela de animais, não desta.
+  const { rows, query, clear } = usePageSearch(lots, lotText, openName === null);
   const opened = openName === null ? undefined : lots.find((lot) => lot.name === openName);
   const canMove = canRecord('LOT_CHANGE') && !!animals.data;
 
@@ -232,17 +238,9 @@ function Content() {
                 </Empty>
               ) : (
                 <>
-                  <div className="filters">
-                    <Field label="Procurar" className="grow">
-                      <div className="search" style={{ margin: 0, width: '100%' }}>
-                        <Search size={18} aria-hidden />
-                        <input type="search" style={{ paddingLeft: 38 }} placeholder="Nome do lote ou pasto" value={search} onChange={(event) => setSearch(event.target.value)} />
-                      </div>
-                    </Field>
-                  </div>
                   {rows.length > 0
-                    ? <div className="lot-table"><DataTable rows={rows} columns={columns} rowKey={(lot) => lot.name} onOpen={(lot) => open(lot.name)} noun={['lote', 'lotes']} /></div>
-                    : <Empty title="Nenhum lote com essa busca" action={<Button onClick={() => setSearch('')}>Limpar busca</Button>} />}
+                    ? <div className="lot-table"><DataTable rows={rows} columns={columns} rowKey={(lot) => lot.name} searchable={false} onOpen={(lot) => open(lot.name)} noun={['lote', 'lotes']} /></div>
+                    : <Empty title={`Nenhum lote com “${query}”`} action={<Button onClick={clear}>Limpar busca</Button>} />}
                 </>
               )}
             </Card>
@@ -261,7 +259,7 @@ function LotAnimals({ animals, paddocks }: { animals: Animal[]; paddocks: Paddoc
     { id: 'tag', label: 'Brinco', sort: (a) => a.visualTagNumber, render: (a) => <EarTag number={a.visualTagNumber} size={40} /> },
     { id: 'animal', label: 'Animal', render: (a) => [a.sex === 'F' ? 'Fêmea' : 'Macho', a.birthDate && age(a.birthDate)].filter(Boolean).join(', ') },
     { id: 'phase', label: 'Fase', render: (a) => phase(a) ?? <span className="soft">Não informada</span> },
-    { id: 'status', label: 'Situação', render: (a) => <StatusBadges animal={a} /> },
+    { id: 'status', label: 'Situação', search: statusWords, render: (a) => <StatusBadges animal={a} /> },
     { id: 'paddock', label: 'Pasto', render: (a) => a.paddockId ? names.get(a.paddockId) ?? (paddocks ? 'Outro pasto' : NONE) : 'Sem pasto' },
     { id: 'weight', label: 'Peso', numeric: true, sort: (a) => a.lastWeightKg === null ? null : Number(a.lastWeightKg), render: (a) => kg(a.lastWeightKg) },
     { id: 'gmd', label: 'Ganho por dia', numeric: true, sort: (a) => a.gmdKgDay === null ? null : Number(a.gmdKgDay), render: (a) => kg(a.gmdKgDay, 2) },
