@@ -14,6 +14,15 @@ Resumo do que saiu da lista. O detalhe técnico está no
   modo de interface muda na hora e respeita o papel da pessoa.
 - **Quem avisou vê** que viram, responderam ou resolveram.
 
+- **Voz:** o aplicativo só fala no toque em "Ouvir". Os termos aparecem uma vez,
+  depois de entrar.
+- **Brete:** apartar, magro ou gordo, cobertura, prenha ou vazia, carência em
+  vermelho e engordou ou emagreceu na pesagem, busca pelo fim do número oficial.
+- **Pasto:** contar, ronda, chuva, meu dia, chamar o responsável, responder aviso e
+  mandar o lugar.
+
+O aplicativo desta lista ainda está fora do GitHub, no ramo `obra/apk`.
+
 ## Viagens
 
 - Rastreio que segue com o aplicativo fechado e guarda o caminho sem internet.
@@ -26,6 +35,8 @@ Resumo do que saiu da lista. O detalhe técnico está no
 
 - Pasta do embarque com etapas que ficam verdes e impressão de tudo num PDF só.
 - Nota emitida fora: guarda, lê o XML e avisa se não bate com a carga.
+- Aba de nota fiscal: lista das notas e rascunho com o DANFE ao lado, sem validade.
+- Documento novo herda os vínculos do antigo; folha para o frigorífico num PDF.
 - Leitura de cocho com a escala da fazenda e sugestão de trato.
 
 ## Site
@@ -38,6 +49,17 @@ Resumo do que saiu da lista. O detalhe técnico está no
 - Provas de viagem, lote, animal ou código num lugar só.
 - Seletor próprio de fazenda; menu com o pé mais limpo; ajuda no "?".
 
+- Planilha `.xlsx`, resultado de vários exames de uma vez, comprovante da
+  brucelose, prazos do PNIB, data de venda do lote, uso e descanso dos pastos, ronda
+  e chuva.
+- Compra ligada ao vendedor; motoristas repetidos se juntam; "antes e depois" em
+  fazenda, organização, papéis e calendário.
+
+## Para quem vende o sistema
+
+- Implantação guiada, saúde de cada cliente em números, comunicados, pedidos de
+  ajuda, cobrança marcada à mão, aviso de aplicativo antigo e marca do cliente.
+
 ## Pessoas, acesso e planos
 
 - Papéis próprios, tirar acesso de uma pessoa só, motorista como pessoa única.
@@ -45,7 +67,8 @@ Resumo do que saiu da lista. O detalhe técnico está no
 - Celular bloqueado vale para o telefone, com recado, tentativas, aba e aviso.
 - Termos de uso, privacidade e segurança, com "li e concordo".
 - Planos e limites por cliente ([Doc 26](../26-PLANOS-E-LIMITES.md)); fazenda nova só com
-  autorização da plataforma.
+  autorização da plataforma. Os furos achados na revisão foram fechados, com teste.
+- Desligar um celular devolve a vaga sem suspender a pessoa.
 
 ## Decidido
 

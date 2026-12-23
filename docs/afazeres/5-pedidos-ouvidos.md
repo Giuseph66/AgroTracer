@@ -6,7 +6,6 @@ Em ordem de urgência. Tamanho: **P** pequeno, **M** médio, **G** grande.
 ## Corrigir ou completar
 
 - [ ] **Leitor e bastão funcionando com o aplicativo.** É o que os produtores mais cobram. O aplicativo aceita leitor que funciona como teclado; o leitor de bancada que temos usa outro protocolo e ainda não conversa com ele. Depende de aparelho na mão. (G)
-- [ ] **Buscar a nota na SEFAZ sozinho.** Pede certificado digital do cliente. (G)
 
 ## Decidir
 

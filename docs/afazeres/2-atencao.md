@@ -6,7 +6,7 @@ Conferidos em dezembro de 2026. Confirme com o órgão do estado antes de agir.
 
 - [ ] **10 de janeiro de 2027: comprovar a vacina de brucelose do segundo semestre** no órgão estadual (fêmeas de 3 a 8 meses). Vale todo ano, em 10 de julho e 10 de janeiro. Estado com campanha própria pode ter outro prazo; estado de risco A fica de fora. [Portaria SDA/MAPA 1.633/2026](http://www.adab.ba.gov.br/wp-content/uploads/portaria_sda_mapa_na___1-633__de_12_de_junho_de_2026.pdf)
 - [ ] **1º de janeiro de 2027: começa a identificação individual do PNIB**, em etapas. Até o fim de 2029 entram os animais de programa sanitário, como os vacinados contra brucelose; até o fim de 2032, todos. [Plano do MAPA](https://www.gov.br/agricultura/pt-br/assuntos/sanidade-animal-e-vegetal/saude-animal/rastreabilidade-animal/PNIBVersofinalsemassinaturas.pdf)
-- [ ] **Nota fiscal eletrônica já é obrigatória para todo produtor desde 5 de janeiro de 2026.** A emissão pelo sistema foi adiada, então o cliente precisa emitir por fora. [Ajuste SINIEF 27/2024](https://www.confaz.fazenda.gov.br/legislacao/ajustes/2024/AJ027_24)
+- [ ] **Nota fiscal eletrônica já é obrigatória para todo produtor desde 5 de janeiro de 2026.** O sistema só faz rascunho, então o cliente precisa emitir por fora. [Ajuste SINIEF 27/2024](https://www.confaz.fazenda.gov.br/legislacao/ajustes/2024/AJ027_24)
 - [ ] **Tipo de chip.** O leitor que temos é de alta frequência (UHF). Confirmar a norma do brinco eletrônico do PNIB antes de comprar leitor em quantidade.
 
 ## Antes de hospedar para clientes
@@ -33,7 +33,7 @@ Conferidos em dezembro de 2026. Confirme com o órgão do estado antes de agir.
 
 ## Decisões que valem confirmar
 
-- [ ] **Posição do motorista é dado pessoal (LGPD).** Só é colhida com viagem aberta e o motorista ligando. Falta pôr isso no termo que ele aceita e definir por quanto tempo o caminho fica guardado.
+- [ ] **Posição do motorista é dado pessoal (LGPD).** Só é colhida com viagem aberta e o motorista ligando. O caminho some em 90 dias e isso está nos termos; confirmar o prazo com o advogado.
 - [ ] **Suporte não registra vacina, peso nem embarque.** Ele vê e arruma cadastro. Foi decidido assim para o histórico do gado ter só quem estava lá (Doc 7 §4).
 - [ ] **Quem comprou o animal vê a história inteira dele**, inclusive peso e vacina da fazenda anterior, sem os nomes de quem registrou. Quem vendeu deixa de ver o que o dono novo registra.
 - [ ] **Número de GTA vale para a plataforma toda.** Duas contas não usam a mesma guia. Se um cliente digitar errado o número de outro, o segundo é recusado.
