@@ -8,7 +8,7 @@ import {
 import { v7 as uuidv7 } from 'uuid';
 import { Pool, PoolClient } from 'pg';
 
-import { AuthPrincipal } from '../auth/auth.types';
+import { AuthPrincipal, UiMode } from '../auth/auth.types';
 import { hashPassword } from '../auth/password';
 import { refuseSupport } from '../auth/require-role';
 import { roleName } from '../auth/policy.service';
@@ -21,6 +21,7 @@ export type CreateUserInput = {
   name: string;
   email?: string;
   phone?: string | null;
+  uiMode?: UiMode | null;
   password?: string;
   roles?: string[];
   customRoleIds?: string[];
@@ -31,6 +32,7 @@ export type UpdateUserInput = {
   name?: string;
   email?: string;
   phone?: string | null;
+  uiMode?: UiMode | null;
   password?: string;
   propertyIds?: string[];
   resetTwoStep?: boolean;
@@ -41,7 +43,7 @@ export type UpdateUserInput = {
 
 /** Uma pessoa por linha; $1 é a organização. */
 const PEOPLE = `
-  SELECT u.id, u.name, u.email, u.phone, u.status,
+  SELECT u.id, u.name, u.email, u.phone, u.status, u.ui_mode AS "uiMode",
          u.professional_credential AS "professionalCredential",
          u.created_at AS "createdAt",
          u.totp_enabled_at IS NOT NULL AS "twoStep",
@@ -99,8 +101,8 @@ export class AdminService {
         await client.query(
           `INSERT INTO core.app_user
              (id, oidc_subject, name, email, password_hash, organization_id, phone,
-              must_change_password)
-           VALUES ($1::uuid, $2, $3, $6, $4, $5::uuid, $7, $4::text IS NOT NULL)`,
+              must_change_password, ui_mode)
+           VALUES ($1::uuid, $2, $3, $6, $4, $5::uuid, $7, $4::text IS NOT NULL, $8)`,
           [
             id,
             input.email?.toLowerCase() ?? id,
@@ -109,6 +111,7 @@ export class AdminService {
             principal.organizationId,
             input.email?.toLowerCase() ?? null,
             input.phone ?? null,
+            input.uiMode ?? null,
           ],
         );
       } catch (error) {
@@ -171,7 +174,7 @@ export class AdminService {
 
       if (input.name !== undefined || input.email !== undefined ||
           input.password !== undefined || input.status !== undefined ||
-          input.phone !== undefined || input.resetTwoStep) {
+          input.phone !== undefined || input.uiMode !== undefined || input.resetTwoStep) {
         try {
           await client.query(
             `UPDATE core.app_user
@@ -186,6 +189,7 @@ export class AdminService {
                     sessions_valid_from = CASE WHEN $5::text IS NULL THEN sessions_valid_from
                                                ELSE date_trunc('second', now()) END,
                     phone = CASE WHEN $8 THEN $9 ELSE phone END,
+                    ui_mode = CASE WHEN $11 THEN $12 ELSE ui_mode END,
                     totp_secret = CASE WHEN $10 THEN NULL ELSE totp_secret END,
                     totp_enabled_at = CASE WHEN $10 THEN NULL ELSE totp_enabled_at END,
                     totp_last_step = CASE WHEN $10 THEN NULL ELSE totp_last_step END,
@@ -207,6 +211,8 @@ export class AdminService {
               input.phone !== undefined,
               input.phone ?? null,
               input.resetTwoStep === true,
+              input.uiMode !== undefined,
+              input.uiMode ?? null,
             ],
           );
         } catch (error) {
@@ -241,6 +247,7 @@ export class AdminService {
         name: input.name,
         emailChanged: input.email !== undefined || undefined,
         phoneChanged: input.phone !== undefined || undefined,
+        uiMode: input.uiMode,
         status: input.status,
         roles: given && [...given.roles, ...given.names],
         properties: input.propertyIds?.length,

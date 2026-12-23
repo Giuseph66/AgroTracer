@@ -95,6 +95,36 @@ test('código de entrada abre a sessão uma vez só e sem senha', async () => {
   assert.equal((await call('/auth/me')).status, 200);
 });
 
+test('o modo do aplicativo é da pessoa ou travado por quem administra', async () => {
+  const wrong = await call('/admin/users', { body: { name: 'Modo Errado', roles: ['OPER'], uiMode: 'chefe' } });
+  assert.equal(wrong.status, 400);
+
+  const person = (await call('/admin/users', {
+    body: { name: 'Peão do Modo', roles: ['OPER'], uiMode: 'operator' },
+  })).body.data;
+  assert.equal(person.uiMode, 'operator');
+  const { code } = (await call(`/admin/users/${person.id}/pairing-code`, { method: 'POST' })).body.data;
+  const paired = await call('/auth/pair', {
+    token: null, body: { code, installationId: randomUUID(), model: 'Celular' },
+  });
+  const token = paired.body.accessToken;
+  assert.equal(paired.body.principal.uiMode, 'operator');
+
+  // Vale na sessão aberta; mudar outra coisa não mexe no modo.
+  const change = (body) => call(`/admin/users/${person.id}`, { method: 'PATCH', body });
+  const mode = async () => (await call('/auth/me', { token })).body.data.uiMode;
+  assert.equal((await change({ uiMode: 'field' })).body.data.uiMode, 'field');
+  assert.equal(await mode(), 'field');
+  await change({ name: 'Peão do Modo Novo' });
+  assert.equal(await mode(), 'field');
+  await change({ uiMode: null });
+  assert.equal(await mode(), null);
+
+  // Quem não administra não muda o de ninguém, nem o próprio.
+  const denied = await call(`/admin/users/${person.id}`, { token, method: 'PATCH', body: { uiMode: 'management' } });
+  assert.equal(denied.status, 403);
+});
+
 test('só quem administra gera código de entrada', async () => {
   const me = await call('/auth/me', { token: vet });
   const denied = await call(`/admin/users/${me.body.data.actorId}/pairing-code`, {

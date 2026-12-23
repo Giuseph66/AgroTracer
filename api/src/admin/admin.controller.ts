@@ -28,10 +28,18 @@ import {
 import { AREAS, LEVELS, Limits } from '../auth/access';
 import { RequirePermission } from '../auth/permission.decorator';
 import { ROLE_CODES } from '../auth/policy.service';
-import { AuthPrincipal } from '../auth/auth.types';
+import { AuthPrincipal, UI_MODES, UiMode as UiModeName } from '../auth/auth.types';
 import { Phone } from '../database/phone';
 import { AdminService } from './admin.service';
 import { RolesService } from './roles.service';
+
+/** Modo da interface travado para a pessoa; nulo = ela escolhe. */
+function UiMode(): PropertyDecorator {
+  return (target, key) => {
+    ValidateIf((_, value) => value !== undefined && value !== null)(target, key);
+    IsIn(UI_MODES)(target, key);
+  };
+}
 
 class CreateUserDto {
   @IsString()
@@ -50,6 +58,9 @@ class CreateUserDto {
 
   @Phone()
   phone?: string | null;
+
+  @UiMode()
+  uiMode?: UiModeName | null;
 
   /** Papéis prontos. */
   @IsOptional()
@@ -105,6 +116,9 @@ class UpdateUserDto {
 
   @Phone()
   phone?: string | null;
+
+  @UiMode()
+  uiMode?: UiModeName | null;
 
   @IsOptional()
   @IsArray()

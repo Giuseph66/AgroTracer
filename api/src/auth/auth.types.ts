@@ -8,6 +8,10 @@ export type SupportContext = {
   expiresAt: string;
 };
 
+/** Modos do aplicativo (`UiProfile`, Doc 20 §1). */
+export const UI_MODES = ['management', 'field', 'operator', 'technical'] as const;
+export type UiMode = (typeof UI_MODES)[number];
+
 export type AuthPrincipal = {
   actorId: string;
   organizationId: string;
@@ -25,6 +29,8 @@ export type AuthPrincipal = {
   name: string;
   email: string | null;
   phone: string | null;
+  /** Modo da interface que o administrador travou; nulo = a pessoa escolhe. */
+  uiMode: UiMode | null;
   /** Papéis de partida. Dentro de uma rota, só os que alcançam a área dela. */
   roles: string[];
   permissions: string[];

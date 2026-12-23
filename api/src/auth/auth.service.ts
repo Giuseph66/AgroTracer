@@ -373,6 +373,7 @@ export class AuthService {
       name: `Integração ${row.name}`,
       email: null,
       phone: null,
+      uiMode: null,
       ...this.policy.access([{ role: 'AUDI', limits: {} }], ['Integração']),
       mustChangePassword: false,
       twoStep: false,
@@ -440,7 +441,7 @@ export class AuthService {
     if ('id' in who && !UUID.test(who.id)) return undefined;
     const { rows } = await this.pool.query(
       `SELECT u.id AS "actorId", u.oidc_subject AS subject,
-              u.name, u.email, u.phone, u.organization_id AS "organizationId",
+              u.name, u.email, u.phone, u.ui_mode AS "uiMode", u.organization_id AS "organizationId",
               COALESCE(o.trade_name, o.legal_name) AS "organizationName",
               o.org_type AS "organizationType", o.status AS "organizationStatus",
               p.id AS "ownPropertyId", p.name AS "propertyName", p.uf,
@@ -502,6 +503,7 @@ export class AuthService {
       name: row.name,
       email: row.email,
       phone: row.phone,
+      uiMode: row.uiMode,
       ...this.policy.access(grants, [...new Set(held.map((item) => item.customName ?? roleName(item.role)))]),
       mustChangePassword: row.mustChangePassword && !!row.passwordHash,
       twoStep: row.twoStep,
