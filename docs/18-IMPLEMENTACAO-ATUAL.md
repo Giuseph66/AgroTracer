@@ -213,6 +213,7 @@ Guia de escrita em `web/PAGES.md`. Estrutura em `web/src/`:
 | `lib/auth.tsx`, `lib/api.ts`, `lib/support.ts` | Sessão, cabeçalho de suporte e o que a tela não oferece durante o suporte |
 
 No site, quem é só operador vê um menu curto: painel, animais, pastos, lotes, cocho, embarques, viagens, avisos e registros (`web/src/lib/areas.ts`). Quem acumula outro papel vê tudo; o aplicativo e o que a API aceita não mudam.
+Aviso do campo também se registra pelo site, em Avisos do campo ("Novo aviso"), por operador, produtor, técnico ou veterinário.
 
 ### 2.3.2 Marca (vetores)
 

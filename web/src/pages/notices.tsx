@@ -1,15 +1,16 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, Droplet, Fence, Megaphone, SearchX, Skull, Tag, Thermometer, type LucideIcon } from 'lucide-react';
+import { Check, Droplet, Fence, Megaphone, Plus, SearchX, Skull, Tag, Thermometer, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { inHerd } from '../lib/animals';
 import { ApiError, send } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { useRecord } from '../lib/record';
 import { dateTime, number } from '../lib/format';
 import { label, NOTICE_KINDS } from '../lib/labels';
 import { byResolution, byUrgency, isUrgent, unknownSubject } from '../lib/notices';
-import { useAnimals, useNotices } from '../lib/queries';
+import { useAnimals, useNotices, usePaddocks } from '../lib/queries';
 import { inSupport } from '../lib/support';
 import type { Animal, FieldNotice } from '../lib/types';
 import { Badge, Button, Card, Dialog, EarTag, Empty, Field, Loaded, messageOf, Notice, PageHead, Tabs, useToast } from '../ui/kit';
@@ -30,7 +31,8 @@ const RESOLVERS = ['PROD', 'TECN', 'VETE', 'ADMO'];
 type Status = 'open' | 'resolved';
 
 export function NoticesPage() {
-  const { user, hasRole } = useAuth();
+  const { user, hasRole, canRecord } = useAuth();
+  const [adding, setAdding] = useState(false);
   const [params, setParams] = useSearchParams();
   const tab: Status = params.get('aba') === 'resolvidos' ? 'resolved' : 'open';
   const wanted = params.get('tipo') ?? '';
@@ -55,7 +57,12 @@ export function NoticesPage() {
 
   return (
     <>
-      <PageHead title="Avisos do campo">O que a turma avisou pelo celular sobre esta fazenda.</PageHead>
+      <PageHead
+        title="Avisos do campo"
+        actions={canRecord('FIELD_NOTICE') ? <Button variant="primary" icon={Plus} onClick={() => setAdding(true)}>Novo aviso</Button> : undefined}
+      >
+        O que a turma avisou sobre esta fazenda.
+      </PageHead>
       <div className="stack">
         <div className="notices-bar">
           <Tabs<Status>
@@ -79,7 +86,7 @@ export function NoticesPage() {
               return (
                 <Card>
                   {tab === 'open'
-                    ? <Empty title="Nenhum aviso em aberto">Quando alguém avisar pelo celular, aparece aqui.</Empty>
+                    ? <Empty title="Nenhum aviso em aberto">Quando alguém avisar, aparece aqui.</Empty>
                     : <Empty title="Nenhum aviso resolvido ainda">Os avisos marcados como resolvidos ficam guardados aqui.</Empty>}
                 </Card>
               );
@@ -117,6 +124,7 @@ export function NoticesPage() {
           }}
         </Loaded>
       </div>
+      {adding && <NewNotice animals={(animals ?? []).filter(inHerd)} onClose={() => setAdding(false)} />}
       {resolving && <Resolve item={resolving} onClose={() => setResolving(null)} />}
     </>
   );
@@ -231,6 +239,75 @@ function Resolve({ item, onClose }: { item: FieldNotice; onClose: () => void }) 
           <strong>{label(NOTICE_KINDS, item.kind)}</strong>{subject && `, ${subject}`}
         </p>
         <Field label="O que foi feito" hint="Se quiser">
+          <textarea value={note} maxLength={300} onChange={(event) => setNote(event.target.value)} />
+        </Field>
+      </div>
+    </Dialog>
+  );
+}
+
+function NewNotice({ animals, onClose }: { animals: Animal[]; onClose: () => void }) {
+  const { user } = useAuth();
+  const client = useQueryClient();
+  const toast = useToast();
+  const paddocks = usePaddocks().data ?? [];
+  const [kind, setKind] = useState('');
+  const [paddockId, setPaddockId] = useState('');
+  const [animalId, setAnimalId] = useState('');
+  const [note, setNote] = useState('');
+  const [problem, setProblem] = useState('');
+  const record = useRecord(() => {
+    void client.invalidateQueries({ queryKey: ['notices'] });
+    toast('Aviso registrado');
+    onClose();
+  });
+  const tagged = animals.filter((animal) => animal.visualTagNumber)
+    .sort((a, b) => a.visualTagNumber!.localeCompare(b.visualTagNumber!, 'pt-BR', { numeric: true }));
+
+  const submit = () => {
+    if (record.isPending) return;
+    setProblem(kind ? '' : 'Escolha o que aconteceu.');
+    if (!kind) return;
+    record.mutate({
+      eventType: 'FIELD_NOTICE',
+      ...(animalId ? { animalId } : { subjectId: user.propertyId! }),
+      payload: { kind, ...(paddockId && { paddockId }), ...(note.trim() && { note: note.trim() }) },
+    });
+  };
+
+  return (
+    <Dialog
+      title="Novo aviso"
+      onClose={() => { if (!record.isPending) onClose(); }}
+      onSubmit={submit}
+      footer={(
+        <>
+          <Button onClick={onClose}>Cancelar</Button>
+          <Button type="submit" variant="primary" busy={record.isPending}>Registrar aviso</Button>
+        </>
+      )}
+    >
+      <div className="form">
+        {record.error ? <Notice tone="warn">{messageOf(record.error)}</Notice> : problem && <Notice tone="warn">{problem}</Notice>}
+        <Field label="O que aconteceu">
+          <select value={kind} onChange={(event) => setKind(event.target.value)}>
+            <option value="">Escolha</option>
+            {Object.entries(NOTICE_KINDS).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+          </select>
+        </Field>
+        <Field label="Pasto" hint="Se souber">
+          <select value={paddockId} onChange={(event) => setPaddockId(event.target.value)}>
+            <option value="">Nenhum</option>
+            {paddocks.map((paddock) => <option key={paddock.id} value={paddock.id}>{paddock.name}</option>)}
+          </select>
+        </Field>
+        <Field label="Animal" hint="Se for de um animal">
+          <select value={animalId} onChange={(event) => setAnimalId(event.target.value)}>
+            <option value="">Nenhum</option>
+            {tagged.map((animal) => <option key={animal.animalId} value={animal.animalId}>Brinco {animal.visualTagNumber}</option>)}
+          </select>
+        </Field>
+        <Field label="Observação" hint="Se quiser">
           <textarea value={note} maxLength={300} onChange={(event) => setNote(event.target.value)} />
         </Field>
       </div>

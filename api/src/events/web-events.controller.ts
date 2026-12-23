@@ -73,6 +73,7 @@ const WEB_EVENTS: Partial<Record<EventType, Rule>> = {
   SLAUGHTER: SLAUGHTER,
   CARCASS_CREATED: SLAUGHTER,
   TROUGH_READING: HERD,
+  FIELD_NOTICE: HERD,
   CUT_LOT_CREATED: { roles: ['FRIG'], permission: 'slaughter.operate' },
 };
 
@@ -191,6 +192,8 @@ function subjectType(body: WebEventDto): string {
   if (body.eventType === EventType.DOCUMENT_ATTACHED && body.payload['subjectType'] === 'PROPERTY') {
     return 'PROPERTY';
   }
+  // Aviso sem animal é da fazenda, como o que chega do celular.
+  if (body.eventType === EventType.FIELD_NOTICE) return 'PROPERTY';
   return 'SHIPMENT';
 }
 

@@ -477,7 +477,7 @@ export const QUESTIONS: Question[] = [
     id: 'tratamento', topic: 'sanidade',
     ask: 'Como registro doença e tratamento?',
     words: 'animal doente diagnostico remedio receita tratar doenca bicheira mastite antibiotico',
-    answer: 'Diagnóstico e tratamento são do veterinário. A turma do campo avisa pelo celular que o animal está doente.',
+    answer: 'Diagnóstico e tratamento são do veterinário. A turma do campo avisa pelo celular ou em Avisos do campo que o animal está doente.',
     steps: ['Abra Vacinas e remédios.', 'Toque em Registrar diagnóstico ou Registrar tratamento.', 'Escolha o animal, o que ele tem e o remédio. Dá para juntar a receita.'],
     go: '/sanidade', need: record('TREATMENT', ['VETE']), related: ['quarentena', 'aviso-mandar', 'vacina-registrar'],
   },

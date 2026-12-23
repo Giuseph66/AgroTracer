@@ -222,3 +222,11 @@ test('fazenda marcada limita documentos, aparelhos, pendências e abates', async
   ok(await call('/slaughter', { token: limited.token }));
   ok(await call('/alerts', { token: limited.token }));
 });
+
+test('aviso registrado pelo site entra na mesma lista', async () => {
+  const made = ok(await call('/events/web', { token: owner.token, property: farm, body: {
+    eventType: 'FIELD_NOTICE', subjectId: farm, payload: { kind: 'BROKEN_FENCE', note: 'aviso do site' } } }));
+  assert.equal(made.status, 'ACCEPTED', JSON.stringify(made));
+  const open = ok(await call('/notices?status=open', { token: owner.token, property: farm }));
+  assert.ok(open.some((item) => item.note === 'aviso do site' && item.kind === 'BROKEN_FENCE'));
+});
