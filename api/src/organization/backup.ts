@@ -29,9 +29,10 @@ const SECTIONS: [string, string][] = [
            AND (b.valid_to IS NULL OR b.valid_to > now())) AS custom_roles
      FROM core.app_user u WHERE u.organization_id = $org ORDER BY u.created_at`],
   // Papéis próprios com todas as versões: é o que explica o que cada um podia.
-  ['papeis', `SELECT c.*,
-       (SELECT json_agg(v.* ORDER BY v.valid_from) FROM core.custom_role_version v
-         WHERE v.custom_role_id = c.id) AS versions
+  ['papeis', `SELECT c.id, c.name, c.description, c.created_by, c.created_at, c.archived_at,
+       (SELECT json_agg(json_build_object('base_roles', v.base_roles, 'limits', v.limits,
+                 'valid_from', v.valid_from, 'valid_to', v.valid_to) ORDER BY v.valid_from)
+          FROM core.custom_role_version v WHERE v.custom_role_id = c.id) AS versions
      FROM core.custom_role c WHERE c.organization_id = $org ORDER BY c.name, c.id`],
   ['aparelhos', `SELECT id, label, model, kind, status, enrolled_at, last_seen_at
      FROM core.device WHERE organization_id = $org ORDER BY enrolled_at`],

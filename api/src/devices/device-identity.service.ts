@@ -11,7 +11,6 @@ import { v7 as uuidv7 } from 'uuid';
 
 import { appSecret } from '../auth/secret';
 import { assertRoom, hasPhone, lockOrganization } from '../plans/limits';
-import { loadPlan } from '../plans/plan';
 import { PG_POOL } from '../database/database.module';
 
 export type DeviceInfo = {
@@ -118,14 +117,7 @@ export class DeviceIdentityService {
     if (blocked) throw new BlockedDevice(blocked);
     // A vaga é da pessoa: quem já tem entra em qualquer aparelho, quem não tem
     // precisa de vaga, mesmo num celular que a conta já usa.
-    if (!(await hasPhone(client, userId))) {
-      const { rowCount: known } = await client.query(
-        'SELECT 1 FROM core.device WHERE organization_id = $1 AND installation_id = $2',
-        [organizationId, info.installationId]);
-      const plan = await loadPlan(client, organizationId);
-      // Nele não entra celular novo: o vencimento não barra, o limite sim.
-      await assertRoom(client, organizationId, 'phones', known ? { ...plan, expired: false } : plan);
-    }
+    if (!(await hasPhone(client, userId))) await assertRoom(client, organizationId, 'phones');
     await client.query('UPDATE core.app_user SET phone_at = now() WHERE id = $1 AND phone_at IS NULL', [userId]);
     const { rows } = await client.query(
       `INSERT INTO core.device
