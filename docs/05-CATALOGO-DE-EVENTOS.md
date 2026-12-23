@@ -229,7 +229,9 @@ CARCASS_CREATED (só após SLAUGHTER), RECORD_CLOSED.
 
 ### 4.9 CARCASS_CREATED / CUT_LOT_CREATED
 
-CARCASS_CREATED: **animalId**, **carcassWeightKg**, typification, sifNumber.
+CARCASS_CREATED: **animalId**, **carcassWeightKg**, typification, sifNumber,
+condemnedKg e condemnationReason (opcionais, sempre juntos: o que a inspeção
+condenou, em kg de 0 a 900, e o motivo, de 3 a 120 letras).
 Rejeição: animal não abatido; carcaça já existente (R33).
 CUT_LOT_CREATED (sujeito `CUT_LOT`): **cutName**, **outputWeightKg**,
 **packagingDate**, **carcassIds[]**, expiryDate. Rejeição: balanço de massa (R34,

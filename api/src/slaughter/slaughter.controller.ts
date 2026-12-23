@@ -58,24 +58,54 @@ export class SlaughterController {
             AND st.lifecycle_status IN ('ACTIVE', 'QUARANTINED')
           ORDER BY a.id, sh.received_at DESC`,
         [organizationId, propertyId, timeZone]) : { rows: [] },
+      // Cada número é o do dia do abate: peso, lote e destino de depois não contam.
       this.pool.query(
-        `SELECT ${ANIMAL},
-                CASE WHEN pl.canonical_json->>'slaughterDate' ~ '^\\d{4}-\\d{2}-\\d{2}$'
-                     THEN pl.canonical_json->>'slaughterDate'
-                     ELSE to_char(e.occurred_at AT TIME ZONE $2, 'YYYY-MM-DD') END AS "slaughterDate",
-                st.last_weight_kg::float AS "lastWeightKg",
-                to_char(st.last_weight_at AT TIME ZONE $2, 'YYYY-MM-DD') AS "lastWeightOn",
-                c.id AS "carcassId", c.carcass_weight_kg::float AS "carcassWeightKg", c.typification
-           FROM core.event e
-           JOIN core.animal a ON a.id = e.animal_id
+        `SELECT ${ANIMAL}, k."slaughterDate",
+                w.weight_kg::float AS "lastWeightKg",
+                to_char(w.occurred_at AT TIME ZONE $2, 'YYYY-MM-DD') AS "lastWeightOn",
+                c.id AS "carcassId", c.carcass_weight_kg::float AS "carcassWeightKg", c.typification,
+                cp.canonical_json->>'condemnedKg' AS "condemnedKg",
+                cp.canonical_json->>'condemnationReason' AS "condemnationReason",
+                k.inspection AS "inspectionCode", sent.name AS "plantName",
+                COALESCE(changed.lot, st.current_herd_lot) AS "herdLot"
+           FROM (
+             SELECT e.*, CASE WHEN pl.canonical_json->>'slaughterDate' ~ '^\\d{4}-\\d{2}-\\d{2}$'
+                              THEN pl.canonical_json->>'slaughterDate'
+                              ELSE to_char(e.occurred_at AT TIME ZONE $2, 'YYYY-MM-DD') END AS "slaughterDate",
+                    pl.canonical_json->>'inspectionCode' AS inspection
+               FROM core.event e
+               LEFT JOIN core.event_payload pl ON pl.event_id = e.id
+              WHERE e.event_type = 'SLAUGHTER' AND e.organization_id = $1
+                AND ($3::uuid[] IS NULL OR e.property_id = ANY($3::uuid[]))) k
+           JOIN core.animal a ON a.id = k.animal_id
            JOIN read_model.animal_state st ON st.animal_id = a.id
-           LEFT JOIN core.event_payload pl ON pl.event_id = e.id
-           LEFT JOIN read_model.carcass c ON c.animal_id = a.id AND c.organization_id = e.organization_id
+           LEFT JOIN read_model.carcass c ON c.animal_id = a.id AND c.organization_id = k.organization_id
+           LEFT JOIN core.event_payload cp ON cp.event_id = c.event_id
+           LEFT JOIN LATERAL (
+             SELECT r.weight_kg, r.occurred_at FROM read_model.weight_record r
+              WHERE r.animal_id = a.id AND r.valid
+                AND (r.occurred_at AT TIME ZONE $2)::date <= k."slaughterDate"::date
+              ORDER BY r.occurred_at DESC LIMIT 1) w ON true
+           LEFT JOIN LATERAL (
+             SELECT COALESCE(pt.name, dp.name) AS name
+               FROM core.shipment_animal sa
+               JOIN core.shipment sh ON sh.id = sa.shipment_id
+               LEFT JOIN core.partner pt ON pt.id = sh.destination_partner_id
+               LEFT JOIN core.property dp ON dp.id = sh.destination_property_id
+              WHERE sa.animal_id = a.id AND sa.received AND sa.discrepancy IS DISTINCT FROM 'EXCESS'
+                AND sh.purpose = 'ABATE'
+                AND (sh.received_at AT TIME ZONE $2)::date <= k."slaughterDate"::date
+              ORDER BY sh.received_at DESC LIMIT 1) sent ON true
+           LEFT JOIN LATERAL (
+             SELECT COALESCE(lp.canonical_json->>'toLot', lp.canonical_json->>'lot') AS lot
+               FROM core.event le
+               JOIN core.event_payload lp ON lp.event_id = le.id
+              WHERE le.animal_id = a.id AND le.event_type = 'LOT_CHANGE'
+                AND (le.occurred_at AT TIME ZONE $2)::date <= k."slaughterDate"::date
+              ORDER BY le.occurred_at DESC LIMIT 1) changed ON true
            ${VISUAL}
-          WHERE e.event_type = 'SLAUGHTER' AND e.organization_id = $1
-            AND ($3::uuid[] IS NULL OR e.property_id = ANY($3::uuid[]))
-            AND st.lifecycle_status = 'SLAUGHTERED'
-          ORDER BY e.occurred_at DESC, v.visual_tag_number`,
+          WHERE st.lifecycle_status = 'SLAUGHTERED'
+          ORDER BY k."slaughterDate" DESC, v.visual_tag_number`,
         [organizationId, timeZone, propertyIds]),
       this.pool.query<Carcass>(
         `SELECT c.id, v.visual_tag_number AS "visualTagNumber", c.carcass_weight_kg::float AS "weightKg"
@@ -106,7 +136,9 @@ export class SlaughterController {
     return {
       data: {
         waiting: [...waiting.rows, ...atPlant.rows],
-        slaughtered: slaughtered.rows,
+        slaughtered: slaughtered.rows.map((row) => ({
+          ...row, condemnedKg: row.condemnedKg === null ? null : Number(row.condemnedKg),
+        })),
         carcasses: withBalance(carcasses.rows, lots.rows),
         cutLots: lots.rows,
       },

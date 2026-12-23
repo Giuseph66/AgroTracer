@@ -278,8 +278,16 @@ export async function checkOperationRules(
         return conflict('ERR-FRI-003', 'este animal já tem carcaça registrada');
       }
       const weight = num(e.payload['carcassWeightKg']);
-      return weight && weight > 0 && weight <= 900
-        ? undefined : rejected('ERR-EVT-DATA', 'peso da carcaça ausente ou fora da faixa');
+      if (!weight || weight <= 0 || weight > 900) {
+        return rejected('ERR-EVT-DATA', 'peso da carcaça ausente ou fora da faixa');
+      }
+      // Condenação é opcional; anotada, precisa do peso e do motivo (Doc 5 §4.9).
+      const condemned = e.payload['condemnedKg'];
+      const reason = e.payload['condemnationReason'];
+      if (condemned === undefined && reason === undefined) return undefined;
+      return num(condemned) !== undefined && (condemned as number) > 0 && (condemned as number) <= 900 &&
+        typeof reason === 'string' && reason.trim().length >= 3 && reason.length <= 120
+        ? undefined : rejected('ERR-EVT-DATA', 'condenação precisa do peso e do motivo');
     }
 
     case EventType.CUT_LOT_CREATED:

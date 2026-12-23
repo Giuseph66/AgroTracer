@@ -119,12 +119,16 @@ test('entregue ao parceiro espera o abate; depois vira abatido, com carcaça e r
   assert.equal(waiting.atPlant, false);
 
   await ok(farm, 'SLAUGHTER', { animalId: sold.id, payload: { slaughterDate: new Date().toISOString().slice(0, 10) } });
-  await ok(farm, 'CARCASS_CREATED', { animalId: sold.id, payload: { carcassWeightKg: 270, typification: 'A2' } });
+  const half = { animalId: sold.id, payload: { carcassWeightKg: 270, condemnedKg: 3 } };
+  assert.equal((await record(farm, 'CARCASS_CREATED', half)).status, 'REJECTED', 'condenação sem motivo não entra');
+  await ok(farm, 'CARCASS_CREATED', { animalId: sold.id, payload: { carcassWeightKg: 270, typification: 'A2', condemnedKg: 3.5, condemnationReason: 'contusão' } });
   const data = await overview(farm);
   assert.ok(!data.waiting.some((a) => a.animalId === sold.id));
   const killed = data.slaughtered.find((a) => a.animalId === sold.id);
   assert.equal(killed.carcassWeightKg, 270);
   assert.equal(killed.lastWeightKg, 500);
+  assert.equal(killed.plantName, 'Frigorífico do teste');
+  assert.equal(killed.condemnedKg, 3.5);
   sold.carcassId = killed.carcassId;
 });
 
