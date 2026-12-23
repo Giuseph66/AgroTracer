@@ -13,6 +13,7 @@ import { documentInFarms } from '../auth/farm-scope';
 import { FARM_STAFF, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
+import { slaughterDay } from '../slaughter/day';
 
 type Scoped = { user: AuthPrincipal };
 
@@ -98,18 +99,21 @@ export class PartnerHistoryController {
             AND ($3::uuid[] IS NULL OR e.property_id = ANY($3::uuid[]))
           GROUP BY 1, p.name`, args) : { rows: [] },
       sees('SLAUGHTER') ? this.pool.query(
-        `SELECT to_char(e.occurred_at AT TIME ZONE $4, 'YYYY-MM-DD') AS day, count(*)::int AS heads,
+        `SELECT k.day, count(*)::int AS heads,
                 count(c.id)::int AS "carcassHeads", sum(c.carcass_weight_kg)::float AS "carcassKg"
-           FROM core.event e
-           LEFT JOIN read_model.carcass c ON c.animal_id = e.animal_id AND c.organization_id = $1
+           FROM (
+             SELECT e.animal_id, ${slaughterDay('e', 'pl', '$4')} AS day
+               FROM core.event e
+               LEFT JOIN core.event_payload pl ON pl.event_id = e.id
+              WHERE e.event_type = 'SLAUGHTER' AND e.organization_id = $1
+                AND ($3::uuid[] IS NULL OR e.property_id = ANY($3::uuid[]))) k
+           LEFT JOIN read_model.carcass c ON c.animal_id = k.animal_id AND c.organization_id = $1
            JOIN LATERAL (
              SELECT sh.destination_partner_id AS partner FROM core.shipment_animal sa
                JOIN core.shipment sh ON sh.id = sa.shipment_id
-              WHERE sa.animal_id = e.animal_id AND sa.received AND sh.purpose = 'ABATE'
-                AND sh.received_at <= e.occurred_at + interval '1 day'
+              WHERE sa.animal_id = k.animal_id AND sa.received AND sa.discrepancy IS DISTINCT FROM 'EXCESS'
+                AND (sh.received_at AT TIME ZONE $4)::date <= k.day::date
               ORDER BY sh.received_at DESC LIMIT 1) last ON last.partner = $2
-          WHERE e.event_type = 'SLAUGHTER' AND e.organization_id = $1
-            AND ($3::uuid[] IS NULL OR e.property_id = ANY($3::uuid[]))
           GROUP BY 1`, args) : { rows: [] },
       sees('DOCUMENTS') && sees('SHIPMENTS') ? this.pool.query(
         `SELECT d.id, d.title, d.document_class AS "documentClass", d.number,

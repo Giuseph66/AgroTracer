@@ -4,6 +4,7 @@ import { Pool } from 'pg';
 import { AuthPrincipal } from '../auth/auth.types';
 import { requireRole } from '../auth/require-role';
 import { PG_POOL } from '../database/database.module';
+import { slaughterDay } from './day';
 
 /** Mesmos papéis da tela Abate. */
 const READERS = ['PROD', 'TECN', 'VETE', 'FRIG', 'CERT', 'AUDI', 'ADMO', 'ADMP'];
@@ -67,11 +68,9 @@ export class SlaughterController {
                 cp.canonical_json->>'condemnedKg' AS "condemnedKg",
                 cp.canonical_json->>'condemnationReason' AS "condemnationReason",
                 k.inspection AS "inspectionCode", sent.name AS "plantName",
-                COALESCE(changed.lot, st.current_herd_lot) AS "herdLot"
+                COALESCE(changed.lot, born.lot) AS "herdLot"
            FROM (
-             SELECT e.*, CASE WHEN pl.canonical_json->>'slaughterDate' ~ '^\\d{4}-\\d{2}-\\d{2}$'
-                              THEN pl.canonical_json->>'slaughterDate'
-                              ELSE to_char(e.occurred_at AT TIME ZONE $2, 'YYYY-MM-DD') END AS "slaughterDate",
+             SELECT e.*, ${slaughterDay('e', 'pl', '$2')} AS "slaughterDate",
                     pl.canonical_json->>'inspectionCode' AS inspection
                FROM core.event e
                LEFT JOIN core.event_payload pl ON pl.event_id = e.id
@@ -93,16 +92,22 @@ export class SlaughterController {
                LEFT JOIN core.partner pt ON pt.id = sh.destination_partner_id
                LEFT JOIN core.property dp ON dp.id = sh.destination_property_id
               WHERE sa.animal_id = a.id AND sa.received AND sa.discrepancy IS DISTINCT FROM 'EXCESS'
-                AND sh.purpose = 'ABATE'
                 AND (sh.received_at AT TIME ZONE $2)::date <= k."slaughterDate"::date
               ORDER BY sh.received_at DESC LIMIT 1) sent ON true
            LEFT JOIN LATERAL (
              SELECT COALESCE(lp.canonical_json->>'toLot', lp.canonical_json->>'lot') AS lot
                FROM core.event le
                JOIN core.event_payload lp ON lp.event_id = le.id
-              WHERE le.animal_id = a.id AND le.event_type = 'LOT_CHANGE'
+              WHERE le.animal_id = a.id AND le.event_type = 'LOT_CHANGE' AND le.organization_id = k.organization_id
                 AND (le.occurred_at AT TIME ZONE $2)::date <= k."slaughterDate"::date
               ORDER BY le.occurred_at DESC LIMIT 1) changed ON true
+           -- o lote do cadastro só se foi esta organização que cadastrou: o de quem vendeu não é dela
+           LEFT JOIN LATERAL (
+             SELECT rp.canonical_json->>'herdLot' AS lot
+               FROM core.event re
+               JOIN core.event_payload rp ON rp.event_id = re.id
+              WHERE re.animal_id = a.id AND re.event_type = 'REGISTER_ANIMAL' AND re.organization_id = k.organization_id
+              LIMIT 1) born ON true
            ${VISUAL}
           WHERE st.lifecycle_status = 'SLAUGHTERED'
           ORDER BY k."slaughterDate" DESC, v.visual_tag_number`,
