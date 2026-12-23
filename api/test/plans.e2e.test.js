@@ -417,7 +417,16 @@ test('inscrição estadual repetida é recusada com explicação, no pedido e na
   const mine = ok(await call('/properties/requests', { token: client.token }));
   assert.equal(mine.find((item) => item.id === again.id).status, 'PENDING');
   // Mudar uma fazenda que já existe para a mesma inscrição.
-  refused(await decide(ok(await ask({ propertyId: client.farm, stateRegistration: ie }), 201).id), 409);
+  const clash = ok(await ask({ propertyId: client.farm, stateRegistration: ie }), 201);
+  refused(await decide(clash.id), 409);
+  ok(await call(`/platform/property-requests/${clash.id}/decide`, { token: platform, body: { approve: false, note: 'inscrição de outra fazenda' } }));
+  // Autorizada a mudança, o livro do cliente diz o antes e o depois, sem o número da inscrição.
+  ok(await decide(ok(await ask({ propertyId: client.farm, uf: 'MT', stateRegistration: `${ie}-nova` }), 201).id));
+  const approved = ok(await call('/audit?action=FARM_APPROVED', { token: client.token }))
+    .find((row) => row.detail.fields);
+  assert.deepEqual([approved.detail.before, approved.detail.after], [{ uf: 'GO' }, { uf: 'MT' }]);
+  assert.ok(approved.detail.fields.includes('stateRegistration'));
+  assert.ok(!JSON.stringify(approved).includes(ie));
   // A mesma inscrição em outro cliente não trava nem revela nada.
   const elsewhere = await newClient('inscricao-vizinho');
   ok(await decide(ok(await call('/properties/requests', { token: elsewhere.token, body: farm('Dele') }), 201).id));
