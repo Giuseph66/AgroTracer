@@ -32,10 +32,8 @@ tem o resto. (P) é pequeno, (M) médio, (G) grande.
 
 ### Conferir no telefone ([6](6-teste-no-celular.md), [8](8-viagens.md))
 
-- **O S20 FE travou e pede o PIN:** sem ele o resto não anda.
-- Celular bloqueado reinstalado, atalhos do veterinário, mandar o lugar, filtros do
-  Rebanho, foto com a câmera descoberta.
-- Viagem: fechar e reabrir, reiniciar, desligar o rastreio.
+- Foto com a câmera descoberta e carregar o caminhão.
+- Viagem: reiniciar o aparelho, modo avião, localização desligada.
 
 ### Dá para fazer sem depender de ninguém ([1](1-nao-feito.md), [3](3-ideias-app.md), [4](4-ideias-site.md), [7](7-revisao-do-site.md))
 

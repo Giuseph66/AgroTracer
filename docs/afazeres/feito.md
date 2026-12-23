@@ -68,7 +68,12 @@ O aplicativo desta lista ainda está fora do GitHub, no ramo `obra/apk`.
   ficaram guardados e os 12 registros subiram aceitos quando a rede voltou.
 - Com internet: mudar pasto, morte, nascimento, vacina com carência, passada, nota
   do corpo, apartar, tarefas e resposta a aviso.
-- Viagem: rastreio ligado, tela apagada e sem rede; a posição guardada subiu sozinha.
+- Veterinário: "Ler" no centro, cobertura, prenhez, cocho, tarefas e aviso com o lugar.
+- Os três estilos de tela, filtros do Rebanho e comunicado que a pessoa já fechou.
+- Celular bloqueado continua bloqueado depois de reinstalar, mesmo com o código de
+  outra pessoa.
+- Viagem: rastreio ligado, tela apagada, sem rede, arrastar para fora, queda do
+  aplicativo, reabrir e desligar; a posição guardada subiu sozinha.
 
 ## Para quem vende o sistema
 

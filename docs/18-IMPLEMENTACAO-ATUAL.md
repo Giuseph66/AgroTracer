@@ -637,8 +637,11 @@ produção.
 | 35 | Contagem, chuva e sacos não mostravam o número digitado | O teclado foi usado sem o visor | `NumberEntry` junta visor e teclado | `field_test.dart` |
 | 36 | Em tela de 800 pontos o visor do peso e o "Pronto!" com alerta saíam da tela | Teclado e figura grandes demais para a altura que sobra | O teclado do peso deita; o "certo" encolhe quando há figura | `weighing_test.dart`, `number_pad_test.dart` |
 | 37 | Vaca, gota, fêmea e outras figuras saíam tortas para a esquerda | A fonte de figuras dizia margem esquerda zero | Margens corrigidas no arquivo da fonte | `icon_font_test.dart` |
+| 38 | Tarja cinza atrás da hora nas telas sem barra de título, e faixa vazia na navegação de baixo | O Android pinta a barra de status quando o app não diz a cor; a navegação somava a margem do topo | Barra de status transparente, com ícones claros ou escuros conforme o fundo | `ui_style_test.dart`, `home_profiles_test.dart` |
+| 39 | "Tudo enviado" ocupava lugar fixo no pé de toda tela | Ficava no shell, fora da rolagem | É a última linha da rolagem, com folga para o botão "Ler" | `send_status_test.dart` |
+| 40 | Veterinário sem o botão "Ler" | A ação pedia só `field.operate` | Vale também `health.apply`; cadastrar brinco novo continua com quem a API aceita | `home_profiles_test.dart`, `read_test.dart` |
 
-As correções 34 a 37 estão no ramo `obra/apk`, que ainda não entrou na `main`.
+As correções 34 a 40 estão no ramo `obra/apk`, que ainda não entrou na `main`.
 
 Nenhum bug conhecido em aberto na data de referência. Pontos menores e o que
 depende de terceiros estão em `docs/afazeres/`.
