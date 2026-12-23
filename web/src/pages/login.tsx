@@ -8,8 +8,35 @@ import { Herd } from '../ui/herd';
 import { Sunrise } from '../ui/sunrise';
 import { Button, Field, messageOf, Notice, PasswordInput } from '../ui/kit';
 
-/** Ombros do brinco: do pescoço do furo até a largura da placa. */
-const SHOULDERS = 'M1.5 122V104C1.5 88 10 80 28 75L112 53C124 50 129 43 132 32L136 18C139 7 146 1.5 158 1.5H282C294 1.5 301 7 304 18L308 32C311 43 316 50 328 53L412 75C430 80 438.5 88 438.5 104V122';
+/** Ombros do brinco: sobem da largura da placa, em curva, até o pescoço atrás da cabeça. */
+const SHOULDERS = 'M1.5 90V76C1.5 62 9 55 24 50C80 34 130 40 160 2H280C310 40 360 34 416 50C431 55 438.5 62 438.5 76V90';
+
+/** A cabeça redonda do brinco, com o pino preto que atravessa a orelha. */
+function TagHead() {
+  return (
+    <svg className="login-head" viewBox="0 0 120 120" aria-hidden>
+      <defs>
+        <radialGradient id="head-face" cx="38%" cy="30%" r="80%">
+          <stop offset="0" stopColor="#ffe070" />
+          <stop offset="0.55" stopColor="#f7c11a" />
+          <stop offset="1" stopColor="#cf970a" />
+        </radialGradient>
+        <radialGradient id="head-pin" cx="38%" cy="30%" r="80%">
+          <stop offset="0" stopColor="#5a5d52" />
+          <stop offset="1" stopColor="#10110b" />
+        </radialGradient>
+      </defs>
+      <circle cx="60" cy="60" r="57" fill="url(#head-face)" stroke="#c79104" strokeWidth="3" />
+      {/* degrau em volta do pino e a aba de travar */}
+      <circle cx="60" cy="58" r="42" fill="url(#head-face)" stroke="#b98503" strokeWidth="2.5" />
+      <path d="M19 74L45 101" fill="none" stroke="#b98503" strokeWidth="2.5" strokeLinecap="round" />
+      <circle cx="61" cy="59" r="30" fill="url(#head-pin)" stroke="#8a6402" strokeWidth="3" />
+      <circle cx="60" cy="58" r="20" fill="#15160f" stroke="#55584d" strokeWidth="3.5" />
+      <path d="M60 58V41M60 58L45 67M60 58L75 67" stroke="#55584d" strokeWidth="5" />
+      <circle cx="60" cy="58" r="7" fill="#05060a" stroke="#7d8072" strokeWidth="2" />
+    </svg>
+  );
+}
 
 /** No celular o foco automático abriria o teclado por cima da tela. */
 const DESKTOP = window.matchMedia('(hover: hover) and (min-width: 901px)').matches;
@@ -72,8 +99,9 @@ export function LoginPage({ onDone }: { onDone: () => void }) {
         <p>Tecnologia em observabilidade e rastreamento animal</p>
       </header>
       <div className="login-tag" data-jolt={refused ? 1 + (refused % 2) : undefined}>
+        <TagHead />
         <div className="login-plate">
-          <svg viewBox="0 0 440 122" preserveAspectRatio="none" aria-hidden>
+          <svg viewBox="0 0 440 90" preserveAspectRatio="none" aria-hidden>
             <path d={`${SHOULDERS}Z`} />
             <path d={SHOULDERS} />
           </svg>

@@ -41,14 +41,14 @@ class DriverDoor extends StatelessWidget {
 
 /// O lugar do brinco na entrada do motorista: a placa da estrada, com o
 /// boiadeiro que chega e para. Ao voltar ele dá ré; com o código aceito
-/// ([leaving]) ele segue até sair da tela.
+/// ([leaving]) ele segue até o fim da estrada. Nunca passa da borda da placa.
 class DriverSign extends StatefulWidget {
   const DriverSign({super.key, required this.child, this.leaving = false});
 
   final Widget child;
   final bool leaving;
 
-  /// Quanto o caminhão leva para sair da tela.
+  /// Quanto o caminhão leva para chegar ao fim da estrada.
   static const departure = Duration(milliseconds: 750);
 
   @override
@@ -102,7 +102,6 @@ class DriverSignState extends State<DriverSign> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     // Em tela baixa ele encolhe, para o teclado caber inteiro.
     final truck = MediaQuery.sizeOf(context).height < 700 ? 96.0 : 138.0;
-    final screen = MediaQuery.sizeOf(context).width;
     return Container(
       padding: const EdgeInsets.all(TaSpace.md - TaSpace.xs),
       decoration: BoxDecoration(
@@ -124,11 +123,11 @@ class DriverSignState extends State<DriverSign> with TickerProviderStateMixin {
                     final t = Curves.easeOutCubic.transform(_truck.value);
                     final go = Curves.easeInCubic.transform(_go.value);
                     final parked = (box.maxWidth - truck) / 2;
-                    // Vem de fora da placa, para no meio e, na saída,
-                    // atravessa a borda da tela.
-                    final left = -truck + (parked + truck) * t + screen * go;
+                    // Sai do começo da estrada, para no meio e, na saída,
+                    // vai até o fim dela.
+                    final left = parked * (t + go);
                     return Stack(
-                      clipBehavior: Clip.none,
+                      clipBehavior: Clip.hardEdge,
                       children: [
                         Positioned.fill(
                           child: CustomPaint(
@@ -136,7 +135,6 @@ class DriverSignState extends State<DriverSign> with TickerProviderStateMixin {
                           ),
                         ),
                         Positioned(
-                          // Antes de chegar ele fica escondido atrás da borda.
                           left: left,
                           bottom: 2,
                           child: Opacity(

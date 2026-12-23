@@ -7,11 +7,13 @@ import '../theme/tokens.dart';
 import '../ui_profile/ui_preferences.dart';
 import '../ui_profile/ui_profile.dart';
 import '../ui_profile/ui_profile_scope.dart';
+import '../ui_profile/ui_style.dart';
 import 'common.dart';
 import 'equal_height_grid.dart';
+import 'switch_interface.dart';
 
 /// "Modo da interface": cartões grandes, um por modo, com Automático primeiro.
-/// A troca vale no toque — sem sair da conta nem reiniciar o app.
+/// A troca pede confirmação e abre o Início novo, sem sair da conta.
 class UiProfileSelector extends StatelessWidget {
   const UiProfileSelector({super.key});
 
@@ -40,8 +42,16 @@ class UiProfileSelector extends StatelessWidget {
 
     void choose(UiProfile? profile) {
       HapticFeedback.selectionClick();
-      prefs.setPreference(profile);
-      if (profile == null) unawaited(_offerFirstStyle(context, prefs));
+      final style = styleForMode(profile);
+      if (profile == prefs.preference && style == prefs.style) return;
+      unawaited(
+        switchInterface(
+          context,
+          name: profile?.label ?? 'Automático',
+          style: style,
+          apply: () => prefs.setPreference(profile),
+        ),
+      );
     }
 
     final cards = <Widget>[
@@ -96,36 +106,15 @@ class UiProfileSelector extends StatelessWidget {
   }
 }
 
-/// Automático escolhe o modo, não o estilo da tela. Quem mudou os dois e volta
-/// ao Automático espera a tela de antes: pergunta em vez de deixar igual.
-Future<void> _offerFirstStyle(BuildContext context, UiPreferences prefs) async {
-  const first = UiPreferences.defaultStyle;
-  if (prefs.style == first) return;
-  final back = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text('Voltar ao estilo ${first.label}?'),
-      content: Text(
-        'O modo já está no automático. A tela continua no estilo '
-        '${prefs.style.label}, que você escolheu à parte.',
-      ),
-      actionsOverflowButtonSpacing: TaSpace.sm,
-      actions: [
-        OutlinedButton(
-          key: const ValueKey('style-keep'),
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Deixar assim'),
-        ),
-        FilledButton(
-          key: const ValueKey('style-first'),
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Voltar'),
-        ),
-      ],
-    ),
-  );
-  if (back ?? false) await prefs.setStyle(first);
-}
+/// O visual que acompanha cada modo. No Passo a passo o modo só reordena as
+/// figuras; sem trocar o estilo junto, escolher "Gestão" não mudava a tela.
+/// Automático (nulo) volta ao estilo inicial. O estilo continua podendo ser
+/// trocado sozinho depois, em "Estilo da tela".
+UiStyle styleForMode(UiProfile? mode) => switch (mode) {
+  UiProfile.management || UiProfile.technical => UiStyle.standard,
+  UiProfile.field => UiStyle.cards,
+  UiProfile.operator || null => UiPreferences.defaultStyle,
+};
 
 class _ModeCard extends StatelessWidget {
   const _ModeCard({

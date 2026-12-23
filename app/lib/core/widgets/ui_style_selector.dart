@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -6,9 +8,10 @@ import '../ui_profile/ui_profile_scope.dart';
 import '../ui_profile/ui_style.dart';
 import 'common.dart';
 import 'equal_height_grid.dart';
+import 'switch_interface.dart';
 
-/// "Estilo da tela": Padrão, Cartões grandes ou Passo a passo. Vale no toque
-/// para o app inteiro e fica gravado para quem está na sessão.
+/// "Estilo da tela": Padrão, Cartões grandes ou Passo a passo. Depois de
+/// confirmada vale para o app inteiro e fica gravado para quem está na sessão.
 class UiStyleSelector extends StatelessWidget {
   const UiStyleSelector({super.key});
 
@@ -33,7 +36,10 @@ class UiStyleSelector extends StatelessWidget {
                 selected: style == current,
                 onTap: () {
                   HapticFeedback.selectionClick();
-                  prefs.setStyle(style);
+                  if (style == current) return;
+                  unawaited(
+                    switchInterface(context, name: style.label, style: style),
+                  );
                 },
               ),
           ],

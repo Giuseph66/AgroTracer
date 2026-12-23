@@ -94,7 +94,8 @@ Espaço: 4/8/16/24/32/48 (`TaSpace.xs..xxl`). Raios: 10/16/24 (`TaRadius`).
 - Em conflito entre o catálogo de permissões da API e a matriz do Doc 7, a tela
   segue o mais restritivo (Doc 20 §8, decisão D5).
 - Preferência gravada por usuário (`traceagro.ui.profile.<actorId>`), nunca só
-  por aparelho; a troca em Ajustes vale na hora, sem logout nem reinício.
+  por aparelho; a troca em Ajustes pede
+  confirmação e abre o Início novo (`switchInterface`), sem logout nem reinício.
 - Não criar telas inteiras por perfil: variar por configuração e reaproveitar
   o mesmo construtor de evento (Doc 20 §9).
 - Seleção de modo: `core/widgets/ui_profile_selector.dart` — reusar.

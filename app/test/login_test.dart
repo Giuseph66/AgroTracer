@@ -122,8 +122,19 @@ void main() {
     expect((jsonDecode(requests.single.body) as Map)['code'], '40719352');
   });
 
-  testWidgets('código recusado: recado, voz e casas limpas', (tester) async {
+  testWidgets('código recusado com a voz calada: o app não fala sozinho', (
+    tester,
+  ) async {
     await open(tester);
+    await type(tester, '11112222');
+    await tester.pump();
+
+    expect(voice.spoken, isEmpty);
+  });
+
+  testWidgets('código recusado: recado, voz e casas limpas', (tester) async {
+    final services = await open(tester);
+    await services.voice.setAuto(true);
     await type(tester, '11112222');
     await tester.pump();
 

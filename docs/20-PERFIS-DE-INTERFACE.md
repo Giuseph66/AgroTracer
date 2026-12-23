@@ -585,3 +585,21 @@ Os pontos deixados em aberto aqui foram decididos com a separação app/site
 
 Continuam em aberto: preferências só no aparelho, e fontes baixadas pelo
 google_fonts na primeira abertura com internet (sem ela, fonte do sistema).
+
+### 16.2 Troca de interface (2026-12-23)
+
+**DECISÃO.** Trocar o modo ou o estilo em Ajustes pede confirmação, mostra
+"Trocando a interface…" e abre o Início. Antes a escolha valia no toque com a
+pessoa parada em Ajustes, e no Passo a passo o modo só reordena figuras:
+parecia que nada tinha mudado.
+
+Escolher um modo leva junto o estilo dele (`styleForMode`):
+
+| Modo | Estilo |
+|------|--------|
+| Gestão, Técnico | Padrão |
+| Campo | Cartões grandes |
+| Operador, Automático | Passo a passo |
+
+"Estilo da tela" continua podendo ser trocado sozinho depois. Isto substitui a
+independência total entre perfil e estilo no momento da escolha do modo.
