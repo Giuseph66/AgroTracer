@@ -61,6 +61,7 @@ const _places = <String, IconData>{
   'Na cidade': Icons.location_city,
   'Na fazenda': TaIcons.barn,
   'Na balsa': Icons.directions_boat_outlined,
+  'Em casa': Icons.home_outlined,
 };
 
 /// Motivo que já diz o lugar: não se pergunta de novo.
