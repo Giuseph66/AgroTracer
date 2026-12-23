@@ -224,7 +224,7 @@ void main() {
       final help = find.text('Não tenho código');
       await tester.ensureVisible(help);
       await tester.tap(help);
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.textContaining('Gerar código do celular'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

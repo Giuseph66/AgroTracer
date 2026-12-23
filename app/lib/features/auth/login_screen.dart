@@ -33,6 +33,8 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen>
     with SingleTickerProviderStateMixin {
+  static const _slide = Duration(milliseconds: 230);
+
   _LoginView _view = _LoginView.code;
   String _code = '';
   bool _sending = false;
@@ -54,15 +56,20 @@ class _LoginScreenState extends State<LoginScreen>
   final _brandKey = GlobalKey();
   final _signKey = GlobalKey<DriverSignState>();
 
-  /// Cada troca de visão entra girando: para a frente vem da direita, a volta
-  /// vem da esquerda.
+  /// Cada troca de visão desliza para o lado.
   late final _turn = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 460),
+    duration: _slide,
     value: 1,
   );
   bool _forward = true;
   bool _leaving = false;
+
+  /// A visão atual está saindo para o lado, antes de a outra entrar.
+  bool _out = false;
+
+  /// Código do motorista aceito: o caminhão sai da tela.
+  bool _departing = false;
 
   @override
   void didChangeDependencies() {
@@ -76,6 +83,9 @@ class _LoginScreenState extends State<LoginScreen>
 
   void _followAuth() {
     final auth = _auth!;
+    if (auth.isAuthenticated && _view == _LoginView.driver && !_departing) {
+      setState(() => _departing = true);
+    }
     if (auth.busy) return;
     final noNet = auth.feedbackKind == AuthFeedbackKind.connection;
     if (noNet == _noNet) return;
@@ -142,16 +152,33 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   void _show(_LoginView view) {
-    if (_sending || view == _view) return;
-    _forward = view != _LoginView.code;
-    if (!MediaQuery.disableAnimationsOf(context)) _turn.forward(from: 0);
-    setState(() {
-      _view = view;
-      _code = '';
-      _failure = null;
-      _emailFailure = null;
-    });
+    if (_sending || _out || view == _view) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _swap(view);
+      return;
+    }
+    unawaited(_slideTo(view));
   }
+
+  /// A visão atual sai por um lado e a outra chega pelo oposto.
+  Future<void> _slideTo(_LoginView view) async {
+    setState(() {
+      _forward = view != _LoginView.code;
+      _out = true;
+    });
+    await _turn.reverse(from: 1).orCancel.catchError((_) {});
+    if (!mounted) return;
+    _out = false;
+    _swap(view);
+    await _turn.forward().orCancel.catchError((_) {});
+  }
+
+  void _swap(_LoginView view) => setState(() {
+    _view = view;
+    _code = '';
+    _failure = null;
+    _emailFailure = null;
+  });
 
   String get _prompt => switch (_view) {
     _LoginView.code =>
@@ -218,9 +245,10 @@ class _LoginScreenState extends State<LoginScreen>
       children: [
         _topBar(brand: _view != _LoginView.help && brand == null, short: short),
         Expanded(
-          child: _Turn(
+          child: _Sideways(
             motion: _turn,
-            forward: _forward,
+            // Para a frente a tela anda para a esquerda; a volta, o contrário.
+            side: _forward == _out ? -1 : 1,
             child: LayoutBuilder(
               key: ValueKey(_view),
               builder: (context, box) {
@@ -238,6 +266,7 @@ class _LoginScreenState extends State<LoginScreen>
                         brand: brand,
                         width: box.maxWidth,
                         height: height,
+                        stretch: box.maxWidth < 600,
                       ),
                       _LoginView.email => _emailView(brand, height),
                       _LoginView.help => const Center(child: NoCodeHelp()),
@@ -261,7 +290,7 @@ class _LoginScreenState extends State<LoginScreen>
     if (wide) return height - 520;
     // Faixa do alto, brinco com recado, teclado (que cresce em 700 e em
     // 850, ver NumberPad), "Entrar" e as duas saídas.
-    return height - (height >= 850 ? 816 : (height >= 760 ? 752 : 660));
+    return height - (height >= 850 ? 790 : (height >= 700 ? 726 : 660));
   }
 
   /// Altura da marca em linha, com o respiro.
@@ -284,7 +313,7 @@ class _LoginScreenState extends State<LoginScreen>
 
   Widget _topBar({required bool brand, required bool short}) {
     final still = MediaQuery.disableAnimationsOf(context);
-    final time = still ? Duration.zero : const Duration(milliseconds: 420);
+    final time = still ? Duration.zero : _slide;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         TaSpace.md,
@@ -379,12 +408,14 @@ class _LoginScreenState extends State<LoginScreen>
     required Widget? brand,
     required double width,
     required double height,
+    required bool stretch,
   }) {
     final short = height < 700;
     final driver = _view == _LoginView.driver;
     final entrance = !_hung;
     _hung = true;
     final entered = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _tagHead(),
@@ -393,13 +424,8 @@ class _LoginScreenState extends State<LoginScreen>
       ],
     );
     final tag = driver
-        ? DriverSign(key: _signKey, child: entered)
-        : LoginTag(
-            swing: _refusals,
-            entrance: entrance,
-            slim: height < 760,
-            child: entered,
-          );
+        ? DriverSign(key: _signKey, leaving: _departing, child: entered)
+        : LoginTag(swing: _refusals, entrance: entrance, child: entered);
     final entry = [
       NumberPad(
         value: _code,
@@ -446,27 +472,26 @@ class _LoginScreenState extends State<LoginScreen>
               ],
             ),
           );
-    // As saídas descem para o pé da tela, por cima do rebanho: são só o
-    // contorno, e os bichos continuam aparecendo.
+    // As saídas ficam no pé da tela, por cima do rebanho, com o "Entrar"
+    // logo acima e o teclado sobre ele: o que sobra é do brinco.
     if (!wide) {
-      return Column(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      final column = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          brand ?? const SizedBox(),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (brand != null) const SizedBox(height: TaSpace.sm),
-              tag,
-              SizedBox(height: short ? TaSpace.sm : TaSpace.md),
-              ...entry,
-              const SizedBox(height: TaSpace.sm),
-            ],
-          ),
+          ...above,
+          if (stretch)
+            Expanded(
+              child: SizedBox(height: double.infinity, child: tag),
+            )
+          else
+            tag,
+          SizedBox(height: short ? TaSpace.sm : TaSpace.md),
+          ...entry,
+          const SizedBox(height: TaSpace.sm),
           links,
         ],
       );
+      return stretch ? IntrinsicHeight(child: column) : Center(child: column);
     }
     return Row(
       children: [
@@ -513,16 +538,18 @@ class _LoginScreenState extends State<LoginScreen>
   );
 }
 
-/// A visão que chega entra girando sobre o próprio eixo, vinda de um lado.
-class _Turn extends StatelessWidget {
-  const _Turn({
+/// A visão sai andando para um lado; a nova chega pelo outro.
+class _Sideways extends StatelessWidget {
+  const _Sideways({
     required this.motion,
-    required this.forward,
+    required this.side,
     required this.child,
   });
 
   final Animation<double> motion;
-  final bool forward;
+
+  /// De que lado a visão está quando fora do lugar.
+  final double side;
   final Widget child;
 
   @override
@@ -530,21 +557,10 @@ class _Turn extends StatelessWidget {
     animation: motion,
     child: child,
     builder: (context, child) {
-      final t = Curves.easeOutCubic.transform(motion.value);
-      final side = forward ? 1.0 : -1.0;
-      final width = MediaQuery.sizeOf(context).width;
-      return Opacity(
-        opacity: t,
-        child: Transform(
-          alignment: Alignment.center,
-          transform: t == 1
-              ? Matrix4.identity()
-              : (Matrix4.identity()
-                  ..setEntry(3, 2, .0012)
-                  ..translateByDouble(side * width * .55 * (1 - t), 0, 0, 1)
-                  ..rotateY(-side * 1.1 * (1 - t))),
-          child: child,
-        ),
+      final away = 1 - Curves.easeInOutSine.transform(motion.value);
+      return Transform.translate(
+        offset: Offset(side * MediaQuery.sizeOf(context).width * away, 0),
+        child: child,
       );
     },
   );

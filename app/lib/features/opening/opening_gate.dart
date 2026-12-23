@@ -6,23 +6,22 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/cattle_truck.dart';
 
-/// Cadeias na ordem em que se apresentam, cada uma no seu lugar do hexágono:
-/// os seis blocos e, para as duas que sobram, os lados. A posição é em fração
-/// da altura do símbolo, contada do centro.
+/// As seis cadeias, cada uma no seu bloco do hexágono, a partir do alto e no
+/// sentido do relógio. A posição é em fração da altura do símbolo, do centro.
 const _chains = <(String, String, Offset)>[
   ('bovinos', 'Bovinos', Offset(0, -.4026)),
-  ('bubalinos', 'Bubalinos', Offset(.3486, -.2013)),
-  ('caprinos', 'Caprinos', Offset(.3486, .2013)),
-  ('ovinos', 'Ovinos', Offset(0, .4026)),
-  ('suinos', 'Suínos', Offset(-.3486, .2013)),
+  ('caprinos', 'Caprinos', Offset(.3486, -.2013)),
+  ('ovinos', 'Ovinos', Offset(.3486, .2013)),
+  ('suinos', 'Suínos', Offset(0, .4026)),
+  ('aves', 'Aves', Offset(-.3486, .2013)),
   ('peixes', 'Peixes', Offset(-.3486, -.2013)),
-  ('aves', 'Aves', Offset(.3486, 0)),
-  ('abelhas', 'Abelhas', Offset(-.3486, 0)),
 ];
 
-/// Abertura do app: a marca aparece, cada cadeia se encaixa no hexágono e o
-/// conjunto vem para a frente, revelando a entrada. Enquanto isso o app lê o
+/// Abertura do app: a marca aparece, uma luz percorre o hexágono e cada bloco
+/// vira uma cadeia; o conjunto vem para a frente, revelando a entrada. Para
+/// quem já entrou como motorista, é o boiadeiro que passa e faz a rota. Enquanto isso o app lê o
 /// que precisa e prepara as figuras da primeira tela.
 ///
 /// Toca uma vez por partida. Um toque pula; com as animações desligadas não há
@@ -152,8 +151,14 @@ class _OpeningGateState extends State<OpeningGate>
           onTap: _skip,
           child: AnimatedBuilder(
             animation: Listenable.merge([_show, _leave]),
-            builder: (context, _) =>
-                _Stage(time: _show.value * 4.2, leaving: _leave.value),
+            builder: (context, _) {
+              final auth = Services.of(context).auth;
+              return _Stage(
+                time: _show.value * 4.2,
+                leaving: _leave.value,
+                driver: auth.isAuthenticated && auth.onlyDrives,
+              );
+            },
           ),
         ),
     ],
@@ -162,13 +167,20 @@ class _OpeningGateState extends State<OpeningGate>
 
 /// Um quadro da abertura, a partir do tempo em segundos.
 class _Stage extends StatelessWidget {
-  const _Stage({required this.time, required this.leaving});
+  const _Stage({
+    required this.time,
+    required this.leaving,
+    required this.driver,
+  });
+
+  final bool driver;
 
   final double time;
   final double leaving;
 
-  /// Primeiro bicho, intervalo entre eles e duração do voo.
-  static const _first = 1.0, _gap = .27, _flight = .55;
+  /// Quando a luz chega ao primeiro bloco, o passo até o próximo e quanto o
+  /// bloco leva para virar.
+  static const _first = 1.0, _gap = .34, _flip = .36;
 
   double _span(double from, double to, [Curve curve = Curves.easeOutCubic]) =>
       curve.transform(((time - from) / (to - from)).clamp(0.0, 1.0));
@@ -181,10 +193,12 @@ class _Stage extends StatelessWidget {
     final away = Curves.easeInCubic.transform(leaving);
     final arriving = _span(0, .8, Curves.easeOutBack);
     final gold = Color.lerp(TaColors.tagYellow, TaColors.paperInk, .35)!;
-    final current = [
-      for (var i = 0; i < _chains.length; i++)
-        if (time >= _first + i * _gap) _chains[i].$2,
-    ].lastOrNull;
+    final current = driver
+        ? (time >= _first ? 'Transporte' : null)
+        : [
+            for (var i = 0; i < _chains.length; i++)
+              if (time >= _first + i * _gap + _flip / 2) _chains[i].$2,
+          ].lastOrNull;
 
     return Opacity(
       opacity: 1 - Curves.easeInQuad.transform(leaving),
@@ -241,8 +255,20 @@ class _Stage extends StatelessWidget {
                         ),
                       ),
                     ),
-                    for (var i = 0; i < _chains.length; i++)
-                      _head(i, center, mark, size),
+                    if (!driver) ...[
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: _ChainLight(
+                            center: center,
+                            mark: mark,
+                            reach: (time - _first) / _gap,
+                            color: TaColors.tagYellow,
+                          ),
+                        ),
+                      ),
+                      for (var i = 0; i < _chains.length; i++)
+                        _node(i, center, mark),
+                    ],
                   ],
                 ),
               ),
@@ -299,6 +325,27 @@ class _Stage extends StatelessWidget {
                 ],
               ),
             ),
+            // O boiadeiro passa por cima da marca e depois faz a rota.
+            if (driver && time > .9 && time < 2.6)
+              Positioned(
+                left:
+                    -size.width +
+                    size.width * 2 * _span(.9, 2.6, Curves.easeInOutSine),
+                top: center.dy - size.width * .2,
+                child: CattleTruck(
+                  width: size.width * .86,
+                  travelled: size.width * 2 * _span(.9, 2.6),
+                ),
+              ),
+            if (driver && time > 2.4)
+              Positioned.fill(
+                child: Opacity(
+                  opacity: _span(2.4, 2.75),
+                  child: RouteScene(
+                    progress: _span(2.55, 4.15, Curves.easeInOutSine),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -313,49 +360,136 @@ class _Stage extends StatelessWidget {
     );
   }
 
-  /// A cabeça voa de fora da tela até o seu lugar e encaixa com um estalo.
-  Widget _head(int i, Offset center, double mark, Size size) {
+  /// O bloco gira sobre si e volta como a cadeia, com um anel que se abre.
+  Widget _node(int i, Offset center, double mark) {
     final (file, _, spot) = _chains[i];
     final start = _first + i * _gap;
-    final t = _span(start, start + _flight);
-    if (t == 0) return const SizedBox();
-    final side = mark * .235;
-    final end = center + spot * mark;
-    final from = center + spot / spot.distance * size.longestSide * .62;
-    final at = Offset.lerp(from, end, t)!;
-    // Estalo do encaixe: passa um pouco do tamanho e volta.
-    final pop =
-        1 +
-        math.sin(_span(start + _flight, start + _flight + .3) * math.pi) * .18;
+    final t = _span(start, start + _flip, Curves.easeInOut);
+    if (t < .5) return const SizedBox();
+    final ring = _span(start + _flip / 2, start + _flip * 2);
+    // Do tamanho do bloco, um pouco maior para a cabeça aparecer.
+    final radius = mark * .132;
+    final at = center + spot * mark;
     return Positioned(
-      left: at.dx - side / 2,
-      top: at.dy - side / 2,
-      width: side,
-      height: side,
-      child: Transform.scale(
-        scale: (1.9 - .9 * t) * pop,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: TaColors.paperInk,
-            border: Border.all(color: TaColors.tagYellow, width: 2),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x55000000),
-                blurRadius: 8,
-                offset: Offset(0, 3),
+      left: at.dx - radius * 1.8,
+      top: at.dy - radius * 1.8,
+      width: radius * 3.6,
+      height: radius * 3.6,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (ring < 1)
+            CustomPaint(
+              size: Size.square(radius * 2 * (1 + ring * .8)),
+              painter: _Hexagon(
+                edge: TaColors.tagYellow.withValues(alpha: 1 - ring),
               ),
-            ],
-          ),
-          child: Padding(
-            padding: EdgeInsets.all(side * .1),
-            child: Image.asset(
-              'assets/branding/cadeias/$file.png',
-              excludeFromSemantics: true,
+            ),
+          Transform.scale(
+            scaleX: -math.cos(t * math.pi),
+            child: CustomPaint(
+              size: Size.square(radius * 2),
+              painter: _Hexagon(
+                edge: TaColors.tagYellow,
+                fill: TaColors.pasture,
+              ),
+              child: SizedBox.square(
+                dimension: radius * 2,
+                child: Padding(
+                  padding: EdgeInsets.all(radius * .34),
+                  child: Image.asset(
+                    'assets/branding/cadeias/$file.png',
+                    color: TaColors.paperInk,
+                    excludeFromSemantics: true,
+                  ),
+                ),
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
+}
+
+/// Hexágono de ponta para cima, como os blocos da marca.
+class _Hexagon extends CustomPainter {
+  _Hexagon({required this.edge, this.fill});
+
+  final Color edge;
+  final Color? fill;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = size.shortestSide / 2;
+    final path = Path();
+    for (var i = 0; i < 6; i++) {
+      final p =
+          size.center(Offset.zero) +
+          Offset(math.sin(i * math.pi / 3), -math.cos(i * math.pi / 3)) * r;
+      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+    }
+    path.close();
+    if (fill != null) canvas.drawPath(path, Paint()..color = fill!);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = 2.5
+        ..color = edge,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Hexagon old) => old.edge != edge || old.fill != fill;
+}
+
+/// A luz que corre pelas arestas, de bloco em bloco, até fechar a corrente.
+class _ChainLight extends CustomPainter {
+  _ChainLight({
+    required this.center,
+    required this.mark,
+    required this.reach,
+    required this.color,
+  });
+
+  final Offset center;
+  final double mark;
+
+  /// Quantas arestas a luz já andou.
+  final double reach;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (reach <= 0) return;
+    Offset node(int i) => center + _chains[i % _chains.length].$3 * mark;
+    final path = Path()..moveTo(node(0).dx, node(0).dy);
+    var head = node(0);
+    for (var i = 0; i < _chains.length && i < reach; i++) {
+      head = Offset.lerp(node(i), node(i + 1), math.min(1, reach - i))!;
+      path.lineTo(head.dx, head.dy);
+    }
+    Paint line(double width, double alpha) => Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = width
+      ..color = color.withValues(alpha: alpha);
+    canvas.drawPath(path, line(mark * .05, .28));
+    canvas.drawPath(path, line(mark * .017, 1));
+    if (reach < _chains.length) {
+      canvas.drawCircle(
+        head,
+        mark * .03,
+        Paint()
+          ..color = color
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+      );
+      canvas.drawCircle(head, mark * .013, Paint()..color = TaColors.paperInk);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ChainLight old) => old.reach != reach;
 }

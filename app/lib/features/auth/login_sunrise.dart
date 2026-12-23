@@ -30,10 +30,10 @@ class SunriseBackdrop extends StatelessWidget {
 
   /// Faixa para o rebanho ir de lado a lado, sem passar do tamanho no tablet.
   static double herdFor(double width) =>
-      (width / _shape + _soil).clamp(leastHerd, 112.0);
+      (width / _shape + _soil).clamp(leastHerd, 120.0);
 
   /// Largura por altura do desenho do rebanho.
-  static const _shape = 7.8;
+  static const _shape = 4.6;
   static const _soil = 8.0;
 
   @override
