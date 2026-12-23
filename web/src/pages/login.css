@@ -24,29 +24,19 @@
 .login-brand > img { width: clamp(180px, 19vw, 270px); }
 .login-brand h1 img { width: clamp(280px, 38vw, 520px); max-width: 100%; }
 /* o rodapé da marca, com um traço de cada lado */
-.login-brand p { display: flex; align-items: center; justify-content: center; gap: 12px; width: min(100%, 560px); font-size: clamp(11px, 1vw, 13px); font-weight: 700; letter-spacing: 0.1em; line-height: 1.6; text-transform: uppercase; color: #14261f; text-wrap: balance; }
+.login-brand p { display: flex; align-items: center; justify-content: center; gap: 12px; width: min(100%, 560px); font-size: clamp(11px, 1vw, 13px); font-weight: 700; letter-spacing: 0.1em; line-height: 1.6; text-transform: uppercase; color: #082216; text-wrap: balance; }
 .login-brand p::before, .login-brand p::after { content: ''; flex: 1 0 14px; height: 2px; background: #0a3a28; }
-/* clarão atrás da marca: é o que dá o contraste com o verde dela */
-.login-brand::before { content: ''; position: absolute; z-index: -1; inset: -22% -14%; background: radial-gradient(closest-side, #fdfbf5 45%, rgb(253 251 245 / 75%) 68%, transparent); }
+/* luz atrás da marca, num tom de palha: clareia sem ofuscar */
+.login-brand::before { content: ''; position: absolute; z-index: -1; inset: -26% -18%; background: radial-gradient(closest-side, #bcc4a2 0%, #b3bc99 54%, rgb(145 162 118 / 60%) 73%, rgb(110 135 92 / 20%) 89%, transparent); }
 
 /*
- * Fundo claro só no login: a mesma fazenda vista de cima, em tom lavado, com a
- * colmeia por cima. A marca é verde escura e precisa de chão claro.
+ * Fora da marca a fazenda fica escura e sombreada; só atrás dela clareia, porque
+ * a marca é verde escura. A colmeia vai por cima, discreta.
  */
-.entrance:has(> .login) { --farm-1: #e7e8d6; --farm-2: #dfe4d0; --farm-3: #ede6cb; --farm-4: #e3e7da; color: #1e211b; }
-.entrance:has(> .login) .farm-map polygon { stroke: #f8f5ea; stroke-width: 4; }
-.entrance:has(> .login) .farm-furrow path { stroke: #d3d8c0; }
-.entrance:has(> .login) .farm-pivot circle { fill: #d6dfc4; stroke: #f8f5ea; }
-.entrance:has(> .login) .farm-pivot path { fill: #e8ddb4; }
-.entrance:has(> .login) .farm-river { stroke: #c5d8da; }
-.entrance:has(> .login) .farm-tree circle { fill: #b9c7a4; }
-.entrance:has(> .login) .farm-road { stroke: #e0cf9f; }
-.entrance:has(> .login) .farm-pen path, .entrance:has(> .login) .farm-pen circle { stroke: #a9a27f; }
-.entrance:has(> .login) .farm-cattle ellipse { fill: #8d9176; }
-.login-hive { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
-.login-hive polygon { fill: none; stroke: #5f7a4e; stroke-width: 1.5; opacity: 0.45; }
-.login-hive circle { fill: #5f7a4e; opacity: 0.7; }
-.login-hive circle[data-gold] { fill: #c79104; opacity: 0.9; }
+.login-hive { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; background: radial-gradient(ellipse 75% 85% at 35% 50%, transparent 35%, rgb(5 11 7 / 70%)); }
+.login-hive polygon { fill: none; stroke: #8fae7c; stroke-width: 1.5; opacity: 0.28; }
+.login-hive circle { fill: #8fae7c; opacity: 0.5; }
+.login-hive circle[data-gold] { fill: #f2b90d; opacity: 0.75; }
 
 /*
  * O brinco da orelha do touro, do tamanho da tela: é nele que a pessoa entra.
@@ -57,7 +47,7 @@
   --ink: #17190f; --ink-soft: #3b3410; --field: #fffcf2; --field-line: #17190f; --placeholder: #6b6440;
   --clay-bg: #fff1e8; --note-warn-ink: #74310f; --sky-bg: #fffcf2; --note-ink: #17190f; --sky: #17190f;
   color-scheme: light; color: var(--ink);
-  filter: drop-shadow(0 20px 30px rgb(40 50 25 / 28%));
+  filter: drop-shadow(0 22px 34px rgb(8 16 10 / 45%));
   transform-origin: 50% var(--hole); animation: tag-hang 1.15s cubic-bezier(0.3, 0.7, 0.4, 1) both;
 }
 .login-tag[data-jolt='1'] { animation: tag-jolt-a 620ms ease-out; }
@@ -99,9 +89,9 @@
   .login-brand { gap: 8px; }
   .login-brand > img { width: 68px; }
   .login-brand h1 img { width: min(230px, 60vw); }
-  .login-brand p { width: auto; max-width: 100%; font-size: 10px; gap: 8px; }
+  .login-brand p { width: auto; max-width: 290px; font-size: 10px; gap: 8px; }
   .login-brand p::before, .login-brand p::after { display: none; }
-  .login-brand::before { inset: -8% -6%; }
+  .login-brand::before { inset: -16% -6%; }
 }
 @media (max-width: 420px) {
   .login-tag { --hole: 38px; }
