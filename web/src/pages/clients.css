@@ -16,3 +16,4 @@
 .client-release { margin-bottom: 16px; }
 .client-versions { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; padding: 0; list-style: none; }
 .client-versions li { display: flex; align-items: center; gap: 8px; }
+.client-history { margin: 8px 0 0; padding-left: 18px; }

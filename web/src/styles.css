@@ -604,3 +604,6 @@ dialog::backdrop { background: rgb(18 32 21 / 55%); }
 }
 .spin { animation: spin 900ms linear infinite; }
 @keyframes spin { to { rotate: 360deg; } }
+
+.billing-notice { margin-bottom: 16px; }
+@media print { .billing-notice { display: none; } }

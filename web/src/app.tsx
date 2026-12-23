@@ -21,6 +21,7 @@ import { Entrance } from './ui/entrance';
 import { Barn, Calf, Cow, Fence, Needle, Trough, Truck } from './ui/field-icons';
 import { Avatar, Button, Card, Empty, messageOf } from './ui/kit';
 import { Announcements } from './ui/announcements';
+import { BillingNotice } from './ui/billing-notice';
 import { PrintBrand } from './ui/print-brand';
 import { PasswordForm } from './ui/password';
 import { Picker } from './ui/picker';
@@ -255,6 +256,7 @@ function Shell() {
         <main className="page">
           {!platform && <PrintBrand />}
           {!platform && !user.support && <Announcements />}
+          {!platform && <BillingNotice />}
           <Suspense fallback={<div className="skeleton"><i /><i /></div>}>
             <Routes>
               {start !== null && <Route path="/" element={start ? <Navigate to={start} replace /> : <div className="skeleton"><i /><i /></div>} />}

@@ -135,3 +135,104 @@ function MarkRelease({ onClose }: { onClose: () => void }) {
     </Dialog>
   );
 }
+
+export const paymentText = (state: string, days: number) => state === 'OVERDUE'
+  ? 'Pagamento atrasado'
+  : days === 0 ? 'Pagamento vence hoje' : `Pagamento vence em ${plural(days, 'dia', 'dias')}`;
+
+type BillingHistory = { history: { id: number; at: string; by: string; dueOn: string | null; paidDueOn: string | null }[] };
+
+/** O mesmo dia do mês seguinte; fim de mês não transborda. */
+function nextMonth(day: string): string {
+  const [year, month, date_] = day.split('-').map(Number);
+  const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month, Math.min(date_, last))).toISOString().slice(0, 10);
+}
+
+export function ClientBilling({ client }: { client: ClientDetail }) {
+  const { billing } = client;
+  const history = useList<BillingHistory>(['platform', 'billing', client.id], `/platform/clients/${client.id}/billing`);
+  const [editing, setEditing] = useState<'paid' | 'change' | null>(null);
+  return (
+    <Card
+      title="Cobrança"
+      action={(
+        <span className="actions">
+          {billing.dueOn && <Button small variant="primary" onClick={() => setEditing('paid')}>Registrar pagamento</Button>}
+          <Button small onClick={() => setEditing('change')}>{billing.dueOn ? 'Mudar vencimento' : 'Definir vencimento'}</Button>
+        </span>
+      )}
+    >
+      <div className="stack">
+        {billing.dueOn ? (
+          <p className="row">
+            <span>Vence em <strong>{date(billing.dueOn)}</strong>.</span>
+            {billing.state === 'OK'
+              ? <Badge tone="ok">Em dia</Badge>
+              : <Badge tone={billing.state === 'OVERDUE' ? 'warn' : 'tag'}>{paymentText(billing.state, billing.days!)}</Badge>}
+          </p>
+        ) : <p>Sem cobrança marcada.</p>}
+        {billing.dueOn && <p className="soft small">O cliente é avisado {plural(billing.noticeDays, 'dia', 'dias')} antes. Atraso não suspende sozinho.</p>}
+        {billing.note && <p className="soft small break">Anotação: {billing.note}</p>}
+        {!!history.data?.history.length && (
+          <details>
+            <summary>Ver o que já mudou</summary>
+            <ul className="client-history">
+              {history.data.history.map((item) => (
+                <li key={item.id} className="small">
+                  {dateTime(item.at)}, {item.by}: {item.paidDueOn ? `pago o vencimento de ${date(item.paidDueOn)}; ` : ''}
+                  {item.dueOn ? `próximo em ${date(item.dueOn)}` : 'sem cobrança'}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </div>
+      {editing && <BillingDialog client={client} paid={editing === 'paid'} onClose={() => setEditing(null)} />}
+    </Card>
+  );
+}
+
+function BillingDialog({ client, paid, onClose }: { client: ClientDetail; paid: boolean; onClose: () => void }) {
+  const toast = useToast();
+  const queries = useQueryClient();
+  const { billing } = client;
+  const [dueOn, setDueOn] = useState(paid ? nextMonth(billing.dueOn!) : billing.dueOn ?? '');
+  const [noticeDays, setNoticeDays] = useState(String(billing.noticeDays));
+  const [note, setNote] = useState(billing.note ?? '');
+  const save = useMutation({
+    mutationFn: () => send('PUT', `/platform/clients/${client.id}/billing`, {
+      dueOn: dueOn || null, noticeDays: Number(noticeDays), note, paid,
+    }),
+    onSuccess: () => {
+      void queries.invalidateQueries({ queryKey: ['platform'] });
+      toast(paid ? 'Pagamento registrado' : 'Cobrança salva');
+      onClose();
+    },
+  });
+  return (
+    <Dialog
+      title={paid ? 'Registrar pagamento' : 'Vencimento da cobrança'}
+      onClose={onClose}
+      onSubmit={() => { if (!save.isPending) save.mutate(); }}
+      footer={<>
+        <Button onClick={onClose}>Cancelar</Button>
+        <Button type="submit" variant="primary" busy={save.isPending}>{paid ? 'Registrar pagamento' : 'Salvar cobrança'}</Button>
+      </>}
+    >
+      <div className="form">
+        {save.error && <Notice tone="warn">{messageOf(save.error)}</Notice>}
+        {paid && <p>Dar como pago o vencimento de <strong>{date(billing.dueOn)}</strong>.</p>}
+        <Field label="Próximo vencimento" hint={paid ? 'Em branco: não há próxima cobrança' : 'Em branco: este cliente não é cobrado'}>
+          <input type="date" value={dueOn} onChange={(event) => setDueOn(event.target.value)} />
+        </Field>
+        <Field label="Avisar quantos dias antes">
+          <input type="number" required min={0} max={60} value={noticeDays} onChange={(event) => setNoticeDays(event.target.value)} />
+        </Field>
+        <Field label="Anotação" hint="Só a plataforma vê">
+          <textarea maxLength={300} value={note} onChange={(event) => setNote(event.target.value)} />
+        </Field>
+      </div>
+    </Dialog>
+  );
+}

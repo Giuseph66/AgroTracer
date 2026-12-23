@@ -52,6 +52,8 @@ const ACTIONS: Record<string, string> = {
   RELEASE_MARKED: 'Versão do aplicativo',
   ANNOUNCEMENT_PUBLISHED: 'Comunicado publicado',
   ANNOUNCEMENT_WITHDRAWN: 'Comunicado tirado do ar',
+  BILLING_CHANGED: 'Vencimento da cobrança',
+  BILLING_PAID: 'Pagamento registrado',
   HELP_OPENED: 'Pedido de ajuda',
   HELP_CLOSED: 'Pedido de ajuda encerrado',
   LOGO_CHANGED: 'Logotipo',

@@ -642,3 +642,47 @@ test('pedido de ajuda: o cliente abre, a plataforma responde e o suporte fica li
   assert.equal((await call(`/help-requests/${opened.id}`, inside)).body.code, 'ERR-SUPPORT-ENDED');
   assert.equal((await call(`/platform/help-requests/${opened.id}/messages`, { token: platform.token, body: { body: 'ainda?' } })).status, 409);
 });
+
+test('cobrança: avisa antes, mostra o atraso e não suspende ninguém', async () => {
+  const fresh = await newClient('cobranca');
+  const path = `/platform/clients/${fresh.id}/billing`;
+  const day = (offset) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' })
+    .format(new Date(Date.now() + offset * 86_400_000));
+  const save = (body, token = platform.token) => call(path, { token, method: 'PUT', body });
+  const notice = async (token) => {
+    const response = await call('/billing/notice', { token });
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    return response.body.data;
+  };
+
+  assert.equal(ok(await call(path, { token: platform.token })).state, 'NONE');
+  assert.equal(await notice(fresh.token), null);
+  assert.equal((await save({ dueOn: day(30) }, fresh.token)).status, 403);
+  assert.equal((await call(path, { token: y.token })).status, 403);
+  assert.equal((await save({ dueOn: '2027-02-31' })).status, 400);
+  assert.equal((await save({})).status, 400);
+  assert.equal((await save({ dueOn: null, paid: true })).status, 400);
+
+  assert.equal(ok(await save({ dueOn: day(30), note: 'boleto na mão' })).state, 'OK');
+  assert.equal(await notice(fresh.token), null);
+  ok(await save({ dueOn: day(3) }));
+  assert.deepEqual(await notice(fresh.token), { dueOn: day(3), days: 3, state: 'DUE_SOON' });
+  assert.equal(ok(await save({ dueOn: day(-1) })).state, 'OVERDUE');
+  assert.equal((await notice(fresh.token)).state, 'OVERDUE');
+  assert.equal(await notice(y.token), null);
+
+  // Atrasado segue entrando e cadastrando: suspender é decisão de gente.
+  const row = ok(await call(`/platform/clients/${fresh.id}`, { token: platform.token }));
+  assert.deepEqual([row.status, row.billing.state, row.billing.note], ['ACTIVE', 'OVERDUE', 'boleto na mão']);
+  await login(fresh.email, fresh.password);
+  const peon = ok(await call('/admin/users', {
+    token: fresh.token, body: { name: 'Paulo', roles: ['OPER'], email: `paulo-${stamp}@cliente.example`, password: 'senha-do-paulo-1' },
+  }), 201);
+  // Peão não vê cobrança.
+  assert.equal((await call('/billing/notice', { token: await login(peon.email, 'senha-do-paulo-1') })).status, 403);
+
+  const paid = ok(await save({ dueOn: day(30), paid: true }));
+  assert.equal(paid.state, 'OK');
+  assert.equal(paid.history[0].paidDueOn, day(-1));
+  assert.equal(await notice(fresh.token), null);
+});

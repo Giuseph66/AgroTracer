@@ -21,6 +21,7 @@ import { loadPlan, RESOURCE_KEYS, RESOURCES, sessionPlan, stateOf } from '../pla
 import { assignPlan } from '../plans/platform-plan';
 import { insertProperty } from '../plans/properties';
 import { Phone } from '../database/phone';
+import { billingView, currentBilling } from './billing';
 import { deviceVersion, isOutdated } from './release';
 import { SetupFacts, setupOf } from './setup';
 import { DEFAULT_SETTINGS } from '../settings/settings.service';
@@ -175,6 +176,7 @@ const CLIENTS = `
            WHERE p.organization_id = o.id AND s.received_at IS NOT NULL) AS received,
          EXISTS (SELECT 1 FROM core.event e
            WHERE e.organization_id = o.id AND e.event_type = 'SLAUGHTER') AS slaughtered,
+         (SELECT row_to_json(bill) FROM (${currentBilling('o.id')}) bill) AS billing,
          silent.days AS "silentDays",
          -- Mesma regra do aviso "aparelho sem dar sinal", com o prazo do cliente.
          (SELECT count(*)::int FROM core.device d
@@ -409,8 +411,8 @@ export class PlatformController {
   /** Plano e uso de cada cliente: contagem, nunca o conteúdo. */
   private async withPlan<T extends { id: string } & SetupFacts>({
     phones, weighed, received, slaughtered,
-    silentDays, idlePhones, openRefusals, outdatedPhones, storageBytes, ...client
-  }: T & Health) {
+    silentDays, idlePhones, openRefusals, outdatedPhones, storageBytes, billing, ...client
+  }: T & Health & { billing: Parameters<typeof billingView>[0] }) {
     const setup = setupOf({ ...client, phones, weighed, received, slaughtered });
     const [plan, usage, extra] = await Promise.all([
       loadPlan(this.pool, client.id),
@@ -427,6 +429,7 @@ export class PlatformController {
       plan: { name: plan.name, expiresOn: plan.expiresOn, expired: plan.expired, limits: plan.limits },
       usage,
       setup,
+      billing: billingView(billing),
       health: { phones, silentDays, idlePhones, openRefusals, outdatedPhones, storageBytes },
     };
   }

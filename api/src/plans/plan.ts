@@ -156,6 +156,7 @@ export const BASE_ROUTES = [
   'GET help-requests', 'GET help-requests/:id', 'POST help-requests', 'POST help-requests/:id/messages',
   'POST help-requests/:id/close', 'GET platform/help-requests', 'GET platform/help-requests/:id',
   'POST platform/help-requests/:id/messages', 'POST platform/help-requests/:id/close',
+  'GET platform/clients/:id/billing', 'PUT platform/clients/:id/billing', 'GET billing/notice',
   // Conferem cada registro pelo tipo.
   'GET events/web/types', 'POST events/web', 'POST events', 'POST sync/batches', 'GET devices/:id/sync-state',
   'GET events', 'GET alerts', 'GET alerts/kinds', 'GET alerts/inbox', 'POST alerts/inbox', 'GET live', 'GET dashboard', 'GET audit', 'GET audit/options', 'GET onboarding',

@@ -1,7 +1,8 @@
 # Documento 26 — Planos e limites
 
 O administrador do sistema (ADMP) define o que cada cliente usa e quanto. Vale
-por cima dos papéis da fazenda (Doc 7). Cobrança fica fora do sistema.
+por cima dos papéis da fazenda (Doc 7). O plano não cobra: a cobrança é
+acompanhada à parte (§7).
 
 ## 1. Modelo (migração 028, só acrescenta)
 
@@ -82,5 +83,14 @@ limits }`. O app usa `plan` só para esconder ações de criar; misturar com
 
 ## 6. Fora desta versão
 
-Papéis próprios e blockchain como itens vendáveis; preço e cobrança; contagem de
-documentos guardados por área desligada.
+Papéis próprios e blockchain como itens vendáveis; preço, boleto e Pix; contagem
+de documentos guardados por área desligada.
+
+## 7. Cobrança acompanhada à mão
+
+- `core.billing` (migração 036): próximo vencimento, dias de aviso e anotação
+  interna, por cliente; cada mudança é uma linha. Não guarda valor.
+- Situação pela data de Brasília: em dia, vence em N dias, atrasada. PROD e ADMO
+  veem o aviso no site dentro do prazo de aviso e no atraso.
+- **Não suspende nem muda o plano sozinha.** A validade do plano (§4) é outra
+  coisa: ela põe o cliente em só consulta; o vencimento da cobrança, não.
