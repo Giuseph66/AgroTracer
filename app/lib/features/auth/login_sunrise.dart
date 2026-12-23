@@ -9,7 +9,12 @@ import '../../core/theme/tokens.dart';
 ///
 /// Parado de propósito: no curral, bateria vale mais que enfeite.
 class SunriseBackdrop extends StatelessWidget {
-  const SunriseBackdrop({super.key, required this.brand, required this.herd});
+  const SunriseBackdrop({
+    super.key,
+    required this.brand,
+    required this.herd,
+    this.repaint,
+  });
 
   /// Chave da marca desenhada por cima; sem marca na tela, não há sol.
   final GlobalKey? brand;
@@ -17,15 +22,18 @@ class SunriseBackdrop extends StatelessWidget {
   /// Faixa que a tela reservou embaixo para o rebanho; zero, não coube.
   final double herd;
 
+  /// Enquanto a marca se move, o sol acompanha.
+  final Listenable? repaint;
+
   /// Menos que isto e galinha vira formiga.
   static const leastHerd = 48.0;
 
   /// Faixa para o rebanho ir de lado a lado, sem passar do tamanho no tablet.
   static double herdFor(double width) =>
-      (width / _shape + _soil).clamp(leastHerd, 112.0);
+      (width / _shape + _soil).clamp(leastHerd, 120.0);
 
   /// Largura por altura do desenho do rebanho.
-  static const _shape = 7.8;
+  static const _shape = 4.6;
   static const _soil = 8.0;
 
   @override
@@ -41,6 +49,7 @@ class SunriseBackdrop extends StatelessWidget {
                 palette: TaColors.palette,
                 brand: brand,
                 soil: herd > 0 ? soil : 0,
+                repaint: repaint,
               ),
             ),
             if (herd > 0)
@@ -67,6 +76,7 @@ class _SunrisePainter extends CustomPainter {
     required this.palette,
     required this.brand,
     required this.soil,
+    super.repaint,
   });
 
   final TaPalette palette;

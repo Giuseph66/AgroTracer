@@ -28,6 +28,7 @@ import 'features/home/home_actions.dart';
 import 'features/home/guided_home_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
+import 'features/opening/opening_gate.dart';
 import 'features/read/read_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/sync/sync_screen.dart';
@@ -106,7 +107,7 @@ class _SoberanoAppState extends State<SoberanoApp> {
             themeAnimationDuration: Duration.zero,
             builder: (context, child) =>
                 LetterSizeHost(preferences: services.ui, child: child!),
-            home: const AuthGate(),
+            home: const OpeningGate(child: AuthGate()),
           ),
         ),
       ),
@@ -129,6 +130,9 @@ class _AuthGateState extends State<AuthGate> {
   bool _straight = false;
   bool _crossing = false;
 
+  /// A entrada ainda está na tela, com o caminhão saindo dela.
+  Timer? _departure;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -141,6 +145,7 @@ class _AuthGateState extends State<AuthGate> {
 
   @override
   void dispose() {
+    _departure?.cancel();
     _services?.auth.removeListener(_follow);
     super.dispose();
   }
@@ -156,6 +161,13 @@ class _AuthGateState extends State<AuthGate> {
       _straight = inside && services.driverDoor && services.auth.onlyDrives;
       _crossing = _straight && !MediaQuery.disableAnimationsOf(context);
       services.driverDoor = false;
+      _departure?.cancel();
+      _departure = null;
+      if (_crossing) {
+        _departure = Timer(DriverSign.departure, () {
+          setState(() => _departure = null);
+        });
+      }
     });
   }
 
@@ -164,7 +176,7 @@ class _AuthGateState extends State<AuthGate> {
     fit: StackFit.expand,
     children: [
       _page(_services!.auth),
-      if (_crossing)
+      if (_crossing && _departure == null)
         TruckCrossing(onDone: () => setState(() => _crossing = false)),
     ],
   );
@@ -196,7 +208,7 @@ class _AuthGateState extends State<AuthGate> {
         ),
       );
     }
-    if (!auth.isAuthenticated) return const LoginScreen();
+    if (!auth.isAuthenticated || _departure != null) return const LoginScreen();
     if (auth.mustChangePassword) return const NewPasswordScreen();
     final actorId = auth.identity.actorId;
     return _FirstUseGate(

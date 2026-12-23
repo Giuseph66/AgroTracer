@@ -189,7 +189,8 @@ void main() {
       final link = find.text('Entrar com e-mail');
       await tester.ensureVisible(link);
       await tester.tap(link);
-      await tester.pump();
+      // A tela entra girando: só se toca nela depois de parar.
+      await tester.pumpAndSettle();
 
       await tester.enterText(
         find.byKey(const ValueKey('login-email')),
@@ -223,7 +224,7 @@ void main() {
       final help = find.text('Não tenho código');
       await tester.ensureVisible(help);
       await tester.tap(help);
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.textContaining('Gerar código do celular'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

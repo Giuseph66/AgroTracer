@@ -56,12 +56,18 @@ void main() {
     tester,
   ) async {
     final services = await enter(tester, FakeApi(['TRAN']));
+    // Primeiro o caminhão sai da entrada; só então vem a rota.
+    expect(find.byType(TruckCrossing), findsNothing);
+    await tester.pump(DriverSign.departure);
+    await tester.pump();
     expect(find.byType(TruckCrossing), findsOneWidget);
     expect(find.byType(DriverHomeScreen), findsOneWidget);
     expect(find.byType(OnboardingScreen), findsNothing);
     final home = tester.state(find.byType(DriverHomeScreen));
 
-    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump(
+      TruckCrossing.duration + const Duration(milliseconds: 100),
+    );
     await tester.pump();
     expect(find.byType(TruckCrossing), findsNothing);
     // A tela de baixo é a mesma: não recomeçou.
@@ -71,6 +77,7 @@ void main() {
 
   testWidgets('um toque pula a travessia', (tester) async {
     final services = await enter(tester, FakeApi(['TRAN']));
+    await tester.pump(DriverSign.departure);
     await tester.pump(const Duration(milliseconds: 100));
     await tester.tapAt(const Offset(200, 300));
     await tester.pump();

@@ -31,7 +31,10 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends State<LoginScreen>
+    with SingleTickerProviderStateMixin {
+  static const _slide = Duration(milliseconds: 230);
+
   _LoginView _view = _LoginView.code;
   String _code = '';
   bool _sending = false;
@@ -51,6 +54,22 @@ class _LoginScreenState extends State<LoginScreen> {
 
   /// O sol do fundo nasce atrás da marca, onde quer que ela esteja.
   final _brandKey = GlobalKey();
+  final _signKey = GlobalKey<DriverSignState>();
+
+  /// Cada troca de visão desliza para o lado.
+  late final _turn = AnimationController(
+    vsync: this,
+    duration: _slide,
+    value: 1,
+  );
+  bool _forward = true;
+  bool _leaving = false;
+
+  /// A visão atual está saindo para o lado, antes de a outra entrar.
+  bool _out = false;
+
+  /// Código do motorista aceito: o caminhão sai da tela.
+  bool _departing = false;
 
   @override
   void didChangeDependencies() {
@@ -64,6 +83,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void _followAuth() {
     final auth = _auth!;
+    if (auth.isAuthenticated && _view == _LoginView.driver && !_departing) {
+      setState(() => _departing = true);
+    }
     if (auth.busy) return;
     final noNet = auth.feedbackKind == AuthFeedbackKind.connection;
     if (noNet == _noNet) return;
@@ -76,6 +98,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void dispose() {
     _auth?.removeListener(_followAuth);
+    _turn.dispose();
     super.dispose();
   }
 
@@ -116,15 +139,46 @@ class _LoginScreenState extends State<LoginScreen> {
   /// Duas portas, o mesmo código de 8 números.
   bool get _typing => _view == _LoginView.code || _view == _LoginView.driver;
 
-  void _show(_LoginView view) {
-    if (_sending) return;
-    setState(() {
-      _view = view;
-      _code = '';
-      _failure = null;
-      _emailFailure = null;
-    });
+  /// Voltar: o caminhão do motorista dá ré antes de a tela virar.
+  Future<void> _back() async {
+    if (_sending || _leaving) return;
+    if (_view == _LoginView.driver) {
+      _leaving = true;
+      await _signKey.currentState?.reverseOut();
+      _leaving = false;
+      if (!mounted) return;
+    }
+    _show(_LoginView.code);
   }
+
+  void _show(_LoginView view) {
+    if (_sending || _out || view == _view) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _swap(view);
+      return;
+    }
+    unawaited(_slideTo(view));
+  }
+
+  /// A visão atual sai por um lado e a outra chega pelo oposto.
+  Future<void> _slideTo(_LoginView view) async {
+    setState(() {
+      _forward = view != _LoginView.code;
+      _out = true;
+    });
+    await _turn.reverse(from: 1).orCancel.catchError((_) {});
+    if (!mounted) return;
+    _out = false;
+    _swap(view);
+    await _turn.forward().orCancel.catchError((_) {});
+  }
+
+  void _swap(_LoginView view) => setState(() {
+    _view = view;
+    _code = '';
+    _failure = null;
+    _emailFailure = null;
+  });
 
   String get _prompt => switch (_view) {
     _LoginView.code =>
@@ -148,7 +202,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return PopScope(
       canPop: _view == _LoginView.code,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _show(_LoginView.code);
+        if (!didPop) unawaited(_back());
       },
       child: AutoSpeak(
         text: _prompt,
@@ -157,23 +211,20 @@ class _LoginScreenState extends State<LoginScreen> {
           body: LayoutBuilder(
             builder: (context, body) {
               final safe = MediaQuery.paddingOf(context).vertical;
-              final herd = _herdSpace(body.maxWidth, body.maxHeight - safe);
+              final herd =
+                  _view == _LoginView.help || body.maxHeight - safe < 700
+                  ? 0.0
+                  : SunriseBackdrop.herdFor(body.maxWidth);
               return Stack(
                 children: [
                   Positioned.fill(
                     child: SunriseBackdrop(
                       brand: _view == _LoginView.help ? null : _brandKey,
                       herd: herd,
+                      repaint: _turn,
                     ),
                   ),
-                  SafeArea(
-                    child: Padding(
-                      padding: EdgeInsets.only(bottom: herd),
-                      child: LayoutBuilder(
-                        builder: (context, box) => _page(box, herd),
-                      ),
-                    ),
-                  ),
+                  SafeArea(child: LayoutBuilder(builder: _page)),
                 ],
               );
             },
@@ -183,47 +234,46 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _page(BoxConstraints box, double herd) {
-    // Tudo se decide pela altura inteira, como faz o NumberPad; a faixa do
-    // rebanho sai do que sobra.
-    final height = box.maxHeight + herd;
+  Widget _page(BuildContext context, BoxConstraints screen) {
     // Deitado: o brinco de um lado, o teclado do outro.
-    final wide = _isWide(box.maxWidth, height);
-    final brand = _brandSpot(_spare(height, wide) - herd);
+    final height = screen.maxHeight;
+    final wide = _isWide(screen.maxWidth, height);
+    final brand = _brandSpot(_spare(height, wide));
     // Celular curto: menos ar, para o recado de recusa caber sem rolar.
     final short = height < 700;
     return Column(
       children: [
         _topBar(brand: _view != _LoginView.help && brand == null, short: short),
         Expanded(
-          child: LayoutBuilder(
-            builder: (context, box) => SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                TaSpace.md,
-                0,
-                TaSpace.md,
-                TaSpace.sm,
-              ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: math.max(0, box.maxHeight - TaSpace.sm),
-                ),
-                child: Center(
+          child: _Sideways(
+            motion: _turn,
+            // Para a frente a tela anda para a esquerda; a volta, o contrário.
+            side: _forward == _out ? -1 : 1,
+            child: LayoutBuilder(
+              key: ValueKey(_view),
+              builder: (context, box) {
+                final max = wide ? 1000.0 : 480.0;
+                final side = math.max(TaSpace.md, (box.maxWidth - max) / 2);
+                return SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(side, 0, side, TaSpace.sm),
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: wide ? 1000 : 480),
+                    constraints: BoxConstraints(
+                      minHeight: math.max(0, box.maxHeight - TaSpace.sm),
+                    ),
                     child: switch (_view) {
                       _LoginView.code || _LoginView.driver => _codeView(
                         wide: wide,
                         brand: brand,
                         width: box.maxWidth,
-                        short: short,
+                        height: height,
+                        stretch: box.maxWidth < 600,
                       ),
-                      _LoginView.email => _emailView(brand),
-                      _LoginView.help => const NoCodeHelp(),
+                      _LoginView.email => _emailView(brand, height),
+                      _LoginView.help => const Center(child: NoCodeHelp()),
                     },
                   ),
-                ),
-              ),
+                );
+              },
             ),
           ),
         ),
@@ -236,8 +286,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   /// Altura que sobra depois do que a pessoa precisa para entrar.
   double _spare(double height, bool wide) {
-    if (_view == _LoginView.email) return height - 620;
-    if (wide) return height - 500;
+    if (_view == _LoginView.email) return height - 760;
+    if (wide) return height - 520;
     // Faixa do alto, brinco com recado, teclado (que cresce em 700 e em
     // 850, ver NumberPad), "Entrar" e as duas saídas.
     return height - (height >= 850 ? 790 : (height >= 700 ? 726 : 660));
@@ -246,25 +296,12 @@ class _LoginScreenState extends State<LoginScreen> {
   /// Altura da marca em linha, com o respiro.
   static const _brandSpace = 72.0;
 
-  /// Faixa do rebanho: a maior que couber sem fazer nada rolar, ou nenhuma.
-  double _herdSpace(double width, double height) {
-    if (_view == _LoginView.help) return 0;
-    final spare = _spare(height, _isWide(width, height));
-    final spaces = [SunriseBackdrop.herdFor(width), SunriseBackdrop.leastHerd];
-    // Primeiro sem tirar a marca de cima do brinco; depois, só sem rolar.
-    for (final least in [_brandSpace, 0.0]) {
-      for (final space in spaces) {
-        if (spare - space >= least) return space;
-      }
-    }
-    return 0;
-  }
-
   /// A marca que vai acima do brinco: empilhada quando sobra altura, em linha
   /// quando sobra pouco, ou nenhuma (fica no alto, ao lado do "Ouvir"). Só
   /// desce se, mesmo com o recado de recusa, tudo continuar sem rolar.
   Widget? _brandSpot(double spare) {
-    if (_view == _LoginView.driver) return null;
+    // No código a marca fica no alto, à esquerda, e o brinco ganha a altura.
+    if (_view != _LoginView.email) return null;
     if (spare >= 140) {
       return _Brand(
         key: _brandKey,
@@ -275,48 +312,71 @@ class _LoginScreenState extends State<LoginScreen> {
     return spare >= _brandSpace ? _Brand(key: _brandKey) : null;
   }
 
-  Widget _topBar({required bool brand, required bool short}) => Padding(
-    padding: EdgeInsets.fromLTRB(
-      TaSpace.md,
-      short ? TaSpace.xs : TaSpace.sm,
-      TaSpace.md,
-      short ? 0 : TaSpace.xs,
-    ),
-    child: Row(
-      children: [
-        if (_view != _LoginView.code) ...[
-          _OnSun(
-            child: LoginLink(
-              key: const ValueKey('login-back'),
-              icon: Icons.arrow_back,
-              label: 'Voltar',
-              onPressed: () => _show(_LoginView.code),
+  Widget _topBar({required bool brand, required bool short}) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    final time = still ? Duration.zero : _slide;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        TaSpace.md,
+        short ? TaSpace.xs : TaSpace.sm,
+        TaSpace.md,
+        short ? 0 : TaSpace.xs,
+      ),
+      child: Row(
+        children: [
+          // O "Voltar" chega pela esquerda enquanto a marca vai para o meio.
+          _Slot(
+            time: time,
+            from: -1,
+            child: _view == _LoginView.code
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(right: TaSpace.sm),
+                    child: _OnSun(
+                      child: LoginLink(
+                        key: const ValueKey('login-back'),
+                        icon: Icons.arrow_back,
+                        label: 'Voltar',
+                        onPressed: () => unawaited(_back()),
+                      ),
+                    ),
+                  ),
+          ),
+          Expanded(
+            child: AnimatedAlign(
+              duration: time,
+              curve: Curves.easeInOutCubic,
+              alignment: _view == _LoginView.code
+                  ? Alignment.centerLeft
+                  : Alignment.center,
+              child: brand
+                  ? _Brand(key: _brandKey)
+                  : const SizedBox(height: 52),
             ),
           ),
           const SizedBox(width: TaSpace.sm),
-        ],
-        Expanded(
-          child: Align(
-            alignment: _view == _LoginView.code
-                ? Alignment.centerLeft
-                : Alignment.center,
-            child: brand ? _Brand(key: _brandKey) : const SizedBox(),
+          _Slot(
+            time: time,
+            from: 1,
+            child: _view != _LoginView.code
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(right: TaSpace.xs),
+                    child: _OnSun(
+                      child: DriverDoor(
+                        key: const ValueKey('login-driver'),
+                        onPressed: _sending
+                            ? null
+                            : () => _show(_LoginView.driver),
+                      ),
+                    ),
+                  ),
           ),
-        ),
-        const SizedBox(width: TaSpace.sm),
-        if (_view == _LoginView.code) ...[
-          _OnSun(
-            child: DriverDoor(
-              key: const ValueKey('login-driver'),
-              onPressed: _sending ? null : () => _show(_LoginView.driver),
-            ),
-          ),
-          const SizedBox(width: TaSpace.xs),
+          _OnSun(child: ListenButton(_speech)),
         ],
-        _OnSun(child: ListenButton(_speech)),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 
   /// O alto do brinco: o pedido, ou o recado que tomou o lugar dele.
   Widget _tagHead() {
@@ -348,12 +408,15 @@ class _LoginScreenState extends State<LoginScreen> {
     required bool wide,
     required Widget? brand,
     required double width,
-    required bool short,
+    required double height,
+    required bool stretch,
   }) {
+    final short = height < 700;
     final driver = _view == _LoginView.driver;
     final entrance = !_hung;
     _hung = true;
     final entered = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _tagHead(),
@@ -362,7 +425,7 @@ class _LoginScreenState extends State<LoginScreen> {
       ],
     );
     final tag = driver
-        ? DriverSign(child: entered)
+        ? DriverSign(key: _signKey, leaving: _departing, child: entered)
         : LoginTag(swing: _refusals, entrance: entrance, child: entered);
     final entry = [
       NumberPad(
@@ -410,23 +473,32 @@ class _LoginScreenState extends State<LoginScreen> {
               ],
             ),
           );
+    // As saídas ficam no pé da tela, por cima do rebanho, com o "Entrar"
+    // logo acima e o teclado sobre ele: o que sobra é do brinco.
     if (!wide) {
-      return Column(
+      final column = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ...above,
-          tag,
+          if (stretch)
+            Expanded(
+              child: SizedBox(height: double.infinity, child: tag),
+            )
+          else
+            tag,
           SizedBox(height: short ? TaSpace.sm : TaSpace.md),
           ...entry,
           const SizedBox(height: TaSpace.sm),
           links,
         ],
       );
+      return stretch ? IntrinsicHeight(child: column) : Center(child: column);
     }
     return Row(
       children: [
         Expanded(
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ...above,
@@ -439,6 +511,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(width: TaSpace.md),
         Expanded(
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: entry,
           ),
@@ -447,11 +520,14 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _emailView(Widget? brand) => Column(
+  Widget _emailView(Widget? brand, double height) => Column(
+    mainAxisAlignment: MainAxisAlignment.center,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       if (brand != null) ...[brand, const SizedBox(height: TaSpace.md)],
       EmailLoginForm(
+        // O brinco da conta toma a tela, como o do código.
+        tagHeight: math.max(0, math.min(560, height - 300)),
         onFailure: (failure) {
           setState(() => _emailFailure = failure);
           if (failure != null) {
@@ -460,6 +536,63 @@ class _LoginScreenState extends State<LoginScreen> {
         },
       ),
     ],
+  );
+}
+
+/// A visão sai andando para um lado; a nova chega pelo outro.
+class _Sideways extends StatelessWidget {
+  const _Sideways({
+    required this.motion,
+    required this.side,
+    required this.child,
+  });
+
+  final Animation<double> motion;
+
+  /// De que lado a visão está quando fora do lugar.
+  final double side;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: motion,
+    child: child,
+    builder: (context, child) {
+      final away = 1 - Curves.easeInOutSine.transform(motion.value);
+      return Transform.translate(
+        offset: Offset(side * MediaQuery.sizeOf(context).width * away, 0),
+        child: child,
+      );
+    },
+  );
+}
+
+/// Lugar de um botão do alto: ele entra deslizando do lado [from] e sai por
+/// onde veio, e o vizinho se acomoda junto.
+class _Slot extends StatelessWidget {
+  const _Slot({required this.time, required this.from, required this.child});
+
+  final Duration time;
+  final double from;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: time,
+    switchInCurve: Curves.easeOutCubic,
+    switchOutCurve: Curves.easeInCubic,
+    transitionBuilder: (child, animation) => SizeTransition(
+      sizeFactor: animation,
+      axis: Axis.horizontal,
+      child: SlideTransition(
+        position: Tween(
+          begin: Offset(from * 1.4, 0),
+          end: Offset.zero,
+        ).animate(animation),
+        child: child,
+      ),
+    ),
+    child: child ?? const SizedBox.shrink(),
   );
 }
 
