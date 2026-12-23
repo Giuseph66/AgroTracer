@@ -1,4 +1,5 @@
 import java.util.Base64
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -13,6 +14,13 @@ val apiAddress = (project.findProperty("dart-defines") as String?)
     ?.map { String(Base64.getDecoder().decode(it)) }
     ?.firstOrNull { it.startsWith("TRACEAGRO_API=") }
     ?.substringAfter("=") ?: "http://localhost:4009"
+
+// Chave de release: arquivo fora do repositório (SOBERANO_KEYS) ou
+// android/key.properties. Sem ele, o release sai com a chave debug.
+val keysFile = System.getenv("SOBERANO_KEYS")?.takeIf { it.isNotBlank() }
+    ?.let { file(it) } ?: rootProject.file("key.properties")
+val keys = keysFile.takeIf { it.isFile }
+    ?.let { f -> Properties().apply { f.inputStream().use { load(it) } } }
 
 android {
     namespace = "com.neurelix.traceagro_app"
@@ -36,11 +44,20 @@ android {
         manifestPlaceholders["cleartext"] = apiAddress.startsWith("http://").toString()
     }
 
+    signingConfigs {
+        if (keys != null) {
+            create("release") {
+                storeFile = file(keys.getProperty("storeFile"))
+                storePassword = keys.getProperty("storePassword")
+                keyAlias = keys.getProperty("keyAlias")
+                keyPassword = keys.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (keys != null) "release" else "debug")
         }
     }
 }
