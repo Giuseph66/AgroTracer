@@ -244,6 +244,9 @@ até o fim da placa quando o código é aceito; depois vem a rota.
 **Voz.** O app nasce calado: só fala quando se toca em "Ouvir". Quem quiser a
 leitura automática de cada tela liga o "Som" em Ajustes.
 
+**Brinco do site.** O cartão de entrada é um brinco de gado: ombros e, por cima,
+a cabeça redonda com o pino preto (`TagHead` em `pages/login.tsx`).
+
 **Fundo do login.** No site, `ui/sunrise.tsx` desenha a cena na placa de vídeo e
 segue a posição da marca; `ui/herd.tsx` põe os bichos e a corrente, sempre fora
 do brinco amarelo (`ui/stage.ts` mede a página). Máquina lenta perde nitidez e,
