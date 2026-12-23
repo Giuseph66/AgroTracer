@@ -10,4 +10,18 @@
   border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--paper); color: var(--ink); text-align: left; font-weight: 600; cursor: pointer;
 }
 .picker-list button[aria-pressed='true'] { background: var(--tag-bg); border-color: var(--tag-deep); }
-@media (max-width: 960px) { .topbar .picker { flex: 1; max-width: none; min-height: 46px; } }
+.picker-wrap { position: relative; display: flex; min-width: 0; }
+.picker[aria-expanded='true'] svg { rotate: 180deg; }
+/* desce do próprio botão, com a largura dele ou a do nome mais comprido */
+.picker-drop {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 40; min-width: 100%; width: max-content; max-width: min(360px, 80vw); max-height: 60vh; overflow-y: auto;
+  padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--paper); box-shadow: 0 12px 32px rgb(18 32 21 / 22%);
+  transform-origin: top left; animation: picker-open 120ms ease-out;
+}
+@keyframes picker-open { from { opacity: 0; transform: scaleY(.9); } }
+@media (prefers-reduced-motion: reduce) { .picker-drop { animation: none; } }
+.picker-drop .picker-list { gap: 2px; }
+.picker-drop .picker-list button { min-height: 40px; padding: 8px 10px; border-color: transparent; }
+.picker-drop .picker-list button:hover, .picker-drop .picker-list button:focus-visible { background: var(--paper-dim); }
+.picker-drop .picker-list button[aria-pressed='true'] { background: var(--tag-bg); }
+@media (max-width: 960px) { .topbar .picker-wrap, .topbar .picker { flex: 1; max-width: none; } .topbar .picker { min-height: 46px; } }
