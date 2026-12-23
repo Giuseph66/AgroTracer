@@ -159,7 +159,13 @@ void main() {
     api.offline = true;
     await _open(tester, services);
     expect(find.textContaining('última lista'), findsOneWidget);
+    // Um toque sem querer não marca: pergunta antes e dá para desistir.
     await tap(tester, find.byKey(const ValueKey('task-done')));
+    expect(services.mail.waiting('actor-1'), 0);
+    await tap(tester, find.byKey(const ValueKey('task-not-yet')));
+    expect(services.mail.waiting('actor-1'), 0);
+    await tap(tester, find.byKey(const ValueKey('task-done')));
+    await tap(tester, find.byKey(const ValueKey('task-confirm')));
     expect(find.text('Tarefa feita'), findsOneWidget);
     expect(services.mail.waiting('actor-1'), 1);
 
@@ -176,35 +182,38 @@ void main() {
     expect([for (final t in again.tasks.open!) t.id], ['t2']);
   });
 
-  test('reabrir com internet e buscar antes do envio não devolve a feita', () async {
-    final api = _api();
-    final services = await appServices(api);
-    services.sync.stop();
-    await services.tasks.load();
-    api.offline = true;
-    await services.tasks.markDone(services.tasks.open!.first);
+  test(
+    'reabrir com internet e buscar antes do envio não devolve a feita',
+    () async {
+      final api = _api();
+      final services = await appServices(api);
+      services.sync.stop();
+      await services.tasks.load();
+      api.offline = true;
+      await services.tasks.markDone(services.tasks.open!.first);
 
-    // O aparelho fecha; ao abrir, a lista chega antes de a marca subir.
-    Future<AppServices> reopen() async {
-      api.offline = false;
-      final again = await appServices(api);
-      again.sync.stop();
-      await again.mail.restore();
-      return again;
-    }
+      // O aparelho fecha; ao abrir, a lista chega antes de a marca subir.
+      Future<AppServices> reopen() async {
+        api.offline = false;
+        final again = await appServices(api);
+        again.sync.stop();
+        await again.mail.restore();
+        return again;
+      }
 
-    api.requests.clear();
-    final again = await reopen();
-    await again.tasks.load();
-    await again.sync.sync();
-    expect([for (final t in again.tasks.open!) t.id], ['t2']);
-    expect(_marks(api), ['/v1/tasks/t1/done']);
+      api.requests.clear();
+      final again = await reopen();
+      await again.tasks.load();
+      await again.sync.sync();
+      expect([for (final t in again.tasks.open!) t.id], ['t2']);
+      expect(_marks(api), ['/v1/tasks/t1/done']);
 
-    final third = await reopen();
-    api.offline = true;
-    await third.tasks.load();
-    expect([for (final t in third.tasks.open!) t.id], ['t2']);
-  });
+      final third = await reopen();
+      api.offline = true;
+      await third.tasks.load();
+      expect([for (final t in third.tasks.open!) t.id], ['t2']);
+    },
+  );
 
   test('a marca guardada vai uma vez, com a hora do toque', () async {
     final api = _api();

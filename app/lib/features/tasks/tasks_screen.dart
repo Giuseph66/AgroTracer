@@ -21,6 +21,9 @@ class TasksScreen extends StatefulWidget {
 class _TasksScreenState extends State<TasksScreen> {
   bool _started = false;
   bool _marking = false;
+
+  /// Tarefa que espera a confirmação: marcar não tem volta, e luva esbarra.
+  String? _asking;
   int _index = 0;
 
   @override
@@ -101,6 +104,7 @@ class _TasksScreenState extends State<TasksScreen> {
               if (task.tag case final tag?) 'Brinco ${tag.split('').join(' ')}',
               ?task.paddock,
               _when(task, now),
+              if (_asking == task.id) 'Já fez esta tarefa?',
             ],
           ].join('. '),
           children: [
@@ -200,17 +204,44 @@ class _TasksScreenState extends State<TasksScreen> {
                 ),
               ),
               const SizedBox(height: TaSpace.md),
-              FilledButton.icon(
-                key: const ValueKey('task-done'),
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 96)),
-                onPressed: _marking ? null : () => _done(task),
-                icon: const Icon(Icons.check, size: 32),
-                label: const Text(
-                  'Marcar como feito',
+              if (_asking == task.id) ...[
+                Text(
+                  'Já fez esta tarefa?',
                   textAlign: TextAlign.center,
+                  style: t.titleLarge,
                 ),
-              ),
-              if (open.length > 1) ...[
+                const SizedBox(height: TaSpace.sm),
+                OutlinedButton.icon(
+                  key: const ValueKey('task-not-yet'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 72),
+                  ),
+                  onPressed: _marking
+                      ? null
+                      : () => setState(() => _asking = null),
+                  icon: const Icon(Icons.close),
+                  label: const Text('Ainda não'),
+                ),
+                const SizedBox(height: TaSpace.md),
+                FilledButton.icon(
+                  key: const ValueKey('task-confirm'),
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 96)),
+                  onPressed: _marking ? null : () => _done(task),
+                  icon: const Icon(Icons.check, size: 32),
+                  label: const Text('Sim, já fiz', textAlign: TextAlign.center),
+                ),
+              ] else
+                FilledButton.icon(
+                  key: const ValueKey('task-done'),
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 96)),
+                  onPressed: () => setState(() => _asking = task.id),
+                  icon: const Icon(Icons.check, size: 32),
+                  label: const Text(
+                    'Marcar como feito',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              if (open.length > 1 && _asking != task.id) ...[
                 const SizedBox(height: TaSpace.md),
                 OutlinedButton.icon(
                   key: const ValueKey('task-next'),
