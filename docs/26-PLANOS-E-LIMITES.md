@@ -89,8 +89,10 @@ limits }`. O app usa `plan` só para esconder ações de criar; misturar com
   Propriedades, a plataforma autoriza ou recusa com motivo. O cliente novo já
   nasce com a primeira.
 - Pedido não desativa fazenda: isso é do cliente, em Propriedades, que confere
-  gado e viagem. Fazenda desativada não recebe animal novo (vira pendência
-  `PROPERTY_INACTIVE`); o que o celular anotou antes de desativar entra.
+  gado e viagem. Fazenda desativada não recebe registro novo (vira pendência
+  `PROPERTY_INACTIVE`). Passa o que termina ou documenta algo que já aconteceu
+  (inclusive documento e abate informado depois) e o que o celular anotou antes
+  de desativar.
 - Só a administração sem corte passa a ver sozinha a fazenda nova; papel próprio
   limitado sem fazenda marcada fica nas que já existiam.
 - Mudar UF, inscrição estadual ou código oficial, e reativar, também é pedido.
