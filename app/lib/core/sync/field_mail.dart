@@ -7,12 +7,9 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
-/// Recado que não é fato do rebanho: a resposta da conversa e o lugar de um
-/// aviso, e a marca de tarefa feita. Não entra na fila de eventos nem gasta a
+/// Recado que não é fato do rebanho: a resposta da conversa, o lugar e a foto de
+/// um aviso, e a marca de tarefa feita. Não entra na fila de eventos nem gasta a
 /// sequência do aparelho.
-/// Recado sobre um aviso que não é fato do rebanho: a resposta da conversa, o
-/// lugar e a foto. Não entra na fila de eventos nem gasta a sequência do
-/// aparelho.
 class MailItem {
   MailItem({
     required this.id,
@@ -48,8 +45,7 @@ class MailItem {
   /// `notices` ou `tasks`, o começo do endereço.
   final String resource;
 
-  /// `replies`, `place` ou `done`, o fim do endereço.
-  /// `replies`, `place` ou `photo`, o fim do endereço.
+  /// `replies`, `place`, `photo` ou `done`, o fim do endereço.
   final String path;
 
   /// Como a pessoa conhece a coisa, para dizer qual foi recusada. Não vai ao
@@ -63,7 +59,6 @@ class MailItem {
 
   bool get isReply => resource == 'notices' && path == 'replies';
   bool get isTaskDone => resource == 'tasks';
-  bool get isReply => path == 'replies';
   bool get isPhoto => path == 'photo';
 
   /// A foto fica em arquivo; a fila guarda só o caminho.
@@ -241,9 +236,6 @@ class FieldMail extends ChangeNotifier {
               Uri.parse(
                 '$baseUrl/v1/${item.resource}/${item.noticeId}/${item.path}',
               ),
-              headers: {'content-type': 'application/json', ...headers},
-              body: jsonEncode(item.body),
-              Uri.parse('$baseUrl/v1/notices/${item.noticeId}/${item.path}'),
               headers: {
                 'content-type': item.isPhoto
                     ? 'application/octet-stream'
