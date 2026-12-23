@@ -590,3 +590,11 @@ test('histórico e combinados do parceiro: só da própria organização, e nada
   assert.equal(rows.length, 3);
   assert.ok(rows.every((row) => !row.detail.includes('touro') && !row.detail.includes('150.5')));
 });
+
+test('o comprovante da brucelose não mostra bezerra de outra organização', async () => {
+  const mine = await read(a, '/reports/tables/brucellosis');
+  const theirs = await read(b, '/reports/tables/brucellosis');
+  const tags = new Set(mine.rows.map((row) => row[0]).filter(Boolean));
+  assert.ok(theirs.rows.every((row) => !tags.has(row[0])));
+  assert.equal(theirs.rows.length, 0);
+});

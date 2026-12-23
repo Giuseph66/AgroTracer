@@ -20,7 +20,7 @@ import { Column, csvFile, Period, TABLES } from './tables';
 export class ReportsController {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
-  /** Relatório para a tela: `stock`, `movements`, `gain`, `health`, `withdrawal`, `identification`. */
+  /** Relatório para a tela: `stock`, `movements`, `gain`, `health`, `withdrawal`, `brucellosis`, `identification`. */
   @Get('tables/:report')
   @ApiKeyReadable()
   async table(
@@ -45,7 +45,7 @@ export class ReportsController {
   private build(report: string, query: Period, user: AuthPrincipal) {
     const make = Object.hasOwn(TABLES, report) ? TABLES[report] : undefined;
     if (!make) throw new NotFoundException('relatório não existe');
-    if (report === 'health' && planHides(user.plan, 'HEALTH')) {
+    if ((report === 'health' || report === 'brucellosis') && planHides(user.plan, 'HEALTH')) {
       throw new ForbiddenException(planRefusal('HEALTH', user.plan));
     }
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: user.timeZone }).format(new Date());

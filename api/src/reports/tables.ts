@@ -20,7 +20,7 @@ export type Table = {
   note: string;
 };
 
-export type Period = { from?: unknown; to?: unknown; date?: unknown };
+export type Period = { from?: unknown; to?: unknown; date?: unknown; semester?: unknown };
 
 type Scope = { user: AuthPrincipal; today: string };
 
@@ -378,6 +378,103 @@ async function withdrawal(pool: Pool, scope: Scope): Promise<Table> {
   };
 }
 
+// ------------------------------------------------- comprovante da brucelose
+
+/** `AAAA-1` ou `AAAA-2`. Sem escolha, o semestre do próximo 10/07 ou 10/01. */
+function semester(value: unknown, today: string) {
+  const year = Number(today.slice(0, 4));
+  const monthDay = today.slice(5);
+  const chosen = value === undefined || value === ''
+    ? monthDay <= '01-10' ? `${year - 1}-2` : monthDay <= '07-10' ? `${year}-1` : `${year}-2`
+    : String(value);
+  const match = /^(20\d{2})-([12])$/.exec(chosen);
+  if (!match) throw new BadRequestException('semestre inválido: use o formato AAAA-1 ou AAAA-2');
+  const [y, half] = [Number(match[1]), match[2]];
+  return half === '1'
+    ? { from: `${y}-01-01`, to: `${y}-06-30`, deadline: `${y}-07-10`, name: `1º semestre de ${y}` }
+    : { from: `${y}-07-01`, to: `${y}-12-31`, deadline: `${y + 1}-01-10`, name: `2º semestre de ${y}` };
+}
+
+/** Meses completos entre o nascimento e o dia, como no site. */
+function months(birth: string, at: string): number {
+  const [by, bm, bd] = birth.split('-').map(Number);
+  const [y, m, d] = at.split('-').map(Number);
+  return (y! - by!) * 12 + m! - bm! - (d! < bd! ? 1 : 0);
+}
+
+/** PNCEBT: a vacina é das fêmeas dos 3 meses até completar 8. */
+const ofAge = (age: number) => age >= 3 && age < 8;
+
+/** A lista que o produtor leva ao órgão de defesa do estado. */
+async function brucellosis(pool: Pool, scope: Scope, query: Period): Promise<Table> {
+  const { from, to, deadline, name } = semester(query.semester, scope.today);
+  const { organizationId, propertyId, timeZone } = scope.user;
+  const [doses, missing] = await Promise.all([
+    // A fazenda é a do registro: bezerra vendida depois continua na lista.
+    pool.query(
+      `SELECT v.visual_tag_number AS tag, a.official_animal_id AS official,
+              to_char(a.birth_date, 'YYYY-MM-DD') AS birth,
+              to_char(h.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD') AS day, p.name AS product,
+              payload.canonical_json->>'batchNumber' AS batch, u.name AS who,
+              u.professional_credential AS credential,
+              EXISTS (SELECT 1 FROM core.user_role_binding r WHERE r.user_id = u.id AND r.organization_id = $1
+                       AND r.role_code = 'VETE' AND r.valid_from <= h.occurred_at
+                       AND (r.valid_to IS NULL OR r.valid_to > h.occurred_at)) AS vet
+         FROM read_model.health_record h
+         JOIN core.event e ON e.id = h.event_id
+         JOIN core.animal a ON a.id = h.animal_id
+         JOIN core.app_user u ON u.id = e.actor_id
+         JOIN core.vet_product p ON p.code = h.product_ref AND p.target = 'BRUCELLOSIS'
+         LEFT JOIN core.event_payload payload ON payload.event_id = e.id
+         ${identifier('v', 'VISUAL')}
+        WHERE h.record_type = 'VACCINATION' AND e.organization_id = $1 AND e.property_id = $2
+          AND (h.occurred_at AT TIME ZONE $3)::date BETWEEN $4::date AND $5::date
+        ORDER BY h.occurred_at, v.visual_tag_number`,
+      [organizationId, propertyId, timeZone, from, to]),
+    pool.query(
+      `SELECT to_char(a.birth_date, 'YYYY-MM-DD') AS birth
+         FROM read_model.animal_state s JOIN core.animal a ON a.id = s.animal_id
+        WHERE s.current_property_id = $1 AND s.lifecycle_status IN ('ACTIVE', 'QUARANTINED', 'IN_TRANSIT')
+          AND a.sex = 'F' AND a.birth_date IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM read_model.health_record h
+                JOIN core.vet_product p ON p.code = h.product_ref AND p.target = 'BRUCELLOSIS'
+               WHERE h.animal_id = a.id AND h.record_type = 'VACCINATION')`,
+      [propertyId]),
+  ]);
+
+  /** Quem registrou só é o veterinário quando o cadastro diz que é. */
+  const vet = ({ who, credential, vet }: Row) => credential?.type === 'CRMV'
+    ? `${who}, CRMV ${[credential.number, credential.uf].filter(Boolean).join('/')}`
+    : vet ? who : '';
+  const rows = (doses.rows as Row[]).map((row) => {
+    const age = row.birth ? months(row.birth, row.day) : null;
+    return [
+      text(row.tag), text(row.official), br(row.birth),
+      age === null ? 'Sem nascimento' : `${age} ${age === 1 ? 'mês' : 'meses'}${ofAge(age) ? '' : ' (fora da idade)'}`,
+      br(row.day), text(row.product), text(row.batch), vet(row), text(row.who),
+    ];
+  });
+  const calves = (missing.rows as Row[]).filter((row) => ofAge(months(row.birth, scope.today))).length;
+  return {
+    title: `Vacinação contra brucelose, ${name}`,
+    columns: [
+      { label: 'Brinco', kind: 'code' }, { label: 'Número oficial', kind: 'code' }, { label: 'Nascimento' },
+      { label: 'Idade na vacina' }, { label: 'Data da vacina' }, { label: 'Vacina' },
+      { label: 'Lote da vacina', kind: 'code' }, { label: 'Veterinário' }, { label: 'Quem registrou' },
+    ],
+    rows,
+    summary: [
+      { label: 'Doses no semestre', value: String(rows.length) },
+      { label: 'Comprovar até', value: br(deadline) },
+      { label: 'Sem veterinário informado', value: String(rows.filter((row) => !row[7]).length) },
+      { label: 'Sem lote da vacina', value: String(rows.filter((row) => !row[6]).length) },
+      { label: 'Bezerras na idade e sem vacina hoje', value: String(calves) },
+    ],
+    note: 'Confirme o prazo e os documentos no órgão de defesa agropecuária do seu estado: estado com campanha '
+      + 'própria pode ter outro prazo, e estado de risco A fica de fora. O sistema não envia nada ao órgão.',
+  };
+}
+
 // ------------------------------------------------------- situação oficial
 
 /** Lista para levar à certificadora ou ao órgão estadual. */
@@ -420,7 +517,7 @@ async function identification(pool: Pool, scope: Scope): Promise<Table> {
 }
 
 export const TABLES: Record<string, (pool: Pool, scope: Scope, query: Period) => Promise<Table>> = {
-  stock, movements, gain, health, withdrawal, identification,
+  stock, movements, gain, health, withdrawal, brucellosis, identification,
 };
 
 // ----------------------------------------------------------------- planilha
