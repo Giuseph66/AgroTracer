@@ -67,6 +67,7 @@ const ACTIONS: Record<string, string> = {
   TWO_STEP_DISABLED: 'Duas etapas desligada',
   PLATFORM_ADMIN_SET: 'Administrador da plataforma',
   DEVICE_ENTERED: 'Entrada no aparelho',
+  DEVICE_REFUSED: 'Tentativa em aparelho bloqueado',
 };
 
 /** A pessoa fez em si mesma: repetir o nome depois da frase não diz nada. */
