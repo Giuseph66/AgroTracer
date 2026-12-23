@@ -233,7 +233,7 @@ export class PlatformController {
       // A primeira fazenda nasce junto: quem cadastra é quem autoriza.
       if (body.property) {
         await lockOrganization(client, id);
-        await insertProperty(client, id, body.property);
+        await insertProperty(client, id, body.property, request.user.actorId);
         await this.log(client, request.user, id, 'PROPERTY_CREATED', { name: body.property.name });
       }
       // A senha sai uma vez só, para ser entregue à pessoa.

@@ -2,6 +2,8 @@ import { BadRequestException } from '@nestjs/common';
 import { PoolClient } from 'pg';
 import { v7 as uuidv7 } from 'uuid';
 
+import { keepFarmsApart } from '../admin/farm-reach';
+
 export type PropertyData = {
   name: string; municipality: string; uf: string;
   stateRegistration?: string | null; officialPropertyCode?: string | null;
@@ -9,7 +11,14 @@ export type PropertyData = {
 
 const clean = (value: string | null | undefined) => value?.trim() || null;
 
-export async function insertProperty(client: PoolClient, organizationId: string, data: PropertyData) {
+/**
+ * Único caminho que cria fazenda. Chame dentro da transação. `askedBy` é quem
+ * pediu ou cadastrou: segue vendo todas; os demais só veem a nova se marcados.
+ */
+export async function insertProperty(
+  client: PoolClient, organizationId: string, data: PropertyData, askedBy: string,
+) {
+  await keepFarmsApart(client, organizationId, askedBy);
   const { rows } = await client.query(
     `INSERT INTO core.property
        (id, organization_id, name, municipality, uf, state_registration, official_property_code)

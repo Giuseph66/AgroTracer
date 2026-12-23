@@ -237,7 +237,7 @@ test('funcionário com fazenda marcada só alcança aquela', async () => {
 
 test('ver todas as fazendas é escolha, e fazenda nova não aparece sozinha', async () => {
   const z = await newClient('reach');
-  const add = async (name) => ok(await call('/properties', { token: z.token, body: { name, municipality: 'Jataí', uf: 'GO' } }), 201).id;
+  const add = (name) => newFarm(db, z.id, { name });
   const first = await add('Sede Z');
   const hire = async (name, roles, extra = {}) => {
     const email = `${name}-${stamp}@cliente.example`;

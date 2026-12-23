@@ -294,6 +294,15 @@ test('pedido de fazenda: limite, recusa com motivo, e identidade só muda autori
   refused(await call('/properties/requests', { token: elsewhere.token, body: { propertyId: client.farm, uf: 'SP' } }), 404);
 });
 
+test('fazenda autorizada não aparece sozinha para quem não foi marcado', async () => {
+  const client = await newClient('alcance');
+  const worker = await person(client, 'Peão', ['OPER']);
+  const asked = ok(await call('/properties/requests', { token: client.token, body: { name: 'Nova', municipality: 'Jataí', uf: 'GO' } }), 201);
+  ok(await call(`/platform/property-requests/${asked.id}/decide`, { token: platform, body: { approve: true } }));
+  assert.equal(ok(await call('/properties', { token: client.token })).length, 2, 'quem pediu vê');
+  assert.deepEqual(ok(await call('/properties', { token: worker.token })).map((item) => item.id), [client.farm]);
+});
+
 test('limites de pessoa e celular: trocar aparelho é livre; duas reativações não passam', async () => {
   const client = await newClient('limite', (await newPlan('Pequeno', {}, { people: 3, phones: 1 })).id);
   const worker = await person(client, 'Peão', ['OPER']);

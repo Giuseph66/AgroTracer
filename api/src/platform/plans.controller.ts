@@ -168,7 +168,8 @@ export class PlansController {
       // Organização antes do pedido, na mesma ordem de quem cadastra.
       await lockOrganization(client, found.organizationId);
       const { rows: [pending] } = await client.query(
-        `SELECT kind, data, property_id AS "propertyId" FROM core.property_request
+        `SELECT kind, data, property_id AS "propertyId",
+                requested_by AS "requestedBy" FROM core.property_request
           WHERE id = $1 AND status = 'PENDING' FOR UPDATE`, [id]);
       if (!pending) throw new ConflictException('este pedido já foi respondido');
       const data = pending.data as PropertyData & { active?: boolean };
@@ -177,7 +178,7 @@ export class PlansController {
       if (body.approve) {
         if (pending.kind === 'NEW') {
           await assertRoom(client, found.organizationId, 'farms');
-          property = (await insertProperty(client, found.organizationId, data)).id;
+          property = (await insertProperty(client, found.organizationId, data, pending.requestedBy)).id;
         } else {
           const { rows: [farm] } = await client.query(
             'SELECT name, active FROM core.property WHERE id = $1 AND organization_id = $2 FOR UPDATE',
