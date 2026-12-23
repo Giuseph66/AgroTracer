@@ -1,5 +1,5 @@
 import {
-  Bell, Boxes, Building2, CalendarDays, ChartColumn, ClipboardList, Drumstick, FileBarChart, FileSpreadsheet, FileText, FlaskConical, Handshake, History, KeyRound, Layers, LayoutDashboard, LogOut, MapPinned, Megaphone, Menu, ScrollText, ShieldCheck, Smartphone, TriangleAlert, UserRoundCog, Users,
+  Bell, Boxes, Building2, CalendarDays, ChartColumn, CloudRain, ClipboardList, Drumstick, FileBarChart, FileSpreadsheet, FileText, FlaskConical, Handshake, History, KeyRound, Layers, LayoutDashboard, LogOut, MapPinned, Megaphone, Menu, ScrollText, ShieldCheck, Smartphone, TriangleAlert, UserRoundCog, Users,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
@@ -62,6 +62,7 @@ const PublicLotPage = page(() => import('./pages/public-lot'), 'PublicLotPage');
 const ImportPage = page(() => import('./pages/import'), 'ImportPage');
 
 const InsightsPage = page(() => import('./pages/insights'), 'InsightsPage');
+const RoundsPage = page(() => import('./pages/rounds'), 'RoundsPage');
 const TroughPage = page(() => import('./pages/trough'), 'TroughPage');
 const RolesPage = page(() => import('./pages/roles'), 'RolesPage');
 const HelpPage = page(() => import('./pages/help'), 'HelpPage');
@@ -96,6 +97,7 @@ export const PAGES: Page[] = [
   { path: '/indicadores', label: 'Indicadores', icon: ChartColumn, group: '', roles: FARM, area: 'REPORTS', screen: InsightsPage, words: 'gráficos dashboard desempenho números ganho de peso gmd evolução' },
   { path: '/rebanho', label: 'Animais', icon: Cow, group: HERD, roles: STAFF, area: 'HERD', screen: HerdPage, words: 'boi vaca gado rebanho brinco chip peso cadastrar animal' },
   { path: '/pastos', label: 'Pastos', icon: Fence, group: HERD, roles: FARM, area: 'HERD', screen: PaddocksPage, words: 'piquete área mapa cerca lotação' },
+  { path: '/ronda', label: 'Ronda e chuva', short: 'Ronda', icon: CloudRain, group: HERD, roles: FARM, area: 'HERD', screen: RoundsPage, words: 'contagem contar pasto água cocho cerca pluviômetro milímetro' },
   { path: '/lotes', label: 'Lotes', icon: Boxes, group: HERD, roles: FARM, area: 'HERD', screen: LotsPage, words: 'grupo turma separar' },
   { path: '/cocho', label: 'Leitura de cocho', short: 'Cocho', icon: Trough, group: HERD, roles: FARM, area: 'TROUGH', screen: TroughPage, words: 'trato ração comida confinamento sobra nota' },
   { path: '/reproducao', label: 'Reprodução', icon: Calf, group: HERD, roles: FARM, area: 'REPRODUCTION', screen: ReproductionPage, words: 'cria bezerro parto prenhez inseminação cobertura touro nascimento' },

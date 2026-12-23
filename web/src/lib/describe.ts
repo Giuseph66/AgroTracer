@@ -86,6 +86,20 @@ export function describe(type: string, payload: Record<string, unknown> | null |
         `nota ${number(payload.score as number, 1)}`, text(payload.meaning).toLowerCase(),
       ].filter(Boolean).join(', ');
     }
+    case 'PADDOCK_COUNT':
+    case 'PADDOCK_ROUND': {
+      const paddock = text(payload.paddockId);
+      const name = paddock && (names.paddock?.(paddock) ?? 'outro pasto');
+      if (type === 'PADDOCK_COUNT') {
+        const result = { OK: 'bateu', MISSING: 'faltou', EXTRA: 'sobrou' }[text(payload.result)];
+        return [name, `${number(payload.counted as number)} contados`, result].filter(Boolean).join(', ');
+      }
+      const bad = [['water', 'água'], ['trough', 'cocho'], ['fence', 'cerca']]
+        .filter(([key]) => payload[key] === 'BAD').map(([, word]) => word);
+      return [name, bad.length ? `ruim: ${bad.join(', ')}` : 'tudo bom'].filter(Boolean).join(', ');
+    }
+    case 'RAIN_READING':
+      return `${number(payload.mm as number)} mm`;
     case 'DOCUMENT_ATTACHED':
       return label(DOCUMENT_CLASSES, text(payload.documentClass));
     case 'EXAM':
