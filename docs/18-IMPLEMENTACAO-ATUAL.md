@@ -528,6 +528,8 @@ API e o site já aceitam os registros.
   resultado não bate com os números.
 - Atalhos novos: Contar o pasto, Ronda do pasto, Anotar chuva, Meu dia e Chamar o
   responsável ([Doc 23](23-ATALHOS-DO-CAMPO.md)).
+- O brinco da entrada do site é imagem de um modelo em 3D: `web/art/brinco.py`
+  (Blender) gera cabeça e placa em `web/src/assets/`; a placa estica com o formulário.
 - Letras da marca vêm dentro do aplicativo; a entrada do motorista cabe em 360×616.
 
 ### Revisão do site (23/12/2026, migração 035)
