@@ -44,8 +44,11 @@ class _Service implements TripEngine {
   final notes = <String>[];
 
   @override
-  Future<void> note(String shipmentId, String kind) async =>
-      notes.add('$shipmentId $kind');
+  Future<void> note(
+    String shipmentId,
+    String kind, {
+    required String baseUrl,
+  }) async => notes.add('$shipmentId $kind');
 
   /// O botão do aviso, ou a resposta do servidor, desliga por fora do app.
   void endsAlone(String reason) {
@@ -181,6 +184,12 @@ void main() {
     phone.run(() => phone.tracker.leaving('ship-1'));
     expect(phone.service.notes, ['ship-1 LOGOUT']);
     expect(phone.service.trip, isNull);
+    expect(phone.service.flushes, greaterThan(0));
+  });
+
+  _on('sair sem nunca ter ligado o rastreio também avisa', (phone) {
+    phone.run(() => phone.tracker.leaving('ship-1'));
+    expect(phone.service.notes, ['ship-1 LOGOUT']);
     expect(phone.service.flushes, greaterThan(0));
   });
 

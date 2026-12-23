@@ -78,7 +78,7 @@ abstract class TripEngine {
   Future<void> flush();
 
   /// Anota uma ocorrência da viagem, para subir quando der.
-  Future<void> note(String shipmentId, String kind);
+  Future<void> note(String shipmentId, String kind, {required String baseUrl});
 
   Future<EngineStatus> status();
   Future<TripHealth> health();
@@ -125,8 +125,11 @@ class NativeTripEngine implements TripEngine {
   Future<void> flush() => _call('flush');
 
   @override
-  Future<void> note(String shipmentId, String kind) =>
-      _call('note', {'shipment': shipmentId, 'kind': kind});
+  Future<void> note(
+    String shipmentId,
+    String kind, {
+    required String baseUrl,
+  }) => _call('note', {'shipment': shipmentId, 'kind': kind, 'url': baseUrl});
 
   @override
   Future<EngineStatus> status() async {

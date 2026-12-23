@@ -44,6 +44,8 @@ class TripChannel(private val activity: Activity, messenger: BinaryMessenger) {
                 }
                 "note" -> {
                     val session = store.session()
+                    // Quem nunca ligou o rastreio também precisa do endereço para o envio.
+                    store.prefs.edit().putString("url", call.argument<String>("url")!!).commit()
                     if (session != null) {
                         store.note(session.actor, call.argument<String>("shipment")!!, call.argument<String>("kind")!!)
                     }

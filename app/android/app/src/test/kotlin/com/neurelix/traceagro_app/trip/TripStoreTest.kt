@@ -67,11 +67,16 @@ class TripStoreTest {
             .putString("flutter.traceagro.auth.identity", """{"actorId":"actor"}""").commit()
         val store = TripStore.of(context)
         store.turnOn(TripStore.Config("actor", "trip", 30_000, "http://localhost:1"))
+        val app = shadowOf(RuntimeEnvironment.getApplication())
+        // Sem "o tempo todo": só anota; subir o serviço derrubaria o app.
+        TripBoot().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertEquals(null, app.nextStartedService)
+        app.grantPermissions(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)
         TripBoot().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
         assertEquals(
             TripService::class.java.name,
-            shadowOf(RuntimeEnvironment.getApplication()).nextStartedService.component!!.className,
+            app.nextStartedService.component!!.className,
         )
-        assertEquals(listOf("PHONE_ON"), store.queue("actor").notes("trip", 10).map { it.kind })
+        assertTrue(store.queue("actor").notes("trip", 10).all { it.kind == "PHONE_ON" })
     }
 }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
@@ -63,6 +64,16 @@ class _LeaveTripScreenState extends State<_LeaveTripScreen> {
   double _slid = 0;
   bool _leaving = false;
 
+  static bool _byCode(String? token) {
+    try {
+      final payload = base64Url.normalize(token!.split('.')[1]);
+      final claims = jsonDecode(utf8.decode(base64Url.decode(payload))) as Map;
+      return claims['by_code'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _leave() async {
     if (_leaving) return;
     setState(() => _leaving = true);
@@ -79,8 +90,8 @@ class _LeaveTripScreenState extends State<_LeaveTripScreen> {
     final t = Theme.of(context).textTheme;
     final waiting =
         services.outbox.pendingCount - services.outbox.heldForOthersCount;
-    // Quem entrou por código não tem e-mail; quem tem senha entra com ela.
-    final byCode = (services.auth.email ?? '').isEmpty;
+    // Como a pessoa entrou está no próprio token, e não no cadastro.
+    final byCode = _byCode(services.auth.token);
     final lines = [
       'A viagem deixa de ser acompanhada.',
       'A fazenda é avisada que você saiu. Sem internet, só quando você entrar '
@@ -112,8 +123,13 @@ class _LeaveTripScreenState extends State<_LeaveTripScreen> {
             textAlign: TextAlign.center,
             style: t.titleMedium,
           ),
+          // Com leitor de tela não dá para arrastar: tocar duas vezes e
+          // segurar faz o mesmo.
           Semantics(
-            label: 'Deslize até o fim para sair',
+            button: true,
+            excludeSemantics: true,
+            label: 'Sair da conta. Toque duas vezes e segure.',
+            onLongPress: _leaving ? null : () => unawaited(_leave()),
             child: SliderTheme(
               data: SliderTheme.of(context).copyWith(
                 trackHeight: 40,
