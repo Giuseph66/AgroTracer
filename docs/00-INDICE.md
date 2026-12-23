@@ -29,6 +29,7 @@
 | 23 | Atalhos do campo | `23-ATALHOS-DO-CAMPO.md` | Produto, engenharia |
 | 24 | Pasta do embarque, rastreio, cocho, papéis e ajustes | `24-PASTA-RASTREIO-COCHO-PAPEIS.md` | Produto, engenharia |
 | 25 | Histórico e combinados com parceiros (decisão) | `25-COMBINADOS-COM-PARCEIROS.md` | Produto, engenharia |
+| 25 | Planos e limites: o que cada cliente usa e quanto | [`25-PLANOS-E-LIMITES.md`](25-PLANOS-E-LIMITES.md) | Produto, API |
 | — | **Afazeres**: o que falta, pontos de atenção e ideias (lista viva) | [`afazeres/`](afazeres/README.md) | Todos |
 
 Convenções de código e design system para quem implementa: **`AGENTS.md`** na
