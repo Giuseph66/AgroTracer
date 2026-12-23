@@ -297,3 +297,24 @@ test('projeção de peso é recalculada pelo servidor, não informada', async ()
 
   assert.equal(Number(animal.lastWeightKg), weight);
 });
+
+test('o mesmo registro mandado ao mesmo tempo por dois caminhos entra uma vez (R22/R23)', async () => {
+  // O aplicativo aberto e o trabalho de fundo podem enviar juntos.
+  const events = [makeEvent(), makeEvent(), makeEvent()];
+  const send = async () => {
+    const response = await fetch(`${BASE}/v1/sync/batches`, {
+      method: 'POST',
+      headers: headers({ 'content-type': 'application/json' }),
+      body: JSON.stringify({ batchId: uuidv7(), deviceId: INSTALLATION, clockSkewMs: 0, events }),
+    });
+    assert.ok(response.status < 300, `${response.status} ${await response.clone().text()}`);
+    return (await response.json()).results;
+  };
+  const answers = await Promise.all([send(), send(), send(), send()]);
+  for (const results of answers) {
+    assert.deepEqual(results.map((item) => item.status), ['ACCEPTED', 'ACCEPTED', 'ACCEPTED']);
+  }
+  for (const [index] of events.entries()) {
+    assert.equal(answers.filter((results) => !results[index].duplicate).length, 1);
+  }
+});
