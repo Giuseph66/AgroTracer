@@ -294,6 +294,19 @@ não entra dependência nova.
 - Proxy na frente da API precisa deixar a resposta passar sem juntar (`x-accel-buffering: no` já vai).
 
 
+### Pendências no site (23/12/2026)
+
+Lista com busca, páginas e filtros (situação, problema, pessoa, aparelho,
+período); o detalhe mostra o que foi enviado ao lado do que o sistema tem agora,
+a consequência e por onde resolver. `GET /v1/sync/conflicts?status=open|resolved|all`
+(sem parâmetro, só abertas), `GET /v1/sync/conflicts/:id` e
+`POST /v1/sync/conflicts/resolve-many`, que só encerra junto o mesmo registro
+repetido (mesmo problema, tipo, animal e conteúdo), nunca abate, morte ou
+embarque. Resolver continua sem aceitar o registro recusado, e agora também
+respeita a área que a pessoa não vê. Registro antigo sem pessoa ou hora aparece
+como "Não informado". O servidor não abre `DUPLICATE_LOGICAL` nem `STALE_STATE`
+do Doc 8 §7; a divergência de embarque é tratada no próprio embarque.
+
 ## 3. Como rodar
 
 Ver `README.md` (raiz). Resumo: compose (banco 5433) → `api: npm run build &&

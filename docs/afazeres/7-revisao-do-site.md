@@ -9,7 +9,7 @@ O que apareceu ao percorrer o site tela por tela. Tamanho: **P** pequeno, **M** 
 - [ ] **Busca e filtro onde falta:** pastos, cocho por lote, vacinas e remédios, calendário, exames, embarques. (M)
 - [x] **Abate com painel do período**, busca e páginas. _(23/12/2026)_ (M)
 - [ ] **Condenação no abate pelo app.** O site já anota peso e motivo ao informar a carcaça; o app ainda não pergunta. (P)
-- [ ] **Pendências mais completas.** (M)
+- [x] **Pendências mais completas.** _(23/12/2026)_ (M)
 - [ ] **Histórico com cada parceiro:** compras, vendas, transporte e combinados. (M)
 - [x] **Pessoas com busca e filtro.** Busca pelo campo do alto; filtros por papel, situação, fazenda e jeito de entrar, guardados no endereço. _(23/12/2026)_ (P)
 - [ ] **Motorista é uma pessoa só.** A frota mostra um número e Pessoas mostra outro. (M)
