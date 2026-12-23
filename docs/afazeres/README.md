@@ -33,17 +33,17 @@ tem o resto. (P) é pequeno, (M) médio, (G) grande.
 
 ### Conferir no telefone ([6](6-teste-no-celular.md), [8](8-viagens.md))
 
-- Atalhos novos do brete e do pasto, entrada com e-mail, filtros do Rebanho, som.
+- Atalhos novos, tarefas, foto no aviso, comunicado, entrada com e-mail, filtros do
+  Rebanho, som.
 - Viagem: tela apagada, sem internet, fechar e reabrir, reiniciar, modo avião.
 
 ### Dá para fazer sem depender de ninguém ([1](1-nao-feito.md), [3](3-ideias-app.md), [4](4-ideias-site.md), [7](7-revisao-do-site.md))
 
-- **Aplicativo:** cio e desmame, foto no aviso, comunicados, sal no cocho,
-  condenação no abate, nascimento interrompido, foto do animal, recado de voz.
-- **Site:** tarefas da equipe, custos, estoque, próximo pasto, restaurar cópia,
-  mesma pessoa em dois clientes.
-- **Por baixo:** sincronizar só o que mudou, idade máxima no calendário, PDF que não
-  entra na pasta.
+- **Aplicativo:** condenação no abate, nascimento interrompido, foto do animal,
+  recado de voz, remédio de hoje.
+- **Site:** custos, estoque, uso de cada pasto, restaurar cópia, mesma pessoa em
+  dois clientes, desfazer desmame errado.
+- **Por baixo:** sincronizar só o que mudou, PDF que não entra na pasta.
 
 ### Antes de vender e hospedar ([2](2-atencao.md))
 
