@@ -123,6 +123,8 @@ const ROUTES: Record<string, Rule> = {
   // Mostram só o que a pessoa alcança.
   'GET events': 'FREE',
   'alerts': 'FREE',
+  // Canal de "mudou isto": cada mensagem é filtrada por quem escuta.
+  'live': 'FREE',
   // Escolher a fazenda em foco: site e aplicativo não abrem sem isto.
   'GET properties': 'FREE',
   'GET settings': 'FREE',
