@@ -7,7 +7,7 @@ import { inHerd, onFarm } from '../lib/animals';
 import { ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { words } from '../lib/find';
-import { age, date, dateTime, NONE, number, occurredAt, plural, today } from '../lib/format';
+import { age, date, dateTime, farmInstant, farmMoment, NONE, number, occurredAt, plural, today } from '../lib/format';
 import { usePageSearch } from '../lib/page-search';
 import { BREEDS, HEAT_SIGNS, label, PREGNANCY_RESULTS } from '../lib/labels';
 import { useAnimals, useList, usePaddocks } from '../lib/queries';
@@ -254,8 +254,10 @@ function WeaningDialog({ animals, due, onClose }: { animals: Animal[]; due: Anim
   const toast = useToast();
   const paddocks = usePaddocks();
   const record = useRecord();
-  // Vêm marcados os atrasados; a pessoa tira quem ainda está com a mãe.
   const [selected, setSelected] = useState(() => new Set<string>());
+  const [paddockId, setPaddockId] = useState('');
+  const { canRecord } = useAuth();
+  const moves = canRecord('PADDOCK_CHANGE') && !!paddocks.data?.length;
   const [day, setDay] = useState(today);
   const [problem, setProblem] = useState('');
   // Só quem ainda pode ser bezerro: adulto na lista só atrapalharia a escolha.
@@ -267,15 +269,27 @@ function WeaningDialog({ animals, due, onClose }: { animals: Animal[]; due: Anim
     setProblem(chosen.length ? '' : 'Escolha ao menos um bezerro.');
     if (!chosen.length) return;
     const when = occurredAt(day);
-    record.mutate(chosen.map((animal) => ({ eventType: 'WEANING', animalId: animal.animalId, occurredAt: when, payload: {} })), {
-      onSuccess: ({ total, refused }) => {
+    const facts: Fact[] = chosen.flatMap((animal) => [
+      { eventType: 'WEANING', animalId: animal.animalId, occurredAt: when, payload: {} },
+      ...(paddockId && animal.paddockId !== paddockId
+        ? [{ eventType: 'PADDOCK_CHANGE', animalId: animal.animalId, occurredAt: when, payload: { paddockId } }]
+        : []),
+    ]);
+    record.mutate(facts, {
+      onSuccess: ({ refused }) => {
         if (refused.length === 0) {
-          toast(`Desmame anotado em ${plural(total, 'animal', 'animais')}`);
+          toast(`Desmame anotado em ${plural(chosen.length, 'animal', 'animais')}`);
           onClose();
           return;
         }
-        setSelected(new Set(refused.map((item) => item.fact.animalId!)));
-        setProblem(`${number(total - refused.length)} de ${number(total)} anotados. ${refused[0]!.message} Só os recusados continuam marcados.`);
+        const failed = refused.filter((item) => item.fact.eventType === 'WEANING');
+        const stayed = refused.length - failed.length;
+        setSelected(new Set(failed.map((item) => item.fact.animalId!)));
+        setProblem([
+          `${number(chosen.length - failed.length)} de ${number(chosen.length)} desmames anotados.`,
+          stayed > 0 ? `O pasto não mudou em ${plural(stayed, 'animal', 'animais')}: mude em Pastos.` : '',
+          refused[0]!.message,
+        ].filter(Boolean).join(' '));
       },
     });
   };
@@ -285,6 +299,12 @@ function WeaningDialog({ animals, due, onClose }: { animals: Animal[]; due: Anim
       <div className="form">
         {record.error ? <Notice tone="warn">{messageOf(record.error)}</Notice> : problem && <Notice tone="warn">{problem}</Notice>}
         <DayField title="Dia do desmame" value={day} onChange={setDay} />
+        {moves && (
+          <PickerField
+            label="Pasto novo (opcional)" value={paddockId} onChange={setPaddockId}
+            options={[{ value: '', label: 'Ficam onde estão' }, ...paddocks.data!.map((paddock) => ({ value: paddock.id, label: paddock.name }))]}
+          />
+        )}
         {due.length > 0 && (
           <div className="row"><Button small onClick={() => setSelected(new Set(due.map((animal) => animal.animalId)))}>Marcar os atrasados</Button></div>
         )}
@@ -293,14 +313,11 @@ function WeaningDialog({ animals, due, onClose }: { animals: Animal[]; due: Anim
             ? <Empty title="Nenhum animal sem desmame na fazenda" />
             : <AnimalPicker animals={calves} paddocks={paddocks.data ?? []} selected={selected} onChange={setSelected} />}
         </div>
-        <p className="soft small">Pasto novo e peso se anotam como sempre, em Pastos e na ficha do animal.</p>
+        <p className="soft small">O peso se anota como sempre, na ficha de cada animal.</p>
       </div>
     </Dialog>
   );
 }
-
-/** Agora, no formato do campo de data e hora. */
-const localNow = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
 function HeatDialog({ animalId, onClose }: { animalId?: string; onClose: () => void }) {
   const toast = useToast();
@@ -310,19 +327,19 @@ function HeatDialog({ animalId, onClose }: { animalId?: string; onClose: () => v
     onClose();
   });
   const [cow, setCow] = useState(animalId ?? '');
-  const [when, setWhen] = useState(localNow);
+  const [when, setWhen] = useState(farmMoment);
   const [sign, setSign] = useState('');
   const [problem, setProblem] = useState('');
 
   const submit = () => {
     if (record.isPending) return;
-    const wrong = !cow ? 'Escolha a fêmea.' : !when || when > localNow() ? 'Escolha o dia e a hora, até agora.' : '';
+    const wrong = !cow ? 'Escolha a fêmea.' : !when || when > farmMoment() ? 'Escolha o dia e a hora, até agora.' : '';
     setProblem(wrong);
     if (wrong) return;
     record.mutate({
       eventType: 'HEAT_OBSERVED',
       animalId: cow,
-      occurredAt: new Date(when).toISOString(),
+      occurredAt: farmInstant(when),
       payload: sign ? { sign } : {},
     });
   };
@@ -336,7 +353,7 @@ function HeatDialog({ animalId, onClose }: { animalId?: string; onClose: () => v
           options={[{ value: '', label: 'Escolha a fêmea' }, ...cows(animals.data ?? []).map((animal) => ({ value: animal.animalId, label: nameOf(animal) }))]}
         />
         <Field label="Dia e hora em que viu">
-          <input type="datetime-local" required max={localNow()} value={when} onChange={(event) => setWhen(event.target.value)} />
+          <input type="datetime-local" required max={farmMoment()} value={when} onChange={(event) => setWhen(event.target.value)} />
         </Field>
         <PickerField
           label="Sinal visto (opcional)" value={sign} onChange={setSign}

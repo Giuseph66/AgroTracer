@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { saleForecast } from '../src/lib/sale.ts';
 import { pnibGroup } from '../src/lib/pnib.ts';
 import { describe, loadedCount } from '../src/lib/describe.ts';
-import { age, completedMonths, date, dateTime, inBrucellosisAge, NONE, number, occurredAt, setFarmClock } from '../src/lib/format.ts';
+import { age, completedMonths, date, dateTime, farmInstant, farmMoment, inBrucellosisAge, NONE, number, occurredAt, setFarmClock } from '../src/lib/format.ts';
 import { uuidv7 } from '../src/lib/uuid.ts';
 
 test('eventId é UUIDv7: a API recusa v4', () => {
@@ -84,4 +84,13 @@ test('quando vender: a data sai do ganho medido, cada animal a partir do própri
   assert.equal(saleForecast([animal('300', '2026-12-01', '-0.2')], 450, '2026-12-23').state, 'NOT_GAINING');
   assert.equal(saleForecast([animal('300', '2026-12-01', null)], 450, '2026-12-23').state, 'NO_GAIN');
   assert.equal(saleForecast([animal('300', '2026-12-01', '0.01')], 450, '2026-12-23').state, 'FAR');
+});
+
+test('a hora digitada é a da fazenda, não a do computador', () => {
+  for (const [zone, instant] of [['America/Manaus', '2026-12-23T10:05:00.000Z'], ['America/Sao_Paulo', '2026-12-23T09:05:00.000Z'], ['America/Rio_Branco', '2026-12-23T11:05:00.000Z']] as const) {
+    setFarmClock(zone);
+    assert.equal(farmInstant('2026-12-23T06:05'), instant);
+    assert.equal(farmMoment(new Date(instant)), '2026-12-23T06:05');
+  }
+  setFarmClock('America/Sao_Paulo');
 });
