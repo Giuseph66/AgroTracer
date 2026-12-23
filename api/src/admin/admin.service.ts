@@ -108,12 +108,14 @@ export class AdminService {
     return rows.map(present);
   }
 
-  async create(principal: AuthPrincipal, input: CreateUserInput) {
+  /** `withPhone`: a pessoa nasce para entrar por código; sem vaga, nem é criada. */
+  async create(principal: AuthPrincipal, input: CreateUserInput, withPhone = false) {
     if (input.password !== undefined) refuseSupport(principal, 'criar a senha de alguém');
     return this.access.transaction(async (client) => {
       const id = uuidv7();
       await lockOrganization(client, principal.organizationId);
       await assertRoom(client, principal.organizationId, 'people');
+      if (withPhone) await assertRoom(client, principal.organizationId, 'phones');
       try {
         await client.query(
           `INSERT INTO core.app_user
