@@ -10,3 +10,14 @@
   body:has(> .slaughter-print) > #root { display: none; }
   .slaughter-print { display: block; }
 }
+
+/* painel do período */
+.slaughter-note { padding: 10px 20px; border-top: 1px solid var(--line); }
+.slaughter-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.slaughter-charts > .full { grid-column: 1 / -1; }
+.slaughter-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.slaughter-facts > div { min-width: 0; }
+@media (max-width: 960px) { .slaughter-charts { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 420px) { .slaughter-facts { grid-template-columns: minmax(0, 1fr); } }
+.slaughter-change { display: block; }
+@media (max-width: 420px) { .slaughter-charts .bars { grid-template-columns: minmax(0, 54%) 1fr auto; } }
