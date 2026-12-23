@@ -22,8 +22,12 @@ import { assignPlan } from '../plans/platform-plan';
 import { insertProperty } from '../plans/properties';
 import { Phone } from '../database/phone';
 import { SetupFacts, setupOf } from './setup';
+import { DEFAULT_SETTINGS } from '../settings/settings.service';
 
 type Scoped = { user: AuthPrincipal };
+
+/** Saúde do cliente: só contagem, sem aparelho, pessoa ou texto de registro. */
+type Health = { silentDays: number; idlePhones: number; openRefusals: number; storageBytes: number };
 
 const Trim = () => Transform(({ value }) =>
   typeof value === 'string' ? value.trim() || null : value);
@@ -166,8 +170,24 @@ const CLIENTS = `
          EXISTS (SELECT 1 FROM core.shipment s JOIN core.property p ON p.id = s.destination_property_id
            WHERE p.organization_id = o.id AND s.received_at IS NOT NULL) AS received,
          EXISTS (SELECT 1 FROM core.event e
-           WHERE e.organization_id = o.id AND e.event_type = 'SLAUGHTER') AS slaughtered
+           WHERE e.organization_id = o.id AND e.event_type = 'SLAUGHTER') AS slaughtered,
+         silent.days AS "silentDays",
+         -- Mesma regra do aviso "aparelho sem dar sinal", com o prazo do cliente.
+         (SELECT count(*)::int FROM core.device d
+           WHERE d.organization_id = o.id AND d.kind = 'MOBILE' AND d.status = 'ACTIVE'
+             AND d.last_seen_at < now() - make_interval(days => silent.days)) AS "idlePhones",
+         -- Recusados que ninguém resolveu, como em Pendências.
+         (SELECT count(*)::int FROM core.sync_conflict c
+            JOIN core.ingestion_verdict v ON v.event_id = c.event_id
+            JOIN core.device d ON d.id = v.device_id
+           WHERE d.organization_id = o.id AND c.resolution_status = 'OPEN') AS "openRefusals",
+         (SELECT COALESCE(sum(f.size_bytes), 0)::float8 FROM core.document f
+           WHERE f.organization_id = o.id) AS "storageBytes"
     FROM core.organization o
+    CROSS JOIN LATERAL (SELECT COALESCE((
+      SELECT (value #>> '{}')::int FROM core.organization_setting
+       WHERE organization_id = o.id AND key = 'alerts.silentDeviceDays'),
+      ${DEFAULT_SETTINGS['alerts.silentDeviceDays']}) AS days) silent
    WHERE o.org_type <> 'FOUNDATION'`;
 
 const SESSIONS = `
@@ -373,8 +393,9 @@ export class PlatformController {
 
   /** Plano e uso de cada cliente: contagem, nunca o conteúdo. */
   private async withPlan<T extends { id: string } & SetupFacts>({
-    phones, weighed, received, slaughtered, ...client
-  }: T) {
+    phones, weighed, received, slaughtered,
+    silentDays, idlePhones, openRefusals, storageBytes, ...client
+  }: T & Health) {
     const setup = setupOf({ ...client, phones, weighed, received, slaughtered });
     const [plan, usage, extra] = await Promise.all([
       loadPlan(this.pool, client.id),
@@ -391,6 +412,7 @@ export class PlatformController {
       plan: { name: plan.name, expiresOn: plan.expiresOn, expired: plan.expired, limits: plan.limits },
       usage,
       setup,
+      health: { phones, silentDays, idlePhones, openRefusals, storageBytes },
     };
   }
 

@@ -7,3 +7,9 @@
 .client-steps li[data-done] { color: var(--sage); }
 .client-steps li span { color: var(--ink); }
 .client-steps li span:last-child { margin-left: auto; color: var(--ink-soft); }
+
+.client-health { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px 24px; margin: 0; }
+.client-health dt { color: var(--ink-soft); font-weight: 600; font-size: calc(14px * var(--fs)); }
+.client-health dd { margin: 2px 0; font-weight: 700; font-size: calc(20px * var(--fs)); font-variant-numeric: tabular-nums; }
+.client-health div[data-warn] dd { color: var(--clay-ink); }
+.client-health p { margin: 0; }

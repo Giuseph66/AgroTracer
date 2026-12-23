@@ -545,6 +545,7 @@ export type Client = {
   pendingFarms: number;
   /** O que falta para o cliente usar de verdade; vem pronto da API. */
   setup: { key: string; label: string; done: boolean }[];
+  health: { phones: number; silentDays: number; idlePhones: number; openRefusals: number; storageBytes: number };
   plan: { name: string | null; expiresOn: string | null; expired: boolean; limits: PlanLimits };
   usage: Record<LimitKey, number>;
 };

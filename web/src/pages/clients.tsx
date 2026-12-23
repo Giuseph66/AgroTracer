@@ -13,7 +13,7 @@ import { useList } from '../lib/queries';
 import type { Client, ClientDetail } from '../lib/types';
 import { Badge, Button, Card, Choice, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
 import { ClientPlan } from '../ui/client-plan';
-import { ClientSetup } from '../ui/client-service';
+import { ClientHealth, ClientSetup } from '../ui/client-service';
 import { DataTable } from '../ui/table';
 import { useCatalog } from './plans';
 import { SupportSessions } from './support';
@@ -79,6 +79,8 @@ function warnings(client: Client): { key: string; text: string }[] {
     client.plan.expired && { key: 'vence', text: 'Plano vencido' },
     !client.plan.expired && left !== null && left <= 15 && { key: 'vence', text: left === 0 ? 'Vence hoje' : `Vence em ${left} ${left === 1 ? 'dia' : 'dias'}` },
     client.pendingFarms > 0 && { key: 'pedido', text: 'Pediu fazenda' },
+    client.health.idlePhones > 0 && { key: 'saude', text: 'Celular parado' },
+    client.health.openRefusals > 0 && { key: 'saude', text: 'Registro recusado' },
   ].filter(Boolean) as { key: string; text: string }[];
 }
 
@@ -135,6 +137,7 @@ function ClientList({ list }: { list: Client[] }) {
             <option value="vence">Vencendo ou vencido</option>
             <option value="pedido">Pediu fazenda</option>
             <option value="implantar">Falta implantar</option>
+            <option value="saude">Celular parado ou recusa</option>
           </select>
         </Field>
       </div>
@@ -406,6 +409,7 @@ function Detail({ client }: { client: ClientDetail }) {
         )}
         {!client.supportAllowed && <Notice>Este cliente fechou o acesso do suporte. Para entrar, peça que abram em Organização.</Notice>}
         <ClientSetup client={client} />
+        <ClientHealth client={client} />
         <ClientPlan client={client} />
         <div className="grid-2">
           <Card title="Dados">

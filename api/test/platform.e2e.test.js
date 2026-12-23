@@ -465,3 +465,40 @@ test('implantação: a lista diz o que falta em cada cliente, só em contagem', 
   assert.deepEqual(after.setup.filter((step) => !step.done).map((step) => step.key), ['herd', 'phone', 'weighing']);
   assert.equal((await call('/platform/clients', { token: fresh.token })).status, 403);
 });
+
+test('saúde do cliente: celular parado, recusa em aberto e espaço, sem nome de nada', async () => {
+  const fresh = await newClient('saude');
+  const property = await newFarm(db, fresh.id, { name: 'Fazenda da saúde', stateRegistration: `S${stamp}` });
+  const device = uuidv7();
+  await db.query(
+    `INSERT INTO core.device (id, organization_id, kind, label, status, last_seen_at)
+     VALUES ($1, $2, 'MOBILE', 'Celular do Zé', 'ACTIVE', now() - interval '10 days')`,
+    [device, fresh.id]);
+  const event = uuidv7();
+  const conflict = uuidv7();
+  await db.query(
+    `INSERT INTO core.sync_conflict (id, event_id, conflict_type, detail)
+     VALUES ($1, $2, 'IDENTIFIER_TAKEN', '{"eventType":"REGISTER_ANIMAL"}')`, [conflict, event]);
+  await db.query(
+    `INSERT INTO core.ingestion_verdict (event_id, device_id, device_sequence, status, conflict_id)
+     VALUES ($1, $2, 1, 'CONFLICT', $3)`, [event, device, conflict]);
+  await db.query(
+    `INSERT INTO core.document (id, organization_id, document_class, title, file_name, mime_type, size_bytes, sha256, created_by)
+     VALUES ($1, $2, 'OTHER', 'Contrato secreto', 'contrato.pdf', 'application/pdf', 2048, repeat('a', 64), $3)`,
+    [uuidv7(), fresh.id, fresh.userId]);
+
+  const row = ok(await call(`/platform/clients/${fresh.id}`, { token: platform.token }));
+  assert.deepEqual(row.health, { phones: 1, silentDays: 7, idlePhones: 1, openRefusals: 1, storageBytes: 2048 });
+  const list = JSON.stringify(ok(await call('/platform/clients', { token: platform.token })));
+  for (const secret of ['Celular do Zé', 'Contrato secreto', 'IDENTIFIER_TAKEN']) {
+    assert.equal(list.includes(secret), false, secret);
+  }
+  // Prazo do próprio cliente, e recusa resolvida sai da conta.
+  await db.query(
+    `INSERT INTO core.organization_setting (organization_id, key, value, updated_by)
+     VALUES ($1, 'alerts.silentDeviceDays', '30', $2)`, [fresh.id, fresh.userId]);
+  await db.query(`UPDATE core.sync_conflict SET resolution_status = 'DISCARDED' WHERE id = $1`, [conflict]);
+  const later = ok(await call(`/platform/clients/${fresh.id}`, { token: platform.token }));
+  assert.deepEqual([later.health.silentDays, later.health.idlePhones, later.health.openRefusals], [30, 0, 0]);
+  assert.ok(property);
+});
