@@ -4,7 +4,7 @@ import { Pool, PoolClient } from 'pg';
 import { AuthPrincipal } from '../auth/auth.types';
 import { conflictInFarms, sameContent } from '../auth/farm-scope';
 import { Area, writesAt } from '../auth/access';
-import { conflictsHidden, hiddenFor, PlanView } from '../plans/plan';
+import { closes, conflictsHidden, hiddenFor, PlanView } from '../plans/plan';
 import { PG_POOL } from '../database/database.module';
 import { EventEnvelopeDto, EventVerdict } from './event.dto';
 
@@ -150,6 +150,11 @@ export class EventsRepository {
          FROM core.property p WHERE p.id::text = $1 AND NOT p.active`,
       [propertyId, at]);
     return rows[0]?.closed === true;
+  }
+
+  /** O registro termina algo que já estava em andamento? */
+  finishes(e: EventEnvelopeDto): Promise<boolean> {
+    return closes(this.pool, e.organizationId, e.eventType, e.payload, e.subjectId);
   }
 
   /** Animal que esta propriedade esperava e não chegou no embarque (R16). */

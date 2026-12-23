@@ -967,15 +967,16 @@ export class EventsService {
   }
 
   /**
-   * Fazenda desativada não ganha gado (como destino de embarque ela já é
-   * recusada). O que o celular anotou antes da desativação entra.
+   * Fazenda desativada não recebe registro novo. Passa o que termina ou
+   * documenta o que já aconteceu (inclusive o abate, informado depois, de gado
+   * já entregue) e o que o celular anotou antes da desativação.
    */
   private async checkFarmInUse(
     e: EventEnvelopeDto, ctx: IngestContext,
   ): Promise<Omit<EventVerdict, 'eventId'> | undefined> {
-    const farm = e.eventType === EventType.REGISTER_ANIMAL || e.eventType === EventType.PROPERTY_ENTRY
-      ? e.propertyId : undefined;
-    if (!farm || !(await this.repo.farmClosed(farm, ctx.serverSigned ? null : e.occurredAt))) return undefined;
+    if (!e.propertyId || e.eventType === EventType.DOCUMENT_ATTACHED || e.eventType === EventType.SLAUGHTER ||
+        !(await this.repo.farmClosed(e.propertyId, ctx.serverSigned ? null : e.occurredAt)) ||
+        await this.repo.finishes(e)) return undefined;
     return {
       status: 'CONFLICT',
       code: 'PROPERTY_INACTIVE',
