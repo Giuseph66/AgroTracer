@@ -32,8 +32,16 @@ e desliga:
 | Meu dia | Mostra o que a pessoa fez hoje, contado no próprio aparelho | nada |
 | Chamar o responsável | Liga ou abre o WhatsApp de quem tem telefone cadastrado | nada |
 
-O motorista continua sem atalho. Contar e ronda também dependem de o plano ter
-Pastos.
+E mais três, também no mesmo "Atalhos":
+
+| Atalho | O que faz | Grava |
+|---|---|---|
+| Vaca no cio | Escolhe a vaca, o sinal visto em figura (se quiser) e a hora: agora ou mais cedo | `HEAT_OBSERVED` |
+| Desmamar | Junta os bezerros, pergunta o pasto novo e, se quiser, o peso de cada um | `WEANING` e, quando houver, `PADDOCK_CHANGE` e `WEIGHING` |
+| Sal ou ração | Pasto, o que foi posto e quantos sacos | `SUPPLY_PLACED` |
+
+O motorista continua sem atalho. Contar, ronda e sal ou ração também dependem de o
+plano ter Pastos.
 
 ## 2. Decisões
 
@@ -60,8 +68,17 @@ Pastos.
   que o aparelho conhece; sem o dado, diz "não sei", nunca um lado padrão.
 - **DECISÃO — toque só com técnico ou veterinário** no app, mais restrito que a
   API e o site, que aceitam também operador e produtor.
-- **DECISÃO — cio não se anota.** O catálogo não tem evento de cio; cobertura
-  pede o touro cadastrado, e sem ele a anotação é no site.
+- **DECISÃO — cio é observação, não cobertura.** `HEAT_OBSERVED` não muda a
+  situação da fêmea. Cobertura continua pedindo o touro cadastrado; sem ele a
+  anotação é no site. "Mais cedo" pede só a hora: a que hoje ainda não chegou é a
+  de ontem.
+- **DECISÃO — desmame grava só a data.** O pasto novo e o peso usam os registros
+  de sempre, e o peso só aparece para quem pesa (Doc 7). Desmama-se uma vez.
+- **DECISÃO — quem se cobra o desmame.** Bezerro nascido na fazenda ou com mãe
+  ligada, com data de nascimento, entre a idade dos Ajustes (8 meses se ninguém
+  mudar) e 24 meses, sem desmame anotado. Comprado sem mãe chegou separado.
+- **DECISÃO — sal ou ração não é leitura de cocho.** Não entra na nota nem na
+  sugestão de trato.
 - **DECISÃO — nota de corpo inteira no app** (1 a 5); o meio ponto fica no site.
 
 Na pesagem, a carência aparece em vermelho e não bloqueia, e depois de gravar a
