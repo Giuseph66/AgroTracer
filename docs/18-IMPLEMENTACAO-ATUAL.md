@@ -349,6 +349,12 @@ rota. Abrir grava o "visto" (`core.notice_view`; suporte não grava). No site, r
 `GET /v1/notices/mine` entrega a quem avisou a situação, o visto e a conversa. O aviso do campo não tem foto nem
 coordenada: mostra pasto, animal e texto.
 
+No aplicativo, a tela "Avisos" mostra a quem avisou que o aviso foi visto,
+respondido ou resolvido (`GET /v1/notices/mine`). A lista fica guardada no
+aparelho por pessoa e fazenda e abre sem internet; é atualizada ao abrir a tela
+e ao buscar o rebanho. Resolvido sai depois de 7 dias. Não há notificação com o
+aplicativo fechado (ver `docs/afazeres/7-revisao-do-site.md`).
+
 ### Busca e filtros no site (23/12/2026)
 
 - O campo do alto filtra a lista aberta e acha animal, pasto, lote, embarque,
@@ -359,12 +365,6 @@ coordenada: mostra pasto, animal e texto.
 - Histórico sanitário e diário procuram no servidor (`q`, com `pageSize`), cada
   palavra sem ligar para acento (`api/src/database/search.ts`).
 - Regras sem React em `web/src/lib/find.ts`, com teste em `web/test/search.test.ts`.
-
-No aplicativo, a tela "Avisos" mostra a quem avisou que o aviso foi visto,
-respondido ou resolvido (`GET /v1/notices/mine`). A lista fica guardada no
-aparelho por pessoa e fazenda e abre sem internet; é atualizada ao abrir a tela
-e ao buscar o rebanho. Resolvido sai depois de 7 dias. Não há notificação com o
-aplicativo fechado (ver `docs/afazeres/7-revisao-do-site.md`).
 
 ### Papéis e acessos (site, 23/12/2026)
 
