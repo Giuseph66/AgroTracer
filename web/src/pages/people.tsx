@@ -1,5 +1,5 @@
 import { useQueryClient, useMutation } from '@tanstack/react-query';
-import { Copy, KeyRound, MessageCircle, Printer, ShieldOff, UserPlus } from 'lucide-react';
+import { Copy, KeyRound, MessageCircle, Printer, ShieldCheck, ShieldOff, UserPlus } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
@@ -10,9 +10,11 @@ import { dateTime, plural, phoneText } from '../lib/format';
 import { useList, useProperties } from '../lib/queries';
 import { ROLE_GROUPS, uiModesFor } from '../lib/roles';
 import { label, ROLES } from '../lib/labels';
+import { pageResource, stateOf } from '../lib/plan';
 import { inSupport } from '../lib/support';
 import type { Person, Principal, Role, UiMode } from '../lib/types';
 import { Badge, Button, Card, Choice, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, PasswordInput, useToast } from '../ui/kit';
+import { PickerField } from '../ui/picker';
 import { DataTable } from '../ui/table';
 import {
   driverCounts, LinkPersonDialog, LinkRecordDialog, missingInFleet, RecordField, useDriverAccess,
@@ -43,7 +45,7 @@ export const seesAllFarms = (ready: string[], customIds: string[], roles: Role[]
   roles.some((role) => customIds.includes(role.id ?? '') && role.baseRoles.includes('ADMO') && Object.keys(role.limits).length === 0);
 
 export function PeoplePage() {
-  const { user, writes } = useAuth();
+  const { user, hasRole, writes } = useAuth();
   const people = useList<Member[]>(['people'], '/admin/users');
   const roles = useList<Role[]>(['roles'], '/admin/roles');
   const [creating, setCreating] = useState(false);
@@ -72,6 +74,8 @@ export function PeoplePage() {
   const platform = isPlatform(user);
   const support = inSupport(user);
   const manages = writes('PEOPLE');
+  // Mesmas condições do menu de Papéis e acessos.
+  const seesRoles = !platform && hasRole('ADMO') && stateOf(user.plan, pageResource('/papeis')) !== 'HIDE';
   const toast = useToast();
   const unlinked = useUnlinkedDrivers(manages && !platform);
   const [recording, setRecording] = useState<Member | null>(null);
@@ -161,13 +165,21 @@ export function PeoplePage() {
                       sort: (person) => person.status,
                       render: (person) => person.status === 'ACTIVE' ? <Badge tone="ok">Ativa</Badge> : <Badge tone="warn">Suspensa</Badge>,
                     },
-                    ...(manages && !support ? [{
+                    ...((manages && !support) || seesRoles ? [{
                       id: 'actions',
                       label: '',
-                      // Com duas etapas a API não dá código: o celular entra com a senha.
-                      render: (person: Member) => person.status === 'ACTIVE' && !person.twoStep && !locked(person)
-                        ? <Button small icon={KeyRound} onClick={() => void generate(person)}>Gerar código</Button>
-                        : null,
+                      render: (person: Member) => (
+                        <div className="row">
+                          {/* Com duas etapas a API não dá código: o celular entra com a senha. */}
+                          {manages && !support && person.status === 'ACTIVE' && !person.twoStep && !locked(person) &&
+                            <Button small icon={KeyRound} onClick={() => void generate(person)}>Gerar código</Button>}
+                          {seesRoles && (
+                            <Link className="btn small quiet" to={`/papeis?pessoa=${person.id}`} aria-label={`Ver os acessos de ${person.name}`}>
+                              <ShieldCheck size={16} aria-hidden />Ver acessos
+                            </Link>
+                          )}
+                        </div>
+                      ),
                     }] : []),
                   ]}
                 />
@@ -218,9 +230,9 @@ function Filtered({ rows, farms, roles, children }: {
   const status = params.get('situacao') ?? '';
   const farm = params.get('fazenda') ?? '';
   const entry = params.get('entra') ?? '';
-  const set = (key: string) => (event: { target: { value: string } }) => setParams((current) => {
+  const set = (key: string) => (value: string) => setParams((current) => {
     const next = new URLSearchParams(current);
-    if (event.target.value) next.set(key, event.target.value);
+    if (value) next.set(key, value);
     else next.delete(key);
     return next;
   }, { replace: true });
@@ -241,37 +253,27 @@ function Filtered({ rows, farms, roles, children }: {
   return (
     <>
       <div className="filters">
-        <Field label="Papel">
-          <select value={role} onChange={set('papel')}>
-            <option value="">Todos</option>
-            {role && !names.includes(role) && <option value={role}>{role}</option>}
-            {names.map((name) => <option key={name} value={name}>{name}</option>)}
-          </select>
-        </Field>
-        <Field label="Situação">
-          <select value={status} onChange={set('situacao')}>
-            <option value="">Todas</option>
-            <option value="ACTIVE">Pode entrar</option>
-            <option value="SUSPENDED">Suspensa</option>
-          </select>
-        </Field>
+        <PickerField
+          label="Papel" value={role} onChange={set('papel')}
+          options={[{ value: '', label: 'Todos' }, ...(role && !names.includes(role) ? [role, ...names] : names).map((name) => ({ value: name, label: name }))]}
+        />
+        <PickerField
+          label="Situação" value={status} onChange={set('situacao')}
+          options={[{ value: '', label: 'Todas' }, { value: 'ACTIVE', label: 'Pode entrar' }, { value: 'SUSPENDED', label: 'Suspensa' }]}
+        />
         {farms.length > 1 && (
-          <Field label="Fazenda">
-            <select value={farm} onChange={set('fazenda')}>
-              <option value="">Todas</option>
-              {farms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
-          </Field>
+          <PickerField
+            label="Fazenda" value={farm} onChange={set('fazenda')}
+            options={[{ value: '', label: 'Todas' }, ...farms.map((item) => ({ value: item.id, label: item.name }))]}
+          />
         )}
-        <Field label="Como entra">
-          <select value={entry} onChange={set('entra')}>
-            <option value="">Todos</option>
-            <option value="site">Entra pelo site</option>
-            <option value="codigo">Só com código no celular</option>
-            <option value="com-celular">Com celular ligado</option>
-            <option value="sem-celular">Sem celular ligado</option>
-          </select>
-        </Field>
+        <PickerField
+          label="Como entra" value={entry} onChange={set('entra')}
+          options={[
+            { value: '', label: 'Todos' }, { value: 'site', label: 'Entra pelo site' }, { value: 'codigo', label: 'Só com código no celular' },
+            { value: 'com-celular', label: 'Com celular ligado' }, { value: 'sem-celular', label: 'Sem celular ligado' },
+          ]}
+        />
         {filtered && shown.length > 0 && <Button onClick={clear}>Limpar filtros</Button>}
       </div>
       {shown.length === 0
