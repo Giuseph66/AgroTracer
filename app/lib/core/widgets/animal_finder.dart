@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/field_events.dart' show officialNumberOf;
 import '../../domain/models.dart';
 import '../hardware/rfid_hardware_capture.dart';
 import '../services.dart';
@@ -60,6 +61,9 @@ class _AnimalFinderState extends State<AnimalFinder>
     with RfidHardwareCapture<AnimalFinder> {
   static const _maxResults = 6;
 
+  /// Com tantos algarismos, também vale o fim do número oficial.
+  static const _officialDigits = 6;
+
   /// Altura de um [AnimalRow] apertado, com letra comum.
   static const _slotHeight = 88.0;
 
@@ -88,6 +92,17 @@ class _AnimalFinderState extends State<AnimalFinder>
         herd.byRfid(code) ??
         // Teclado físico também cai aqui: número curto é o do brinco.
         (code.length <= 6 ? _sameTag(herd.byTag(code)) : null);
+    // Fim do número oficial pelo teclado físico: mesma escolha do teclado da tela.
+    final official = _officialEndingIn(code).where(_allowed).toList();
+    if (official.isNotEmpty &&
+        (found == null || official.any((a) => a.animalId != found.animalId))) {
+      HapticFeedback.selectionClick();
+      setState(() {
+        _typed = code;
+        _warning = null;
+      });
+      return;
+    }
     if (found != null && _allowed(found)) {
       HapticFeedback.heavyImpact();
       widget.onFound(found);
@@ -118,6 +133,19 @@ class _AnimalFinderState extends State<AnimalFinder>
     };
   }
 
+  /// Quem tem o número oficial terminado em [typed], contando o que ainda
+  /// está na fila para subir.
+  List<Animal> _officialEndingIn(String typed) {
+    if (typed.length != _officialDigits || int.tryParse(typed) == null) {
+      return const [];
+    }
+    final services = Services.of(context);
+    return [
+      for (final a in services.herd.animals)
+        if (officialNumberOf(a, services.outbox)?.endsWith(typed) ?? false) a,
+    ];
+  }
+
   /// Brinco reaproveitado: vale quem está na fazenda, não quem saiu.
   static Animal? _sameTag(List<Animal> animals) =>
       animals.where((a) => a.isOnFarm).firstOrNull ?? animals.firstOrNull;
@@ -125,9 +153,10 @@ class _AnimalFinderState extends State<AnimalFinder>
   bool _allowed(Animal animal) =>
       animal.isOnFarm && (widget.where?.call(animal) ?? true);
 
-  Widget _row(Animal animal) => AnimalRow(
+  Widget _row(Animal animal, {bool official = false}) => AnimalRow(
     animal: animal,
     dense: true,
+    detail: official ? 'Oficial, final $_typed' : null,
     onTap: () => widget.onFound(animal),
   );
 
@@ -142,18 +171,36 @@ class _AnimalFinderState extends State<AnimalFinder>
       child: ListenableBuilder(
         listenable: herd,
         builder: (context, _) {
-          final matches = _typed.isEmpty
+          final byTag = _typed.isEmpty
               ? const <Animal>[]
               : herd.matchingTag(_typed).where(_allowed).toList();
+          final byOfficial = _officialEndingIn(_typed);
+          final official = {
+            for (final a in byOfficial)
+              if (_allowed(a)) a.animalId,
+          };
+          final matches = [
+            ...byTag,
+            for (final a in byOfficial)
+              if (_allowed(a) && !byTag.any((b) => b.animalId == a.animalId)) a,
+          ];
           // Brinco reaproveitado: explica quem está na fazenda, não quem saiu.
-          final refused = matches.isEmpty ? _sameTag(herd.byTag(_typed)) : null;
-          // Só um, ou o número exato: é ele, e aparece grudado no número.
+          final refused = matches.isEmpty
+              ? _sameTag(herd.byTag(_typed)) ?? byOfficial.firstOrNull
+              : null;
+          // Só um, ou o número exato: é ele, e aparece grudado no número. Com
+          // o oficial no meio, mais de um achado é sempre escolha da pessoa.
           final best =
               matches.length == 1 ||
-                  matches.firstOrNull?.visualTagNumber == _typed
+                  (official.isEmpty &&
+                      matches.firstOrNull?.visualTagNumber == _typed)
               ? matches.first
               : null;
-          final others = matches.skip(best == null ? 0 : 1).toList();
+          // A escolha entre oficiais fica junto do número, não sob o teclado.
+          final choice = best == null && official.isNotEmpty;
+          final others = choice
+              ? const <Animal>[]
+              : matches.skip(best == null ? 0 : 1).toList();
           // No meio de um formulário há rodapé e bolinhas disputando a altura.
           final insideSteps =
               context.findAncestorWidgetOfExactType<GuidedSteps>() != null;
@@ -198,7 +245,24 @@ class _AnimalFinderState extends State<AnimalFinder>
                     if (_warning != null)
                       _Warning(_warning!)
                     else if (best != null)
-                      _row(best)
+                      _row(best, official: official.contains(best.animalId))
+                    else if (choice)
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: TaSpace.sm,
+                        children: [
+                          Text(
+                            '${matches.length} animais. Toque no certo.',
+                            textAlign: TextAlign.center,
+                            style: t.titleMedium,
+                          ),
+                          for (final animal in matches.take(_maxResults))
+                            _row(
+                              animal,
+                              official: official.contains(animal.animalId),
+                            ),
+                        ],
+                      )
                     else if (!hint && matches.isEmpty)
                       _Warning(
                         refused == null
@@ -247,11 +311,15 @@ class AnimalRow extends StatelessWidget {
     this.onTap,
     this.trailing,
     this.dense = false,
+    this.detail,
   });
 
   final Animal animal;
   final VoidCallback? onTap;
   final Widget? trailing;
+
+  /// Terceira linha: o que fez este animal aparecer na busca.
+  final String? detail;
 
   /// Menos folga em volta, para dividir a tela com o teclado.
   final bool dense;
@@ -266,7 +334,12 @@ class AnimalRow extends StatelessWidget {
     const radius = BorderRadius.all(TaRadius.rLg);
     return Semantics(
       button: onTap != null,
-      label: 'Brinco ${animal.visualTagNumber}, $sex, $weight',
+      label: [
+        'Brinco ${animal.visualTagNumber}',
+        sex,
+        weight,
+        ?detail,
+      ].join(', '),
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
@@ -301,6 +374,7 @@ class AnimalRow extends StatelessWidget {
                         ],
                       ),
                       Text(weight, style: t.bodyLarge),
+                      if (detail != null) Text(detail!, style: t.bodyMedium),
                     ],
                   ),
                 ),

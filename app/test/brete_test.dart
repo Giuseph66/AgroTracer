@@ -71,4 +71,26 @@ void main() {
     expect(find.text('CARÊNCIA'), findsOneWidget);
     expect(find.text('Engordou 12 kg'), findsOneWidget);
   });
+
+  testWidgets('os 6 últimos do oficial: dois achados mostram a escolha', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      const WeighingScreen(),
+      animals: [
+        {...testAnimal('—', id: 'a'), 'officialAnimalId': '076 000000123456'},
+        {...testAnimal('77', id: 'b'), 'officialAnimalId': '076 999999123456'},
+        {...testAnimal('88', id: 'c'), 'officialAnimalId': '076 000000654321'},
+      ],
+    );
+    await _type(tester, '123456');
+    expect(find.text('2 animais. Toque no certo.'), findsOneWidget);
+    expect(_key('animal-row-a'), findsOneWidget);
+    expect(_key('animal-row-b'), findsOneWidget);
+    expect(_key('animal-row-c'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tap(tester, _key('animal-row-b'));
+    expect(find.text('Quanto pesou?'), findsOneWidget);
+  });
 }
