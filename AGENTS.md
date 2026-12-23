@@ -111,7 +111,7 @@ Espaço: 4/8/16/24/32/48 (`TaSpace.xs..xxl`). Raios: 10/16/24 (`TaRadius`).
 - **Proibida rolagem horizontal para função principal.** Grades usam
   `EqualHeightGrid` (altura acompanha o texto ampliado) e blocos usam
   `ProfileActionTile` (ícone + palavra, `Semantics` com toque).
-- Estado de envio em palavras de trabalho: `SendStatusBar`, uma linha no pé do shell ("Tudo enviado",
+- Estado de envio em palavras de trabalho: `SendStatusBar`, última linha da rolagem de cada tela, nunca fixa ("Tudo enviado",
   "esperando internet", "precisa da sua atenção"). Vocabulário técnico
   (hash, eventId, TxID, sequência) só em Gestão/Técnico ou atrás de
   "Detalhes técnicos".

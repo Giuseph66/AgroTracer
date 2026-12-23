@@ -225,7 +225,7 @@ ganharia "Vacinar" sem `health.apply` (achado por teste durante a Entrega 3).
 
 | Ação | `anyPermission` | `roles` (Doc 7 §3) | Observação |
 |------|-----------------|--------------------|------------|
-| Ler brinco | `field.operate` | OPER, PROD, TECN | identificadores V/C |
+| Ler brinco | `field.operate` ou `health.apply` | OPER, PROD, TECN, VETE (só acha; cadastrar brinco novo segue com os três primeiros) | identificadores V/C |
 | Pesagem | `field.operate` | **OPER, TECN** | Doc 7 nega "C" de pesagem a PROD (D5): PROD só não vê |
 | Nascimento | `field.operate` | OPER, PROD, TECN | Doc 7 dá "C" a VETE, catálogo não dá `field.operate` → oculto |
 | Piquetes / mover animais | `field.operate` | OPER, PROD, TECN | idem para VETE (manejo "V C") |
