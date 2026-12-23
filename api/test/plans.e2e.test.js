@@ -191,6 +191,30 @@ test('três estados: usa grava, só consulta lê, não aparece some; nada se apa
   assert.ok(await hasVaccine());
 });
 
+test('sem chip no plano: trocar o número não é chip novo, e o chip lido no curral entra', async () => {
+  const client = await newClient('brinco');
+  const cow = uuidv7();
+  const chip = `E2${Date.now()}`;
+  await record(client, 'REGISTER_ANIMAL', { animalId: cow, payload: { speciesCode: 'BOVINE', sex: 'F', birthType: 'PURCHASED',
+    initialIdentifiers: [{ type: 'RFID', rfidCode: chip, visualTagNumber: '1' }] } });
+  const [old] = ok(await call(`/animals/${cow}/identifiers`, { token: client.token }));
+  await assign(client, (await newPlan('Sem chip', { CHIP: 'VIEW' })).id);
+
+  const swap = (rfidCode, visualTagNumber, oldIdentifierId) => web(client, 'REIDENTIFICATION', { animalId: cow, payload: {
+    oldIdentifierId, reason: 'DAMAGED', newIdentifier: { type: 'RFID', rfidCode, visualTagNumber } } });
+  assert.equal(ok(await swap(chip, '2', old.id)).status, 'ACCEPTED');
+  const current = ok(await call(`/animals/${cow}/identifiers`, { token: client.token })).find((item) => item.active);
+  refused(await swap(`${chip}9`, '2', current.id), 403, 'ERR-PLAN-OFF');
+
+  const cel = await phone(client, (await person(client, 'Peão', ['OPER'])).id);
+  const read = uuidv7();
+  const kept = await cel.send('REGISTER_ANIMAL', { animalId: read, payload: { speciesCode: 'BOVINE', sex: 'M', birthType: 'IMPORTED_RECORD',
+    initialIdentifiers: [{ type: 'RFID', rfidCode: `${chip}7` }] } });
+  assert.equal(kept.status, 'ACCEPTED', JSON.stringify(kept));
+  const detail = ok(await call(`/platform/clients/${client.id}`, { token: platform }));
+  assert.equal(detail.outside.find((item) => item.resource === 'CHIP')?.count, 1);
+});
+
 test('registro repetido devolve o mesmo veredicto, mesmo com o recurso já desligado', async () => {
   const client = await newClient('repetido');
   await vaccineFor(client);

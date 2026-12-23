@@ -250,12 +250,24 @@ export async function closes(
   return !!rowCount;
 }
 
+async function hasChip(db: Pool | PoolClient, animalId: string | undefined, payload: Record<string, unknown>) {
+  if (!animalId || !/^[0-9a-f-]{36}$/i.test(animalId)) return false;
+  const { rowCount } = await db.query(
+    'SELECT 1 FROM core.animal_identifier WHERE animal_id = $1 AND rfid_code = $2 AND active',
+    [animalId, String(record(payload.newIdentifier ?? payload).rfidCode)]);
+  return !!rowCount;
+}
+
 /** Primeiro recurso que o plano não deixa usar neste registro; fechar nunca é barrado. */
 export async function eventBlocked(
   db: Pool | PoolClient, plan: PlanView, organizationId: string,
   type: EventType, payload: Record<string, unknown>, subjectId?: string,
 ): Promise<Resource | null> {
-  const off = eventResources(type, payload).find((resource) => stateOf(plan, resource) !== 'USE');
+  let off = eventResources(type, payload).find((resource) => stateOf(plan, resource) !== 'USE');
+  // Trocar só o número do brinco repete o chip que o animal já tem: não é chip novo.
+  if (off === 'CHIP' && type === EventType.REIDENTIFICATION && await hasChip(db, subjectId, payload)) {
+    off = undefined;
+  }
   return off && !(await closes(db, organizationId, type, payload, subjectId)) ? off : null;
 }
 
