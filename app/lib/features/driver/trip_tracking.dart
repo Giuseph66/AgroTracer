@@ -15,10 +15,7 @@ import '../shipment/shipment_data.dart';
 enum TrackingState {
   off('Rastreio desligado', 'A fazenda não vê onde você está.'),
   on('Rastreio ligado', 'A fazenda vê onde você está.'),
-  searching(
-    'Rastreio ligado',
-    'Procurando o GPS. Deixe o celular perto do vidro.',
-  ),
+  searching('Rastreio ligado', 'Procurando o GPS.'),
   saving(
     'Sem internet',
     'O caminho fica guardado. Vai sozinho quando a internet voltar.',
