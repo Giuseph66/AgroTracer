@@ -260,6 +260,15 @@ antes e depois só dos campos permitidos (`api/src/database/changes.ts`);
 telefone, e-mail, posição, senha e código nunca. Mudança antiga não tem o valor
 anterior nem a origem, e a tela diz isso.
 
+**Aparelhos.** `GET /v1/devices/:id` traz quem usa e já usou, versão do
+aplicativo, registros enviados e recusados, entradas e, só para quem administra
+(`devices.manage`, nunca o suporte), os endereços de rede. `POST
+/v1/devices/status` bloqueia ou libera vários. O endereço é anotado a cada
+pedido com sessão de aparelho em `core.device_address` (uma linha por aparelho e
+endereço), some 90 dias depois do último uso e nunca vai para log, livro de
+auditoria, evento ou blockchain. `X-Forwarded-For` só vale com
+`TRUST_PROXY_HOPS`.
+
 ### 2.4 Paridade de hash (crítico)
 
 `api/test/vectors.json` é gerado por `api/test/generate-vectors.js` a partir da
