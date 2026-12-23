@@ -18,6 +18,9 @@ import { PageSizeSelect, usePageSize } from '../ui/page-size';
 const ACTIONS: Record<string, string> = {
   PARTNER_CREATED: 'Cadastro de parceiro',
   PARTNER_UPDATED: 'Mudança em parceiro',
+  PARTNER_NOTE_CREATED: 'Combinado anotado',
+  PARTNER_NOTE_CORRECTED: 'Combinado corrigido',
+  PARTNER_NOTE_CLOSED: 'Combinado encerrado',
   VEHICLE_CREATED: 'Cadastro de veículo',
   VEHICLE_UPDATED: 'Mudança em veículo',
   DRIVER_CREATED: 'Cadastro de motorista',
