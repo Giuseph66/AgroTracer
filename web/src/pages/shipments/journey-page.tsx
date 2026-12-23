@@ -2,7 +2,7 @@ import './journey.css';
 
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowLeft, CircleAlert, CircleCheck, CircleParking, FileText, Flag, MapPin, Package, Play, Signpost, TriangleAlert, WifiOff,
+  ArrowLeft, CircleAlert, CircleCheck, CircleParking, FileText, Flag, MapPin, Package, Phone, Play, Signpost, TriangleAlert, WifiOff,
   type LucideIcon,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -94,6 +94,14 @@ function Opened({ journey, readAt, offline }: { journey: Journey; readAt: number
               )}
             </span>
           </p>
+          {journey.watch && state.kind === 'old' && !offline && (
+            <div className="trip-quiet">
+              <p>Pode ser falta de internet, GPS desligado ou o aplicativo fechado no celular. O caminho guardado sobe quando voltar.</p>
+              {shipment.driverPhone && !drives && (
+                <a className="btn" href={`tel:${shipment.driverPhone.replace(/[^\d+]/g, '')}`}><Phone size={18} aria-hidden />Ligar para o motorista</a>
+              )}
+            </div>
+          )}
           {journey.watch && (
             <dl>
               <div><dt>Já andou</dt><dd>{last ? km(journey.walkedKm) : '—'}</dd></div>

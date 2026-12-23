@@ -103,7 +103,7 @@ export function situation(road: Road & { watch: boolean; driverAccess: string | 
     if (road.driverAccess === 'NO_ACCESS') return say('none', 'Motorista sem acesso ao aplicativo.');
     return say('none', 'O celular do motorista ainda não mandou a posição.');
   }
-  if (!road.live || offline) return say('old', `Sem sinal ${since(last.recordedAt, now)}`);
+  if (!road.live || offline) return say('old', `Sem posição ${since(last.recordedAt, now)}`);
   if (road.stoppedSince) return say('stop', `Parado ${since(road.stoppedSince, now)}`);
   const speed = last.speedKmh !== null && last.speedKmh >= 3 ? `Andando a ${number(last.speedKmh)} km/h` : 'Ao vivo';
   return say('live', speed);

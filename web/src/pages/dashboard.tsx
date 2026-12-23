@@ -394,7 +394,7 @@ function Trips() {
         return (
           <div className="pn-rows">
             {open.slice(0, 4).map((item) => (
-              <Link key={item.shipmentId} to="/viagens">
+              <Link key={item.shipmentId} to={`/viagens/${item.shipmentId}`}>
                 <Truck size={26} aria-hidden />
                 <span>
                   <strong>{item.originPropertyId === user.propertyId ? `Para ${item.destinationName ?? 'o destino'}` : `De ${item.originName}`}</strong>
