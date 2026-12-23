@@ -72,6 +72,10 @@ const SECTIONS: [string, string][] = [
   ['combinados', `SELECT id, partner_id, property_id, kind, happened_on, note, amount, due_on, correction_of,
        created_by, created_at, closed_by, closed_at, closing_note
      FROM core.partner_note WHERE organization_id = $org ORDER BY created_at, id`],
+  // Rascunho de nota: anotação para a prévia, sem validade fiscal.
+  ['rascunhosDeNota', `SELECT id, property_id, shipment_id, data, created_by, created_at, updated_by,
+       updated_at, discarded_at
+     FROM core.invoice_draft WHERE organization_id = $org ORDER BY created_at, id`],
   ['embarques', `SELECT s.id, s.origin_property_id, o.name AS origin_name, s.destination_property_id,
        d.name AS destination_name, s.destination_partner_id, s.carrier_partner_id, s.vehicle_id,
        s.driver_id, s.vehicle_plate, s.purpose, s.status, s.gta_number, s.gta_uf, s.expected_arrival,
