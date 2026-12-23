@@ -4,13 +4,15 @@ import './paddocks.css';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import L from 'leaflet';
 import { Fence, PenLine, Save, Undo2 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { ApiError, send } from '../lib/api';
-import { inHerd, inWithdrawal, onFarm } from '../lib/animals';
+import { average, inHerd, inWithdrawal, onFarm } from '../lib/animals';
 import { useAuth } from '../lib/auth';
-import { NONE, number, plural } from '../lib/format';
+import { STOCKING, stockingOf, words } from '../lib/find';
+import { kg, NONE, number, plural } from '../lib/format';
+import { usePageSearch } from '../lib/page-search';
 import { useAnimals, usePaddocks } from '../lib/queries';
 import { useRecord } from '../lib/record';
 import type { Animal, Paddock } from '../lib/types';
@@ -20,7 +22,17 @@ import { DataTable, type Column } from '../ui/table';
 
 type Corner = [lat: number, lng: number];
 type Draft = { paddock?: Paddock; name: string; points: Corner[] };
-type Counts = Map<string, { animals: number; alerts: number }>;
+type Info = {
+  animals: number;
+  alerts: number;
+  females: number;
+  quarantined: number;
+  withdrawal: number;
+  weight: number | null;
+  lots: string[];
+  tags: string[];
+};
+type Counts = Map<string, Info>;
 type Focus = { id: string } | null;
 
 /** O anel GeoJSON repete o primeiro ponto no fim; ele não é um canto. */
@@ -38,23 +50,82 @@ function Content() {
   const toast = useToast();
   const paddocks = usePaddocks();
   const animals = useAnimals();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [focus, setFocus] = useState<Focus>(null);
+  const [params, setParams] = useSearchParams();
+  // A busca do alto traz o pasto escolhido no endereço.
+  const asked = params.get('pasto');
+  const [selectedId, setSelectedId] = useState<string | null>(asked);
+  const [focus, setFocus] = useState<Focus>(asked ? { id: asked } : null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [bringTo, setBringTo] = useState<Paddock | null>(null);
   const mapArea = useRef<HTMLDivElement>(null);
   const canDraw = can('field.operate');
+  const alert = params.get('alerta') ?? '';
+  const stocking = params.get('lotacao') ?? '';
+  const lot = params.get('lote') ?? '';
+  const setParam = (key: string, value: string) => setParams((current) => {
+    const next = new URLSearchParams(current);
+    next.delete('pasto');
+    if (value) next.set(key, value);
+    else next.delete(key);
+    return next;
+  }, { replace: true });
+
+  useEffect(() => {
+    if (!asked) return;
+    setSelectedId(asked);
+    setFocus({ id: asked });
+  }, [asked]);
 
   // A contagem da API inclui mortos e abatidos, que continuam ligados ao último pasto.
-  const counts = useMemo<Counts>(() => new Map((paddocks.data ?? []).map((paddock) => {
-    if (!animals.data) return [paddock.id, { animals: paddock.animalCount, alerts: paddock.alertCount }];
-    const there = animals.data.filter((animal) => inHerd(animal) && animal.paddockId === paddock.id);
-    return [paddock.id, {
-      animals: there.length,
-      alerts: there.filter((animal) => animal.quarantined || inWithdrawal(animal)).length,
-    }];
-  })), [paddocks.data, animals.data]);
-  const loose = animals.data?.filter((animal) => inHerd(animal) && !animal.paddockId).length ?? 0;
+  const counts = useMemo<Counts>(() => {
+    const places = new Map<string, Animal[]>();
+    for (const animal of animals.data ?? []) {
+      if (!inHerd(animal) || !animal.paddockId) continue;
+      const there = places.get(animal.paddockId);
+      if (there) there.push(animal);
+      else places.set(animal.paddockId, [animal]);
+    }
+    return new Map((paddocks.data ?? []).map((paddock) => {
+      const there = places.get(paddock.id) ?? [];
+      return [paddock.id, {
+        animals: animals.data ? there.length : paddock.animalCount,
+        alerts: animals.data ? there.filter((item) => item.quarantined || inWithdrawal(item)).length : paddock.alertCount,
+        females: there.filter((item) => item.sex === 'F').length,
+        quarantined: there.filter((item) => item.quarantined).length,
+        withdrawal: there.filter(inWithdrawal).length,
+        weight: average(there.map((item) => item.lastWeightKg)),
+        lots: [...new Set(there.flatMap((item) => item.herdLot?.trim() || []))].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true })),
+        tags: there.flatMap((item) => item.visualTagNumber || []),
+      }];
+    }));
+  }, [paddocks.data, animals.data]);
+  const herd = animals.data?.filter(inHerd) ?? [];
+  const loose = herd.filter((animal) => !animal.paddockId).length;
+  const lotNames = [...new Set([...counts.values()].flatMap((info) => info.lots))].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+
+  const chosen = useMemo(() => (paddocks.data ?? []).filter((paddock) => {
+    const info = counts.get(paddock.id)!;
+    if (alert && (alert === 'com') !== info.alerts > 0) return false;
+    if (stocking === 'com' ? info.animals === 0 : stocking && stockingOf(info.animals, areaOf(paddock)) !== stocking) return false;
+    return !lot || info.lots.includes(lot);
+  }), [paddocks.data, counts, alert, stocking, lot]);
+  const text = useCallback((paddock: Paddock) => {
+    const info = counts.get(paddock.id)!;
+    return words(
+      paddock.name, ...info.lots, ...info.tags,
+      info.quarantined > 0 && 'quarentena', info.withdrawal > 0 && 'carência',
+      info.animals === 0 && 'vazio sem animais',
+    );
+  }, [counts]);
+  const { rows: found, query, clear } = usePageSearch(chosen, text);
+  const filtered = !!(alert || stocking || lot);
+  const narrowed = filtered || !!query;
+  // Os que a busca e os filtros deixaram: o mapa destaca estes e apaga o resto.
+  const marked = useMemo(() => narrowed ? new Set(found.map((paddock) => paddock.id)) : null, [narrowed, found]);
+  const clearAll = () => {
+    clear();
+    setParams({}, { replace: true });
+  };
 
   const save = useMutation({
     mutationFn: ({ paddock, name, points }: Draft) => {
@@ -89,25 +160,56 @@ function Content() {
     (paddock) => paddock.name.toLocaleLowerCase('pt-BR') === draft.name.trim().toLocaleLowerCase('pt-BR'));
   const ready = !!draft && draft.points.length >= 3 && draft.name.trim() !== '' && !taken;
 
+  const densest = Math.max(0, ...(paddocks.data ?? []).map((paddock) => densityOf(paddock, counts.get(paddock.id)!.animals) ?? 0));
   const columns: Column<Paddock>[] = [
     {
       id: 'name',
       label: 'Nome',
       sort: (paddock) => paddock.name,
-      render: (paddock) => (
-        <button type="button" className="paddock-name" aria-pressed={paddock.id === selectedId} onClick={() => select(paddock.id)}>
-          {paddock.name}
-        </button>
-      ),
+      render: (paddock) => {
+        // Achou pelo brinco: diz qual está ali, senão a pessoa não entende por que o pasto apareceu.
+        const tag = query && counts.get(paddock.id)!.tags.find((item) => query.split(' ').includes(item));
+        return (
+          <>
+            <button type="button" className="paddock-name" aria-pressed={paddock.id === selectedId} onClick={() => select(paddock.id)}>
+              {paddock.name}
+            </button>
+            {tag && <div className="soft small">Brinco {tag} está aqui</div>}
+          </>
+        );
+      },
     },
-    { id: 'area', label: 'Tamanho (ha)', numeric: true, sort: (paddock) => areaOf(paddock), render: (paddock) => number(paddock.areaHa, 2) },
     {
       id: 'animals',
       label: 'Animais',
       numeric: true,
       sort: (paddock) => counts.get(paddock.id)!.animals,
-      render: (paddock) => <Link to={`/rebanho?pasto=${paddock.id}`}>{number(counts.get(paddock.id)!.animals)}</Link>,
+      render: (paddock) => {
+        const info = counts.get(paddock.id)!;
+        if (info.animals === 0) return <span className="soft">Vazio</span>;
+        return (
+          <>
+            <Link to={`/rebanho?pasto=${paddock.id}`}>{plural(info.animals, 'animal', 'animais')}</Link>
+            {animals.data && <div className="soft small">{plural(info.females, 'fêmea', 'fêmeas')}, {plural(info.animals - info.females, 'macho', 'machos')}</div>}
+          </>
+        );
+      },
     },
+    {
+      id: 'lots',
+      label: 'Lotes',
+      search: (paddock) => counts.get(paddock.id)!.lots.join(' '),
+      render: (paddock) => {
+        const { lots } = counts.get(paddock.id)!;
+        return lots.length === 0 ? NONE : (
+          <div className="paddock-lots">
+            {lots.map((name) => <Link key={name} to={`/lotes?lote=${encodeURIComponent(name)}`}>{name}</Link>)}
+          </div>
+        );
+      },
+    },
+    { id: 'weight', label: 'Peso médio', numeric: true, sort: (paddock) => counts.get(paddock.id)!.weight, render: (paddock) => kg(counts.get(paddock.id)!.weight) },
+    { id: 'area', label: 'Tamanho', numeric: true, sort: (paddock) => areaOf(paddock), render: (paddock) => paddock.areaHa === null ? NONE : `${number(paddock.areaHa, 2)} ha` },
     {
       id: 'density',
       label: 'Animais por ha',
@@ -115,7 +217,13 @@ function Content() {
       sort: (paddock) => densityOf(paddock, counts.get(paddock.id)!.animals),
       render: (paddock) => {
         const density = densityOf(paddock, counts.get(paddock.id)!.animals);
-        return density === null ? NONE : number(density, 1);
+        if (density === null) return NONE;
+        return (
+          <span className="paddock-density">
+            {number(density, 1)}
+            {densest > 0 && <i aria-hidden><b style={{ width: `${(density / densest) * 100}%` }} /></i>}
+          </span>
+        );
       },
     },
     {
@@ -123,8 +231,15 @@ function Content() {
       label: 'Alertas',
       sort: (paddock) => counts.get(paddock.id)!.alerts,
       render: (paddock) => {
-        const { alerts } = counts.get(paddock.id)!;
-        return alerts > 0 ? <Badge tone="warn">{plural(alerts, 'alerta', 'alertas')}</Badge> : <span className="soft">Nenhum</span>;
+        const info = counts.get(paddock.id)!;
+        if (info.alerts === 0) return <span className="soft">Nenhum</span>;
+        return (
+          <span className="paddock-alerts">
+            {info.quarantined > 0 && <Badge tone="warn">{number(info.quarantined)} em quarentena</Badge>}
+            {info.withdrawal > 0 && <Badge tone="warn">{number(info.withdrawal)} em carência</Badge>}
+            {!animals.data && <Badge tone="warn">{plural(info.alerts, 'alerta', 'alertas')}</Badge>}
+          </span>
+        );
       },
     },
     {
@@ -152,8 +267,20 @@ function Content() {
       <Loaded query={paddocks}>
         {(list) => (
           <div className="stack">
+            {list.length > 0 && (
+              <Card flush>
+                <div className="stats">
+                  <div className="stat"><span>Pastos</span><strong>{number(list.length)}</strong><small className="soft">{number(list.reduce((sum, item) => sum + Number(item.areaHa ?? 0), 0), 1)} ha ao todo</small></div>
+                  <div className="stat"><span>Animais nos pastos</span><strong>{number([...counts.values()].reduce((sum, info) => sum + info.animals, 0))}</strong></div>
+                  <div className="stat"><span>Pastos vazios</span><strong>{number([...counts.values()].filter((info) => info.animals === 0).length)}</strong></div>
+                  <div className="stat"><span>Pastos com alerta</span><strong>{number([...counts.values()].filter((info) => info.alerts > 0).length)}</strong><small className="soft">quarentena ou carência</small></div>
+                </div>
+              </Card>
+            )}
             {loose > 0 && (
-              <Notice>{plural(loose, 'animal do rebanho está sem pasto.', 'animais do rebanho estão sem pasto.')}</Notice>
+              <Notice>
+                {plural(loose, 'animal do rebanho está sem pasto.', 'animais do rebanho estão sem pasto.')} <Link to="/rebanho">Ver animais</Link>
+              </Notice>
             )}
             <div className="paddock-map-area" ref={mapArea}>
               <Card flush>
@@ -193,6 +320,7 @@ function Content() {
                   counts={counts}
                   selectedId={selectedId}
                   focus={focus}
+                  marked={draft ? null : marked}
                   draft={draft}
                   onSelect={setSelectedId}
                   onPoints={(points) => setDraft((current) => current && { ...current, points })}
@@ -200,11 +328,43 @@ function Content() {
               </Card>
             </div>
             <Card flush>
+              {list.length > 0 && (
+                <div className="filters">
+                  <Field label="Alerta">
+                    <select value={alert} onChange={(event) => setParam('alerta', event.target.value)}>
+                      <option value="">Todos</option>
+                      <option value="com">Com alerta</option>
+                      <option value="sem">Sem alerta</option>
+                    </select>
+                  </Field>
+                  <Field label="Lotação">
+                    <select value={stocking} onChange={(event) => setParam('lotacao', event.target.value)}>
+                      <option value="">Todos</option>
+                      <option value="com">Com animais</option>
+                      {STOCKING.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                    </select>
+                  </Field>
+                  {(lotNames.length > 0 || lot) && (
+                    <Field label="Lote">
+                      <select value={lot} onChange={(event) => setParam('lote', event.target.value)}>
+                        <option value="">Todos os lotes</option>
+                        {lotNames.map((name) => <option key={name} value={name}>{name}</option>)}
+                      </select>
+                    </Field>
+                  )}
+                  {filtered && <Button variant="quiet" onClick={clearAll}>Limpar filtros</Button>}
+                </div>
+              )}
               {list.length === 0 ? (
                 <Empty title="Nenhum pasto desenhado" action={canDraw && !draft && <Button icon={Fence} onClick={() => startDrawing()}>Desenhar pasto</Button>}>
                   {canDraw ? 'Desenhe os cantos do primeiro pasto no mapa.' : 'Peça a quem cuida do campo para desenhar os pastos.'}
                 </Empty>
-              ) : <DataTable rows={list} columns={columns} rowKey={(paddock) => paddock.id} noun={['pasto', 'pastos']} />}
+              ) : found.length === 0 ? (
+                <Empty
+                  title={query ? `Nenhum pasto com “${query}”` : 'Nenhum pasto com esses filtros'}
+                  action={<Button onClick={clearAll}>{query ? 'Limpar busca e filtros' : 'Limpar filtros'}</Button>}
+                />
+              ) : <DataTable rows={found} columns={columns} rowKey={(paddock) => paddock.id} searchable={false} noun={['pasto', 'pastos']} />}
             </Card>
           </div>
         )}
@@ -221,11 +381,13 @@ function densityOf(paddock: Paddock, animals: number): number | null {
   return area ? animals / area : null;
 }
 
-function PaddockMap({ paddocks, counts, selectedId, focus, draft, onSelect, onPoints }: {
+function PaddockMap({ paddocks, counts, selectedId, focus, marked, draft, onSelect, onPoints }: {
   paddocks: Paddock[];
   counts: Counts;
   selectedId: string | null;
   focus: Focus;
+  /** O que a busca e os filtros acharam; nulo = nada está sendo procurado. */
+  marked: ReadonlySet<string> | null;
   draft: Draft | null;
   onSelect: (id: string) => void;
   onPoints: (points: Corner[]) => void;
@@ -268,7 +430,10 @@ function PaddockMap({ paddocks, counts, selectedId, focus, draft, onSelect, onPo
       const count = counts.get(paddock.id)!;
       const polygon = L.polygon(corners(paddock), {
         interactive: !drawing,
-        className: ['paddock-shape', count.alerts > 0 && 'paddock-alert', paddock.id === selectedId && 'paddock-selected'].filter(Boolean).join(' '),
+        className: [
+          'paddock-shape', count.alerts > 0 && 'paddock-alert', paddock.id === selectedId && 'paddock-selected',
+          marked && (marked.has(paddock.id) ? 'paddock-found' : 'paddock-dim'),
+        ].filter(Boolean).join(' '),
       });
       const label = document.createElement('div');
       const name = document.createElement('strong');
@@ -276,7 +441,8 @@ function PaddockMap({ paddocks, counts, selectedId, focus, draft, onSelect, onPo
       const total = document.createElement('span');
       total.textContent = plural(count.animals, 'animal', 'animais');
       label.append(name, total);
-      polygon.bindTooltip(label, { permanent: true, direction: 'center', className: `paddock-label${paddock.id === selectedId ? ' chosen' : ''}` });
+      const tone = paddock.id === selectedId ? ' chosen' : marked ? marked.has(paddock.id) ? ' found' : ' dim' : '';
+      polygon.bindTooltip(label, { permanent: true, direction: 'center', className: `paddock-label${tone}` });
       polygon.on('click', () => onSelect(paddock.id));
       polygon.addTo(shapes.current);
     }
@@ -288,7 +454,8 @@ function PaddockMap({ paddocks, counts, selectedId, focus, draft, onSelect, onPo
     const spread = () => {
       const taken: DOMRect[] = [];
       const labels = [...element.current!.querySelectorAll('.paddock-label')];
-      labels.sort((a, b) => Number(b.classList.contains('chosen')) - Number(a.classList.contains('chosen')));
+      const rank = (item: Element) => item.classList.contains('chosen') ? 2 : item.classList.contains('found') ? 1 : 0;
+      labels.sort((a, b) => rank(b) - rank(a));
       for (const item of labels) {
         const box = item.getBoundingClientRect();
         const crowded = taken.some((other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top);
@@ -299,7 +466,21 @@ function PaddockMap({ paddocks, counts, selectedId, focus, draft, onSelect, onPo
     spread();
     map.on('zoomend', spread);
     return () => { map.off('zoomend', spread); };
-  }, [paddocks, counts, selectedId, drawing, editingId, onSelect]);
+  }, [paddocks, counts, selectedId, marked, drawing, editingId, onSelect]);
+
+  // Pasto pequeno some no mapa aberto: aproxima dos achados, e volta ao todo quando a busca acaba.
+  const ids = marked ? [...marked].join() : '';
+  const narrowed = useRef(false);
+  useEffect(() => {
+    if (ids === '' && !narrowed.current) return;
+    const timer = setTimeout(() => {
+      const shown = ids ? paddocks.filter((paddock) => marked!.has(paddock.id)) : paddocks;
+      narrowed.current = ids !== '';
+      if (shown.length > 0) mapRef.current!.fitBounds(L.latLngBounds(shown.flatMap(corners)), { padding: [40, 40] });
+    }, 400);
+    return () => clearTimeout(timer);
+    // Só a lista de achados move o mapa.
+  }, [ids]);
 
   useEffect(() => {
     const paddock = paddocks.find((item) => item.id === focus?.id);

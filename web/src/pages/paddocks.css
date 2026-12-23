@@ -10,6 +10,8 @@
 .paddock-shape { stroke: var(--tag); stroke-width: 2.5px; stroke-opacity: 1; fill: var(--sage); fill-opacity: 0.35; }
 .paddock-shape.paddock-alert { stroke: var(--clay); fill: var(--clay); fill-opacity: 0.45; }
 .paddock-shape.paddock-selected { stroke: var(--map-select); stroke-width: 5px; fill-opacity: 0.6; }
+.paddock-shape.paddock-found { stroke: var(--map-select); stroke-width: 4px; fill-opacity: 0.7; }
+.paddock-shape.paddock-dim { stroke-opacity: 0.35; fill-opacity: 0.08; }
 .paddock-sketch { stroke: var(--tag); stroke-width: 3px; stroke-opacity: 1; stroke-dasharray: 7 5; fill: var(--tag); fill-opacity: 0.2; }
 
 .leaflet-tooltip.paddock-label {
@@ -20,6 +22,7 @@
 .paddock-label strong, .paddock-label span { display: block; }
 .paddock-label strong { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
 .paddock-label.crowded { visibility: hidden; }
+.leaflet-tooltip.paddock-label.dim { opacity: 0.45 !important; }
 
 .paddock-corner {
   display: flex; align-items: center; justify-content: center; border-radius: 50%;
@@ -28,7 +31,19 @@
 
 .paddock-name { background: none; border: 0; padding: 6px 0; font-weight: 700; text-align: left; text-decoration: underline; }
 .paddock-name[aria-pressed='true'] { background: var(--tag-bg); padding-inline: 6px; border-radius: 6px; }
-.paddock-actions { display: flex; justify-content: flex-end; gap: 8px; white-space: nowrap; }
+.paddock-actions { display: flex; flex-direction: column; align-items: stretch; gap: 6px; white-space: nowrap; }
+
+.paddock-lots { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.paddock-lots a { white-space: nowrap; }
+.paddock-alerts { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.paddock-density { display: inline-grid; justify-items: end; gap: 3px; }
+.paddock-density i { display: block; width: 64px; height: 5px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.paddock-density b { display: block; height: 100%; background: var(--sage); }
+@media (max-width: 960px) {
+  .paddock-actions { flex-direction: row; flex-wrap: wrap; }
+  .paddock-actions .btn { flex: 1; }
+  .paddock-alerts, .paddock-lots { justify-content: flex-end; }
+}
 
 .paddock-picker { border: 0; margin: 0; padding: 0; min-width: 0; }
 .paddock-refused { margin: 6px 0 0; padding-left: 18px; }
