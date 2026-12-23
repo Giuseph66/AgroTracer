@@ -18,3 +18,13 @@ export function unknownSubject(kind: string): string {
   if (kind === 'NO_WATER' || kind === 'BROKEN_FENCE') return 'Não soube dizer qual pasto';
   return kind === 'OTHER' ? 'Não soube dizer qual' : 'Não soube dizer qual animal';
 }
+
+/** Número para ligar e para o WhatsApp, com o país; nulo quando não dá para saber. */
+export function phoneNumber(phone: string | null | undefined): string | null {
+  const digits = (phone ?? '').replace(/\D/g, '').replace(/^0+/, '');
+  if (digits.length === 10 || digits.length === 11) return `55${digits}`;
+  return (digits.length === 12 || digits.length === 13) && digits.startsWith('55') ? digits : null;
+}
+
+/** Abre a conversa com o texto pronto; quem envia é a pessoa. */
+export const whatsappLink = (number: string, text: string) => `https://wa.me/${number}?text=${encodeURIComponent(text)}`;

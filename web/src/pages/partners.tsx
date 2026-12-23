@@ -1,11 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { send } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { date, plural, today } from '../lib/format';
 import { PARTNER_KINDS } from '../lib/labels';
+import { usePageSearch } from '../lib/page-search';
 import { usePartners } from '../lib/queries';
 import { useTerm } from '../lib/settings';
 import type { Partner } from '../lib/types';
@@ -141,16 +143,16 @@ export function SituationFilter({ value, onChange }: { value: Situation; onChang
 
 /* ------------------------------ parceiros ------------------------------ */
 
-const cnpjText = (value: string) =>
+export const cnpjText = (value: string) =>
   value.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, '$1.$2.$3/$4-$5');
+
+const partnerText = (row: Partner) =>
+  [row.name, row.municipality, row.uf, row.cnpj, row.cnpj && cnpjText(row.cnpj), row.phone, PARTNER_KINDS[row.kind]].filter(Boolean).join(' ');
 
 export function PartnersPage() {
   const partners = usePartners(true);
   const canEdit = useCanEdit();
   const [editing, setEditing] = useState<Partner | 'new' | null>(null);
-  const [search, setSearch] = useState('');
-  const [kind, setKind] = useState('');
-  const [situation, setSituation] = useState<Situation>('active');
   const add = canEdit && <Button variant="primary" icon={Plus} onClick={() => setEditing('new')}>Cadastrar parceiro</Button>;
 
   return (
@@ -159,68 +161,71 @@ export function PartnersPage() {
         Frigoríficos, transportadoras, leilões e fazendas de fora com quem você negocia.
       </PageHead>
       <Card flush>
-        <Loaded query={partners}>{(all) => {
-          if (all.length === 0) {
-            return (
-              <Empty title="Nenhum parceiro cadastrado">
-                {canEdit ? 'Cadastre o primeiro para escolher o destino e a transportadora no embarque.' : 'Peça ao responsável pela fazenda para cadastrar.'}
-              </Empty>
-            );
-          }
-          const rows = all.filter((row) =>
-            (!kind || row.kind === kind) && inSituation(situation, row.active) &&
-            matches(search, row.name, row.municipality, row.cnpj, row.cnpj && cnpjText(row.cnpj), row.phone));
-          return (
-            <>
-              <div className="filters">
-                <Field label="Procurar" className="grow">
-                  <input type="search" placeholder="Nome, cidade ou CNPJ" value={search} onChange={(event) => setSearch(event.target.value)} />
-                </Field>
-                <Field label="Tipo">
-                  <select value={kind} onChange={(event) => setKind(event.target.value)}>
-                    <option value="">Todos os tipos</option>
-                    {Object.entries(PARTNER_KINDS).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-                  </select>
-                </Field>
-                <SituationFilter value={situation} onChange={setSituation} />
-              </div>
-              {rows.length === 0
-                ? <Empty title="Nada com esses filtros">Mude a busca, o tipo ou a situação.</Empty>
-                : (
-                  <div className="reg-grid">
-                    {rows.map((row) => (
-                      <article key={row.id} className="reg-card">
-                        <h2>{row.name}</h2>
-                        <div className="row">
-                          <Badge tone="info">{PARTNER_KINDS[row.kind] ?? row.kind}</Badge>
-                          {!row.active && <Badge tone="warn">Desativado</Badge>}
-                        </div>
-                        {(row.municipality || row.uf) && <p>{[row.municipality, row.uf].filter(Boolean).join(', ')}</p>}
-                        <Phone value={row.phone} />
-                        {row.cnpj && <p className="small">CNPJ <span className="mono">{cnpjText(row.cnpj)}</span></p>}
-                        {row.inspectionCode && <p className="small">Inspeção: <span className="mono">{row.inspectionCode}</span></p>}
-                        {row.rntrc && <p className="small">RNTRC <span className="mono">{row.rntrc}</span></p>}
-                        <Expiry label="RNTRC" value={row.rntrcValidUntil} />
-                        {row.lat !== null && row.lon !== null && (
-                          <p className="small soft">Local: <span className="mono">{Number(row.lat)}, {Number(row.lon)}</span></p>
-                        )}
-                        {row.notes && <p className="small soft">{row.notes}</p>}
-                        <p className="small soft">{plural(row.shipmentCount, 'embarque', 'embarques')}</p>
-                        {canEdit && (
-                          <div className="row reg-actions">
-                            <Button small icon={Pencil} onClick={() => setEditing(row)}>Editar</Button>
-                            <ActiveButton name="partners" id={row.id} active={row.active} />
-                          </div>
-                        )}
-                      </article>
-                    ))}
-                  </div>
-                )}
-            </>
-          );
-        }}</Loaded>
+        <Loaded query={partners}>{(all) => all.length === 0
+          ? (
+            <Empty title="Nenhum parceiro cadastrado">
+              {canEdit ? 'Cadastre o primeiro para escolher o destino e a transportadora no embarque.' : 'Peça ao responsável pela fazenda para cadastrar.'}
+            </Empty>
+          )
+          : <PartnerList all={all} onEdit={canEdit ? setEditing : undefined} />}
+        </Loaded>
       </Card>
       {editing && <PartnerDialog partner={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
+    </>
+  );
+}
+
+function PartnerList({ all, onEdit }: { all: Partner[]; onEdit?: (row: Partner) => void }) {
+  const [params, setParams] = useSearchParams();
+  const kind = params.get('tipo') ?? '';
+  const situation = (['inactive', 'all'].includes(params.get('situacao') ?? '') ? params.get('situacao') : 'active') as Situation;
+  const setParam = (key: string, value: string) => setParams((current) => {
+    const next = new URLSearchParams(current);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    return next;
+  }, { replace: true });
+  const filtered = all.filter((row) => (!kind || row.kind === kind) && inSituation(situation, row.active));
+  const { rows, query, clear } = usePageSearch(filtered, partnerText);
+
+  return (
+    <>
+      <div className="filters">
+        <Field label="Tipo">
+          <select value={kind} onChange={(event) => setParam('tipo', event.target.value)}>
+            <option value="">Todos os tipos</option>
+            {Object.entries(PARTNER_KINDS).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+          </select>
+        </Field>
+        <SituationFilter value={situation} onChange={(value) => setParam('situacao', value === 'active' ? '' : value)} />
+      </div>
+      {rows.length === 0
+        ? (
+          <Empty title="Nenhum parceiro com essa busca" action={<Button onClick={() => { clear(); setParams({}, { replace: true }); }}>Limpar filtros</Button>}>
+            {query ? `Nada com "${query}".` : 'Mude o tipo ou a situação.'}
+          </Empty>
+        )
+        : (
+          <div className="reg-grid">
+            {rows.map((row) => (
+              <article key={row.id} className="reg-card">
+                <h2><Link to={`/parceiros/${row.id}`}>{row.name}</Link></h2>
+                <div className="row">
+                  <Badge tone="info">{PARTNER_KINDS[row.kind] ?? row.kind}</Badge>
+                  {!row.active && <Badge tone="warn">Desativado</Badge>}
+                </div>
+                {(row.municipality || row.uf) && <p>{[row.municipality, row.uf].filter(Boolean).join(', ')}</p>}
+                <Phone value={row.phone} />
+                <Expiry label="RNTRC" value={row.rntrcValidUntil} />
+                <p className="small soft">{plural(row.shipmentCount, 'embarque', 'embarques')}</p>
+                <div className="row reg-actions">
+                  <Link className="btn small" to={`/parceiros/${row.id}`}>Ver histórico</Link>
+                  {onEdit && <Button small icon={Pencil} onClick={() => onEdit(row)}>Editar</Button>}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
     </>
   );
 }
@@ -264,7 +269,7 @@ function partnerBody(form: ReturnType<typeof partnerForm>): Body {
   };
 }
 
-function PartnerDialog({ partner, onClose }: { partner?: Partner; onClose: () => void }) {
+export function PartnerDialog({ partner, onClose }: { partner?: Partner; onClose: () => void }) {
   const toast = useToast();
   const [form, setForm] = useState(() => partnerForm(partner));
   const [invalid, setInvalid] = useState('');

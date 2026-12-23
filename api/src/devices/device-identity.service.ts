@@ -61,6 +61,14 @@ export class DeviceIdentityService {
         message: 'este aparelho foi bloqueado pela fazenda',
       });
     }
+    // Entrada com senha. A do código já fica registrada no próprio código usado.
+    if (client === this.pool) {
+      await client.query(
+        `INSERT INTO core.audit_log
+           (id, actor_id, organization_id, action, target_type, target_id, detail, origin, device_id)
+         VALUES ($1, $2, $3, 'DEVICE_ENTERED', 'DEVICE', $4::uuid::text, '{"how":"password"}', 'APP', $4::uuid)`,
+        [uuidv7(), userId, organizationId, rows[0].id]);
+    }
     return rows[0].id;
   }
 

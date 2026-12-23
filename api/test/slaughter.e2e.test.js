@@ -224,3 +224,22 @@ test('planta vê o gado que chegou nela e pode abater', async () => {
   await ok(plant, 'SLAUGHTER', { animalId, payload: {} });
   assert.ok((await overview(plant)).slaughtered.some((a) => a.animalId === animalId));
 });
+
+test('vendido e abatido depois: o dia informado vale nas duas telas, com o frigorífico certo', async () => {
+  const ago = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const buyer = uuidv7();
+  await db.query(
+    `INSERT INTO core.partner (id, organization_id, kind, name) VALUES ($1, $2, 'SLAUGHTERHOUSE', 'Comprador do teste')`, [buyer, ORG]);
+  const animalId = await newAnimal();
+  const shipmentId = uuidv7();
+  await ok(farm, 'SHIPMENT_DISPATCHED', { subjectId: shipmentId, occurredAt: ago(6),
+    payload: { animalIds: [animalId], destinationPartnerId: buyer, purpose: 'VENDA' } });
+  await ok(farm, 'SHIPMENT_RECEIVED', { subjectId: shipmentId, occurredAt: ago(5), payload: { shipmentId, readAnimalIds: [animalId] } });
+  const day = ago(3).slice(0, 10);
+  await ok(farm, 'SLAUGHTER', { animalId, payload: { slaughterDate: day } });
+
+  const killed = (await overview(farm)).slaughtered.find((a) => a.animalId === animalId);
+  assert.deepEqual([killed.slaughterDate, killed.plantName], [day, 'Comprador do teste']);
+  const history = (await call(`/registry/partners/${buyer}/history`, farm)).body.data;
+  assert.deepEqual(history.slaughters.map((s) => [s.day, s.heads]), [[day, 1]]);
+});

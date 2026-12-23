@@ -1,0 +1,13 @@
+/* A linha inteira abre; o botão existe para o teclado e o leitor de tela. */
+.audit-open { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.audit-facts { display: grid; gap: 6px; margin: 0; }
+.audit-facts div { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.audit-facts dt { min-width: 8em; color: var(--ink-soft); }
+.audit-facts dd { margin: 0; overflow-wrap: anywhere; }
+.audit-change { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.audit-change strong { grid-column: 1 / -1; }
+.audit-change small { display: block; color: var(--ink-soft); }
+@media (max-width: 960px) {
+  .table-wrap.log.audit > table > tbody > tr { grid-template-columns: minmax(0, 1fr); }
+  .table-wrap.log.audit > table > tbody > tr > td { grid-column: 1 !important; }
+}

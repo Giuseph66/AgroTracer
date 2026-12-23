@@ -512,8 +512,64 @@ test('pendências: só a própria organização lê e resolve; juntas, só o reg
   const detail = (await call(`/sync/conflicts/${ids[0]}`, { token: a.accessToken })).body.data;
   assert.deepEqual(detail.system, { animal: null, holder: null, shipment: null });
 
+  // O mesmo conteúdo em outro dia não é repetição.
+  const move = (animalId, day) => db.query(
+    `UPDATE core.sync_conflict SET detail = jsonb_set(detail, '{occurredAt}', to_jsonb($2::text)) WHERE id = $1`, [animalId, day]);
+  const { rows: [kept] } = await db.query('SELECT detail FROM core.sync_conflict WHERE id = $1', [ids[1]]);
+  await move(ids[1], '2026-01-05T12:00:00.000Z');
+  assert.equal((await many(a, ids)).status, 400, 'dias diferentes');
+  // Registro antigo, sem o animal no campo próprio: dois animais diferentes nunca vão juntos.
+  const old = (id, animal) => db.query(
+    `UPDATE core.sync_conflict SET detail = jsonb_build_object('eventType', 'WEIGHING', 'payload', detail->'payload', 'detail', $2::text)
+      WHERE id = $1`, [id, `animal ${animal} inexistente nesta base`]);
+  await old(ids[0], uuidv7());
+  await old(ids[1], uuidv7());
+  assert.equal((await many(a, ids)).status, 400, 'registros antigos');
+  for (const id of ids) await db.query('UPDATE core.sync_conflict SET detail = $2 WHERE id = $1', [id, kept.detail]);
+
   assert.equal((await many(a, ids)).status, 200);
   assert.ok((await list(a)).every((item) => !ids.includes(item.id)));
   const done = (await list(a, '?status=resolved')).find((item) => item.id === ids[0]);
   assert.deepEqual([done.status, done.note, !!done.resolvedByName], ['DISCARDED', 'repetida', true]);
+});
+
+test('histórico e combinados do parceiro: só da própria organização, e nada se apaga', async () => {
+  const token = a.accessToken;
+  const made = await call('/registry/partners', { token, body: { kind: 'FARM', name: `Vizinho ${Date.now()}` } });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  const partner = made.body.data.id;
+  const base = `/registry/partners/${partner}`;
+  const animalId = await newAnimal(a);
+  const shipmentId = uuidv7();
+  const sent = await record(a, 'SHIPMENT_DISPATCHED', {
+    subjectId: shipmentId, payload: { animalIds: [animalId], destinationPartnerId: partner, purpose: 'VENDA' } });
+  assert.equal(sent.status, 'ACCEPTED', JSON.stringify(sent));
+
+  const body = { kind: 'LOAN', happenedOn: '2026-01-10', note: 'emprestou um touro', amount: 150.5 };
+  const first = await call(`${base}/notes`, { token, body });
+  assert.equal(first.status, 201, JSON.stringify(first.body));
+  const fixed = await call(`${base}/notes`, { token, body: { ...body, note: 'emprestou dois touros', correctionOf: first.body.data.id } });
+  assert.equal(fixed.status, 201, JSON.stringify(fixed.body));
+  assert.equal((await call(`${base}/notes`, { token, body: { ...body, correctionOf: first.body.data.id } })).status, 400);
+  assert.equal((await call(`${base}/notes/${first.body.data.id}/close`, { token, body: { note: 'devolveu' } })).status, 404);
+
+  for (const response of [
+    await call(`${base}/history`, { token: b.accessToken }),
+    await call(`${base}/notes`, { token: b.accessToken, body }),
+    await call(`${base}/notes/${fixed.body.data.id}/close`, { token: b.accessToken, body: { note: 'não é meu' } }),
+  ]) assert.equal(response.status, 404);
+
+  assert.equal((await call(`${base}/notes/${fixed.body.data.id}/close`, { token, body: { note: 'devolveu' } })).status, 200);
+  const history = (await call(`${base}/history`, { token })).body.data;
+  assert.deepEqual(history.shipments.map((s) => [s.id, s.heads, s.isDestination]), [[shipmentId, 1, true]]);
+  assert.equal(history.notes.length, 2);
+  const old = history.notes.find((n) => n.id === first.body.data.id);
+  assert.deepEqual([old.note, old.correctedBy], ['emprestou um touro', fixed.body.data.id]);
+  assert.equal(history.notes.find((n) => n.id === fixed.body.data.id).closingNote, 'devolveu');
+
+  // "Quem mexeu" diz que houve combinado, sem repetir texto nem valor.
+  const { rows } = await db.query(
+    `SELECT detail::text AS detail FROM core.audit_log WHERE target_id = $1 AND action LIKE 'PARTNER_NOTE%'`, [partner]);
+  assert.equal(rows.length, 3);
+  assert.ok(rows.every((row) => !row.detail.includes('touro') && !row.detail.includes('150.5')));
 });

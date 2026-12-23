@@ -1,16 +1,26 @@
-import { useState } from 'react';
+import './audit.css';
 
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useEffect, useId, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+
+import { get } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { dateTime, plural, NONE } from '../lib/format';
-import { AUDIT, label, NOTICE_KINDS, PROBLEMS, ROLES } from '../lib/labels';
-import { useList } from '../lib/queries';
+import { describe } from '../lib/describe';
+import { date, dateTime, number, plural, NONE } from '../lib/format';
+import { AUDIT, EVENTS, label, NOTICE_KINDS, PROBLEMS, ROLES } from '../lib/labels';
+import { useSearchBox } from '../lib/page-search';
+import { usePaddocks, useProducts } from '../lib/queries';
 import type { AuditEntry } from '../lib/types';
-import { Badge, Card, Empty, Field, Loaded, PageHead } from '../ui/kit';
-import { DataTable } from '../ui/table';
+import { Badge, Button, Card, Dialog, Empty, Field, Loaded, PageHead } from '../ui/kit';
+import { PageSizeSelect, usePageSize } from '../ui/page-size';
 
 const ACTIONS: Record<string, string> = {
   PARTNER_CREATED: 'Cadastro de parceiro',
   PARTNER_UPDATED: 'Mudança em parceiro',
+  PARTNER_NOTE_CREATED: 'Combinado anotado',
+  PARTNER_NOTE_CORRECTED: 'Combinado corrigido',
+  PARTNER_NOTE_CLOSED: 'Combinado encerrado',
   VEHICLE_CREATED: 'Cadastro de veículo',
   VEHICLE_UPDATED: 'Mudança em veículo',
   DRIVER_CREATED: 'Cadastro de motorista',
@@ -49,6 +59,7 @@ const ACTIONS: Record<string, string> = {
   TWO_STEP_ENABLED: 'Duas etapas ligada',
   TWO_STEP_DISABLED: 'Duas etapas desligada',
   PLATFORM_ADMIN_SET: 'Administrador da plataforma',
+  DEVICE_ENTERED: 'Entrada no aparelho',
 };
 
 /** A pessoa fez em si mesma: repetir o nome depois da frase não diz nada. */
@@ -63,7 +74,7 @@ const FIELDS: Record<string, string> = {
   tradeName: 'nome fantasia', legalName: 'nome', email: 'e-mail', stateRegistration: 'inscrição estadual',
   officialPropertyCode: 'código oficial', productCode: 'produto', sex: 'sexo', minAgeMonths: 'idade mínima',
   maxAgeMonths: 'idade máxima', repeatDays: 'repetição', propertyId: 'fazenda', userId: 'entrada no sistema',
-  note: 'anotação', activeIngredient: 'princípio ativo', withdrawalSlaughterDays: 'carência de abate',
+  note: 'anotação', carrierName: 'transportadora', userName: 'pessoa ligada', roleNames: 'papéis', status: 'situação', label: 'nome do aparelho', uiMode: 'modo do aplicativo', activeIngredient: 'princípio ativo', withdrawalSlaughterDays: 'carência de abate',
   withdrawalMilkDays: 'carência de leite', target: 'doença que previne',
   'alerts.documentDays': 'prazo de documento', 'alerts.gtaDays': 'prazo da GTA', 'alerts.noWeightDays': 'tempo sem pesagem',
   'alerts.calvingDays': 'prazo de parto', 'alerts.withdrawalDays': 'fim da carência', 'alerts.silentDeviceDays': 'celular sem sinal',
@@ -72,7 +83,16 @@ const FIELDS: Record<string, string> = {
   'tracking.enabled': 'rastreio', 'tracking.intervalSeconds': 'tempo do rastreio', 'trough.scale': 'escala do cocho',
 };
 
-type Entry = AuditEntry & { bySupport: boolean };
+type Entry = AuditEntry & {
+  source: 'admin' | 'field' | 'entry' | 'refused';
+  receivedAt: string | null;
+  bySupport: boolean;
+  /** Nulo nas mudanças antigas: não se guardava de onde vinham. */
+  origin: 'site' | 'app' | null;
+  deviceName: string | null;
+  payload: Record<string, unknown> | null;
+  previous: Record<string, unknown> | null;
+};
 
 const text = (value: unknown) => typeof value === 'string' ? value : '';
 
@@ -109,16 +129,8 @@ function details(entry: AuditEntry): string[] {
     ? { ACTIVE: 'Aparelho liberado', BLOCKED: 'Aparelho bloqueado' }
     : { ACTIVE: 'Acesso liberado', SUSPENDED: 'Acesso suspenso' };
   const name = text(detail.name) || text(detail.label);
-  // Cadastros mandam `changed`; organização, fazenda, cliente e conta mandam `fields`.
-  const changed = [detail.changed, detail.fields].flatMap((list) => Array.isArray(list) ? list : []);
   return [
     ['USER', 'DEVICE'].includes(entry.targetType ?? '') && name && `Nome: ${name}`,
-    changed.length > 0 &&
-      `Mudou: ${[...new Set(changed.map((field) => FIELDS[String(field)] ?? 'outro dado'))].join(', ')}`,
-    text(detail.email) && `E-mail: ${text(detail.email)}`,
-    detail.passwordChanged === true && 'Trocou a senha',
-    detail.emailChanged === true && 'Trocou o e-mail',
-    detail.phoneChanged === true && 'Trocou o telefone',
     'uiMode' in detail && `Modo do aplicativo: ${UI_MODE_NAMES[text(detail.uiMode)] ?? 'a pessoa escolhe'}`,
     detail.twoStepReset === true && 'Tirou a verificação em duas etapas',
     // Zero quer dizer todas: não pode sumir.
@@ -133,14 +145,113 @@ function details(entry: AuditEntry): string[] {
   ].filter((item): item is string => !!item);
 }
 
-const plain = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+type Names = Parameters<typeof describe>[2];
+
+/** A frase da linha: quem fez o quê. */
+function headline(entry: Entry): string {
+  const who = entry.actorName ?? 'Alguém';
+  const what = EVENTS[entry.action] ?? 'um registro';
+  const animal = entry.targetType === 'ANIMAL' && entry.targetName ? `, animal ${entry.targetName}` : '';
+  if (entry.source === 'field') return `${who} registrou: ${what}${animal}`;
+  if (entry.source === 'refused') return `Recusado: ${what}, de ${entry.actorName ?? 'alguém'}${animal}`;
+  if (entry.source === 'entry') return `${who} entrou no aparelho ${entry.targetName ?? ''}`.trim();
+  return sentence(entry);
+}
+
+function where(entry: Entry): string {
+  if (entry.origin === 'site') return 'Site';
+  if (entry.origin === 'app') return entry.deviceName ? `Aparelho: ${entry.deviceName}` : 'Aplicativo';
+  return 'Não foi guardado';
+}
+
+/** Um valor de antes ou depois em palavras. */
+function value(field: string, raw: unknown): string {
+  if (raw === null || raw === undefined || raw === '') return 'vazio';
+  if (field === 'active') return raw ? 'ativo' : 'desativado';
+  if (field === 'status') {
+    return ({ ACTIVE: 'liberado', SUSPENDED: 'suspenso', BLOCKED: 'bloqueado' } as Record<string, string>)[String(raw)] ?? String(raw);
+  }
+  if (field === 'uiMode') return UI_MODE_NAMES[String(raw)] ?? 'a pessoa escolhe';
+  if (typeof raw === 'boolean') return raw ? 'sim' : 'não';
+  if (typeof raw === 'number') return number(raw, Number.isInteger(raw) ? 0 : 2);
+  if (Array.isArray(raw)) return raw.every((item) => typeof item !== 'object') ? raw.join(', ') || 'nenhum' : plural(raw.length, 'item', 'itens');
+  if (typeof raw === 'object') return 'lista de opções';
+  const word = String(raw);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(word)) return date(word);
+  return ({ BLOCK: 'impede', WARN: 'só avisa', OFF: 'desligado' } as Record<string, string>)[word] ?? word;
+}
+
+type Change = { field: string; before: string; after: string };
+
+function changesOf(entry: Entry): { rows: Change[]; hidden: string[] } {
+  if (entry.action === 'CORRECTED') {
+    const after = (entry.payload?.correctedFields ?? {}) as Record<string, unknown>;
+    return {
+      hidden: [],
+      rows: Object.keys(after).map((field) => ({
+        field: field === 'weightKg' ? 'peso em kg' : 'valor',
+        before: value(field, entry.previous?.[field]),
+        after: value(field, after[field]),
+      })),
+    };
+  }
+  const detail = entry.detail ?? {};
+  const before = (detail.before ?? {}) as Record<string, unknown>;
+  const after = (detail.after ?? {}) as Record<string, unknown>;
+  const rows = Object.keys(after).map((field) => ({
+    field: FIELDS[field] ?? 'outro dado', before: value(field, before[field]), after: value(field, after[field]),
+  }));
+  const listed = [detail.changed, detail.fields].flatMap((list) => Array.isArray(list) ? list.map(String) : []);
+  const hidden = [...new Set([
+    ...listed.filter((field) => !(field in after)).map((field) => FIELDS[field] ?? 'outro dado'),
+    ...(detail.phoneChanged ? ['telefone'] : []),
+    ...(detail.emailChanged ? ['e-mail'] : []),
+    ...(detail.passwordChanged ? ['senha'] : []),
+  ])];
+  // Nome da pessoa e nome do item já aparecem pelo campo quando mudam.
+  return { rows, hidden: hidden.filter((name) => !rows.some((row) => row.field === name)) };
+}
+
+/** O que foi registrado, além da frase. */
+function facts(entry: Entry, names: Names): string[] {
+  if (entry.source === 'admin') return details(entry);
+  if (entry.source === 'entry') return [entry.detail?.how === 'code' ? 'Entrou com o código de 8 números' : 'Entrou com e-mail e senha'];
+  const said = describe(entry.action, entry.payload, names);
+  const note = text(entry.payload?.note);
+  return [
+    entry.source === 'refused' && (PROBLEMS[text(entry.detail?.type)]?.title ?? 'Não passou nas regras'),
+    said !== NONE && entry.action !== 'CORRECTED' && said,
+    note && !said.includes(note) && `Anotação: ${note}`,
+    text(entry.payload?.reason) && entry.action === 'CORRECTED' && `Motivo: ${text(entry.payload?.reason)}`,
+  ].filter((item): item is string => !!item);
+}
+
+/** Onde ver o item de que a linha fala. */
+function linkOf(entry: Entry): { to: string; text: string } | null {
+  if (entry.source === 'refused') return { to: '/pendencias', text: 'Ver em Pendências' };
+  const links: Record<string, [string, string]> = {
+    USER: ['/pessoas', 'Ver em Pessoas'],
+    DEVICE: [`/aparelhos?aparelho=${entry.targetId}`, 'Ver o aparelho'],
+    ANIMAL: [`/rebanho/${entry.targetId}`, 'Ver o animal'],
+    SHIPMENT: ['/embarques', 'Ver em Embarques'],
+    PARTNER: ['/parceiros', 'Ver em Parceiros'],
+    VEHICLE: ['/frota', 'Ver em Frota'],
+    DRIVER: ['/frota?aba=motoristas', 'Ver em Frota'],
+    PROPERTY: ['/propriedades', 'Ver em Propriedades'],
+    DOCUMENT: ['/documentos', 'Ver em Documentos'],
+    ORGANIZATION: ['/ajustes', 'Ver em Ajustes'],
+    CONFLICT: ['/pendencias', 'Ver em Pendências'],
+  };
+  const found = links[entry.targetType ?? ''];
+  return found ? { to: found[0], text: found[1] } : null;
+}
 
 export function AuditPage() {
   // O livro é da organização inteira: a API recusa quem só alcança algumas fazendas.
   const restricted = !!(useAuth().user as { propertyIds?: string[] | null }).propertyIds;
   return (
     <>
-      <PageHead title="Quem mexeu">Mudanças em pessoas, aparelhos, cadastros, acessos e pendências.</PageHead>
+      <PageHead title="Quem mexeu">O que foi mudado no cadastro, registrado no campo e recusado. Toque numa linha para ver.</PageHead>
       <Card flush>
         {restricted
           ? <Empty title="Só para quem vê todas as fazendas">Peça ao administrador da sua organização.</Empty>
@@ -150,74 +261,213 @@ export function AuditPage() {
   );
 }
 
-function Book() {
-  const query = useList<Entry[]>(['audit'], '/audit');
-  return (
-    <Loaded query={query}>{(entries) => entries.length === 0
-      ? <Empty title="Nenhuma mudança registrada">Cadastros, códigos gerados e bloqueios aparecem aqui.</Empty>
-      : <Entries entries={entries} />}
-    </Loaded>
-  );
-}
+const SOURCES = [
+  ['admin', 'Mudanças de cadastro e acesso'],
+  ['field', 'Registros do campo e do site'],
+  ['entry', 'Entradas em aparelho'],
+  ['refused', 'Registros recusados'],
+] as const;
 
-function Entries({ entries }: { entries: Entry[] }) {
-  const [search, setSearch] = useState('');
-  const [action, setAction] = useState('');
-  const [support, setSupport] = useState(false);
-  const term = plain(search.trim());
-  const rows = entries.filter((entry) =>
-    (!action || entry.action === action) &&
-    (!support || entry.bySupport) &&
-    (!term || plain([sentence(entry), ...details(entry)].join(' ')).includes(term)));
-  const actions = [...new Set(entries.map((entry) => entry.action))];
+function Book() {
+  const [params, setParams] = useSearchParams();
+  const size = usePageSize();
+  const { query: typed, setQuery, report } = useSearchBox();
+  const id = useId();
+  const [words, setWords] = useState('');
+  useEffect(() => {
+    const wait = setTimeout(() => setWords(typed.trim()), 300);
+    return () => clearTimeout(wait);
+  }, [typed]);
+
+  const names = { tipo: 'source', acao: 'action', origem: 'origin', pessoa: 'actor', de: 'from', ate: 'to', suporte: 'support', aparelho: 'device' };
+  const filters = Object.fromEntries(Object.keys(names).map((key) => [key, params.get(key) ?? ''])) as Record<keyof typeof names, string>;
+  const filtered = Object.values(filters).some(Boolean);
+  const page = Math.max(1, Number(params.get('pagina')) || 1);
+
+  const set = (key: string, next: string) => setParams((current) => {
+    const all = new URLSearchParams(current);
+    if (next) all.set(key, next);
+    else all.delete(key);
+    if (key !== 'pagina') all.delete('pagina');
+    return all;
+  }, { replace: true });
+  const clear = () => {
+    setParams({}, { replace: true });
+    setQuery('');
+  };
+  useEffect(() => { if (words) set('pagina', ''); }, [words]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const search = new URLSearchParams({ page: String(page), pageSize: String(size) });
+  for (const [key, param] of Object.entries(names)) {
+    const chosen = filters[key as keyof typeof names];
+    if (chosen) search.set(param, chosen);
+  }
+  if (words) search.set('q', words);
+
+  const query = useQuery({
+    queryKey: ['audit', search.toString()],
+    queryFn: () => get<{ data: Entry[]; total: number }>(`/audit?${search}`),
+    placeholderData: keepPreviousData,
+  });
+  const options = useQuery({
+    queryKey: ['audit', 'options'],
+    queryFn: async () => (await get<{ data: { actions: string[]; people: { id: string; name: string }[] } }>('/audit/options')).data,
+  });
+  const total = query.data?.total;
+  useEffect(() => { if (total !== undefined) report(id, total); }, [id, total, report]);
+  useEffect(() => () => report(id, null), [id, report]);
+
+  const actions = (options.data?.actions ?? [])
+    .map((code) => ({ code, name: ACTIONS[code] ?? EVENTS[code] ?? 'Outra mudança' }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  const [open, setOpen] = useState<Entry | null>(null);
 
   return (
     <>
       <div className="filters">
-        <Field label="Procurar" className="grow">
-          <input type="search" placeholder="Nome ou palavra" value={search} onChange={(event) => setSearch(event.target.value)} />
-        </Field>
-        <Field label="O que foi feito">
-          <select value={action} onChange={(event) => setAction(event.target.value)}>
+        <Field label="Tipo">
+          <select value={filters.tipo} onChange={(event) => set('tipo', event.target.value)}>
             <option value="">Tudo</option>
-            {actions.map((code) => <option key={code} value={code}>{ACTIONS[code] ?? 'Outra mudança'}</option>)}
+            {SOURCES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
           </select>
         </Field>
+        <Field label="O que foi feito">
+          <select value={filters.acao} onChange={(event) => set('acao', event.target.value)}>
+            <option value="">Tudo</option>
+            {actions.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
+          </select>
+        </Field>
+        <Field label="De onde">
+          <select value={filters.origem} onChange={(event) => set('origem', event.target.value)}>
+            <option value="">Site e aplicativo</option>
+            <option value="site">Site</option>
+            <option value="app">Aplicativo</option>
+          </select>
+        </Field>
+        <Field label="Quem">
+          <select value={filters.pessoa} onChange={(event) => set('pessoa', event.target.value)}>
+            <option value="">Todos</option>
+            {options.data?.people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+          </select>
+        </Field>
+        <Field label="Desde">
+          <input type="date" value={filters.de} onChange={(event) => set('de', event.target.value)} />
+        </Field>
+        <Field label="Até">
+          <input type="date" value={filters.ate} onChange={(event) => set('ate', event.target.value)} />
+        </Field>
         <label className="check">
-          <input type="checkbox" checked={support} onChange={(event) => setSupport(event.target.checked)} />
+          <input type="checkbox" checked={!!filters.suporte} onChange={(event) => set('suporte', event.target.checked ? '1' : '')} />
           Só o que o suporte fez
         </label>
+        {filters.aparelho && <Button onClick={() => set('aparelho', '')}>Ver todos os aparelhos</Button>}
+        {filtered && <Button onClick={clear}>Limpar filtros</Button>}
       </div>
-      {rows.length === 0
-        ? <Empty title="Nada com esse filtro">{support && !entries.some((entry) => entry.bySupport) ? 'O suporte não mexeu em nada.' : 'Mude a busca ou escolha Tudo.'}</Empty>
-        : (
-          <div>
-          <DataTable
-            rows={rows}
-            rowKey={(entry) => entry.id}
-            noun={['mudança', 'mudanças']}
-            columns={[
-              { id: 'at', label: 'Quando', sort: (entry) => entry.at, render: (entry) => <span style={{ whiteSpace: 'nowrap' }}>{dateTime(entry.at)}</span> },
-              {
-                id: 'what',
-                wide: true,
-                label: 'O que aconteceu',
-                render: (entry) => <>{sentence(entry)} {entry.bySupport && <Badge tone="tag">Suporte</Badge>}</>,
-              },
-              {
-                id: 'detail',
-                wide: true,
-                label: 'Detalhes',
-                render: (entry) => {
-                  const list = details(entry);
-                  return list.length === 0 ? NONE : list.map((item) => <div key={item} className="small break">{item}</div>);
-                },
-              },
-            ]}
-          />
-          </div>
-        )}
-      {entries.length >= 300 && <p className="soft small" style={{ padding: '0 20px 12px' }}>Aparecem só as últimas 300 ações.</p>}
+      <Loaded query={query}>{(found) => {
+        if (found.total === 0) {
+          return filtered || words
+            ? <Empty title="Nada com esses filtros" action={<Button onClick={clear}>Limpar filtros</Button>} />
+            : <Empty title="Nenhuma mudança registrada">Cadastros, registros do campo e bloqueios aparecem aqui.</Empty>;
+        }
+        const pages = Math.max(1, Math.ceil(found.total / size));
+        return (
+          <>
+            <div className="table-wrap log audit">
+              <table>
+                <thead><tr><th>Quando</th><th>O que aconteceu</th><th>De onde</th></tr></thead>
+                <tbody>
+                  {found.data.map((entry) => (
+                    <tr key={`${entry.source}-${entry.id}`} className="link" onClick={() => setOpen(entry)}>
+                      <td><div style={{ whiteSpace: 'nowrap' }}>{dateTime(entry.at)}</div></td>
+                      <td className="log-what">
+                        <div>
+                          <button type="button" className="audit-open">{headline(entry)}</button>
+                          {entry.bySupport && <> <Badge tone="tag">Suporte</Badge></>}
+                          
+                        </div>
+                      </td>
+                      <td><div className="soft">{where(entry)}</div></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="pager">
+              <span>{number(found.total)} {found.total === 1 ? 'linha' : 'linhas'}</span>
+              <PageSizeSelect />
+              {pages > 1 && (
+                <div className="row">
+                  <Button small disabled={page <= 1} onClick={() => set('pagina', String(page - 1))}>Anterior</Button>
+                  <span>{page} de {number(pages)}</span>
+                  <Button small disabled={page >= pages} onClick={() => set('pagina', String(page + 1))}>Próxima</Button>
+                </div>
+              )}
+            </div>
+          </>
+        );
+      }}</Loaded>
+      {open && <EntryDialog entry={open} onClose={() => setOpen(null)} />}
     </>
+  );
+}
+
+function EntryDialog({ entry, onClose }: { entry: Entry; onClose: () => void }) {
+  const paddocks = usePaddocks().data;
+  const products = useProducts(true).data;
+  const lines = facts(entry, {
+    paddock: (id) => paddocks?.find((item) => item.id === id)?.name,
+    product: (code) => products?.find((item) => item.code === code)?.name,
+  });
+  const { rows, hidden } = changesOf(entry);
+  const changed = entry.source === 'admin' && [entry.detail?.changed, entry.detail?.fields].some(Array.isArray);
+  const link = linkOf(entry);
+
+  return (
+    <Dialog
+      title={headline(entry)}
+      onClose={onClose}
+      footer={(
+        <>
+          {link && <Link className="btn" to={link.to} onClick={onClose}>{link.text}</Link>}
+          <Button variant="primary" onClick={onClose}>Fechar</Button>
+        </>
+      )}
+    >
+      <div className="stack">
+        <dl className="audit-facts">
+          <div><dt>Quem</dt><dd>{entry.actorName ?? 'Não foi guardado'}{entry.bySupport && ' (suporte da plataforma)'}</dd></div>
+          <div><dt>Quando</dt><dd>{dateTime(entry.at)}</dd></div>
+          {entry.receivedAt && Math.abs(Date.parse(entry.receivedAt) - Date.parse(entry.at)) > 60_000 && (
+            <div><dt>Chegou ao sistema</dt><dd>{dateTime(entry.receivedAt)}</dd></div>
+          )}
+          <div><dt>De onde</dt><dd>{where(entry)}</dd></div>
+        </dl>
+        {lines.length > 0 && (
+          <section>
+            <h3>{entry.source === 'field' ? 'O que foi registrado' : entry.source === 'refused' ? 'O que foi recusado' : 'Detalhes'}</h3>
+            {lines.map((line) => <p key={line} className="break">{line}</p>)}
+          </section>
+        )}
+        {rows.length > 0 && (
+          <section>
+            <h3>Antes e depois</h3>
+            {rows.map((row) => (
+              <div key={row.field} className="audit-change">
+                <strong>{row.field}</strong>
+                <span><small>Antes</small>{row.before}</span>
+                <span><small>Depois</small>{row.after}</span>
+              </div>
+            ))}
+          </section>
+        )}
+        {hidden.length > 0 && (
+          <p className="soft small">
+            Também mudou: {hidden.join(', ')}. {Object.keys((entry.detail?.after ?? {}) as object).length || entry.detail?.before
+              ? 'Este dado não fica guardado aqui.' : 'O valor anterior não foi guardado.'}
+          </p>
+        )}
+        {changed && rows.length === 0 && hidden.length === 0 && <p className="soft small">O valor anterior não foi guardado.</p>}
+      </div>
+    </Dialog>
   );
 }

@@ -323,6 +323,17 @@ export type FieldNotice = {
   resolvedAt: string | null;
   resolvedBy: string | null;
   resolutionNote: string | null;
+  reportedById: string;
+  replies: number;
+};
+
+/** Um aviso aberto: telefone só vem para quem cuida, e quem avisou não recebe o próprio. */
+export type NoticeDetail = FieldNotice & {
+  propertyName: string;
+  phone: string | null;
+  mayCall: boolean;
+  talk: { id: string; author: string; authorId: string; body: string; createdAt: string }[];
+  seenBy: { name: string; seenAt: string }[];
 };
 
 export type Property = {

@@ -207,7 +207,7 @@ button { cursor: pointer; }
 .search-results {
   position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 40;
   background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-s);
-  box-shadow: 0 12px 32px rgb(30 33 27 / 16%); overflow: hidden;
+  box-shadow: 0 12px 32px rgb(30 33 27 / 16%); max-height: min(70vh, 560px); overflow-y: auto;
 }
 .search-results button {
   display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 12px;
@@ -597,3 +597,7 @@ dialog::backdrop { background: rgb(18 32 21 / 55%); }
 }
 .spin { animation: spin 900ms linear infinite; }
 @keyframes spin { to { rotate: 360deg; } }
+
+/* Troca de mapa e satélite: alvo de toque grande e letra legível nos dois temas. */
+.leaflet-control-layers { color: #1e211b; font: inherit; }
+.leaflet-control-layers-base label { display: flex; align-items: center; gap: 6px; min-height: 32px; margin: 0; font-weight: 700; }

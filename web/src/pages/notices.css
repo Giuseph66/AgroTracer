@@ -8,6 +8,13 @@
 .field-notice-body { flex: 1 1 200px; min-width: 0; display: grid; gap: 8px; justify-items: start; overflow-wrap: anywhere; }
 .field-notice-body > * { max-width: 100%; }
 .field-notice-note { border-left: 3px solid var(--line); padding-left: 10px; }
-.notices-bar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
-.notices-bar .tabs { flex: 1 1 260px; }
-@media (max-width: 640px) { .notices-bar > .tabs, .notices-bar > .field { flex: 1 1 100%; } }
+.notices-filters { border-bottom: 0; }
+@media (max-width: 640px) {
+  .notices-filters { padding: 14px 16px; }
+  .notices-filters .field { flex: 1 1 140px; }
+}
+.notice-open > * { min-width: 0; overflow-wrap: anywhere; }
+.notice-talk { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.notice-talk li { justify-self: start; max-width: 90%; padding: 8px 12px; border-radius: var(--radius-s); background: var(--paper-dim); }
+.notice-talk li.mine { justify-self: end; background: var(--sage-bg); }
+.notice-talk p { white-space: pre-wrap; }

@@ -47,6 +47,7 @@ const ProofsPage = page(() => import('./pages/proofs'), 'ProofsPage');
 const AuditPage = page(() => import('./pages/audit'), 'AuditPage');
 
 const DocumentsPage = page(() => import('./pages/documents'), 'DocumentsPage');
+const PartnerPage = page(() => import('./pages/partner'), 'PartnerPage');
 const PartnersPage = page(() => import('./pages/partners'), 'PartnersPage');
 const FleetPage = page(() => import('./pages/fleet'), 'FleetPage');
 const GtaPage = page(() => import('./pages/gta'), 'GtaPage');
@@ -249,6 +250,7 @@ function Shell() {
               <Route path="/organizacao" element={<Navigate to="/ajustes/organizacao" replace />} />
               <Route path="/ajustes/:tab?" element={<SettingsPage pages={pages} />} />
               <Route path="/ajuda" element={<HelpPage />} />
+              {has('/parceiros') && <Route path="/parceiros/:partnerId" element={<PageArea value="REGISTRY"><PartnerPage /></PageArea>} />}
               {has('/rebanho') && <Route path="/rebanho/:animalId" element={<PageArea value="HERD"><AnimalPage /></PageArea>} />}
               {has('/viagens') && <Route path="/viagens/:shipmentId" element={<PageArea value="SHIPMENTS"><JourneyPage /></PageArea>} />}
               {has('/clientes') && <Route path="/clientes/:id" element={<ClientPage />} />}

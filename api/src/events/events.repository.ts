@@ -481,17 +481,19 @@ export class EventsRepository {
         WHERE s.animal_id = $1`, [animalId, user.organizationId])).rows[0] ?? null : null;
 
     // Quem está usando agora o número que o registro tentou usar.
-    const chip = payload.rfidCode ?? payload.newIdentifier?.rfidCode ??
-      payload.initialIdentifiers?.find?.((item: any) => item?.rfidCode)?.rfidCode;
+    const chips = [payload, payload.newIdentifier, ...(Array.isArray(payload.initialIdentifiers) ? payload.initialIdentifiers : [])]
+      .flatMap((item: any) => [item?.rfidCode, item?.secondaryRfidCode])
+      .filter((value): value is string => typeof value === 'string' && value.length > 0);
     const official = payload.officialNumber ?? payload.officialAnimalId;
     let holder: { animalId: string | null; visualTagNumber: string | null } | null = null;
-    if (typeof chip === 'string' || typeof official === 'string') {
+    if (chips.length || typeof official === 'string') {
       const found = (await this.pool.query<{ id: string }>(
         `SELECT a.id FROM core.animal a
            LEFT JOIN core.animal_identifier i ON i.animal_id = a.id AND i.active
-          WHERE i.rfid_code = $1 OR a.official_animal_id = $2 LIMIT 1`,
-        [typeof chip === 'string' ? chip : null, typeof official === 'string' ? official : null])).rows[0];
-      if (found && found.id !== animalId) {
+          WHERE (i.rfid_code = ANY($1::text[]) OR a.official_animal_id = $2)
+            AND a.id::text IS DISTINCT FROM $3 LIMIT 1`,
+        [chips, typeof official === 'string' ? official : null, animalId])).rows[0];
+      if (found) {
         const own = await this.animalInOrganization(found.id, user.organizationId, user.propertyIds);
         holder = {
           animalId: own ? found.id : null,

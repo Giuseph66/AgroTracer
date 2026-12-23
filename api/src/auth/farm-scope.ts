@@ -28,6 +28,12 @@ export const documentInFarms = (farms: string, actor: string) =>
         OR fs.origin_property_id = ANY(${farms}::uuid[])
         OR (fs.dispatched_at IS NOT NULL AND fs.destination_property_id = ANY(${farms}::uuid[])))))`;
 
-/** Pendências com este mesmo valor são o mesmo registro repetido: dão para encerrar juntas. */
+/**
+ * Pendências com este mesmo valor são o mesmo registro repetido: mesmo problema,
+ * animal, resposta, dia e conteúdo. Sem saber de qual animal é, cada uma vale
+ * só por si.
+ */
 export const sameContent = (c: string) =>
-  `md5(concat_ws('|', ${c}.conflict_type, ${c}.detail->>'eventType', ${c}.detail->>'animalId', (${c}.detail->'payload')::text))`;
+  `CASE WHEN ${c}.detail->>'animalId' IS NULL THEN ${c}.id::text ELSE md5(concat_ws('|', ${c}.conflict_type,
+     COALESCE(${c}.detail->>'eventType', ''), ${c}.detail->>'animalId', COALESCE(${c}.detail->>'detail', ''),
+     COALESCE(left(${c}.detail->>'occurredAt', 10), ''), COALESCE((${c}.detail->'payload')::text, ''))) END`;

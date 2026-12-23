@@ -154,6 +154,9 @@ const ROUTES: Record<string, Rule> = {
   'registry/partners': 'REGISTRY',
   // O embarque escolhe o destino e a transportadora.
   'GET registry/partners': { any: ['REGISTRY', 'SHIPMENTS'] },
+  // O histórico e os combinados não herdam a leitura que o embarque tem da lista.
+  'registry/partners/:partnerId/history': 'REGISTRY',
+  'registry/partners/:partnerId/notes': 'REGISTRY',
   'GET properties/search': { any: ['REGISTRY', 'SHIPMENTS'] },
   'properties': 'REGISTRY',
   'slaughter': 'SLAUGHTER',

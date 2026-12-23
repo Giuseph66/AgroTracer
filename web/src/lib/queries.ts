@@ -6,9 +6,11 @@ import type { Animal, Conflict, Dashboard, Driver, FieldNotice, Paddock, Partner
 
 const data = <T>(path: string) => async () => (await get<{ data: T }>(path)).data;
 
-export const useAnimals = () => useQuery({ queryKey: ['animals'], queryFn: data<Animal[]>('/animals') });
+export const useAnimals = (enabled = true) =>
+  useQuery({ queryKey: ['animals'], queryFn: data<Animal[]>('/animals'), enabled });
 export const useDashboard = () => useQuery({ queryKey: ['dashboard'], queryFn: data<Dashboard>('/dashboard') });
-export const useShipments = () => useQuery({ queryKey: ['shipments'], queryFn: data<Shipment[]>('/shipments') });
+export const useShipments = (enabled = true) =>
+  useQuery({ queryKey: ['shipments'], queryFn: data<Shipment[]>('/shipments'), enabled });
 export const useConflicts = (enabled = true) =>
   useQuery({ queryKey: ['conflicts'], queryFn: data<Conflict[]>('/sync/conflicts'), enabled });
 /** Aviso de água ou bicho doente não pode esperar a pessoa recarregar a página. */
@@ -23,8 +25,8 @@ export const useProducts = (all = false) =>
   useQuery({ queryKey: ['products', all], queryFn: data<Product[]>(`/catalog/vet-products?active=${all ? 'all' : 'true'}`) });
 
 /** Sem `all`, só os ativos: é o que se oferece num formulário. */
-const registry = <T>(name: string) => (all = false) =>
-  useQuery({ queryKey: [name, all], queryFn: data<T[]>(`/registry/${name}?active=${all ? 'all' : 'true'}`) });
+const registry = <T>(name: string) => (all = false, enabled = true) =>
+  useQuery({ queryKey: [name, all], queryFn: data<T[]>(`/registry/${name}?active=${all ? 'all' : 'true'}`), enabled });
 export const usePartners = registry<Partner>('partners');
 export const useVehicles = registry<Vehicle>('vehicles');
 export const useDrivers = registry<Driver>('drivers');
@@ -33,11 +35,12 @@ export function useDocuments() {
   return useQuery({ queryKey: ['documents'], queryFn: data<StoredDocument[]>('/documents'), enabled: sees('DOCUMENTS') });
 }
 
-export function usePaddocks() {
+export function usePaddocks(enabled = true) {
   const { user } = useAuth();
   return useQuery({
     queryKey: ['paddocks', user.propertyId],
     queryFn: data<Paddock[]>(`/properties/${user.propertyId}/paddocks`),
+    enabled,
   });
 }
 

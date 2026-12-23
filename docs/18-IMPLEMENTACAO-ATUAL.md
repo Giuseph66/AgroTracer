@@ -252,6 +252,14 @@ acesso sozinho. Motorista sem pessoa continua na frota e aparece em Pessoas como
 `api/src/admin/driver-link.ts`; rotas `GET /v1/admin/drivers` e
 `POST /v1/admin/users/:id/driver`.
 
+**Quem mexeu.** `GET /v1/audit` junta, por organização, o livro de auditoria, os
+registros do campo e do site, as entradas em aparelho e o que foi recusado, com
+filtros (tipo, ação, origem, pessoa, período, aparelho, palavra) e páginas no
+servidor. Cadastro de parceiro, veículo, motorista, pessoa e aparelho guarda
+antes e depois só dos campos permitidos (`api/src/database/changes.ts`);
+telefone, e-mail, posição, senha e código nunca. Mudança antiga não tem o valor
+anterior nem a origem, e a tela diz isso.
+
 ### 2.4 Paridade de hash (crítico)
 
 `api/test/vectors.json` é gerado por `api/test/generate-vectors.js` a partir da
@@ -326,6 +334,31 @@ pode ser visto, feito ou adiado (`POST /v1/alerts/inbox`, `core.alert_state`, po
 - O número do sino e do menu é o de avisos novos que pedem ação (lembretes e desligados não contam).
 - Aviso do navegador é escolha por computador e só com o site aberto.
 - `GET /v1/alerts` não mudou de formato (painel e aplicativo).
+
+### Parceiros no site (23/12/2026)
+
+Cada parceiro tem página (`/parceiros/:id`) com linha do tempo, somas do período,
+filtro por tipo e data, e **combinados** com prazo, valor, correção e
+encerramento (Doc 25, migração 025). A lista usa a busca do alto.
+### Avisos do campo: conversa
+
+`/avisos` filtra por tipo, quem avisou e dia (pessoa e dia no servidor) e pela busca do alto. O aviso aberto
+(`GET /v1/notices/:id`) mostra quem mandou, quem já viu, a conversa (`core.notice_reply`, só acrescenta) e, para quem
+cuida da fazenda, Ligar e Chamar no WhatsApp com o texto pronto; nada é enviado sozinho. O telefone só vai nessa
+rota. Abrir grava o "visto" (`core.notice_view`; suporte não grava). No site, resolver pede o que foi feito.
+`GET /v1/notices/mine` entrega a quem avisou a situação, o visto e a conversa. O aviso do campo não tem foto nem
+coordenada: mostra pasto, animal e texto.
+
+### Busca e filtros no site (23/12/2026)
+
+- O campo do alto filtra a lista aberta e acha animal, pasto, lote, embarque,
+  pessoa, parceiro e tela. As listas extras só são pedidas depois que a pessoa
+  começa a escrever, e só das páginas que o acesso dela abre.
+- Tela não tem campo de texto próprio para a mesma coisa: usa `usePageSearch`
+  ou `DataTable`. Escolhas e datas ficam em `.filters`, guardadas no endereço.
+- Histórico sanitário e diário procuram no servidor (`q`, com `pageSize`), cada
+  palavra sem ligar para acento (`api/src/database/search.ts`).
+- Regras sem React em `web/src/lib/find.ts`, com teste em `web/test/search.test.ts`.
 
 ## 3. Como rodar
 

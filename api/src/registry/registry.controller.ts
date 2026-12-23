@@ -16,6 +16,7 @@ import { AuthPrincipal } from '../auth/auth.types';
 import { RequirePermission } from '../auth/permission.decorator';
 import { FARM_STAFF, refuseSupport, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
+import { changes } from '../database/changes';
 import { PG_POOL } from '../database/database.module';
 
 type Scoped = { user: AuthPrincipal };
@@ -267,6 +268,13 @@ const DRIVERS: Resource = {
   order: 'lower(t.name), t.id',
 };
 
+/** O que o "Quem mexeu" pode mostrar com o valor. Telefone, posição, RNTRC e observação não. */
+const SHOWN = [
+  'name', 'kind', 'plate', 'description', 'capacityHead', 'active', 'municipality', 'uf',
+  'inspectionCode', 'licenseCategory', 'licenseValidUntil', 'rntrcValidUntil', 'autonomous',
+  'carrierName', 'userName',
+] as const;
+
 /** Parceiros, veículos e motoristas. Não se apaga: inativa. */
 @Controller('registry')
 export class RegistryController {
@@ -441,7 +449,10 @@ export class RegistryController {
         // Só nome ou placa e quais campos mudaram: telefone e posição ficam de fora.
         await audit(client, user, `${resource.action}_${id ? 'UPDATED' : 'CREATED'}`,
           resource.action, key,
-          { [resource.label]: saved[resource.label], ...(id ? { changed: fields } : {}) });
+          {
+            [resource.label]: saved[resource.label],
+            ...(id ? { changed: fields, ...changes(current, saved, SHOWN) } : {}),
+          });
       }
       await client.query('COMMIT');
       return { data: saved };

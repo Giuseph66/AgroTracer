@@ -29,13 +29,13 @@ export async function ensureDriver(
     const { rows: [linked] } = await client.query(
       `UPDATE core.driver SET user_id = $3, updated_at = now()
         WHERE id = $1 AND organization_id = $2 AND user_id IS NULL AND active
-        RETURNING name`,
+        RETURNING name, (SELECT u.name FROM core.app_user u WHERE u.id = user_id) AS "userName"`,
       [driverId, principal.organizationId, userId]);
     if (!linked) {
       throw new ConflictException('este motorista não está livre: já tem pessoa ou foi desativado');
     }
     await audit(client, principal, 'DRIVER_UPDATED', 'DRIVER', driverId,
-      { name: linked.name, changed: ['userId'] });
+      { name: linked.name, changed: ['userId'], before: { userName: null }, after: { userName: linked.userName } });
     return;
   }
   const id = uuidv7();

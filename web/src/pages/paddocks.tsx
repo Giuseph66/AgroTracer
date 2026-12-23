@@ -19,6 +19,7 @@ import type { Animal, Paddock } from '../lib/types';
 import { AnimalPicker } from '../ui/animal-picker';
 import { Badge, Button, Card, Dialog, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
 import { DataTable, type Column } from '../ui/table';
+import { addBaseMap } from '../ui/base-map';
 
 type Corner = [lat: number, lng: number];
 type Draft = { paddock?: Paddock; name: string; points: Corner[] };
@@ -403,15 +404,7 @@ function PaddockMap({ paddocks, counts, selectedId, focus, marked, draft, onSele
 
   useEffect(() => {
     const map = L.map(element.current!, { center: [-14.2, -51.9], zoom: 4 });
-    const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 19,
-      attribution: 'Imagens &copy; Esri, Maxar, Earthstar Geographics',
-    }).addTo(map);
-    const streets = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; colaboradores do OpenStreetMap',
-    });
-    L.control.layers({ 'Foto de satélite': satellite, Mapa: streets }).addTo(map);
+    addBaseMap(map, 'satelite');
     shapes.current = L.layerGroup().addTo(map);
     sketch.current = L.layerGroup().addTo(map);
     mapRef.current = map;

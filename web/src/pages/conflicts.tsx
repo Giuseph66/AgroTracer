@@ -284,7 +284,7 @@ function Detail({ item, same, names, onClose }: {
           </Notice>
         )}
         {open && way && <p><Link className="btn" to={way.to}>{way.label}</Link></p>}
-        {info.detail && <p className="soft small">Resposta do servidor: {info.detail.replace(ID, 'este')} <span className="mono">{code}</span></p>}
+        {info.detail && <p className="soft small">Resposta do servidor: {info.detail.replace(ID, '').replace(/ {2,}/g, ' ')} <span className="mono">{code}</span></p>}
         {canResolve && (
           <>
             <Notice>

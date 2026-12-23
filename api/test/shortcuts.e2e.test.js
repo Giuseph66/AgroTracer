@@ -217,6 +217,16 @@ test('fazenda marcada limita documentos, aparelhos, pendências e abates', async
   assert.ok(theirsOnly.every((item) => item.detail.propertyId === retiro), JSON.stringify(theirsOnly));
   const sede = conflicts.find((item) => item.detail.propertyId === farm);
   assert.equal((await call(`/sync/conflicts/${sede.id}/resolve`, { token: limited.token, body: { outcome: 'DISCARDED', note: 'não é meu' } })).status, 404);
+  // Combinado anotado na sede não aparece nem se mexe para quem só trabalha no retiro.
+  const partner = ok(await call('/registry/partners', { token: owner.token, body: { kind: 'FARM', name: `Vizinho ${stamp}` } }), 201).id;
+  const base = `/registry/partners/${partner}`;
+  const about = { kind: 'CONVERSATION', happenedOn: '2026-01-02' };
+  const atSede = ok(await call(`${base}/notes`, { token: owner.token, property: farm, body: { ...about, note: 'só da sede' } }), 201).id;
+  ok(await call(`${base}/notes`, { token: owner.token, property: retiro, body: { ...about, note: 'do retiro' } }), 201);
+  const seen = ok(await call(`${base}/history`, { token: limited.token }));
+  assert.deepEqual(seen.notes.map((item) => item.note), ['do retiro']);
+  assert.equal((await call(`${base}/notes`, { token: limited.token, body: { ...about, note: 'troquei', correctionOf: atSede } })).status, 404);
+  assert.equal((await call(`${base}/notes/${atSede}/close`, { token: limited.token, body: { note: 'não é meu' } })).status, 404);
   const board = ok(await call('/dashboard', { token: limited.token }));
   assert.ok(JSON.stringify(board).includes(`"conflicts":${theirsOnly.length}`), JSON.stringify(board));
   ok(await call('/slaughter', { token: limited.token }));
