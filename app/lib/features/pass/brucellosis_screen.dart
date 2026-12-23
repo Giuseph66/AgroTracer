@@ -391,7 +391,7 @@ class _Group extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('$title (${animals.length})', style: t.headlineSmall),
+          Text('$title (${animals.length})', style: t.titleLarge),
           Text(detail, style: t.bodyLarge!.copyWith(color: TaColors.inkSoft)),
           const SizedBox(height: TaSpace.sm),
           Wrap(

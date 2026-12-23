@@ -399,7 +399,7 @@ class _Arrow extends StatelessWidget {
                           Text(
                             side == null ? rule.unknown : rule.meaning(side!),
                             textAlign: TextAlign.center,
-                            style: t.headlineSmall,
+                            style: t.titleLarge,
                           ),
                           // Pode ser antigo: quem aparta precisa ver qual foi.
                           if (rule.by == SortBy.weight && side != null)

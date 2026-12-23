@@ -1007,10 +1007,10 @@ class GuidedDoneScreen extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     // Com brinco e aviso em cima, o "certo" encolhe: o "Pronto!" e o "Guardado
     // no aparelho" têm de aparecer sem rolar.
-    final seal =
-        picture != null && (alarm || NumberPad.isLowScreen(context))
-        ? 88.0
-        : 168.0;
+    final height = NumberPad.usableHeight(context);
+    final seal = picture == null || (!alarm && height >= 760)
+        ? 168.0
+        : (alarm || height < 700 ? 88.0 : 128.0);
     return AutoSpeak(
       text: '$title. $message',
       child: Scaffold(
