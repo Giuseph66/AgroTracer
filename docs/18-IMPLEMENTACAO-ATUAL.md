@@ -268,6 +268,16 @@ divergência de um byte rejeita todo evento do campo com ERR-EVT-HASH.
 - Estimativas (falta em linha reta, chegada pelo ritmo) são marcadas como tais:
   não há roteirizador de estrada.
 
+### Abate no site (23/12/2026)
+
+Painel do período (cabeças, peso vivo, carcaça, rendimento, arrobas de 15 kg,
+condenado, por mês, frigorífico e lote do gado) comparado com o período anterior
+do mesmo tamanho, filtros guardados no endereço, tabela com busca e detalhe.
+Cada número é o do dia do abate (última pesagem até ali, lote e destino de
+então). Rendimento só usa quem tem os dois pesos. Condenação é opcional no
+registro da carcaça (Doc 5 §4.9).
+
+
 ## 3. Como rodar
 
 Ver `README.md` (raiz). Resumo: compose (banco 5433) → `api: npm run build &&
