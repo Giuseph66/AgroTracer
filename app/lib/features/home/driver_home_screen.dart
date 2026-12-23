@@ -231,7 +231,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
           final speech = open.isEmpty
               ? trips
               : '$trips ${open.map(tracking).join()}'
-                    'Toque em Avisar da viagem para contar como vai.';
+                    'Se parar ou der problema, toque em Avisar da viagem.';
           if (_saidFor != trips) {
             _saidFor = trips;
             _said = speech;
@@ -472,7 +472,7 @@ class _OpenTrip extends StatelessWidget {
             const SizedBox(height: TaSpace.sm),
             Text(
               'Aviso: '
-              '${checkpointLabel(alert.envelope.payload['kind'])}',
+              '${checkpointLabel(alert.envelope.payload['kind'], alert.envelope.payload['reason'])}',
               style: t.titleMedium,
             ),
             Align(

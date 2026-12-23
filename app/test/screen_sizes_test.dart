@@ -453,6 +453,8 @@ final Map<String, _Screen> _screens = {
     await _tap(tester, _key('alert-sai'));
     await _tap(tester, _key('checkpoint-kind-STOPPED'));
     await _tap(tester, _key('guided-next'));
+    await _tap(tester, _key('checkpoint-reason-SLEEP'));
+    await _tap(tester, _key('guided-next'));
     await _reach(tester, _key('checkpoint-place-1'));
   }),
   'embarcar': _screen((_) => LoadingScreen(client: _shipments), (

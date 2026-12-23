@@ -14,6 +14,10 @@ import '../shipment/shipment_data.dart';
 /// Como está o rastreio de uma viagem, em palavras de estrada.
 enum TrackingState {
   off('Rastreio desligado', 'A fazenda não vê onde você está.'),
+  elsewhere(
+    'Indo por outra viagem',
+    'O celular está mandando a posição de outra viagem, não desta.',
+  ),
   on('Rastreio ligado', 'A fazenda vê onde você está.'),
   searching('Rastreio ligado', 'Procurando o GPS.'),
   saving(
@@ -62,7 +66,9 @@ enum TrackingState {
         return unsupported;
       case null:
     }
-    if (tracker.activeShipmentId != shipmentId) return off;
+    if (tracker.activeShipmentId != shipmentId) {
+      return tracker.activeShipmentId == null ? off : elsewhere;
+    }
     if (tracker.searching) return searching;
     return tracker.failing && tracker.waiting > 0 ? saving : on;
   }
@@ -81,6 +87,28 @@ class TrackingPanel extends StatefulWidget {
 
 class _TrackingPanelState extends State<TrackingPanel> {
   bool _busy = false;
+
+  /// "há 2 min" anda sozinho.
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 20), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  static String _since(DateTime at) {
+    final minutes = DateTime.now().difference(at).inMinutes;
+    if (minutes < 1) return 'agora há pouco';
+    if (minutes < 60) return 'há $minutes min';
+    return 'há ${minutes ~/ 60} h';
+  }
 
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
@@ -124,7 +152,7 @@ class _TrackingPanelState extends State<TrackingPanel> {
             TaColors.sky,
             TaColors.skyBg,
           ),
-          TrackingState.off => (
+          TrackingState.off || TrackingState.elsewhere => (
             Icons.location_off_outlined,
             TaColors.amber,
             TaColors.amberBg,
@@ -164,8 +192,9 @@ class _TrackingPanelState extends State<TrackingPanel> {
                           Text(state.body, style: t.bodyMedium),
                           if (active && sent != null)
                             Text(
-                              'Mandou às ${hourFmt.format(sent.toLocal())}',
-                              style: t.bodyMedium!.copyWith(
+                              'A posição saiu ${_since(sent)}, '
+                              'às ${hourFmt.format(sent.toLocal())}',
+                              style: t.titleMedium!.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -195,7 +224,7 @@ class _TrackingPanelState extends State<TrackingPanel> {
           label: Text(label, textAlign: TextAlign.center),
         );
     return [
-      if (state == TrackingState.off) ...[
+      if (state == TrackingState.off || state == TrackingState.elsewhere) ...[
         gap,
         fix(
           'tracking-turn-on',

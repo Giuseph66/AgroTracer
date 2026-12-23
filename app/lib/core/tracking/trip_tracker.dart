@@ -70,6 +70,8 @@ class TripTracker extends ChangeNotifier {
   static String onKey(String actorId) => 'traceagro.track.on.v1.$actorId';
   static String queueKey(String actorId, String shipmentId) =>
       '${_queuePrefix(actorId)}$shipmentId';
+  static String sentKey(String actorId, String shipmentId) =>
+      'traceagro.track.sent.v1.$actorId.$shipmentId';
   static String _queuePrefix(String actorId) =>
       'traceagro.track.queue.v1.$actorId.';
 
@@ -270,6 +272,10 @@ class TripTracker extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     if (_actorId != actor || _shipmentId != shipmentId) return;
     _points = _unpack(prefs.getString(queueKey(actor, shipmentId)));
+    // O app reaberto ainda sabe quando a posição saiu pela última vez.
+    _lastSentAt = DateTime.tryParse(
+      prefs.getString(sentKey(actor, shipmentId)) ?? '',
+    );
   }
 
   void _begin() {
@@ -413,6 +419,7 @@ class TripTracker extends ChangeNotifier {
           _failing = false;
           _nextTry = null;
           _lastSentAt = _clock();
+          unawaited(_rememberSent(actor, shipmentId, _lastSentAt!));
           _notify();
         },
       );
@@ -434,6 +441,18 @@ class TripTracker extends ChangeNotifier {
     } finally {
       _sending = false;
     }
+  }
+
+  Future<void> _rememberSent(
+    String actor,
+    String shipmentId,
+    DateTime at,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      sentKey(actor, shipmentId),
+      at.toUtc().toIso8601String(),
+    );
   }
 
   /// Manda o que ficou guardado de uma viagem que não está ligada: terminou, ou

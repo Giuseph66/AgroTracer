@@ -84,10 +84,12 @@ Future<AppServices> _open(
   return services;
 }
 
-/// Três toques: o que houve, onde, avisar.
+/// Quatro toques: o que houve, por quê, onde, avisar.
 Future<void> _alert(WidgetTester tester) async {
   await tap(tester, _key('alert-ship-1'));
   await tap(tester, _key('checkpoint-kind-STOPPED'));
+  await tap(tester, _key('guided-next'));
+  await tap(tester, _key('checkpoint-reason-SLEEP'));
   await tap(tester, _key('guided-next'));
   await tap(tester, _key('checkpoint-place-1'));
   await tap(tester, _key('guided-next'));
@@ -149,10 +151,11 @@ void main() {
     expect(entry.envelope.payload, {
       'shipmentId': 'ship-1',
       'kind': 'STOPPED',
+      'reason': 'SLEEP',
       'place': 'No posto',
     });
     await tap(tester, find.text('Ver viagem'));
-    expect(find.text('Aviso: Parei'), findsOneWidget);
+    expect(find.text('Aviso: Parei: vou dormir'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 40));
     await tester.pumpAndSettle();
@@ -166,6 +169,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.received.single['eventType'], 'SHIPMENT_CHECKPOINT');
     expect(find.text('Tudo enviado'), findsOneWidget);
+    services.sync.stop();
+  });
+
+  testWidgets('abastecer já diz o lugar; só parei e problema se avisam', (
+    tester,
+  ) async {
+    final api = FakeApi(['TRAN'])..shipments = [_trip()];
+    final services = await _open(tester, api);
+    await tap(tester, _key('alert-ship-1'));
+    expect(_key('checkpoint-kind-PASSED'), findsNothing);
+    expect(_key('checkpoint-kind-NEAR'), findsNothing);
+    await tap(tester, _key('checkpoint-kind-STOPPED'));
+    await tap(tester, _key('guided-next'));
+    await tap(tester, _key('checkpoint-reason-FUEL'));
+    await tap(tester, _key('guided-next'));
+    expect(_key('checkpoint-place-1'), findsNothing);
+    await tap(tester, _key('guided-next'));
+    expect(services.outbox.entries.single.envelope.payload, {
+      'shipmentId': 'ship-1',
+      'kind': 'STOPPED',
+      'reason': 'FUEL',
+      'place': 'No posto',
+    });
     services.sync.stop();
   });
 
@@ -257,7 +283,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(_key('tracking-on'), findsOneWidget);
       expect(api.positions['ship-1'], hasLength(1));
-      expect(find.textContaining('Mandou às'), findsOneWidget);
+      expect(
+        find.textContaining('A posição saiu agora há pouco'),
+        findsOneWidget,
+      );
 
       await tap(tester, _key('tracking-turn-off'));
       expect(gps.watching, isFalse);

@@ -208,6 +208,8 @@ void main() {
         await _tap(tester, _key('alert-ship-1'));
         await _tap(tester, _key('checkpoint-kind-STOPPED'));
         await _tap(tester, _key('guided-next'));
+        await _tap(tester, _key('checkpoint-reason-SLEEP'));
+        await _tap(tester, _key('guided-next'));
         await _tap(tester, _key('checkpoint-place-1'));
         await _tap(tester, _key('guided-next'));
         expect(_key('guided-next').hitTestable(), findsOneWidget);
@@ -215,6 +217,7 @@ void main() {
         expect(services.outbox.entries.single.envelope.payload, {
           'shipmentId': 'ship-1',
           'kind': 'STOPPED',
+          'reason': 'SLEEP',
           'place': 'No posto',
         });
         expect(tester.takeException(), isNull);
