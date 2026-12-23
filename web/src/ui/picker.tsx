@@ -80,3 +80,13 @@ export function Picker({ label, value, options, onChange }: {
     </div>
   );
 }
+
+/** Seletor com o nome em cima, para a fileira de filtros. Não usa `label`: o toque no nome abriria a lista. */
+export function PickerField(props: Parameters<typeof Picker>[0]) {
+  return (
+    <div className="field">
+      <span>{props.label}</span>
+      <Picker {...props} />
+    </div>
+  );
+}

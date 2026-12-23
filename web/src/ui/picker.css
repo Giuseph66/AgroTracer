@@ -25,3 +25,4 @@
 .picker-drop .picker-list button:hover, .picker-drop .picker-list button:focus-visible { background: var(--paper-dim); }
 .picker-drop .picker-list button[aria-pressed='true'] { background: var(--tag-bg); }
 @media (max-width: 960px) { .topbar .picker-wrap, .topbar .picker { flex: 1; max-width: none; } .topbar .picker { min-height: 46px; } }
+.field .picker { flex: 1; max-width: none; min-height: 44px; font-weight: 500; }

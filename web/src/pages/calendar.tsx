@@ -10,6 +10,8 @@ import { date, NONE, plural } from '../lib/format';
 import { usePageSearch } from '../lib/page-search';
 import { useList, useProducts, useProperties } from '../lib/queries';
 import { Badge, Button, Card, Choice, Dialog, EarTag, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast } from '../ui/kit';
+import { Elsewhere } from '../ui/elsewhere';
+import { PickerField } from '../ui/picker';
 import { DataTable } from '../ui/table';
 import { RecordDialog } from './health';
 
@@ -148,7 +150,7 @@ function Schedule({ rules, onEdit, onApply }: {
   const text = useCallback(({ rule, animal }: Entry) => words(
     rule.name, rule.productName, animal && (animal.visualTagNumber ?? 'sem número'), animal && STATES[dueState(animal)],
   ), []);
-  const { rows: found, query, clear } = usePageSearch(chosen, text);
+  const { rows: found, query, clear, elsewhere } = usePageSearch(chosen, text);
   const filtered = !!(state || ruleId || from || to);
   const narrowed = !!(state || from || to || query);
   const shown = rules.filter((rule) => found.some((entry) => entry.rule === rule));
@@ -160,18 +162,14 @@ function Schedule({ rules, onEdit, onApply }: {
     <>
       <Card flush>
         <div className="filters">
-          <Field label="Situação">
-            <select value={state} onChange={(event) => setParam('situacao', event.target.value)}>
-              <option value="">Atrasados e vencendo</option>
-              {Object.entries(STATES).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-            </select>
-          </Field>
-          <Field label="Regra">
-            <select value={ruleId} onChange={(event) => setParam('regra', event.target.value)}>
-              <option value="">Todas as regras</option>
-              {rules.map((rule) => <option key={rule.id} value={rule.id}>{rule.name}</option>)}
-            </select>
-          </Field>
+          <PickerField
+            label="Situação" value={state} onChange={(value) => setParam('situacao', value)}
+            options={[{ value: '', label: 'Atrasados e vencendo' }, ...Object.entries(STATES).map(([id, name]) => ({ value: id, label: name }))]}
+          />
+          <PickerField
+            label="Regra" value={ruleId} onChange={(value) => setParam('regra', value)}
+            options={[{ value: '', label: 'Todas as regras' }, ...rules.map((rule) => ({ value: rule.id, label: rule.name }))]}
+          />
           <Field label="Vence de">
             <input type="date" value={from} max={to || undefined} onChange={(event) => setParam('de', event.target.value)} />
           </Field>
@@ -181,7 +179,8 @@ function Schedule({ rules, onEdit, onApply }: {
           {filtered && <Button variant="quiet" onClick={clearAll}>Limpar filtros</Button>}
         </div>
       </Card>
-      {shown.length === 0 && (
+      {shown.length === 0 && query && elsewhere && <Card><Elsewhere /></Card>}
+      {shown.length === 0 && !(query && elsewhere) && (
         <Card>
           <Empty
             title={query ? `Nada com “${query}” no calendário` : 'Nada com esses filtros'}
@@ -402,12 +401,10 @@ function RuleDialog({ rule, onClose }: { rule: Rule | null; onClose: () => void 
             <input type="number" inputMode="numeric" required min={1} max={3650} step={1} value={days} onChange={(event) => setDays(event.target.value)} />
           </Field>
         )}
-        <Field label="Fazenda">
-          <select value={propertyId} onChange={(event) => setPropertyId(event.target.value)}>
-            <option value="">Todas as fazendas</option>
-            {properties.data?.map((property) => <option key={property.id} value={property.id}>{property.name}</option>)}
-          </select>
-        </Field>
+        <PickerField
+          label="Fazenda" value={propertyId} onChange={(value) => setPropertyId(value)}
+          options={[{ value: '', label: 'Todas as fazendas' }, ...(properties.data?.map((property) => ({ value: property.id, label: property.name })) ?? [])]}
+        />
       </div>
     </Dialog>
   );
