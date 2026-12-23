@@ -197,9 +197,9 @@ export const BASE_ROUTES = [
   'GET admin/drivers', 'GET devices', 'GET devices/:id', 'PATCH devices/:id', 'POST devices/status', 'POST devices/:id/release',
   'POST admin/users/:userId/release-phone', 'GET me/terms', 'POST me/terms', 'GET notices', 'GET notices/mine', 'GET notices/people',
   'GET notices/:id', 'POST notices/:id/replies', 'POST notices/:id/resolve',
-  'POST notices/:id/place', 'GET field/rounds', 'GET field/contacts',
   'GET tasks', 'GET tasks/mine', 'GET tasks/people', 'POST tasks', 'PATCH tasks/:id',
   'POST tasks/:id/cancel', 'POST tasks/:id/done',
+  'POST notices/:id/place', 'POST notices/:id/photo', 'GET notices/:id/photo', 'GET field/rounds', 'GET field/contacts',
   'GET sync/conflicts', 'GET sync/conflicts/:id', 'POST sync/conflicts/:id/resolve',
   'POST sync/conflicts/resolve-many',
 ];

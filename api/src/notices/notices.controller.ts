@@ -1,5 +1,5 @@
 import {
-  Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req,
+  Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req, Res,
 } from '@nestjs/common';
 import { Transform } from 'class-transformer';
 import {
@@ -11,6 +11,7 @@ import { AuthPrincipal } from '../auth/auth.types';
 import { FARM_STAFF, refuseSupport, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
+import { cleanPhoto } from './photo';
 
 type Scoped = { user: AuthPrincipal };
 
@@ -164,7 +165,7 @@ export class NoticesController {
     }
     // Lugar é dado P3: só a equipe da fazenda, nunca o suporte nem quem é de fora.
     const reads = !user.support && PLACE_READERS.some((role) => user.roles.includes(role));
-    const [talk, seen, place] = await Promise.all([
+    const [talk, seen, place, photo] = await Promise.all([
       this.pool.query(`${TALK} WHERE x.notice_id = $1 ORDER BY x.created_at`, [id]),
       this.pool.query(
         `SELECT a.name, v.seen_at AS "seenAt" FROM core.notice_view v
@@ -173,11 +174,12 @@ export class NoticesController {
       this.pool.query(
         'SELECT lat, lon, accuracy_m AS "accuracyM" FROM core.notice_place WHERE notice_id = $1 AND $2',
         [id, reads]),
+      this.pool.query('SELECT 1 FROM core.notice_photo WHERE notice_id = $1', [id]),
     ]);
     const { phone, ...data } = notice;
     // Telefone só aqui, um aviso por vez, e só para quem cuida da fazenda (§3.6).
     const talks = TALKERS.some((role) => user.roles.includes(role)) && notice.reportedById !== user.actorId;
-    return { data: { ...data, phone: talks ? phone : null, mayCall: talks, talk: talk.rows, seenBy: seen.rows, place: place.rows[0] ?? null } };
+    return { data: { ...data, phone: talks ? phone : null, mayCall: talks, talk: talk.rows, seenBy: seen.rows, place: place.rows[0] ?? null, hasPhoto: photo.rows.length > 0 } };
   }
 
   @Post(':id/replies')
@@ -221,6 +223,42 @@ export class NoticesController {
        VALUES ($1, $2, $3, $4, $5) ON CONFLICT (notice_id) DO NOTHING`,
       [id, body.lat, body.lon, body.accuracyM ?? null, user.actorId]);
     return { data: { id } };
+  }
+
+  /** A foto, mandada por quem avisou. Uma por aviso; reenviar não muda nada. */
+  @Post(':id/photo')
+  @HttpCode(200)
+  async photo(
+    @Param('id', new ParseUUIDPipe()) id: string, @Req() request: Scoped & { body?: unknown },
+  ) {
+    const { user } = request;
+    refuseSupport(user, 'mandar foto no lugar de alguém da fazenda');
+    requireRole(user, PLACE_READERS);
+    const notice = await this.reachable(id, user);
+    if (notice.reportedById !== user.actorId) {
+      throw new ForbiddenException({ code: 'ERR-AUTH-403', message: 'só quem avisou manda a foto' });
+    }
+    await this.pool.query(
+      `INSERT INTO core.notice_photo (notice_id, content, created_by)
+       VALUES ($1, $2, $3) ON CONFLICT (notice_id) DO NOTHING`,
+      [id, await cleanPhoto(request.body), user.actorId]);
+    return { data: { id } };
+  }
+
+  /** Vê a foto quem pode abrir o aviso. */
+  @Get(':id/photo')
+  async picture(
+    @Param('id', new ParseUUIDPipe()) id: string, @Req() request: Scoped,
+    @Res() reply: { headers: (values: Record<string, string>) => { send: (body: Buffer) => void } },
+  ) {
+    const { user } = request;
+    requireRole(user, FARM_STAFF);
+    await this.reachable(id, user);
+    const { rows } = await this.pool.query('SELECT content FROM core.notice_photo WHERE notice_id = $1', [id]);
+    if (!rows[0]) throw new NotFoundException('este aviso não tem foto');
+    reply.headers({
+      'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store',
+    }).send(rows[0].content);
   }
 
   @Post(':id/resolve')
