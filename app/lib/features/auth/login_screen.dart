@@ -128,7 +128,7 @@ class _LoginScreenState extends State<LoginScreen>
       _failure = failure;
       if (failure != LoginFailure.offline) _refusals++;
     });
-    unawaited(services.voice.speak(failure.message));
+    services.voice.announce(failure.message);
     // `pair` desliga o reteste da sessão: religa para o recado de sem
     // internet sair sozinho quando o sinal voltar.
     if (services.auth.feedbackKind == AuthFeedbackKind.connection) {
@@ -531,7 +531,7 @@ class _LoginScreenState extends State<LoginScreen>
         onFailure: (failure) {
           setState(() => _emailFailure = failure);
           if (failure != null) {
-            unawaited(Services.of(context).voice.speak(failure.message));
+            Services.of(context).voice.announce(failure.message);
           }
         },
       ),
