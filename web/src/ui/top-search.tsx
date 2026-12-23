@@ -1,29 +1,29 @@
+import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
+import { inHerd } from '../lib/animals';
+import { get } from '../lib/api';
+import { findHits, type Sources } from '../lib/find';
 import { kg, plural } from '../lib/format';
 import { useSearchBox } from '../lib/page-search';
-import { useAnimals } from '../lib/queries';
+import { useAnimals, usePaddocks, usePartners, useShipments } from '../lib/queries';
 import { plain } from '../lib/text';
 import type { Animal } from '../lib/types';
 import { EarTag } from './kit';
 import type { Page } from './sidebar';
 
-type Hit = { key: string; run: () => void; animal?: Animal; label?: string };
+type Hit = { key: string; run: () => void; animal?: Animal; kind?: string; label?: string };
 
-/** Busca do alto. Filtra a lista da tela aberta e, junto, acha animal e tela. Atalho: Ctrl K. */
+/**
+ * Busca do alto. Filtra a lista da tela aberta e, junto, acha animal, pasto, lote, embarque,
+ * pessoa, parceiro e tela, só do que a pessoa pode abrir. Atalho: Ctrl K.
+ */
 export function TopSearch({ pages }: { pages: Page[] }) {
-  return pages.some((item) => item.path === '/rebanho') ? <WithAnimals pages={pages} /> : <Box pages={pages} animals={[]} />;
-}
-
-function WithAnimals({ pages }: { pages: Page[] }) {
-  return <Box pages={pages} animals={useAnimals().data ?? []} />;
-}
-
-function Box({ pages, animals }: { pages: Page[]; animals: Animal[] }) {
   const navigate = useNavigate();
   const { query, setQuery, counts } = useSearchBox();
+  const location = useLocation();
   const input = useRef<HTMLInputElement>(null);
   const [focused, setFocused] = useState(false);
   const [cursor, setCursor] = useState(-1);
@@ -43,6 +43,28 @@ function Box({ pages, animals }: { pages: Page[]; animals: Animal[] }) {
   }, []);
 
   const term = plain(query);
+  // Nada é baixado antes de a pessoa escrever; depois vem do que a tela já guardou.
+  const can = (path: string) => !!term && pages.some((item) => item.path === path);
+  const animals = useAnimals(can('/rebanho') || can('/lotes'));
+  const paddocks = usePaddocks(can('/pastos'));
+  const shipments = useShipments(can('/embarques'));
+  const partners = usePartners(false, can('/parceiros'));
+  const people = useQuery({
+    queryKey: ['people'],
+    enabled: can('/pessoas'),
+    queryFn: async () => (await get<{ data: NonNullable<Sources['people']> }>('/admin/users')).data,
+  });
+  const asked = [animals, paddocks, shipments, partners, people];
+  const loading = asked.some((item) => item.isLoading);
+  const failed = asked.some((item) => item.isError);
+
+  // Quem vem de um achado chega com o nome já escrito na busca da tela.
+  useEffect(() => {
+    const busca = (location.state as { busca?: string } | null)?.busca;
+    if (busca) setQuery(busca);
+    // Só ao trocar de endereço: `setQuery` muda junto com ele.
+  }, [location.key]);
+
   const lists = counts.size > 0;
   const here = [...counts.values()].reduce((sum, count) => sum + count, 0);
   const close = () => {
@@ -50,19 +72,29 @@ function Box({ pages, animals }: { pages: Page[]; animals: Animal[] }) {
     setCursor(-1);
     input.current?.blur();
   };
-  const go = (path: string) => {
+  const go = (path: string, busca?: string) => {
     setQuery('');
     close();
-    navigate(path);
+    navigate(path, busca ? { state: { busca } } : undefined);
   };
 
+  const herd = can('/rebanho') ? animals.data ?? [] : [];
   const hits: Hit[] = !term ? [] : [
-    ...animals
+    ...herd
       .filter((animal) => [animal.visualTagNumber, animal.rfidCode, animal.secondaryRfidCode, animal.officialAnimalId]
         .some((value) => value && plain(value).includes(term)))
       .sort((a, b) => Number(plain(b.visualTagNumber ?? '') === term) - Number(plain(a.visualTagNumber ?? '') === term))
       .slice(0, 6)
       .map((animal) => ({ key: animal.animalId, animal, run: () => go(`/rebanho/${animal.animalId}`) })),
+    ...findHits(query, {
+      paddocks: can('/pastos') ? paddocks.data : undefined,
+      lots: can('/lotes')
+        ? [...new Set((animals.data ?? []).filter(inHerd).map((animal) => animal.herdLot?.trim() ?? '').filter(Boolean))]
+        : undefined,
+      shipments: can('/embarques') ? shipments.data : undefined,
+      people: can('/pessoas') ? people.data : undefined,
+      partners: can('/parceiros') ? partners.data : undefined,
+    }).map((found) => ({ key: found.key, kind: found.kind, label: found.label, run: () => go(found.path, found.busca) })),
     ...pages.filter((item) => plain(item.label).includes(term)).slice(0, 4)
       .map((item) => ({ key: item.path, label: item.label, run: () => go(item.path) })),
   ];
@@ -74,8 +106,8 @@ function Box({ pages, animals }: { pages: Page[]; animals: Animal[] }) {
       <input
         ref={input}
         type="search"
-        aria-label={lists ? 'Procurar nesta tela, animal ou outra tela' : 'Procurar animal ou tela'}
-        placeholder={lists ? 'Procurar nesta tela ou um brinco' : 'Procurar brinco ou tela'}
+        aria-label={lists ? 'Procurar nesta tela ou na fazenda' : 'Procurar na fazenda'}
+        placeholder={lists ? 'Procurar nesta tela ou um brinco' : 'Procurar brinco, pasto, nome…'}
         title="Atalho: Ctrl K"
         autoComplete="off"
         value={query}
@@ -97,7 +129,9 @@ function Box({ pages, animals }: { pages: Page[]; animals: Animal[] }) {
         // O clique não tira o foco do campo, senão a lista some antes de abrir o item.
         <div className="search-results" onMouseDown={(event) => event.preventDefault()}>
           {lists && <p>{here === 0 ? `Nada com “${query.trim()}” nesta tela.` : `${plural(here, 'resultado', 'resultados')} nesta tela.`}</p>}
-          {!lists && hits.length === 0 && <p>Nada com “{query.trim()}”.</p>}
+          {loading && <p>Procurando…</p>}
+          {!loading && failed && <p>Não deu para procurar em tudo. Tente de novo.</p>}
+          {!lists && !loading && !failed && hits.length === 0 && <p>Nada com “{query.trim()}”.</p>}
           {hits.map((hit, index) => (
             <button key={hit.key} type="button" className={index === cursor ? 'on' : ''} onClick={hit.run}>
               {hit.animal ? (
@@ -105,7 +139,7 @@ function Box({ pages, animals }: { pages: Page[]; animals: Animal[] }) {
                   <EarTag number={hit.animal.visualTagNumber} size={34} />
                   <span>{hit.animal.sex === 'F' ? 'Fêmea' : 'Macho'}, {kg(hit.animal.lastWeightKg)}</span>
                 </>
-              ) : <span>Ir para {hit.label}</span>}
+              ) : <span>{hit.kind ? `${hit.kind}: ${hit.label}` : `Ir para ${hit.label}`}</span>}
             </button>
           ))}
         </div>

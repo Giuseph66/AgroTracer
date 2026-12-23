@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { dueState, examIn, hasWords, inPeriod, plate, shipmentIn, stockingOf, words } from '../src/lib/find.ts';
+import { dueState, examIn, findHits, hasWords, inPeriod, plate, shipmentIn, stockingOf, words } from '../src/lib/find.ts';
 import { dayOf, setFarmClock } from '../src/lib/format.ts';
 
 test('cada palavra precisa aparecer, sem ligar para acento nem maiúscula', () => {
@@ -68,4 +68,25 @@ test('situação do embarque', () => {
   assert.equal(shipmentIn('sem-gta', row), true);
   assert.equal(shipmentIn('divergencia', { ...row, status: 'RECEIVED', missingCount: 1 }), true);
   assert.equal(shipmentIn('recebido', row), false);
+});
+
+test('a busca do alto acha pasto, lote, embarque, pessoa e parceiro', () => {
+  const from = {
+    paddocks: [{ id: 'p1', name: 'Pasto da Represa' }],
+    lots: ['Engorda 03'],
+    shipments: [
+      { shipmentId: 's1', status: 'DRAFT', dispatchedAt: null, originName: 'Santa Rita', destinationName: 'Frigorífico Vale', gtaNumber: null, vehiclePlate: 'ABC1D23', driverName: null },
+      { shipmentId: 's2', status: 'CANCELLED', dispatchedAt: null, originName: 'Santa Rita', destinationName: 'Frigorífico Vale', gtaNumber: null, vehiclePlate: null, driverName: null },
+    ],
+    people: [{ id: 'u1', name: 'José Antônio' }],
+    partners: [{ id: 'c1', name: 'Leilão Boa Vista', municipality: 'Jataí' }],
+  };
+  assert.deepEqual(findHits('pasto represa', from).map((hit) => hit.path), ['/pastos?pasto=p1']);
+  assert.deepEqual(findHits('engorda', from).map((hit) => hit.path), ['/lotes?lote=Engorda%2003']);
+  // Pasta cancelada sem ter saído não aparece na lista, então também não aqui.
+  assert.deepEqual(findHits('frigorifico', from).map((hit) => hit.key), ['embarque-s1']);
+  assert.deepEqual(findHits('abc-1d23', from).map((hit) => hit.path), ['/embarques?pasta=s1']);
+  assert.deepEqual(findHits('jose', from).map((hit) => [hit.path, hit.busca]), [['/pessoas', 'José Antônio']]);
+  assert.deepEqual(findHits('jatai', from).map((hit) => hit.busca), ['Leilão Boa Vista']);
+  assert.deepEqual(findHits('  ', from), []);
 });

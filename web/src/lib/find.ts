@@ -82,3 +82,55 @@ export function shipmentIn(situation: string, row: ShipmentLike): boolean {
     default: return true;
   }
 }
+
+// ------------------------------------------------------------- busca do alto
+
+/** Um item achado fora da tela: para onde ir e, se preciso, o que já vai escrito na busca de lá. */
+export type Found = { key: string; kind: string; label: string; path: string; busca?: string };
+
+export type Sources = {
+  paddocks?: { id: string; name: string }[];
+  lots?: string[];
+  people?: { id: string; name: string; phone?: string | null }[];
+  partners?: { id: string; name: string; municipality?: string | null; cnpj?: string | null; phone?: string | null }[];
+  shipments?: {
+    shipmentId: string; status: string; dispatchedAt: string | null; originName: string;
+    destinationName: string | null; gtaNumber: string | null; vehiclePlate: string | null; driverName: string | null;
+  }[];
+};
+
+/**
+ * Pasto, lote, embarque, pessoa e parceiro que têm o que foi escrito. Poucos de cada,
+ * para a lista caber na tela: quem quer todos abre a tela e procura lá.
+ */
+export function findHits(query: string, from: Sources, each = 3): Found[] {
+  if (!query.trim()) return [];
+  const pick = <T>(rows: T[] | undefined, text: (row: T) => string, hit: (row: T) => Found) =>
+    (rows ?? []).filter((row) => hasWords(text(row), query)).slice(0, each).map(hit);
+  const typed = query.trim();
+  return [
+    ...pick(from.paddocks, (row) => words('pasto', row.name), (row) => ({
+      key: `pasto-${row.id}`, kind: 'Pasto', label: row.name, path: `/pastos?pasto=${encodeURIComponent(row.id)}`,
+    })),
+    ...pick(from.lots, (name) => words('lote', name), (name) => ({
+      key: `lote-${name}`, kind: 'Lote', label: name, path: `/lotes?lote=${encodeURIComponent(name)}`,
+    })),
+    // A lista de embarques mostra só pasta em preparo e o que já saiu.
+    ...pick(
+      from.shipments?.filter((row) => row.status === 'DRAFT' || row.dispatchedAt),
+      (row) => words(row.originName, row.destinationName, row.gtaNumber, plate(row.vehiclePlate), row.driverName),
+      (row) => ({
+        key: `embarque-${row.shipmentId}`, kind: 'Embarque',
+        label: words(row.destinationName ?? 'sem destino', row.gtaNumber && `GTA ${row.gtaNumber}`, row.vehiclePlate),
+        ...(row.status === 'DRAFT'
+          ? { path: `/embarques?pasta=${encodeURIComponent(row.shipmentId)}` }
+          : { path: '/embarques', busca: typed }),
+      })),
+    ...pick(from.people, (row) => words(row.name, row.phone), (row) => ({
+      key: `pessoa-${row.id}`, kind: 'Pessoa', label: row.name, path: '/pessoas', busca: row.name,
+    })),
+    ...pick(from.partners, (row) => words(row.name, row.municipality, row.cnpj, row.phone), (row) => ({
+      key: `parceiro-${row.id}`, kind: 'Parceiro', label: row.name, path: '/parceiros', busca: row.name,
+    })),
+  ];
+}
