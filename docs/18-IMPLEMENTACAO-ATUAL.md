@@ -335,6 +335,12 @@ pode ser visto, feito ou adiado (`POST /v1/alerts/inbox`, `core.alert_state`, po
 - Aviso do navegador é escolha por computador e só com o site aberto.
 - `GET /v1/alerts` não mudou de formato (painel e aplicativo).
 
+### Parceiros no site (23/12/2026)
+
+Cada parceiro tem página (`/parceiros/:id`) com linha do tempo, somas do período,
+filtro por tipo e data, e **combinados** com prazo, valor, correção e
+encerramento (Doc 25, migração 025). A lista usa a busca do alto.
+
 ## 3. Como rodar
 
 Ver `README.md` (raiz). Resumo: compose (banco 5433) → `api: npm run build &&
