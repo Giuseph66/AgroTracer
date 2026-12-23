@@ -497,7 +497,7 @@ async function packerShipment(pool: Pool, { user }: Scope, id: string) {
   if (!sees(user, 'SHIPMENTS') || !/^[0-9a-f-]{36}$/i.test(id)) throw new NotFoundException('embarque não encontrado');
   const { rows } = await pool.query(
     `SELECT s.dispatched_at AS "dispatchedAt", s.gta_number AS gta, s.gta_uf AS uf, s.vehicle_plate AS plate,
-            COALESCE(d.name, x.name) AS destination, to_char(g.valid_until, 'YYYY-MM-DD') AS "gtaUntil",
+            COALESCE(d.name, x.name) AS destination, to_char(g.valid_until, 'YYYY-MM-DD') AS "gtaUntil", g.document_id AS guide,
             (SELECT COALESCE(array_agg(sa.animal_id), '{}') FROM core.shipment_animal sa
               WHERE sa.shipment_id = s.id AND sa.discrepancy IS DISTINCT FROM 'EXCESS') AS animals
        FROM core.shipment s
@@ -509,8 +509,15 @@ async function packerShipment(pool: Pool, { user }: Scope, id: string) {
   const shipment = rows[0] as Row | undefined;
   if (!shipment) throw new NotFoundException('embarque não encontrado');
   const documents = !sees(user, 'DOCUMENTS') ? null : (await pool.query(
-    `SELECT f.document_class AS class, f.title FROM core.shipment s
-      CROSS JOIN LATERAL ${FOLDER_DOCUMENTS} f WHERE s.id = $1 ORDER BY 1, 2`, [id])).rows as Row[];
+    // Guia trocada não vale para quem compra: da GTA só sai a atual, na versão mais nova.
+    `WITH RECURSIVE guide AS (
+       SELECT d.id FROM core.document d WHERE d.id = $2
+       UNION SELECT n.id FROM guide g JOIN core.document n ON n.previous_version_id = g.id
+     )
+     SELECT f.document_class AS class, f.title FROM core.shipment s
+       CROSS JOIN LATERAL ${FOLDER_DOCUMENTS} f
+      WHERE s.id = $1 AND (f.document_class <> 'GTA' OR $2::uuid IS NULL OR f.id IN (SELECT id FROM guide))
+      ORDER BY 1, 2`, [id, shipment.guide])).rows as Row[];
   return { shipment, animals: shipment.animals as string[], documents };
 }
 
