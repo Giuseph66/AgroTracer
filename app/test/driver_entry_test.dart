@@ -5,6 +5,7 @@ import 'package:traceagro_app/core/auth/auth_session.dart';
 import 'package:traceagro_app/core/services.dart';
 import 'package:traceagro_app/core/ui_profile/ui_style.dart';
 import 'package:traceagro_app/core/voice/voice.dart';
+import 'package:traceagro_app/core/widgets/cattle_truck.dart';
 import 'package:traceagro_app/features/auth/driver_entry.dart';
 import 'package:traceagro_app/features/home/driver_home_screen.dart';
 import 'package:traceagro_app/features/onboarding/onboarding_screen.dart';
@@ -73,6 +74,37 @@ void main() {
     // A tela de baixo é a mesma: não recomeçou.
     expect(tester.state(find.byType(DriverHomeScreen)), same(home));
     services.sync.stop();
+  });
+
+  testWidgets('o caminhão não passa da borda da placa', (tester) async {
+    phone(tester, const Size(412, 915));
+    final sign = GlobalKey<DriverSignState>();
+    Widget build({bool leaving = false}) => MaterialApp(
+      home: Scaffold(
+        body: DriverSign(
+          key: sign,
+          leaving: leaving,
+          child: const SizedBox(height: 40),
+        ),
+      ),
+    );
+
+    Future<void> watch() async {
+      for (var i = 0; i < 20; i++) {
+        final road = tester.getRect(find.byType(DriverSign));
+        final truck = tester.getRect(find.byType(CattleTruck));
+        expect(truck.left, greaterThanOrEqualTo(road.left));
+        expect(truck.right, lessThanOrEqualTo(road.right));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    await tester.pumpWidget(build());
+    await watch();
+    sign.currentState!.reverseOut();
+    await watch();
+    await tester.pumpWidget(build(leaving: true));
+    await watch();
   });
 
   testWidgets('um toque pula a travessia', (tester) async {
