@@ -33,6 +33,7 @@ import { v7 as uuidv7 } from 'uuid';
 import { AuthPrincipal } from '../auth/auth.types';
 import { requireAllFarms, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
+import { changes } from '../database/changes';
 import { PG_POOL } from '../database/database.module';
 import { matchesAll, pageSizeOf, searchWords } from '../database/search';
 
@@ -288,16 +289,16 @@ export class HealthController {
     @Req() request: Scoped,
   ) {
     requireRole(request.user, PROTOCOL_WRITERS);
-    const current = (await this.pool.query<Protocol>(
-      `${PROTOCOLS} AND p.id = $2`, [request.user.organizationId, id])).rows[0];
+    const find = `${PROTOCOLS} AND p.id = $2`;
+    const current = (await this.pool.query<Protocol>(find, [request.user.organizationId, id])).rows[0];
     if (!current) throw new NotFoundException('regra não encontrada');
     if (!current.propertyId || !request.user.propertyIds?.includes(current.propertyId)) {
       requireAllFarms(request.user);
     }
     // Ausente mantém; `null` limpa.
-    const changes = Object.fromEntries(
+    const sent = Object.fromEntries(
       Object.entries(body).filter(([, value]) => value !== undefined));
-    const next: Protocol = { ...current, ...changes, id };
+    const next: Protocol = { ...current, ...sent, id };
     // Produto desligado depois não pode impedir de desligar a regra.
     await this.check(request.user, next, next.productCode !== current.productCode);
     await this.pool.query(
@@ -308,9 +309,12 @@ export class HealthController {
         WHERE id = $1 AND organization_id = $10`,
       [...values(next), request.user.organizationId],
     );
-    await audit(this.pool, request.user, 'HEALTH_PROTOCOL_UPDATED', 'HEALTH_PROTOCOL', id, {
-      name: next.name, ...changes,
-    });
+    const saved = (await this.pool.query(find, [request.user.organizationId, id])).rows[0];
+    const diff = changes(inWords(current), inWords(saved), PROTOCOL_FIELDS);
+    if (Object.keys(diff.after).length) {
+      await audit(this.pool, request.user, 'HEALTH_PROTOCOL_UPDATED', 'HEALTH_PROTOCOL', id,
+        { name: next.name, fields: Object.keys(diff.after), ...diff });
+    }
     return { data: next };
   }
 
@@ -408,6 +412,17 @@ export class HealthController {
 }
 
 /** Mesma ordem no INSERT e no UPDATE. */
+const PROTOCOL_FIELDS = [
+  'name', 'productName', 'sex', 'minAgeMonths', 'maxAgeMonths', 'repeatDays', 'propertyName', 'active',
+] as const;
+
+/** A regra como o "Quem mexeu" a mostra: nomes, nunca códigos. */
+const inWords = (row: Record<string, unknown>): Record<string, unknown> => ({
+  ...row,
+  sex: row.sex === 'F' ? 'fêmeas' : row.sex === 'M' ? 'machos' : 'todos',
+  propertyName: row.propertyName ?? 'todas as fazendas',
+});
+
 const values = (p: Protocol) => [
   p.id, p.name, p.productCode, p.sex, p.minAgeMonths, p.maxAgeMonths,
   p.repeatDays, p.propertyId, p.active,

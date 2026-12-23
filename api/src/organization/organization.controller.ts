@@ -17,6 +17,7 @@ import { Pool } from 'pg';
 import { AuthPrincipal } from '../auth/auth.types';
 import { refuseSupport, requireAllFarms, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
+import { changes } from '../database/changes';
 import { PG_POOL } from '../database/database.module';
 import { backup } from './backup';
 
@@ -96,15 +97,20 @@ export class OrganizationController {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      const { rows: [before] } = await client.query(`${SELECT} FOR UPDATE`, [id]);
       await client.query(
         `UPDATE core.organization
             SET ${fields.map((key, index) => `${COLUMNS[key]} = $${index + 2}`).join(', ')}
           WHERE id = $1`,
         [id, ...fields.map((key) => body[key])],
       );
-      // Só o nome dos campos: telefone e e-mail não vão para a auditoria.
-      await audit(client, request.user, 'ORGANIZATION_UPDATED', 'ORGANIZATION', id, { fields });
       const { rows } = await client.query(SELECT, [id]);
+      // Telefone, e-mail e CNPJ aparecem só como "mudou".
+      const moved = fields.filter((key) => before[key] !== rows[0][key]);
+      if (moved.length) {
+        await audit(client, request.user, 'ORGANIZATION_UPDATED', 'ORGANIZATION', id,
+          { fields: moved, ...changes(before, rows[0], ['legalName', 'tradeName', 'municipality', 'uf']) });
+      }
       await client.query('COMMIT');
       return { data: rows[0] };
     } catch (error) {

@@ -5,6 +5,7 @@ import { useEffect, useId, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { get } from '../lib/api';
+import { AREAS } from '../lib/areas';
 import { useAuth } from '../lib/auth';
 import { describe } from '../lib/describe';
 import { date, dateTime, number, plural, NONE } from '../lib/format';
@@ -14,6 +15,7 @@ import { usePaddocks, useProducts } from '../lib/queries';
 import type { AuditEntry } from '../lib/types';
 import { Badge, Button, Card, Dialog, Empty, Field, Loaded, PageHead } from '../ui/kit';
 import { PageSizeSelect, usePageSize } from '../ui/page-size';
+import { PickerField } from '../ui/picker';
 
 const ACTIONS: Record<string, string> = {
   PARTNER_CREATED: 'Cadastro de parceiro',
@@ -70,6 +72,10 @@ const ACTIONS: Record<string, string> = {
   TWO_STEP_DISABLED: 'Duas etapas desligada',
   PLATFORM_ADMIN_SET: 'Administrador da plataforma',
   DEVICE_ENTERED: 'Entrada no aparelho',
+  SITE_ENTERED: 'Entrada no site',
+  ROLE_CREATED: 'Cadastro de papel',
+  ROLE_UPDATED: 'Mudança em papel',
+  ROLE_ARCHIVED: 'Papel excluído',
   DEVICE_REFUSED: 'Tentativa em aparelho bloqueado',
 };
 
@@ -83,7 +89,8 @@ const FIELDS: Record<string, string> = {
   description: 'descrição', capacityHead: 'capacidade', carrierPartnerId: 'transportadora',
   licenseValidUntil: 'validade do documento', licenseCategory: 'categoria da CNH', autonomous: 'autônomo',
   tradeName: 'nome fantasia', legalName: 'nome', email: 'e-mail', stateRegistration: 'inscrição estadual',
-  officialPropertyCode: 'código oficial', productCode: 'produto', sex: 'sexo', minAgeMonths: 'idade mínima',
+  officialPropertyCode: 'código oficial', productCode: 'produto', productName: 'produto', propertyName: 'fazenda',
+  sex: 'sexo', minAgeMonths: 'idade mínima',
   maxAgeMonths: 'idade máxima', repeatDays: 'repetição', propertyId: 'fazenda', userId: 'entrada no sistema',
   note: 'anotação', carrierName: 'transportadora', userName: 'pessoa ligada', roleNames: 'papéis', status: 'situação', label: 'nome do aparelho', uiMode: 'modo do aplicativo', activeIngredient: 'princípio ativo', withdrawalSlaughterDays: 'carência de abate',
   withdrawalMilkDays: 'carência de leite', target: 'doença que previne',
@@ -119,6 +126,7 @@ function sentence(entry: AuditEntry): string {
     VEHICLE: text(detail.plate),
     DOCUMENT: text(detail.name),
     HEALTH_PROTOCOL: text(detail.name),
+    ROLE: text(detail.name),
     ORGANIZATION: text(detail.name),
     API_KEY: text(detail.name),
     CONFLICT: PROBLEMS[text(detail.type)]?.title.toLowerCase() ?? '',
@@ -168,6 +176,7 @@ function headline(entry: Entry): string {
   const animal = entry.targetType === 'ANIMAL' && entry.targetName ? `, animal ${entry.targetName}` : '';
   if (entry.source === 'field') return `${who} registrou: ${what}${animal}`;
   if (entry.source === 'refused') return `Recusado: ${what}, de ${entry.actorName ?? 'alguém'}${animal}`;
+  if (entry.action === 'SITE_ENTERED') return `${who} entrou no site`;
   if (entry.source === 'entry') return `${who} entrou no aparelho ${entry.targetName ?? ''}`.trim();
   if (entry.action === 'DEVICE_REFUSED' && entry.detail?.how === 'session') {
     return `O aplicativo aberto no aparelho bloqueado ${entry.targetName ?? ''} foi recusado (${who})`;
@@ -200,6 +209,10 @@ function value(field: string, raw: unknown): string {
 
 type Change = { field: string; before: string; after: string };
 
+/** `area.HERD` é a parte do sistema que um papel alcança. */
+const fieldName = (field: string) =>
+  FIELDS[field] ?? AREAS.find((area) => `area.${area.key}` === field)?.label ?? 'outro dado';
+
 function changesOf(entry: Entry): { rows: Change[]; hidden: string[] } {
   if (entry.action === 'CORRECTED') {
     const after = (entry.payload?.correctedFields ?? {}) as Record<string, unknown>;
@@ -216,11 +229,11 @@ function changesOf(entry: Entry): { rows: Change[]; hidden: string[] } {
   const before = (detail.before ?? {}) as Record<string, unknown>;
   const after = (detail.after ?? {}) as Record<string, unknown>;
   const rows = Object.keys(after).map((field) => ({
-    field: FIELDS[field] ?? 'outro dado', before: value(field, before[field]), after: value(field, after[field]),
+    field: fieldName(field), before: value(field, before[field]), after: value(field, after[field]),
   }));
   const listed = [detail.changed, detail.fields].flatMap((list) => Array.isArray(list) ? list.map(String) : []);
   const hidden = [...new Set([
-    ...listed.filter((field) => !(field in after)).map((field) => FIELDS[field] ?? 'outro dado'),
+    ...listed.filter((field) => !(field in after)).map(fieldName),
     ...(detail.phoneChanged ? ['telefone'] : []),
     ...(detail.emailChanged ? ['e-mail'] : []),
     ...(detail.passwordChanged ? ['senha'] : []),
@@ -256,6 +269,8 @@ function linkOf(entry: Entry): { to: string; text: string } | null {
     DRIVER: ['/frota?aba=motoristas', 'Ver em Frota'],
     PROPERTY: ['/propriedades', 'Ver em Propriedades'],
     DOCUMENT: ['/documentos', 'Ver em Documentos'],
+    HEALTH_PROTOCOL: ['/calendario', 'Ver no Calendário'],
+    ROLE: ['/papeis', 'Ver em Papéis e acessos'],
     ORGANIZATION: ['/ajustes', 'Ver em Ajustes'],
     CONFLICT: ['/pendencias', 'Ver em Pendências'],
   };
@@ -281,7 +296,7 @@ export function AuditPage() {
 const SOURCES = [
   ['admin', 'Mudanças de cadastro e acesso'],
   ['field', 'Registros do campo e do site'],
-  ['entry', 'Entradas em aparelho'],
+  ['entry', 'Entradas no site e em aparelho'],
   ['refused', 'Registros recusados'],
 ] as const;
 
@@ -342,31 +357,22 @@ function Book() {
   return (
     <>
       <div className="filters">
-        <Field label="Tipo">
-          <select value={filters.tipo} onChange={(event) => set('tipo', event.target.value)}>
-            <option value="">Tudo</option>
-            {SOURCES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-          </select>
-        </Field>
-        <Field label="O que foi feito">
-          <select value={filters.acao} onChange={(event) => set('acao', event.target.value)}>
-            <option value="">Tudo</option>
-            {actions.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
-          </select>
-        </Field>
-        <Field label="De onde">
-          <select value={filters.origem} onChange={(event) => set('origem', event.target.value)}>
-            <option value="">Site e aplicativo</option>
-            <option value="site">Site</option>
-            <option value="app">Aplicativo</option>
-          </select>
-        </Field>
-        <Field label="Quem">
-          <select value={filters.pessoa} onChange={(event) => set('pessoa', event.target.value)}>
-            <option value="">Todos</option>
-            {options.data?.people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-          </select>
-        </Field>
+        <PickerField
+          label="Tipo" value={filters.tipo} onChange={(next) => set('tipo', next)}
+          options={[{ value: '', label: 'Tudo' }, ...SOURCES.map(([value, label]) => ({ value, label }))]}
+        />
+        <PickerField
+          label="O que foi feito" value={filters.acao} onChange={(next) => set('acao', next)}
+          options={[{ value: '', label: 'Tudo' }, ...actions.map((item) => ({ value: item.code, label: item.name }))]}
+        />
+        <PickerField
+          label="De onde" value={filters.origem} onChange={(next) => set('origem', next)}
+          options={[{ value: '', label: 'Site e aplicativo' }, { value: 'site', label: 'Site' }, { value: 'app', label: 'Aplicativo' }]}
+        />
+        <PickerField
+          label="Quem" value={filters.pessoa} onChange={(next) => set('pessoa', next)}
+          options={[{ value: '', label: 'Todos' }, ...(options.data?.people ?? []).map((person) => ({ value: person.id, label: person.name }))]}
+        />
         <Field label="Desde">
           <input type="date" value={filters.de} onChange={(event) => set('de', event.target.value)} />
         </Field>

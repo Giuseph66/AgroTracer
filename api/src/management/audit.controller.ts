@@ -40,7 +40,7 @@ const only = (value: unknown, keys: string[]) => value && typeof value === 'obje
  * recusou. `$1` é a organização; `$2`, os registros de área que a pessoa não vê.
  */
 const BOOK = `
-  SELECT CASE WHEN l.action = 'DEVICE_ENTERED' THEN 'entry' ELSE 'admin' END AS source,
+  SELECT CASE WHEN l.action IN ('DEVICE_ENTERED', 'SITE_ENTERED') THEN 'entry' ELSE 'admin' END AS source,
          l.id::text AS id, l.action, l.at, NULL::timestamptz AS received_at, l.actor_id,
          l.device_id, lower(l.origin) AS origin, l.target_type, l.target_id,
          l.detail, NULL::jsonb AS payload, NULL::jsonb AS previous

@@ -45,6 +45,7 @@ import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
 import { eventName, matchesAll, pageSizeOf, searchWords } from '../database/search';
 import { assertRoom, lockOrganization } from '../plans/limits';
+import { changes } from '../database/changes';
 import { insertProperty, needsApproval } from '../plans/properties';
 import { EventType } from '../events/event.dto';
 
@@ -445,8 +446,8 @@ export class ManagementController {
       // Trava as fazendas da organização: duas desativações ao mesmo tempo
       // não podem deixá-la sem nenhuma.
       const { rows: mine } = await client.query(
-        `SELECT id, name, active, uf, state_registration AS "stateRegistration",
-                official_property_code AS "officialPropertyCode"
+        `SELECT id, name, municipality, active, uf, state_registration AS "stateRegistration",
+                official_property_code AS "officialPropertyCode", lat, lon
            FROM core.property WHERE organization_id = $1 ORDER BY id FOR UPDATE`,
         [request.user.organizationId],
       );
@@ -491,11 +492,18 @@ export class ManagementController {
           WHERE id = $1`,
         [id, ...fields.map((key) => body[key])],
       );
-      // Só o nome dos campos: coordenada não vai para a auditoria (P3).
-      await audit(client, request.user, 'PROPERTY_UPDATED', 'PROPERTY', id, {
-        name: body.name ?? target.name, fields,
-        ...(body.active !== undefined && { active: body.active }),
-      });
+      const { rows: [saved] } = await client.query(
+        `SELECT name, municipality, active, uf, state_registration AS "stateRegistration",
+                official_property_code AS "officialPropertyCode", lat, lon
+           FROM core.property WHERE id = $1`, [id]);
+      // Inscrições e posição (P3) aparecem só como "mudou".
+      const moved = fields.filter((key) =>
+        String(target[key] ?? '') !== String((saved as Record<string, unknown>)[key] ?? ''));
+      if (moved.length) {
+        await audit(client, request.user, 'PROPERTY_UPDATED', 'PROPERTY', id, {
+          name: saved.name, fields: moved, ...changes(target, saved, ['name', 'municipality', 'uf', 'active']),
+        });
+      }
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');

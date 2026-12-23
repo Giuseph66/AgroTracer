@@ -337,6 +337,7 @@ export const ROLES: Record<string, string> = {
 export const AUDIT: Record<string, string> = {
   USER_CREATED: 'cadastrou a pessoa',
   USER_ACCESS_UPDATED: 'mudou o acesso de',
+  SITE_ENTERED: 'entrou no site',
   ROLE_CREATED: 'criou o papel',
   ROLE_UPDATED: 'mudou o papel',
   ROLE_ARCHIVED: 'excluiu o papel',
