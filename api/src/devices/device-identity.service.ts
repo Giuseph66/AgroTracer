@@ -71,7 +71,7 @@ export class DeviceIdentityService {
     } catch (error) {
       await client.query('ROLLBACK');
       // Fora da transação desfeita, senão o histórico iria embora com ela.
-      if (error instanceof BlockedDevice) await this.refused(error.device, userId, info.ip);
+      if (error instanceof BlockedDevice) await this.refused(error.device, userId, 'entry', info.ip);
       throw error;
     } finally {
       client.release();
@@ -91,16 +91,24 @@ export class DeviceIdentityService {
     return rows[0];
   }
 
-  /** Histórico de quem tentou usar um telefone bloqueado. */
-  private async refused(device: Blocked, userId: string | null, ip?: string) {
+  /**
+   * Histórico de quem tentou usar um telefone bloqueado. `session` é o app que
+   * já estava aberto e `entry` é alguém digitando código ou senha: cada um tem a
+   * própria janela, para o primeiro não esconder o segundo.
+   */
+  private async refused(
+    device: Blocked, userId: string | null, how: 'session' | 'entry', ip?: string,
+  ) {
     await this.pool.query(
       `INSERT INTO core.audit_log
-         (id, actor_id, organization_id, action, target_type, target_id, ip, origin, device_id)
-       SELECT $1, $2, $3, 'DEVICE_REFUSED', 'DEVICE', $4::uuid::text, $5::inet, 'APP', $4::uuid
+         (id, actor_id, organization_id, action, target_type, target_id, ip, origin, device_id, detail)
+       SELECT $1, $2, $3, 'DEVICE_REFUSED', 'DEVICE', $4::uuid::text, $5::inet, 'APP', $4::uuid,
+              jsonb_build_object('how', $7::text)
         WHERE NOT EXISTS (SELECT 1 FROM core.audit_log
                WHERE device_id = $4::uuid AND action = 'DEVICE_REFUSED'
+                 AND detail->>'how' = $7
                  AND at > now() - make_interval(mins => $6))`,
-      [uuidv7(), userId, device.organizationId, device.id, ip ?? null, REFUSED_EVERY_MINUTES]);
+      [uuidv7(), userId, device.organizationId, device.id, ip ?? null, REFUSED_EVERY_MINUTES, how]);
   }
 
   /** Só com a organização travada. */
@@ -140,7 +148,7 @@ export class DeviceIdentityService {
     );
     if (!rows[0]) return;
     if (rows[0].status !== 'ACTIVE') {
-      await this.refused({ id: deviceId, ...rows[0] }, userId);
+      await this.refused({ id: deviceId, ...rows[0] }, userId, 'session');
       throw new UnauthorizedException(refusal(rows[0].note));
     }
     if (rows[0].stale) {
@@ -223,7 +231,7 @@ export class DeviceIdentityService {
       return { userId: found.userId as string, deviceId };
     } catch (error) {
       await client.query('ROLLBACK');
-      if (error instanceof BlockedDevice) await this.refused(error.device, tried, ip);
+      if (error instanceof BlockedDevice) await this.refused(error.device, tried, 'entry', ip);
       // Recusa do plano não é tentativa errada: o código estava certo.
       const refused = (error as { response?: { code?: string } }).response?.code;
       if (refused?.startsWith('ERR-PLAN-')) this.attempts = this.attempts.filter((item) => item !== attempt);
