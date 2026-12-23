@@ -50,6 +50,8 @@ const ACTIONS: Record<string, string> = {
   DOCUMENT_READ: 'Documento aberto',
   CLIENT_CREATED: 'Cadastro de cliente',
   RELEASE_MARKED: 'Versão do aplicativo',
+  ANNOUNCEMENT_PUBLISHED: 'Comunicado publicado',
+  ANNOUNCEMENT_WITHDRAWN: 'Comunicado tirado do ar',
   LOGO_CHANGED: 'Logotipo',
   LOGO_REMOVED: 'Logotipo tirado',
   CLIENT_UPDATED: 'Mudança em cliente',

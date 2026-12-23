@@ -113,6 +113,8 @@ const PERMISSION_AREAS: Record<string, [Level, readonly Area[]]> = {
 const ROUTES: Record<string, Rule> = {
   'auth': 'FREE',
   'me': 'FREE',
+  // Vale para qualquer pessoa da conta, inclusive o motorista.
+  'announcements': 'FREE',
   // É de quem cuida da plataforma, que não tem papel próprio.
   'platform': 'FREE',
   // Cada registro é conferido pelo tipo, na data em que aconteceu.

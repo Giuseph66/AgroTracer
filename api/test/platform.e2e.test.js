@@ -572,3 +572,27 @@ test('logotipo do cliente: só imagem de verdade, lida pela conta e por mais nin
   assert.equal(ok(await call('/organization/logo', { token: y.token })).logo, null);
   assert.equal(ok(await send(fresh.token, undefined, 'DELETE')).logo, null);
 });
+
+test('comunicado: a plataforma escreve, cada pessoa fecha a sua, o suporte não fecha', async () => {
+  const fresh = await newClient('comunicado');
+  const title = `Manutenção ${stamp}`;
+  const mine = async (token) => ok(await call('/announcements', { token })).filter((item) => item.title === title);
+  const post = (token, body) => call('/platform/announcements', { token, body });
+  assert.equal((await post(fresh.token, { title, body: 'Texto' })).status, 403);
+  assert.equal((await post(platform.token, { title, body: '' })).status, 400);
+  const { id } = ok(await post(platform.token, { title, body: 'Sábado o sistema para por uma hora.' }), 201);
+  await post(platform.token, { title: `Antigo ${stamp}`, body: 'Já passou.', endsOn: '2020-01-01' });
+  assert.equal((await mine(fresh.token)).length, 1);
+  assert.equal(ok(await call('/announcements', { token: fresh.token })).some((item) => item.title === `Antigo ${stamp}`), false);
+  assert.deepEqual(ok(await call('/announcements', { token: platform.token })), []);
+
+  const support = ok(await call(`/platform/clients/${fresh.id}/support`, { token: platform.token, body: { reason: 'conferir a faixa' } }), 201);
+  assert.equal((await call(`/announcements/${id}/dismiss`, { token: platform.token, support: support.id, method: 'POST' })).status, 403);
+  ok(await call(`/platform/support/${support.id}/end`, { token: platform.token, method: 'POST' }));
+
+  ok(await call(`/announcements/${id}/dismiss`, { token: fresh.token, method: 'POST' }));
+  assert.equal((await mine(fresh.token)).length, 0);
+  assert.equal((await mine(x.token)).length, 1);
+  ok(await call(`/platform/announcements/${id}/withdraw`, { token: platform.token, method: 'POST' }));
+  assert.equal((await mine(x.token)).length, 0);
+});

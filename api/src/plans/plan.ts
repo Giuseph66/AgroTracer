@@ -151,6 +151,8 @@ export const BASE_ROUTES = [
   'GET platform/property-requests', 'POST platform/property-requests/:requestId/decide',
   'GET platform/release', 'PUT platform/release',
   'GET organization/logo', 'POST organization/logo', 'DELETE organization/logo',
+  'GET platform/announcements', 'POST platform/announcements', 'POST platform/announcements/:id/withdraw',
+  'GET announcements', 'POST announcements/:id/dismiss',
   // Conferem cada registro pelo tipo.
   'GET events/web/types', 'POST events/web', 'POST events', 'POST sync/batches', 'GET devices/:id/sync-state',
   'GET events', 'GET alerts', 'GET alerts/kinds', 'GET alerts/inbox', 'POST alerts/inbox', 'GET live', 'GET dashboard', 'GET audit', 'GET audit/options', 'GET onboarding',

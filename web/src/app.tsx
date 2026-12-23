@@ -20,6 +20,7 @@ import { NoticeBell } from './ui/attention';
 import { Entrance } from './ui/entrance';
 import { Barn, Calf, Cow, Fence, Needle, Trough, Truck } from './ui/field-icons';
 import { Avatar, Button, Card, Empty, messageOf } from './ui/kit';
+import { Announcements } from './ui/announcements';
 import { PrintBrand } from './ui/print-brand';
 import { PasswordForm } from './ui/password';
 import { Picker } from './ui/picker';
@@ -75,6 +76,7 @@ const ClientPage = page(() => import('./pages/clients'), 'ClientPage');
 const PlansPage = page(() => import('./pages/plans'), 'PlansPage');
 const FarmRequestsPage = page(() => import('./pages/plans'), 'FarmRequestsPage');
 const SupportPage = page(() => import('./pages/support'), 'SupportPage');
+const AnnouncementsPage = page(() => import('./pages/announcements'), 'AnnouncementsPage');
 
 const HERD = 'Rebanho';
 const CARE = 'Sanidade';
@@ -129,6 +131,7 @@ const PLATFORM_PAGES: Page[] = [
   { path: '/planos', label: 'Planos', icon: Layers, group: '', roles: ['ADMP'], area: 'ORGANIZATION', screen: PlansPage },
   { path: '/pedidos', label: 'Pedidos de fazenda', short: 'Pedidos', icon: Barn, group: '', roles: ['ADMP'], area: 'ORGANIZATION', screen: FarmRequestsPage },
   { path: '/suporte', label: 'Acessos do suporte', short: 'Suporte', icon: History, group: '', roles: ['ADMP'], area: 'ORGANIZATION', screen: SupportPage },
+  { path: '/comunicados', label: 'Comunicados', icon: Megaphone, group: '', roles: ['ADMP'], area: 'ORGANIZATION', screen: AnnouncementsPage },
   { path: '/pessoas', label: 'Equipe', icon: Users, group: '', roles: ['ADMO', 'ADMP'], area: 'PEOPLE', screen: PeoplePage },
   { path: '/auditoria', label: 'Quem mexeu', short: 'Mudanças', icon: UserRoundCog, group: '', roles: ['PROD', 'AUDI', 'ADMO', 'ADMP'], area: 'ORGANIZATION', screen: AuditPage },
 ];
@@ -248,6 +251,7 @@ function Shell() {
         </div>
         <main className="page">
           {!platform && <PrintBrand />}
+          {!platform && !user.support && <Announcements />}
           <Suspense fallback={<div className="skeleton"><i /><i /></div>}>
             <Routes>
               {start !== null && <Route path="/" element={start ? <Navigate to={start} replace /> : <div className="skeleton"><i /><i /></div>} />}
