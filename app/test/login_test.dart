@@ -189,7 +189,8 @@ void main() {
       final link = find.text('Entrar com e-mail');
       await tester.ensureVisible(link);
       await tester.tap(link);
-      await tester.pump();
+      // A tela entra girando: só se toca nela depois de parar.
+      await tester.pumpAndSettle();
 
       await tester.enterText(
         find.byKey(const ValueKey('login-email')),

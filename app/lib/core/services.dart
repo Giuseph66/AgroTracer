@@ -105,10 +105,14 @@ class AppServices {
   }
 
   Future<void> _start() async {
-    await ui.init();
-    await voice.init();
-    await outbox.restore();
-    await auth.restore();
+    // Leituras do aparelho que não dependem uma da outra vão juntas, para a
+    // abertura do app não esperar em fila.
+    await Future.wait([
+      ui.init(),
+      voice.init(),
+      outbox.restore(),
+      auth.restore(),
+    ]);
     await auth.bootstrap();
     await _enter();
   }

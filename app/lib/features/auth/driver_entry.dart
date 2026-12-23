@@ -24,9 +24,13 @@ class DriverDoor extends StatelessWidget {
       child: InkWell(
         borderRadius: const BorderRadius.all(TaRadius.rMd),
         onTap: onPressed,
-        child: SizedBox(
+        child: Container(
           width: 64,
           height: 64,
+          decoration: BoxDecoration(
+            borderRadius: const BorderRadius.all(TaRadius.rMd),
+            border: Border.all(color: TaColors.paperInkSoft, width: 2),
+          ),
           child: Icon(TaIcons.truck, size: 36, color: TaColors.paperInkSoft),
         ),
       ),
@@ -35,11 +39,48 @@ class DriverDoor extends StatelessWidget {
 }
 
 /// O lugar do brinco na entrada do motorista: a placa da estrada, com o
-/// caminhão que chega uma vez e para.
-class DriverSign extends StatelessWidget {
+/// caminhão que chega e para; ao voltar, ele dá ré até sair.
+class DriverSign extends StatefulWidget {
   const DriverSign({super.key, required this.child});
 
   final Widget child;
+
+  @override
+  State<DriverSign> createState() => DriverSignState();
+}
+
+class DriverSignState extends State<DriverSign>
+    with SingleTickerProviderStateMixin {
+  late final _truck = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 800),
+    reverseDuration: const Duration(milliseconds: 520),
+  );
+  bool _arrived = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_arrived) return;
+    _arrived = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _truck.value = 1;
+    } else {
+      _truck.forward();
+    }
+  }
+
+  /// A ré, antes de a tela virar.
+  Future<void> reverseOut() async {
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    await _truck.reverse().orCancel.catchError((_) {});
+  }
+
+  @override
+  void dispose() {
+    _truck.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => Container(
@@ -54,24 +95,36 @@ class DriverSign extends StatelessWidget {
       children: [
         ExcludeSemantics(
           child: SizedBox(
-            height: 40,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: 1),
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 600),
-              curve: Curves.easeOutCubic,
-              builder: (context, t, _) => CustomPaint(
-                painter: _RoadPainter(TaColors.stamp),
-                child: Align(
-                  alignment: Alignment(-1 + t, -1),
-                  child: Icon(TaIcons.truck, size: 36, color: TaColors.stamp),
-                ),
-              ),
+            height: 48,
+            child: AnimatedBuilder(
+              animation: _truck,
+              builder: (context, _) {
+                final t = Curves.easeOutCubic.transform(_truck.value);
+                return CustomPaint(
+                  painter: _RoadPainter(TaColors.stamp),
+                  child: LayoutBuilder(
+                    builder: (context, box) => Stack(
+                      clipBehavior: Clip.hardEdge,
+                      children: [
+                        Positioned(
+                          // Vem de fora da placa e para no meio dela.
+                          left: -48 + (box.maxWidth / 2 + 24) * t,
+                          top: 0,
+                          child: Icon(
+                            TaIcons.truck,
+                            size: 44,
+                            color: TaColors.stamp,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         ),
-        child,
+        widget.child,
       ],
     ),
   );
