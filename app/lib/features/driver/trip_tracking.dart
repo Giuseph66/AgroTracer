@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import '../../core/services.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/tracking/position_source.dart';
+import '../../core/tracking/trip_engine.dart';
 import '../../core/tracking/trip_tracker.dart';
+import '../../core/voice/voice.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/guided.dart';
 import '../../core/widgets/ta_icons.dart';
@@ -205,6 +207,8 @@ class _TrackingPanelState extends State<TrackingPanel> {
                 ),
               ),
               ..._buttons(tracker, state, active),
+              if (active && !state.blocked)
+                if (tracker.health case final health?) _Missing(tracker, health),
             ],
           ),
         );
@@ -265,6 +269,72 @@ class _TrackingPanelState extends State<TrackingPanel> {
         ),
       ],
     ];
+  }
+}
+
+/// O que ainda deixa o rastreio frágil com o app fechado: uma coisa de cada vez,
+/// com figura, fala e o botão que resolve.
+class _Missing extends StatelessWidget {
+  const _Missing(this.tracker, this.health);
+
+  final TripTracker tracker;
+  final TripHealth health;
+
+  @override
+  Widget build(BuildContext context) {
+    if (health.complete) return const SizedBox.shrink();
+    final (icon, title, body, label, fix) = !health.background
+        ? (
+            Icons.share_location,
+            'Falta "Permitir o tempo todo"',
+            'Sem isso a posição pode parar quando o aplicativo fechar. Toque '
+                'no botão e escolha "Permitir o tempo todo".',
+            'Permitir o tempo todo',
+            tracker.askBackground,
+          )
+        : !health.notices
+        ? (
+            Icons.notifications_off_outlined,
+            'O aviso está desligado',
+            'Sem o aviso na barra você não vê que a posição está indo. '
+                'Toque no botão e ligue.',
+            'Ligar o aviso',
+            tracker.openNotices,
+          )
+        : (
+            Icons.battery_alert_outlined,
+            'A bateria pode parar o rastreio',
+            'Toque no botão, depois em Bateria, e escolha "Sem restrições".',
+            'Abrir ajustes',
+            tracker.openAppSettings,
+          );
+    final t = Theme.of(context).textTheme;
+    return Padding(
+      key: const ValueKey('tracking-missing'),
+      padding: const EdgeInsets.only(top: TaSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 40, color: TaColors.clay),
+              const SizedBox(width: TaSpace.md),
+              Expanded(child: Text(title, style: t.titleMedium)),
+              ListenButton('$title. $body', onDark: false),
+            ],
+          ),
+          Text(body, style: t.bodyMedium),
+          const SizedBox(height: TaSpace.sm),
+          FilledButton.icon(
+            key: const ValueKey('tracking-fix-missing'),
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 72)),
+            onPressed: () => unawaited(fix()),
+            icon: Icon(icon),
+            label: Text(label, textAlign: TextAlign.center),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -335,7 +405,13 @@ class TrackingIntroScreen extends StatelessWidget {
           style: t.titleMedium,
         ),
         const SizedBox(height: TaSpace.sm),
-        Text('Pode apagar a tela. Não feche o Soberano.', style: t.titleMedium),
+        Text(
+          Services.of(context).tracker.engine == null
+              ? 'Pode apagar a tela. Não feche o Soberano.'
+              : 'Pode apagar a tela e sair do aplicativo. Não toque em '
+                    '"Fechar tudo".',
+          style: t.titleMedium,
+        ),
       ],
     );
   }

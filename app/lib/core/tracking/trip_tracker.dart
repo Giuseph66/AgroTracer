@@ -9,6 +9,7 @@ import 'package:traceagro_map/traceagro_map.dart' show GeoPoint, Geodesy;
 
 import '../auth/auth_session.dart';
 import 'position_source.dart';
+import 'trip_engine.dart';
 
 /// O que o servidor respondeu a um envio de posições.
 enum _Answer {
@@ -28,6 +29,10 @@ enum _Answer {
 /// pessoa deixou ligado, manda onde o caminhão está; sem internet guarda e
 /// manda depois.
 ///
+/// No Android quem coleta, guarda e envia é o [TripEngine], que segue com o app
+/// fechado; aqui ficam a vontade da pessoa e o que a tela mostra. Nunca os dois:
+/// seriam pontos em dobro.
+///
 /// Fila própria, por pessoa e por viagem, separada do `Outbox`: ponto de GPS
 /// não é fato assinado, não tem ordem obrigatória e pode ser raleado.
 /// Coordenada é dado sensível (AGENTS §3.6): nunca vai para log.
@@ -39,7 +44,15 @@ class TripTracker extends ChangeNotifier {
     this.onUnauthorized,
     DateTime Function()? clock,
     http.Client? client,
-  }) : _clock = clock ?? DateTime.now,
+    TripEngine? engine,
+  }) : engine =
+           engine ??
+           (source is DevicePositionSource &&
+                   !kIsWeb &&
+                   defaultTargetPlatform == TargetPlatform.android
+               ? const NativeTripEngine()
+               : null),
+       _clock = clock ?? DateTime.now,
        _client = client ?? http.Client(),
        _ownsClient = client == null {
     auth.addListener(_followAuth);
@@ -58,6 +71,14 @@ class TripTracker extends ChangeNotifier {
   final AuthSession auth;
   final String baseUrl;
   final PositionSource source;
+  final TripEngine? engine;
+
+  TripHealth? _health;
+
+  /// O que falta para aguentar o app fechado; nulo onde não há serviço próprio.
+  TripHealth? get health => _health;
+
+  int _waitingThere = 0;
   final void Function(http.Response response)? onUnauthorized;
 
   /// O servidor respondeu sem guardar nada, com a viagem aberta: a organização
@@ -98,7 +119,7 @@ class TripTracker extends ChangeNotifier {
   List<TripPoint> _points = [];
 
   /// Pontos guardados esperando internet.
-  int get waiting => _points.length;
+  int get waiting => _points.length + _waitingThere;
 
   bool _failing = false;
 
@@ -182,6 +203,7 @@ class TripTracker extends ChangeNotifier {
     final shipmentId = _shipmentId;
     if (actor == null || shipmentId == null) return _halt();
     await _end(actor, shipmentId);
+    unawaited(engine?.flush());
     unawaited(_drain(actor, shipmentId));
   }
 
@@ -192,8 +214,15 @@ class TripTracker extends ChangeNotifier {
     if (!auth.isAuthenticated || !_allowed) return;
     final actor = auth.identity.actorId;
     final prefs = await SharedPreferences.getInstance();
+    await _heedEngine(actor);
     final shipmentId = prefs.getString(onKey(actor));
-    if (shipmentId == null || _disposed || !_is(actor)) return;
+    // Nada ligado: serviço que tenha sobrado de antes para, e a fila sobe.
+    if (shipmentId == null) {
+      await engine?.stop(null);
+      await engine?.flush();
+      return;
+    }
+    if (_disposed || !_is(actor)) return;
     final block = await source.ready(ask: false);
     if (_disposed || !_is(actor) || !_allowed) return;
     // Desligou enquanto o sistema respondia.
@@ -230,6 +259,7 @@ class TripTracker extends ChangeNotifier {
     if (on != null && !openTrips.contains(on)) await _end(actor, on);
     // Ligado mas impedido (GPS, permissão): não há relógio mandando a fila.
     if (!_on) unawaited(_send(force: true));
+    await engine?.flush();
     final prefix = _queuePrefix(actor);
     for (final key in prefs.getKeys().toList()) {
       if (key.startsWith(prefix)) {
@@ -280,7 +310,20 @@ class TripTracker extends ChangeNotifier {
 
   void _begin() {
     _on = true;
-    if (_watching == null) {
+    final engine = this.engine;
+    if (engine != null) {
+      _watchedAt ??= _clock();
+      unawaited(
+        engine
+            .start(
+              actorId: _actorId!,
+              shipmentId: _shipmentId!,
+              interval: _interval,
+              baseUrl: baseUrl,
+            )
+            .then((_) => _poll()),
+      );
+    } else if (_watching == null) {
       _watchedInterval = _interval;
       _watchedAt = _clock();
       _watching = source
@@ -295,6 +338,7 @@ class TripTracker extends ChangeNotifier {
     }
     _timer ??= Timer.periodic(_interval, (_) {
       unawaited(_check());
+      unawaited(_poll());
       unawaited(_send());
       if (searching != _saidSearching) {
         _saidSearching = searching;
@@ -303,6 +347,45 @@ class TripTracker extends ChangeNotifier {
     });
     _notify();
   }
+
+  /// O serviço desligou uma viagem sozinho (chegada, outra pessoa, botão do
+  /// aviso): a vontade guardada aqui acompanha, senão ela religaria.
+  Future<void> _heedEngine(String actor) async {
+    final engine = this.engine;
+    if (engine == null) return;
+    final status = await engine.status();
+    final trip = status.endedTrip;
+    if (trip == null || status.ended == null || !_is(actor)) return;
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getString(onKey(actor)) == trip) await _end(actor, trip);
+  }
+
+  /// Traz para a tela o que o serviço está fazendo.
+  Future<void> _poll() async {
+    final engine = this.engine;
+    final actor = _actorId;
+    final shipmentId = _shipmentId;
+    final life = _life;
+    if (engine == null || actor == null || shipmentId == null || !_on) return;
+    final status = await engine.status();
+    final health = await engine.health();
+    if (life != _life || _disposed) return;
+    if (status.endedTrip == shipmentId && status.ended != null) {
+      await _end(actor, shipmentId);
+      return;
+    }
+    _health = health;
+    _waitingThere = status.waiting;
+    _failing = status.failing;
+    _heardAt = status.heardAt;
+    _lastSentAt = status.sentAt ?? _lastSentAt;
+    _saidSearching = searching;
+    _notify();
+  }
+
+  Future<void> askBackground() async => engine?.askBackground();
+  Future<void> openNotices() async => engine?.openNotices();
+  Future<void> openAppSettings() async => engine?.openApp();
 
   Future<void> _check() async {
     final life = _life;
@@ -569,6 +652,7 @@ class TripTracker extends ChangeNotifier {
       await _halt();
       if (_actorId == actor && _shipmentId == shipmentId) _forget();
     }
+    await engine?.stop(shipmentId);
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getString(onKey(actor)) == shipmentId) {
       await prefs.remove(onKey(actor));
@@ -590,6 +674,8 @@ class TripTracker extends ChangeNotifier {
     _nextTry = null;
     _lastSentAt = null;
     _heardAt = null;
+    _waitingThere = 0;
+    _watchedAt = null;
   }
 
   Future<void> _halt() async {
@@ -608,8 +694,13 @@ class TripTracker extends ChangeNotifier {
   /// Saiu da conta ou entrou outra pessoa: para na hora. Os pontos guardados
   /// são de quem dirigia e só saem com ele de volta.
   void _followAuth() {
+    // Aberto já sem sessão: o serviço que sobrou de antes não pode seguir.
+    if (auth.initialized && !auth.isAuthenticated) {
+      unawaited(engine?.stop(null));
+    }
     final actor = _actorId;
     if (actor == null || _is(actor)) return;
+    unawaited(engine?.stop(null));
     unawaited(_halt());
     _forget();
     unawaited(

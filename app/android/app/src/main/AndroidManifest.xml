@@ -9,10 +9,11 @@
          quando disponível para o círculo de precisão ficar mais fiel. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <!-- Rastreio da viagem com a tela apagada: serviço de localização com aviso
-         fixo. O geolocator declara o serviço, mas não estas permissões. O
-         rastreio começa sempre com o app aberto, então não se pede
-         ACCESS_BACKGROUND_LOCATION. -->
+    <!-- Rastreio da viagem: serviço próprio de localização com aviso fixo, que
+         segue com o app fechado. "O tempo todo" (BACKGROUND) é o que deixa o
+         Android recriar o serviço depois de matá-lo por falta de memória; é
+         pedido à parte, só com viagem ligada. -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -23,6 +24,7 @@
     <application
         android:label="Soberano"
         android:allowBackup="false"
+        android:usesCleartextTraffic="${cleartext}"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
@@ -48,6 +50,11 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <service
+            android:name=".trip.TripService"
+            android:exported="false"
+            android:foregroundServiceType="location"
+            android:stopWithTask="false" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

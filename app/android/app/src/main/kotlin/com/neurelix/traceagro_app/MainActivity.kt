@@ -3,6 +3,7 @@ package com.neurelix.traceagro_app
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import com.neurelix.traceagro_app.trip.TripChannel
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -12,6 +13,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        TripChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "soberano/notices")
             .setMethodCallHandler { call, result ->
                 if (call.method == "ask") askForNotices(result) else result.notImplemented()
@@ -47,10 +49,7 @@ class MainActivity : FlutterActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
-    /**
-     * "Voltar" no Início guarda o app em vez de fechar: fechar a tela derruba o
-     * serviço do geolocator e o rastreio da viagem pararia sem ninguém pedir.
-     */
+    /** "Voltar" no Início guarda o app em vez de fechar: a pessoa volta onde estava. */
     override fun popSystemNavigator(): Boolean = moveTaskToBack(true)
 
     private companion object {
