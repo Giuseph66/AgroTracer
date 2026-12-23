@@ -54,6 +54,9 @@ export type Animal = {
   herdLot: string | null;
   paddockId: string | null;
   damId: string | null;
+  birthType?: string;
+  /** Dia do desmame anotado. */
+  weanedAt?: string | null;
   lastWeightKg: Numeric;
   lastWeightAt: string | null;
   gmdKgDay: Numeric;
@@ -316,6 +319,24 @@ export type ConflictDetail = Conflict & {
 };
 
 /** Aviso mandado pelo campo (`GET /notices`). */
+/** Pedido de trabalho para a equipe; não é registro do rebanho. */
+export type Task = {
+  id: string;
+  title: string;
+  assigneeId: string | null;
+  /** Nulo = qualquer um da fazenda. */
+  assignee: string | null;
+  paddockId: string | null;
+  paddockName: string | null;
+  animalId: string | null;
+  visualTagNumber: string | null;
+  dueOn: string;
+  createdBy: string;
+  doneBy: string | null;
+  doneAt: string | null;
+  late: boolean;
+};
+
 export type FieldNotice = {
   id: string;
   kind: string;
@@ -339,8 +360,13 @@ type Recorded = { id: string; occurredAt: string; recordedBy: string };
 type AtPaddock = Recorded & { paddockId: string; paddockName: string };
 export type PaddockCount = AtPaddock & { counted: number; expected: number | null; result: 'OK' | 'MISSING' | 'EXTRA' };
 export type PaddockRound = AtPaddock & { waterOk: boolean; troughOk: boolean; fenceOk: boolean };
-export type RainDay = Recorded & { day: string; mm: number };
-export type FieldRounds = { counts: PaddockCount[]; rounds: PaddockRound[]; rain: RainDay[] };
+export type RainDay = Recorded & {
+  day: string; mm: number;
+  /** Outras leituras do mesmo dia, da mais nova para a mais antiga. Não somam. */
+  earlier: { mm: number; recordedBy: string; recordedAt: string }[];
+};
+export type SupplyPlaced = AtPaddock & { product: 'SALT' | 'FEED' | 'OTHER'; sacks: number };
+export type FieldRounds = { counts: PaddockCount[]; rounds: PaddockRound[]; rain: RainDay[]; supplies: SupplyPlaced[] };
 
 export type NoticeDetail = FieldNotice & {
   place: { lat: number; lon: number; accuracyM: number | null } | null;
@@ -348,6 +374,7 @@ export type NoticeDetail = FieldNotice & {
   phone: string | null;
   mayCall: boolean;
   talk: { id: string; author: string; authorId: string; body: string; createdAt: string }[];
+  hasPhoto: boolean;
   seenBy: { name: string; seenAt: string }[];
 };
 

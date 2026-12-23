@@ -1,5 +1,5 @@
 import {
-  Bell, Boxes, Building2, CalendarDays, ChartColumn, ClipboardList, CloudRain, Drumstick, FileBarChart, FileSpreadsheet, FileText, FlaskConical, Handshake, History, KeyRound, Layers, LayoutDashboard, LogOut, MapPinned, Megaphone, Menu, Receipt, ScrollText, ShieldCheck, Smartphone, TriangleAlert, UserRoundCog, Users,
+  Bell, Boxes, Building2, CalendarDays, ChartColumn, ClipboardList, CloudRain, Drumstick, FileBarChart, FileSpreadsheet, FileText, FlaskConical, Handshake, History, KeyRound, Layers, LayoutDashboard, ListTodo, LogOut, MapPinned, Megaphone, Menu, Receipt, ScrollText, ShieldCheck, Smartphone, TriangleAlert, UserRoundCog, Users,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
@@ -42,6 +42,7 @@ const ShipmentsPage = page(() => import('./pages/shipments'), 'ShipmentsPage');
 const JournalPage = page(() => import('./pages/journal'), 'JournalPage');
 const ConflictsPage = page(() => import('./pages/conflicts'), 'ConflictsPage');
 const NoticesPage = page(() => import('./pages/notices'), 'NoticesPage');
+const TasksPage = page(() => import('./pages/tasks'), 'TasksPage');
 const InboxPage = page(() => import('./pages/inbox'), 'InboxPage');
 const PeoplePage = page(() => import('./pages/people'), 'PeoplePage');
 const DevicesPage = page(() => import('./pages/devices'), 'DevicesPage');
@@ -106,10 +107,10 @@ export const PAGES: Page[] = [
   { path: '/indicadores', label: 'Indicadores', icon: ChartColumn, group: '', roles: FARM, area: 'REPORTS', screen: InsightsPage, words: 'gráficos dashboard desempenho números ganho de peso gmd evolução' },
   { path: '/rebanho', label: 'Animais', icon: Cow, group: HERD, roles: STAFF, area: 'HERD', screen: HerdPage, words: 'boi vaca gado rebanho brinco chip peso cadastrar animal' },
   { path: '/pastos', label: 'Pastos', icon: Fence, group: HERD, roles: FARM, area: 'HERD', screen: PaddocksPage, words: 'piquete área mapa cerca lotação' },
-  { path: '/ronda', label: 'Ronda e chuva', short: 'Ronda', icon: CloudRain, group: HERD, roles: FARM, area: 'HERD', screen: RoundsPage, words: 'contagem contar pasto água cocho cerca pluviômetro milímetro' },
+  { path: '/ronda', label: 'Ronda e chuva', short: 'Ronda', icon: CloudRain, group: HERD, roles: FARM, area: 'HERD', screen: RoundsPage, words: 'contagem contar pasto água cocho cerca pluviômetro milímetro sal ração' },
   { path: '/lotes', label: 'Lotes', icon: Boxes, group: HERD, roles: FARM, area: 'HERD', screen: LotsPage, words: 'grupo turma separar' },
   { path: '/cocho', label: 'Leitura de cocho', short: 'Cocho', icon: Trough, group: HERD, roles: FARM, area: 'TROUGH', screen: TroughPage, words: 'trato ração comida confinamento sobra nota' },
-  { path: '/reproducao', label: 'Reprodução', icon: Calf, group: HERD, roles: FARM, area: 'REPRODUCTION', screen: ReproductionPage, words: 'cria bezerro parto prenhez inseminação cobertura touro nascimento' },
+  { path: '/reproducao', label: 'Reprodução', icon: Calf, group: HERD, roles: FARM, area: 'REPRODUCTION', screen: ReproductionPage, words: 'cria bezerro parto prenhez inseminação cobertura touro nascimento cio desmame' },
   { path: '/sanidade', label: 'Vacinas e remédios', icon: Needle, group: CARE, roles: FARM, area: 'HEALTH', screen: HealthPage, words: 'vacinar tratamento vermífugo carência quarentena doença' },
   { path: '/calendario', label: 'Calendário', icon: CalendarDays, group: CARE, roles: FARM, area: 'HEALTH', screen: CalendarPage, words: 'agenda protocolo próxima vacina aftosa brucelose' },
   { path: '/exames', label: 'Exames', icon: FlaskConical, group: CARE, roles: FARM, area: 'HEALTH', screen: ExamsPage, words: 'laboratório resultado tuberculose brucelose sangue' },
@@ -120,6 +121,7 @@ export const PAGES: Page[] = [
   { path: '/nota-fiscal', label: 'Nota fiscal', icon: Receipt, group: ROADS, roles: ['PROD', 'TECN', 'ADMO', 'ADMP', 'AUDI'], area: 'SHIPMENTS', screen: InvoicesPage, words: 'nf nfe danfe xml rascunho venda chave de acesso' },
   { path: '/frota', label: 'Frota', icon: Truck, group: ROADS, roles: STAFF, area: 'SHIPMENTS', screen: FleetPage, words: 'caminhão motorista placa cnh veículo transportadora código do motorista' },
   { path: '/avisos', label: 'Avisos do campo', short: 'Campo', icon: Megaphone, group: DAILY, roles: STAFF, area: 'NOTICES', screen: NoticesPage, words: 'cerca quebrada sem água doente sumiu' },
+  { path: '/tarefas', label: 'Tarefas', icon: ListTodo, group: DAILY, roles: ['OPER', 'PROD', 'TECN', 'VETE', 'AUDI', 'ADMO', 'ADMP'], area: 'NOTICES', screen: TasksPage, words: 'serviço fazer pedido equipe afazer pendente atrasado' },
   { path: '/pendencias', label: 'Pendências', icon: TriangleAlert, group: DAILY, roles: STAFF.filter((role) => role !== 'CERT'), area: 'NOTICES', screen: ConflictsPage, words: 'conflito recusado problema resolver erro' },
   { path: '/registros', label: 'Registros do campo', icon: ClipboardList, group: DAILY, roles: FARM, area: FACTS, screen: JournalPage, words: 'histórico o que foi feito diário' },
   { path: '/abate', label: 'Abate', icon: Drumstick, group: DAILY, roles: ['PROD', 'TECN', 'VETE', 'FRIG', 'CERT', 'AUDI', 'ADMO', 'ADMP'], area: 'SLAUGHTER', screen: SlaughterPage, words: 'frigorífico carcaça corte carne qr' },

@@ -1,3 +1,5 @@
+import { closesOn } from '../health/age.sql';
+
 /**
  * Calendário sanitário da fazenda, uma linha por animal e regra: a mesma conta
  * de GET /v1/health/calendar (o teste confere as duas), só que somada no banco.
@@ -20,7 +22,7 @@ export const CALENDAR = `
   ), ages AS (
     SELECT p.id AS protocol_id, p.name, p.today, p.repeat_days AS rd, p.min_age_months AS mi,
            p.max_age_months AS ma, a.id AS animal_id, a.birth_date AS birth, d.day AS last_on,
-           (a.birth_date + make_interval(months => p.max_age_months + 1))::date AS closes,
+           ${closesOn('a.birth_date', 'p.max_age_months', 'p.product_code')} AS closes,
            CASE WHEN d.day IS NULL
                 THEN GREATEST(p.today, (a.birth_date + make_interval(months => p.min_age_months))::date)
                 ELSE d.day + p.repeat_days END AS due

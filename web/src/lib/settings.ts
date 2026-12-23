@@ -19,6 +19,7 @@ export type Settings = {
   'alerts.withdrawalDays': number;
   'alerts.silentDeviceDays': number;
   'alerts.examDays': number;
+  'alerts.weaningMonths': number;
   'herd.targetWeightKg': number | null;
   'shipment.requireGta': 'WARN' | 'BLOCK';
   'shipment.requireInvoice': 'OFF' | 'WARN' | 'BLOCK';
@@ -38,7 +39,7 @@ export const useSettings = () => useQuery({
 });
 
 type Term = Extract<keyof Settings, `alerts.${string}`>;
-/** Prazo em dias escolhido pela organização; `standard` só enquanto a resposta não chega. */
+/** Prazo (em dias, salvo o desmame, em meses) escolhido pela organização; `standard` só enquanto a resposta não chega. */
 export const useTerm = (key: Term, standard: number): number => useSettings().data?.values[key] ?? standard;
 
 export type Preferences = {

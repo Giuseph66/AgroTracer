@@ -21,7 +21,7 @@ import { Pool, PoolClient } from 'pg';
 import { v7 as uuidv7 } from 'uuid';
 
 import { AuthPrincipal } from '../auth/auth.types';
-import { documentInFarms, versionsOf } from '../auth/farm-scope';
+import { documentInFarms, newestOf, versionsOf } from '../auth/farm-scope';
 import { FARM_STAFF, onlyDrives, requireRole } from '../auth/require-role';
 import { audit } from '../database/audit';
 import { PG_POOL } from '../database/database.module';
@@ -287,23 +287,25 @@ export class DocumentsController {
   ) {
     requireRole(request.user, [...FARM_STAFF, 'TRAN']);
     const driver = onlyDrives(request.user) ? request.user.actorId : null;
-    // O motorista abre só a guia que está levando.
+    // O motorista abre só a guia que está levando, e sempre na versão mais nova:
+    // o endereço da antiga, guardado na tela dele, entrega a que vale.
     const found = await this.pool.query(
-      `SELECT d.title, d.file_name, d.mime_type, c.content
+      `SELECT d.id, d.title, d.file_name, d.mime_type, c.content
          FROM core.document d JOIN core.document_content c ON c.document_id = d.id
-        WHERE d.id = $1 AND d.organization_id = $2
+        WHERE d.id = CASE WHEN $3::uuid IS NULL THEN $1::uuid ELSE ${newestOf('$1::uuid')} END
+          AND d.organization_id = $2
           AND ($3::uuid IS NULL OR EXISTS (
             SELECT 1 FROM read_model.gta_record g
               JOIN core.shipment s ON s.id = g.shipment_id AND ${departed()}
               JOIN core.driver m ON m.id = s.driver_id AND m.active AND m.user_id = $3
-             WHERE g.document_id = d.id AND g.active))
+             WHERE g.document_id IN ${versionsOf('d.id')} AND g.active))
           AND ($3::uuid IS NOT NULL OR ${documentInFarms('$4', '$5')})`,
       [id, request.user.organizationId, driver, request.user.propertyIds, request.user.actorId]);
     const file = found.rows[0];
     if (!file) throw new NotFoundException('documento não encontrado');
     // Documento é dado sensível: o suporte abre, e fica anotado qual (Doc 7 §3).
     if (request.user.support) {
-      await audit(this.pool, request.user, 'DOCUMENT_READ', 'DOCUMENT', id, { name: file.title });
+      await audit(this.pool, request.user, 'DOCUMENT_READ', 'DOCUMENT', file.id, { name: file.title });
     }
     // Cabeçalho só aceita ASCII: vai um nome simples e o nome inteiro pela RFC 5987.
     const plain = file.file_name.normalize('NFD').replace(/\p{M}/gu, '')

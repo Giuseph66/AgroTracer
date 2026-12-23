@@ -36,6 +36,7 @@ import { audit } from '../database/audit';
 import { changes } from '../database/changes';
 import { PG_POOL } from '../database/database.module';
 import { matchesAll, pageSizeOf, searchWords } from '../database/search';
+import { closesOn } from './age.sql';
 
 type Scoped = { user: AuthPrincipal };
 
@@ -320,7 +321,8 @@ export class HealthController {
 
   /**
    * Para cada regra ligada, os animais da fazenda que se encaixam e quando vence
-   * a próxima dose. Idade máxima conta em meses completos, inclusive. Quem ainda
+   * a próxima dose. Idade máxima conta em meses completos, inclusive; na brucelose,
+   * sai ao completar (`closesOn`). Quem ainda
    * não tem a idade mínima aparece com a data em que vai completar.
    */
   @Get('calendar')
@@ -336,6 +338,7 @@ export class HealthController {
       this.pool.query(
         `WITH base AS (
            SELECT p.id AS protocol_id, p.min_age_months AS mi, p.max_age_months AS ma,
+                  p.product_code AS product,
                   p.repeat_days AS rd, a.id AS animal_id, a.birth_date AS birth,
                   tag.visual_tag_number AS number,
                   (now() AT TIME ZONE $3)::date AS today,
@@ -354,7 +357,7 @@ export class HealthController {
             WHERE p.organization_id = $1 AND p.active
               AND (p.property_id IS NULL OR p.property_id = $2)
          ), ages AS (
-           SELECT *, (birth + make_interval(months => ma + 1))::date AS closes,
+           SELECT *, ${closesOn('birth', 'ma', 'product')} AS closes,
                   CASE WHEN last_on IS NULL
                        THEN GREATEST(today, (birth + make_interval(months => mi))::date)
                        ELSE last_on + rd END AS due

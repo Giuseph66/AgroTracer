@@ -161,7 +161,8 @@ export const BASE_ROUTES = [
   'GET platform/announcements', 'POST platform/announcements', 'POST platform/announcements/:id/withdraw',
   'GET announcements', 'POST announcements/:id/dismiss',
   'GET help-requests', 'GET help-requests/:id', 'POST help-requests', 'POST help-requests/:id/messages',
-  'POST help-requests/:id/close', 'GET platform/help-requests', 'GET platform/help-requests/:id',
+  'POST help-requests/:id/close', 'GET platform/help-requests', 'GET platform/help-requests/count',
+  'GET platform/help-requests/:id',
   'POST platform/help-requests/:id/messages', 'POST platform/help-requests/:id/close',
   'GET platform/clients/:id/billing', 'PUT platform/clients/:id/billing', 'GET billing/notice',
   // Conferem cada registro pelo tipo.
@@ -196,7 +197,9 @@ export const BASE_ROUTES = [
   'GET admin/drivers', 'GET devices', 'GET devices/:id', 'PATCH devices/:id', 'POST devices/status', 'POST devices/:id/release',
   'POST admin/users/:userId/release-phone', 'GET me/terms', 'POST me/terms', 'GET notices', 'GET notices/mine', 'GET notices/people',
   'GET notices/:id', 'POST notices/:id/replies', 'POST notices/:id/resolve',
-  'POST notices/:id/place', 'GET field/rounds', 'GET field/contacts',
+  'GET tasks', 'GET tasks/mine', 'GET tasks/people', 'POST tasks', 'PATCH tasks/:id',
+  'POST tasks/:id/cancel', 'POST tasks/:id/done',
+  'POST notices/:id/place', 'POST notices/:id/photo', 'GET notices/:id/photo', 'GET field/rounds', 'GET field/contacts',
   'GET sync/conflicts', 'GET sync/conflicts/:id', 'POST sync/conflicts/:id/resolve',
   'POST sync/conflicts/resolve-many',
 ];
@@ -219,7 +222,7 @@ export const AREA_RESOURCE: Partial<Record<Area, Resource>> = {
 };
 
 const EXTRA: Partial<Record<EventType, Resource>> = {
-  PADDOCK_CHANGE: 'PADDOCKS', PADDOCK_COUNT: 'PADDOCKS', PADDOCK_ROUND: 'PADDOCKS', LOT_CHANGE: 'LOTS', GTA_REGISTERED: 'FLEET',
+  PADDOCK_CHANGE: 'PADDOCKS', PADDOCK_COUNT: 'PADDOCKS', PADDOCK_ROUND: 'PADDOCKS', SUPPLY_PLACED: 'PADDOCKS', LOT_CHANGE: 'LOTS', GTA_REGISTERED: 'FLEET',
 };
 
 const record = (value: unknown) => (value && typeof value === 'object' ? value as Record<string, unknown> : {});

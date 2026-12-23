@@ -120,6 +120,7 @@ Convenção de erros: códigos `ERR-<MÓDULO>-<NNN>`, mapeados para HTTP no Docu
 - **Regras**: R12, R17, R18 do Documento 6; produto veterinário referenciado por catálogo com carência padrão; carência bloqueia `SLAUGHTER` e alerta em `SHIPMENT_DISPATCHED` para abate.
 - **Eventos**: os sete acima; `DOCUMENT_ATTACHED` para receitas/laudos.
 - **Erros**: `ERR-SAN-001` ator sem credencial profissional exigida; `ERR-SAN-002` animal em quarentena para operação bloqueada; `ERR-SAN-003` produto não catalogado; `ERR-SAN-006` vacina de brucelose em macho.
+- **Erros das tarefas da equipe** (Doc 23 §4, não são eventos): `ERR-TASK-001` pessoa, pasto ou animal de fora da fazenda; `ERR-TASK-002` tarefa cancelada; `ERR-TASK-003` tarefa já feita não se muda nem se cancela.
 - **Aceite**: vacinação de lote gera carência automática por produto; tentativa de expedição para abate dentro de carência exige justificativa ou é bloqueada conforme parametrização do programa.
 
 ## 10. Reprodução

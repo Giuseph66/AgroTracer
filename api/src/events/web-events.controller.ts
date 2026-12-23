@@ -84,6 +84,9 @@ const WEB_EVENTS: Partial<Record<EventType, Rule>> = {
   PADDOCK_COUNT: HERD,
   PADDOCK_ROUND: HERD,
   RAIN_READING: HERD,
+  HEAT_OBSERVED: HERD,
+  WEANING: HERD,
+  SUPPLY_PLACED: HERD,
   CUT_LOT_CREATED: { roles: ['FRIG'], permission: 'slaughter.operate' },
 };
 
@@ -213,7 +216,7 @@ function subjectType(body: WebEventDto): string {
   if (body.animalId) return 'ANIMAL';
   if (body.eventType === EventType.CUT_LOT_CREATED) return 'CUT_LOT';
   if (body.eventType === EventType.TROUGH_READING || body.eventType === EventType.PADDOCK_COUNT ||
-      body.eventType === EventType.PADDOCK_ROUND) return 'PADDOCK';
+      body.eventType === EventType.PADDOCK_ROUND || body.eventType === EventType.SUPPLY_PLACED) return 'PADDOCK';
   if (body.eventType === EventType.DOCUMENT_ATTACHED && body.payload['subjectType'] === 'PROPERTY') {
     return 'PROPERTY';
   }

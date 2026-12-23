@@ -10,10 +10,10 @@ import { inHerd } from '../lib/animals';
 import { useAuth } from '../lib/auth';
 import { date, number, occurredAt, plural, today } from '../lib/format';
 import { BREEDS } from '../lib/labels';
-import { useAnimals } from '../lib/queries';
+import { useAnimals, usePartners } from '../lib/queries';
 import { recordFact, type Fact } from '../lib/record';
-import { readBook, serialDay, type Book, type Table } from '../lib/spreadsheet';
-import type { Animal } from '../lib/types';
+import { matchSeller, readBook, serialDay, type Book, type Table } from '../lib/spreadsheet';
+import type { Animal, Partner } from '../lib/types';
 import { uuidv7 } from '../lib/uuid';
 import { Badge, Button, Card, Field, messageOf, Notice, PageHead } from '../ui/kit';
 import { Picker } from '../ui/picker';
@@ -30,6 +30,7 @@ const FIELDS = [
   { id: 'chip2', label: 'Segundo chip', names: ['segundochip', 'chip2', 'outrochip'] },
   { id: 'official', label: 'Número oficial', names: ['numerooficial', 'sisbov', 'brincooficial'] },
   { id: 'weight', label: 'Peso (kg)', names: ['pesokg', 'peso', 'pesoemkg'] },
+  { id: 'seller', label: 'Vendedor', names: ['vendedor', 'nomedovendedor', 'compradode', 'fornecedor'] },
 ] as const;
 
 type FieldId = (typeof FIELDS)[number]['id'];
@@ -92,7 +93,8 @@ const EXCEL_HINT = 'o Excel encurtou o número. Formate a coluna como texto e di
 const SEXES: Record<string, 'M' | 'F'> = { m: 'M', macho: 'M', f: 'F', femea: 'F' };
 const BREED_CODES = new Map(Object.entries(BREEDS).flatMap(([code, name]) => [[plain(code), code], [plain(name), code]]));
 
-function check(sheet: Sheet, mapping: Mapping, birthType: BirthType | '', herd: Animal[]): Row[] {
+/** `partners` nulo: quem importa não vê os parceiros, e o vendedor fica sem gravar. */
+function check(sheet: Sheet, mapping: Mapping, birthType: BirthType | '', herd: Animal[], partners: Partner[] | null): Row[] {
   const lower = (text: string) => text.trim().toLocaleLowerCase('pt-BR');
   const farmTags = new Set(herd.filter(inHerd).flatMap((a) => a.visualTagNumber ? [lower(a.visualTagNumber)] : []));
   const farmChips = new Set(herd.flatMap((a) => [a.rfidCode, a.secondaryRfidCode]));
@@ -169,6 +171,10 @@ function check(sheet: Sheet, mapping: Mapping, birthType: BirthType | '', herd: 
       if (!(weightKg >= 15 && weightKg <= 1500)) problems.push('Peso tem de ser de 15 a 1500 kg');
     }
 
+    // Só animal comprado tem vendedor; a API recusa nos outros.
+    const seller = birthType === 'PURCHASED' && partners && values.seller ? matchSeller(values.seller, partners) : null;
+    if (seller && 'problem' in seller) problems.push(seller.problem);
+
     const fact: Fact = {
       eventType: 'REGISTER_ANIMAL',
       animalId,
@@ -176,6 +182,7 @@ function check(sheet: Sheet, mapping: Mapping, birthType: BirthType | '', herd: 
         speciesCode: 'BOVINE',
         sex,
         birthType: birthType || 'IMPORTED_RECORD',
+        ...(seller && 'id' in seller && { sellerPartnerId: seller.id }),
         ...(birth && { birthDate: birth }),
         ...(breed && { breedCode: breed }),
         ...(official && { officialAnimalId: official }),
@@ -227,8 +234,10 @@ export function ImportPage() {
 }
 
 function Content() {
-  const { user, canRecord, allows } = useAuth();
+  const { user, canRecord, allows, sees } = useAuth();
   const animals = useAnimals();
+  const seesPartners = sees('REGISTRY');
+  const partners = usePartners(false, seesPartners);
   const withChip = allows('CHIP');
   const [sheet, setSheet] = useState<Sheet | null>(null);
   /** O arquivo aberto, para trocar de aba sem escolher de novo. */
@@ -241,11 +250,18 @@ function Content() {
   const [onlyBad, setOnlyBad] = useState(false);
   const [job, setJob] = useState<{ rows: Row[]; bad: Row[] } | null>(null);
 
+  const hasSeller = mapping.seller !== undefined;
+  // Sem a lista de parceiros não dá para conferir o vendedor: nada entra antes dela.
+  const needsPartners = hasSeller && birthType === 'PURCHASED' && seesPartners;
+  const waiting = [animals, ...(needsPartners ? [partners] : [])];
+  const checking = waiting.some((query) => query.isFetching || !query.data);
+  const failed = waiting.find((query) => query.error && !query.isFetching);
   const rows = useMemo(
-    () => sheet && animals.data
+    () => sheet && animals.data && !(needsPartners && !partners.data)
       // Sem chip no plano a coluna é ignorada: recusar no meio pararia a importação.
-      ? check(sheet, withChip ? mapping : { ...mapping, chip: undefined, chip2: undefined }, birthType, animals.data) : [],
-    [sheet, mapping, birthType, animals.data, withChip],
+      ? check(sheet, withChip ? mapping : { ...mapping, chip: undefined, chip2: undefined }, birthType, animals.data,
+        needsPartners ? partners.data! : null) : [],
+    [sheet, mapping, birthType, animals.data, withChip, needsPartners, partners.data],
   );
   const good = useMemo(() => rows.filter((row) => row.problems.length === 0), [rows]);
   const bad = useMemo(() => rows.filter((row) => row.problems.length > 0), [rows]);
@@ -268,8 +284,9 @@ function Content() {
       const next = sheetOf(name, book, book.tables[tab]!);
       setMapping(guess(next.header));
       setSheet(next);
-      // A conferência precisa do rebanho de agora, não do que ficou guardado.
+      // A conferência precisa do rebanho e dos parceiros de agora, não do que ficou guardado.
       void animals.refetch();
+      if (seesPartners) void partners.refetch();
     } catch (error) {
       setFileProblem(messageOf(error));
     }
@@ -355,6 +372,15 @@ function Content() {
               {!withChip && (mapping.chip !== undefined || mapping.chip2 !== undefined) && (
                 <Notice tone="warn">Seu plano não inclui chip: a coluna do chip não será gravada.</Notice>
               )}
+              {hasSeller && !seesPartners && (
+                <Notice tone="warn">Seu acesso não inclui os parceiros: o vendedor não será gravado.</Notice>
+              )}
+              {hasSeller && seesPartners && birthType !== '' && birthType !== 'PURCHASED' && (
+                <Notice tone="warn">O vendedor só é gravado quando os animais foram comprados.</Notice>
+              )}
+              {hasSeller && seesPartners && (birthType === '' || birthType === 'PURCHASED') && (
+                <p className="soft">O vendedor precisa estar em <Link to="/parceiros">Parceiros</Link>, com o nome escrito igual.</p>
+              )}
               <div className="import-map">
                 {FIELDS.filter((field) => withChip || (field.id !== 'chip' && field.id !== 'chip2')).map((field) => {
                   const chosen = mapping[field.id];
@@ -405,13 +431,13 @@ function Content() {
 
         {!job && sheet && (
           <Card title="3. Confira antes de cadastrar" flush>
-            {animals.isFetching || !animals.data ? (
+            {checking ? (
               <div className="card-body">
-                {animals.error && !animals.isFetching
+                {failed
                   ? (
                     <div className="form">
-                      <Notice tone="warn">{messageOf(animals.error)}</Notice>
-                      <div><Button onClick={() => void animals.refetch()}>Tentar de novo</Button></div>
+                      <Notice tone="warn">{messageOf(failed.error)}</Notice>
+                      <div><Button onClick={() => void failed.refetch()}>Tentar de novo</Button></div>
                     </div>
                   )
                   : <div className="skeleton" role="status" aria-label="Carregando"><i /><i /></div>}
@@ -451,6 +477,7 @@ function Content() {
                     { id: 'chip', label: 'Chip', render: (row) => <span className="mono">{[row.values.chip, row.values.chip2].filter(Boolean).join(' ') || '—'}</span> },
                     { id: 'official', label: 'Número oficial', render: (row) => <span className="mono">{row.values.official || '—'}</span> },
                     { id: 'weight', label: 'Peso', render: (row) => row.weightKg !== null && !Number.isNaN(row.weightKg) ? `${row.weightKg.toLocaleString('pt-BR')} kg` : row.values.weight || '—' },
+                    ...(hasSeller ? [{ id: 'seller', label: 'Vendedor', render: (row: Row) => row.values.seller || '—' }] : []),
                   ]}
                 />
                 <div className="card-body form">

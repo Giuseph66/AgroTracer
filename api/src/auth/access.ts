@@ -90,6 +90,9 @@ export const EVENT_AREA: Record<EventType, Area> = {
   PADDOCK_COUNT: 'HERD',
   PADDOCK_ROUND: 'HERD',
   RAIN_READING: 'HERD',
+  HEAT_OBSERVED: 'REPRODUCTION',
+  WEANING: 'HERD',
+  SUPPLY_PLACED: 'HERD',
 };
 
 /** Permissão do catálogo que some quando nenhuma destas áreas é alcançada no nível. */
@@ -178,6 +181,8 @@ const ROUTES: Record<string, Rule> = {
   'slaughter': 'SLAUGHTER',
   'notices': 'NOTICES',
   'sync/conflicts': 'NOTICES',
+  // Pedido de trabalho do dia a dia: segue os avisos do campo.
+  'tasks': 'NOTICES',
   // Contagem, ronda e chuva; o telefone de quem responde qualquer um da equipe vê.
   'field': 'HERD',
   'field/contacts': 'FREE',

@@ -18,6 +18,21 @@ export function setFarmClock(timeZone: string): void {
 }
 setFarmClock('America/Sao_Paulo');
 
+/** "AAAA-MM-DDTHH:MM" de um instante no relógio da fazenda, como o campo de data e hora. */
+export function farmMoment(at: Date = new Date()): string {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+  }).formatToParts(at).map((part) => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+}
+
+/** O instante de uma data e hora escritas no relógio da fazenda. */
+export function farmInstant(moment: string): string {
+  const guess = Date.parse(`${moment}:00Z`);
+  const offset = Date.parse(`${farmMoment(new Date(guess))}:00Z`) - guess;
+  return new Date(guess - offset).toISOString();
+}
+
 /** Sem valor é travessão, nunca zero: zero seria um dado inventado. */
 export const NONE = '—';
 

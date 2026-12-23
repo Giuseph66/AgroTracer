@@ -77,6 +77,10 @@ const SECTIONS: [string, string][] = [
   ['avisosResolvidos', `SELECT r.notice_id, r.resolved_by, r.resolved_at, r.note
      FROM core.notice_resolution r JOIN core.event e ON e.id = r.notice_id
      WHERE e.organization_id = $org ORDER BY r.resolved_at, r.notice_id`],
+  // Pedido de trabalho: não sai de nenhum evento.
+  ['tarefas', `SELECT id, property_id, title, assignee_id, paddock_id, animal_id, due_on, created_by,
+       created_at, done_by, done_at, cancelled_by, cancelled_at
+     FROM core.task WHERE organization_id = $org ORDER BY created_at, id`],
   // Anotação administrativa: não sai de nenhum evento.
   ['combinados', `SELECT id, partner_id, property_id, kind, happened_on, note, amount, due_on, correction_of,
        created_by, created_at, closed_by, closed_at, closing_note

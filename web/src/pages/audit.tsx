@@ -55,6 +55,10 @@ const ACTIONS: Record<string, string> = {
   FARM_DENIED: 'Pedido de fazenda recusado',
   CONFLICT_RESOLVED: 'Pendência resolvida',
   FIELD_NOTICE_RESOLVED: 'Aviso resolvido',
+  TASK_CREATED: 'Tarefa criada',
+  TASK_CHANGED: 'Mudança em tarefa',
+  TASK_CANCELLED: 'Tarefa cancelada',
+  TASK_DONE: 'Tarefa feita',
   DOCUMENT_READ: 'Documento aberto',
   CLIENT_CREATED: 'Cadastro de cliente',
   RELEASE_MARKED: 'Versão do aplicativo',
@@ -109,7 +113,7 @@ const FIELDS: Record<string, string> = {
   withdrawalMilkDays: 'carência de leite', target: 'doença que previne',
   'alerts.documentDays': 'prazo de documento', 'alerts.gtaDays': 'prazo da GTA', 'alerts.noWeightDays': 'tempo sem pesagem',
   'alerts.calvingDays': 'prazo de parto', 'alerts.withdrawalDays': 'fim da carência', 'alerts.silentDeviceDays': 'celular sem sinal',
-  'alerts.examDays': 'espera de exame', 'herd.targetWeightKg': 'peso de venda', 'shipment.requireGta': 'GTA na saída',
+  'alerts.examDays': 'espera de exame', 'alerts.weaningMonths': 'idade do desmame', 'herd.targetWeightKg': 'peso de venda', 'shipment.requireGta': 'GTA na saída',
   'shipment.requireInvoice': 'nota fiscal na saída', 'shipment.requireLoaded': 'conferência do carregamento',
   'tracking.enabled': 'rastreio', 'tracking.intervalSeconds': 'tempo do rastreio', 'trough.scale': 'escala do cocho',
 };
@@ -143,6 +147,7 @@ function sentence(entry: AuditEntry): string {
     ROLE: text(detail.name),
     ORGANIZATION: text(detail.name),
     API_KEY: text(detail.name),
+    TASK: text(detail.name),
     CONFLICT: PROBLEMS[text(detail.type)]?.title.toLowerCase() ?? '',
   }[entry.targetType ?? ''] ?? entry.targetName ?? text(detail.name);
   const separator = (notice || entry.targetType === 'CONFLICT') && target ? ': ' : ' ';

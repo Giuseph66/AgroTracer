@@ -1,8 +1,5 @@
-import { date, kg, NONE, number } from './format.ts';
-import {
-  BREEDS, CHECKPOINTS, DEATH_CAUSES, DOCUMENT_CLASSES, EXAM_RESULTS, EXAM_TYPES, label, NOTICE_KINDS, PREGNANCY_RESULTS, PURPOSES, reasonText,
-  TAG_REASONS,
-} from './labels.ts';
+import { date, kg, NONE, number, plural } from './format.ts';
+import { BREEDS, CHECKPOINTS, DEATH_CAUSES, DOCUMENT_CLASSES, EXAM_RESULTS, EXAM_TYPES, label, NOTICE_KINDS, PREGNANCY_RESULTS, PURPOSES, reasonText, TAG_REASONS, HEAT_SIGNS, SUPPLY_PRODUCTS } from './labels.ts';
 
 const text = (value: unknown) => typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 
@@ -97,6 +94,16 @@ export function describe(type: string, payload: Record<string, unknown> | null |
       const bad = [['water', 'água'], ['trough', 'cocho'], ['fence', 'cerca']]
         .filter(([key]) => payload[key] === 'BAD').map(([, word]) => word);
       return [name, bad.length ? `ruim: ${bad.join(', ')}` : 'tudo bom'].filter(Boolean).join(', ');
+    }
+    case 'HEAT_OBSERVED':
+      return payload.sign ? label(HEAT_SIGNS, text(payload.sign)) : NONE;
+    case 'SUPPLY_PLACED': {
+      const paddock = text(payload.paddockId);
+      return [
+        paddock && (names.paddock?.(paddock) ?? 'outro pasto'),
+        label(SUPPLY_PRODUCTS, text(payload.product)).toLowerCase(),
+        plural(payload.sacks as number, 'saco', 'sacos'),
+      ].filter(Boolean).join(', ');
     }
     case 'RAIN_READING':
       return `${number(payload.mm as number)} mm`;

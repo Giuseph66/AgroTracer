@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { crc32, deflateRawSync } from 'node:zlib';
 
-import { column, inflate, isDateFormat, MAX_OPENED, numberText, parseCsv, readBook, serialDay, table, zipEntries } from '../src/lib/spreadsheet.ts';
+import { column, inflate, isDateFormat, matchSeller, MAX_OPENED, numberText, parseCsv, readBook, serialDay, table, zipEntries } from '../src/lib/spreadsheet.ts';
 
 /** Um zip de um arquivo só, montado byte a byte. */
 function zip(name: string, content: Buffer, lie: { crc?: number } = {}) {
@@ -77,4 +77,16 @@ test('recusa com mensagem clara', async () => {
   await assert.rejects(readBook(new Blob([new Uint8Array(9 * 1024 * 1024)])), /grande demais/);
   await assert.rejects(readBook(new Blob(['PK'])), /estragado/);
   await assert.rejects(readBook(new Blob(['Brinco;Sexo\n'])), /não tem linhas/);
+});
+
+test('vendedor: só grava quando o nome bate com um parceiro só', () => {
+  const partners = [
+    { id: 'a', name: 'Fazenda São João' },
+    { id: 'b', name: 'Pecuária Boa Vista' },
+    { id: 'c', name: 'Pecuaria  boa vista' },
+  ];
+  assert.deepEqual(matchSeller(' fazenda sao  joao ', partners), { id: 'a' });
+  assert.match((matchSeller('Fazenda São', partners) as { problem: string }).problem, /não está nos parceiros/);
+  assert.match((matchSeller('Pecuária Boa Vista', partners) as { problem: string }).problem, /mais de um parceiro/);
+  assert.ok('problem' in matchSeller('Qualquer', []));
 });

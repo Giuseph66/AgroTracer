@@ -4,6 +4,8 @@
  * pessoa tivesse digitado, para a conferência ser uma só.
  */
 
+import { plain } from './text.ts';
+
 /** Linha com o número que ela tem no Excel. */
 export type Line = { line: number; cells: string[] };
 export type Table = { name: string; header: string[]; lines: Line[] };
@@ -319,4 +321,20 @@ export async function readBook(file: Blob): Promise<Book> {
   const filled = tables.filter((item) => item.lines.length > 0);
   if (filled.length === 0) throw new Error('A planilha não tem linhas de animais abaixo dos títulos.');
   return { excel, since1904, tables: filled };
+}
+
+/**
+ * O vendedor escrito na planilha só vale quando o nome bate com um único
+ * parceiro ativo (sem contar acento, maiúscula e espaço). Nome parecido não
+ * serve: gravaria a compra em nome de outro.
+ */
+export function matchSeller(name: string, partners: { id: string; name: string }[]): { id: string } | { problem: string } {
+  const wanted = plain(name);
+  const found = partners.filter((partner) => plain(partner.name) === wanted);
+  if (found.length === 1) return { id: found[0]!.id };
+  return {
+    problem: found.length
+      ? `Há mais de um parceiro chamado "${name}". Mude o nome de um deles em Parceiros`
+      : `Vendedor "${name}" não está nos parceiros. Cadastre em Parceiros ou escreva o nome como está lá`,
+  };
 }

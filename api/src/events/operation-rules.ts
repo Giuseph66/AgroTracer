@@ -32,6 +32,9 @@ export const NOTICE_KINDS = [
 export const TROUGH_MOMENTS = ['MORNING', 'AFTERNOON', 'NIGHT'];
 export const COUNT_RESULTS = ['OK', 'MISSING', 'EXTRA'];
 export const PREGNANCY_RESULTS = ['PREGNANT', 'OPEN', 'UNCERTAIN'];
+export const HEAT_SIGNS = ['STANDING', 'MOUNTING', 'MUCUS', 'RESTLESS'];
+export const SUPPLY_PRODUCTS = ['SALT', 'FEED', 'OTHER'];
+export const WEANED_ALREADY = 'este animal já foi desmamado';
 
 /** Perda de processamento tolerada no balanço de massa (R34). */
 const MASS_TOLERANCE = 1.02;
@@ -45,6 +48,11 @@ async function ownPaddock(e: EventEnvelopeDto, repo: OperationsRepository): Prom
   if (!e.propertyId) return rejected('ERR-EVT-DATA', 'o pasto é de uma fazenda');
   return (await repo.paddockOf(uuid(e.payload['paddockId']), e.propertyId))
     ? undefined : rejected('ERR-EVT-DATA', 'pasto não encontrado nesta fazenda');
+}
+
+/** Ativo na fazenda; quarentena é situação sanitária e não tira o animal do pasto. */
+async function onFarm(e: EventEnvelopeDto, repo: OperationsRepository) {
+  return ['ACTIVE', 'QUARANTINED'].includes((await repo.state(e.animalId!))?.lifecycle_status ?? '');
 }
 
 /** Regras dos fatos da operação (Doc 22). `undefined` = pode gravar. */
@@ -116,6 +124,36 @@ export async function checkOperationRules(
         return rejected('ERR-EVT-DATA', 'a chuva vai de 0 a 500 milímetros, sem vírgula');
       }
       return e.propertyId ? undefined : rejected('ERR-EVT-DATA', 'a chuva é de uma fazenda');
+    }
+
+    // Só o que se viu: cobertura registrada depois não mexe no cio.
+    case EventType.HEAT_OBSERVED: {
+      const sign = e.payload['sign'];
+      if (sign !== undefined && !HEAT_SIGNS.includes(str(sign) ?? '')) {
+        return rejected('ERR-EVT-DATA', 'sinal de cio desconhecido');
+      }
+      const animal = await repo.animal(e.animalId!, e.organizationId);
+      if (animal?.sex !== 'F') return rejected('ERR-REP-001', 'cio se anota na fêmea');
+      return (await onFarm(e, repo))
+        ? undefined : conflict('ERR-REP-002', 'cio só de fêmea que está na fazenda');
+    }
+
+    // Só a data. Pasto novo e peso vão nos registros que já existem para isso.
+    case EventType.WEANING: {
+      if (!(await onFarm(e, repo))) return conflict('ERR-MOV-001', 'animal em trânsito não se desmama');
+      return (await repo.weaned(e.animalId!)) ? conflict('ERR-MAN-002', WEANED_ALREADY) : undefined;
+    }
+
+    // O que foi posto no cocho, não a nota de como ele estava (TROUGH_READING).
+    case EventType.SUPPLY_PLACED: {
+      const sacks = e.payload['sacks'];
+      if (!SUPPLY_PRODUCTS.includes(str(e.payload['product']) ?? '')) {
+        return rejected('ERR-EVT-DATA', 'diga se é sal, ração ou outro');
+      }
+      if (typeof sacks !== 'number' || !Number.isInteger(sacks) || sacks < 1 || sacks > 500) {
+        return rejected('ERR-EVT-DATA', 'informe quantos sacos, de 1 a 500');
+      }
+      return ownPaddock(e, repo);
     }
 
     // Nota do cocho: do curral, não de um animal. O que ela queria dizer vai junto.

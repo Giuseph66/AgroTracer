@@ -2,6 +2,7 @@ import { Controller, Get, Inject, Req } from '@nestjs/common';
 import { Pool } from 'pg';
 
 import { AuthPrincipal } from '../auth/auth.types';
+import { newestOf } from '../auth/farm-scope';
 import { onlyDrives, requireRole } from '../auth/require-role';
 import { PG_POOL } from '../database/database.module';
 import { departed } from '../shipments/folder';
@@ -42,7 +43,7 @@ export class GtaController {
         `SELECT g.event_id AS id, g.number, g.series, g.uf,
                 to_char(g.issued_on, 'YYYY-MM-DD') AS "issuedOn",
                 to_char(g.valid_until, 'YYYY-MM-DD') AS "validUntil",
-                g.animal_count AS "animalCount", g.document_id AS "documentId", ${TRIP},
+                g.animal_count AS "animalCount", ${newestOf('g.document_id')} AS "documentId", ${TRIP},
                 -- vencimento só importa enquanto a viagem está aberta
                 CASE
                   WHEN NOT g.active AND s.status = 'CANCELLED' THEN 'CANCELLED'

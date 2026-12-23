@@ -39,6 +39,9 @@ const EVENTS: Record<string, string> = {
   PADDOCK_COUNT: 'Contagem do pasto',
   PADDOCK_ROUND: 'Ronda do pasto',
   RAIN_READING: 'Chuva',
+  HEAT_OBSERVED: 'Cio',
+  WEANING: 'Desmame',
+  SUPPLY_PLACED: 'Sal ou ração no cocho',
 };
 
 const STATUS: Record<string, string> = {

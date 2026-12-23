@@ -1,6 +1,6 @@
 /** "Precisa de você": a mesma lista no painel e no sino do alto. Quem conta é o servidor. */
 import {
-  Baby, Bell, CalendarClock, ChevronRight, ClipboardList, Clock, FileText, FileWarning, FlaskConical, PackageX,
+  Baby, Bell, CalendarClock, ChevronRight, ClipboardList, Clock, FileText, FileWarning, FlaskConical, ListTodo, PackageX,
   Megaphone, Radio, Scale, ShieldAlert, Smartphone, Syringe, Tag, TriangleAlert, Truck, type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -27,7 +27,7 @@ export const ICONS: Record<string, LucideIcon> = {
   'missing-arrival': PackageX, conflicts: TriangleAlert, 'late-vaccine': Syringe, 'brucellosis-proof': Syringe, 'pending-exam': FlaskConical,
   quarantine: ShieldAlert, calving: Baby, 'withdrawal-ending': CalendarClock, 'silent-devices': Smartphone, 'blocked-phone': Smartphone,
   documents: FileText, 'driver-license': Truck, 'vehicle-license': Truck, rntrc: FileText, 'sale-weight': Scale,
-  'field-notices': Megaphone, 'urgent-notices': Megaphone, 'no-chip': Radio, 'no-official': Tag, 'no-weight': Scale,
+  'late-tasks': ListTodo, 'field-notices': Megaphone, 'urgent-notices': Megaphone, 'no-chip': Radio, 'no-official': Tag, 'no-weight': Scale,
 };
 
 /** `muted`: tipos que a pessoa desligou do sino. No Painel a lista vai inteira. */

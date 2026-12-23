@@ -64,6 +64,21 @@ export class ReproductionController {
         ORDER BY r.occurred_at DESC, e.received_at DESC, e.id DESC`,
       [females.rows.map((row) => row.animalId), timeZone, organizationId]);
 
+    // Cio fica à parte: não muda a situação nem a previsão de parto.
+    const seen = await this.pool.query(
+      `SELECT h.animal_id AS "animalId", h.event_id AS "eventId", h.occurred_at AS "occurredAt",
+              h.sign, who.name AS "recordedBy"
+         FROM read_model.heat_observation h
+         JOIN core.event e ON e.id = h.event_id AND e.organization_id = $2 AND NOT e.corrected
+         JOIN core.app_user who ON who.id = e.actor_id
+        WHERE h.animal_id = ANY($1::uuid[])
+        ORDER BY h.occurred_at DESC, e.id DESC`,
+      [females.rows.map((row) => row.animalId), organizationId]);
+    const heats = new Map<string, object[]>();
+    for (const { animalId, ...heat } of seen.rows) {
+      heats.set(animalId, [...heats.get(animalId) ?? [], heat]);
+    }
+
     const history = new Map<string, Row[]>();
     for (const row of records.rows) {
       history.set(row.animalId, [...history.get(row.animalId) ?? [], row]);
@@ -71,7 +86,8 @@ export class ReproductionController {
     return {
       data: females.rows.map((female) => {
         const list = history.get(female.animalId) ?? [];
-        return { ...female, ...situationOf(list), history: list.map(publicRow) };
+        return { ...female, ...situationOf(list), history: list.map(publicRow),
+          heats: heats.get(female.animalId) ?? [] };
       }),
     };
   }

@@ -76,6 +76,9 @@ Corr.: pode ser alvo de `correctionOf`.
 | PADDOCK_COUNT | Contagem do pasto | OP/TE/PR/VE | Pasto da fazenda | Nenhum; entra na tela Ronda do pasto | P | ✖ |
 | PADDOCK_ROUND | Ronda do pasto: água, cocho e cerca | OP/TE/PR/VE | Pasto da fazenda | Nenhum; o "ruim" vai à parte, como FIELD_NOTICE | P | ✖ |
 | RAIN_READING | Chuva do dia em milímetros | OP/TE/PR/VE | Fazenda | Vale a última leitura de cada dia | P | ✖ |
+| SUPPLY_PLACED | Sal ou ração posto no cocho do pasto | OP/TE/PR/VE | Pasto da fazenda | Nenhum; entra na tela Ronda e chuva. Não é leitura de cocho | P | ✖ |
+| WEANING | Desmame: bezerro separado da mãe | OP/TE/PR/VE | Animal na fazenda; ainda não desmamado | Data do desmame | P | ✖ |
+| HEAT_OBSERVED | Cio observado | OP/TE/PR/VE | Fêmea na fazenda | Lista de cios; não muda a situação reprodutiva | P | ✖ |
 | BODY_SCORE | Escore corporal | TE/VE | Escala do programa | Último escore | P | ✔ |
 | VACCINATION | Vacinação | VE / TE-delegado | R17; produto catalogado; sem bloqueio | Status sanitário; inicia carência se aplicável | P | ✔ |
 | EXAM | Exame/coleta | VE | R17 | Histórico sanitário | P | ✔ |
@@ -280,6 +283,9 @@ animal; sem ele, a propriedade. Aceito com o ciclo do animal encerrado.
 - PADDOCK_COUNT: **paddockId**, **counted** (inteiro), **result** (`OK`, `MISSING`, `EXTRA`); `expected` é o que o aparelho conhecia, e falta quando ele não sabia.
 - PADDOCK_ROUND: **paddockId**, **water**, **trough**, **fence** (`GOOD` ou `BAD`).
 - RAIN_READING: **mm**, inteiro de 0 a 500. O dia é o de `occurredAt` no fuso da fazenda.
+- SUPPLY_PLACED: **paddockId**, **product** (`SALT`, `FEED`, `OTHER`), **sacks**, inteiro de 1 a 500.
+- HEAT_OBSERVED: `sign` opcional (`STANDING` deixa montar, `MOUNTING` monta nas outras, `MUCUS` corrimento claro, `RESTLESS` inquieta). A hora em que se viu é o `occurredAt`. Recusa: `ERR-REP-001` (macho), `ERR-REP-002` (fêmea fora da fazenda). Cobertura registrada depois não altera o cio.
+- WEANING: payload vazio, um evento por bezerro; a data é o `occurredAt`. Pasto novo e peso são `PADDOCK_CHANGE` e `WEIGHING` à parte. Recusa: `ERR-MAN-002` (já desmamado), `ERR-MOV-001` (em trânsito).
 - DIET_CHANGE: **diet**. BODY_SCORE: **score** de 1 a 5, de meio em meio.
 - LINK_IDENTIFIER e cadastro aceitam `secondaryRfidCode` / tipo
   `RFID_SECONDARY`: o segundo chip do brinco de dupla frequência. R3 cobre os dois.

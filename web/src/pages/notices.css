@@ -19,6 +19,9 @@
 .notice-talk li.mine { justify-self: end; background: var(--sage-bg); }
 .notice-talk p { white-space: pre-wrap; }
 
+.notice-photo { display: block; margin-top: 8px; padding: 0; max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius-s); overflow: hidden; background: var(--paper-dim); cursor: zoom-in; }
+.notice-photo img { display: block; max-width: 100%; max-height: 220px; }
+.notice-photo-big { display: block; margin: 0 auto; max-width: 100%; max-height: 70vh; }
 .notice-place { margin: 8px 0 0; }
 .notice-map { height: 220px; border-radius: 10px; overflow: hidden; isolation: isolate; }
 .notice-spot { stroke: var(--tag); fill: var(--tag); fill-opacity: 0.25; }

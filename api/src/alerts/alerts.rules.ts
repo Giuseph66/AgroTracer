@@ -14,6 +14,7 @@ import { conflictInFarms, deviceInFarms, documentInFarms } from '../auth/farm-sc
 import { onlyDrives } from '../auth/require-role';
 import { conflictsHidden, planHides, Resource, stateOf } from '../plans/plan';
 import { Settings } from '../settings/settings.service';
+import { completesOn, isBrucellosis } from '../health/age.sql';
 
 export type Tone = 'urgent' | 'warn' | 'info';
 
@@ -111,6 +112,15 @@ const rulesFor = (settings: Settings): Rule[] => [
     detail: 'Alguém viu e espera resposta.',
     open: (ref) => `/avisos?aviso=${ref}`,
     sql: notices("f.kind IN ('LOST_TAG', 'BROKEN_FENCE', 'OTHER')"),
+  },
+  {
+    // Só para quem cuida: a consulta não separa as tarefas de cada pessoa.
+    key: 'late-tasks', roles: ['PROD', 'TECN', 'ADMO', 'ADMP'], to: '/tarefas', tone: 'warn',
+    title: ['tarefa atrasada', 'tarefas atrasadas'],
+    detail: 'Passou do dia e ninguém marcou como feita.',
+    sql: things(`JOIN core.task t ON t.organization_id = p.org AND t.property_id = p.prop
+       AND t.done_at IS NULL AND t.cancelled_at IS NULL AND t.due_on < p.today`,
+    { item: `t.id || ':' || t.due_on`, day: 't.due_on', label: 't.title' }),
   },
   {
     key: 'positive-exam', roles: FARM, to: '/exames', tone: 'urgent',
@@ -214,7 +224,9 @@ const rulesFor = (settings: Settings): Rule[] => [
       JOIN core.animal a ON a.id = s.animal_id AND (h.sex IS NULL OR a.sex = h.sex)
       LEFT JOIN dose ON dose.animal_id = a.id AND dose.product_ref = h.product_code
      WHERE (h.min_age_months IS NULL OR a.birth_date <= p.today - make_interval(months => h.min_age_months))
-       AND (h.max_age_months IS NULL OR a.birth_date > p.today - make_interval(months => h.max_age_months + 1))
+       AND (h.max_age_months IS NULL OR CASE WHEN ${isBrucellosis('h.product_code')}
+              THEN p.today < ${completesOn('a.birth_date', 'h.max_age_months')}
+              ELSE a.birth_date > p.today - make_interval(months => h.max_age_months + 1) END)
        AND (dose.day IS NULL OR dose.day + h.repeat_days <= p.today)`,
   },
   {
@@ -392,7 +404,7 @@ const rulesFor = (settings: Settings): Rule[] => [
 
 /** Área da página que cada aviso abre: quem não vê a página não recebe o aviso. */
 const AREA: Record<string, Area> = {
-  '/avisos': 'NOTICES', '/pendencias': 'NOTICES', '/exames': 'HEALTH', '/calendario': 'HEALTH',
+  '/avisos': 'NOTICES', '/tarefas': 'NOTICES', '/pendencias': 'NOTICES', '/exames': 'HEALTH', '/calendario': 'HEALTH',
   '/viagens': 'SHIPMENTS', '/gta': 'SHIPMENTS', '/embarques': 'SHIPMENTS', '/frota': 'SHIPMENTS',
   '/rebanho': 'HERD', '/reproducao': 'REPRODUCTION', '/aparelhos': 'PEOPLE',
   '/documentos': 'DOCUMENTS', '/parceiros': 'REGISTRY', '/relatorios': 'REPORTS',

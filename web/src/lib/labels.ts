@@ -33,6 +33,9 @@ export const EVENTS: Record<string, string> = {
   PADDOCK_COUNT: 'Contagem do pasto',
   PADDOCK_ROUND: 'Ronda do pasto',
   RAIN_READING: 'Chuva',
+  HEAT_OBSERVED: 'Cio',
+  WEANING: 'Desmame',
+  SUPPLY_PLACED: 'Sal ou ração no cocho',
   CUSTODY_TRANSFERRED: 'Troca de custódia',
   GTA_REGISTERED: 'GTA informada',
   SLAUGHTER: 'Abate',
@@ -308,6 +311,14 @@ export const PROBLEMS: Record<string, { title: string; fix: string }> = {
     title: 'Número oficial fora do padrão',
     fix: 'Ele começa com 076 e tem 15 números ao todo.',
   },
+  'ERR-REP-002': {
+    title: 'A fêmea não está na fazenda',
+    fix: 'Cio só se anota em fêmea que está no pasto. Confira o brinco.',
+  },
+  'ERR-MAN-002': {
+    title: 'Este animal já foi desmamado',
+    fix: 'Não precisa anotar de novo. Se o brinco estiver trocado, confira o animal.',
+  },
   'ERR-MAN-001': {
     title: 'Escore corporal fora da faixa',
     fix: 'Use de 1 a 5, de meio em meio.',
@@ -365,6 +376,10 @@ export const AUDIT: Record<string, string> = {
   SHIPMENT_DRAFT_CREATED: 'abriu a pasta do embarque',
   SHIPMENT_DRAFT_DISCARDED: 'descartou a pasta do embarque',
   FIELD_NOTICE_RESOLVED: 'resolveu o aviso',
+  TASK_CREATED: 'criou a tarefa',
+  TASK_CHANGED: 'mudou a tarefa',
+  TASK_CANCELLED: 'cancelou a tarefa',
+  TASK_DONE: 'marcou como feita a tarefa',
   PARTNER_CREATED: 'cadastrou o parceiro',
   PARTNER_UPDATED: 'alterou o parceiro',
   PARTNER_NOTE_CREATED: 'anotou um combinado com',
@@ -420,3 +435,13 @@ export const AUDIT: Record<string, string> = {
 export function label(map: Record<string, string>, code: string | null | undefined): string {
   return code ? map[code] ?? code : '—';
 }
+
+/** O que se viu no cio (Doc 5 §4.11.1). */
+export const HEAT_SIGNS: Record<string, string> = {
+  STANDING: 'Deixa montar',
+  MOUNTING: 'Monta nas outras',
+  MUCUS: 'Corrimento claro',
+  RESTLESS: 'Inquieta, berrando',
+};
+
+export const SUPPLY_PRODUCTS: Record<string, string> = { SALT: 'Sal', FEED: 'Ração', OTHER: 'Outro' };

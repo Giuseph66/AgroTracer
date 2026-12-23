@@ -22,9 +22,10 @@
 
 - [ ] **Restaurar a cópia de segurança pelo site.** Hoje só baixa; restaurar é no servidor.
 - [ ] **Continuar um nascimento interrompido no meio.**
-- [ ] **Idade máxima no calendário sanitário.** Regra "até 8 meses" vai até a véspera de completar 9; a lista de brucelose do celular para ao completar 8. Decidir uma conta só; até lá, para brucelose vale a lista do celular.
 - [ ] **Baixar só o que mudou** ao sincronizar o celular. Hoje baixa a lista inteira da fazenda.
 - [ ] **Mesma pessoa em dois clientes.** Um e-mail pertence a um cliente só. Veterinário que atende várias fazendas precisa hoje de um e-mail por cliente.
 - [ ] **Juntar qualquer PDF na pasta do embarque.** Arquivo com formulário, assinatura digital, compressão mais nova ou mais de 60 páginas não entra no PDF único; a pasta avisa e a pessoa imprime à parte.
 - [ ] **Desfazer a junção de motoristas repetidos.** Hoje não tem volta: a tela avisa antes.
 - [ ] **Limpeza automática do cadastro de aparelhos antigos.** O endereço de rede já some em 90 dias; o cadastro fica.
+- [ ] **Desfazer um desmame anotado errado.** A correção hoje só vale para pesagem.
+- [ ] **Fotos dos avisos e arquivos na cópia de segurança.** A cópia baixada no site não leva nenhum dos dois; a do servidor leva.

@@ -221,6 +221,8 @@ export function Dialog({ title, onClose, onSubmit, footer, wide, children }: {
       className={wide ? 'wide' : ''}
       aria-labelledby={titleId}
       onCancel={(event) => {
+        // A lista de um seletor é outro diálogo aqui dentro: o Esc dela não fecha este.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         onClose();
       }}

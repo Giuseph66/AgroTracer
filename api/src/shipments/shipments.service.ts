@@ -2,6 +2,7 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { Pool } from 'pg';
 
 import { AuthPrincipal } from '../auth/auth.types';
+import { newestOf } from '../auth/farm-scope';
 import { FARM_STAFF, onlyDrives, requireRole } from '../auth/require-role';
 import { PG_POOL } from '../database/database.module';
 import { Settings, SettingsService } from '../settings/settings.service';
@@ -47,7 +48,7 @@ const SHIPMENT = `
            'issuedOn', to_char(g.issued_on, 'YYYY-MM-DD'),
            'validUntil', to_char(g.valid_until, 'YYYY-MM-DD'),
            'animalCount', g.animal_count,
-           'documentId', CASE WHEN origin.organization_id = $2 THEN g.document_id END) END AS gta,
+           'documentId', CASE WHEN origin.organization_id = $2 THEN ${newestOf('g.document_id')} END) END AS gta,
          s.expected_arrival AS "expectedArrival", s.dispatched_at AS "dispatchedAt",
          s.received_at AS "receivedAt", s.cancelled_at AS "cancelledAt",
          s.cancel_reason AS "cancelReason", s.created_at AS "createdAt", s.updated_at AS "updatedAt",

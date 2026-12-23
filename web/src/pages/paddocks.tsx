@@ -10,7 +10,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError, get, send } from '../lib/api';
 import { average, inHerd, inWithdrawal, onFarm } from '../lib/animals';
 import { useAuth } from '../lib/auth';
-import { STOCKING, stockingOf, words } from '../lib/find';
+import { nextPaddock, STOCKING, stockingOf, words } from '../lib/find';
 import { date, kg, NONE, number, plural, today } from '../lib/format';
 import { usePageSearch } from '../lib/page-search';
 import { useAnimals, usePaddocks } from '../lib/queries';
@@ -114,6 +114,10 @@ function Content() {
       }];
     }));
   }, [paddocks.data, animals.data]);
+  // Só com o rebanho e o rodízio na mão: a contagem da API inclui quem já morreu.
+  const next = useMemo(() => animals.data && rotation.data && nextPaddock((paddocks.data ?? []).map((paddock) => ({
+    id: paddock.id, name: paddock.name, areaHa: areaOf(paddock), animals: counts.get(paddock.id)!.animals, turn: turns.get(paddock.id),
+  })), today()), [paddocks.data, animals.data, rotation.data, counts, turns]);
   const herd = animals.data?.filter(inHerd) ?? [];
   const loose = herd.filter((animal) => !animal.paddockId).length;
   const lotNames = [...new Set([...counts.values()].flatMap((info) => info.lots))].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
@@ -300,6 +304,28 @@ function Content() {
                   <div className="stat"><span>Animais nos pastos</span><strong>{number([...counts.values()].reduce((sum, info) => sum + info.animals, 0))}</strong></div>
                   <div className="stat"><span>Pastos vazios</span><strong>{number([...counts.values()].filter((info) => info.animals === 0).length)}</strong></div>
                   <div className="stat"><span>Pastos com alerta</span><strong>{number([...counts.values()].filter((info) => info.alerts > 0).length)}</strong><small className="soft">quarentena ou carência</small></div>
+                </div>
+              </Card>
+            )}
+            {next && (
+              <Card title="Próximo pasto">
+                <div className="paddock-next">
+                  <div>
+                    <strong>{next.name}</strong>
+                    <p>
+                      Está vazio e descansa há {plural(next.days, 'dia', 'dias')}
+                      {next.others === 0 ? ': é o único pasto vazio com o descanso registrado.'
+                        : next.tied.length ? `, o mesmo que ${next.tied.join(', ')}.${next.largest ? ' Entre eles, este é o maior.' : ''}`
+                          : ', o maior entre os pastos vazios com descanso registrado.'}
+                      {next.areaHa !== null && ` Tem ${number(next.areaHa, 2)} ha.`}
+                    </p>
+                    {next.unknown > 0 && (
+                      <p className="soft small">
+                        {plural(next.unknown, 'pasto vazio ficou de fora', 'pastos vazios ficaram de fora')} por não ter registro de descanso.
+                      </p>
+                    )}
+                  </div>
+                  <Button onClick={() => select(next.id)}>Ver no mapa</Button>
                 </div>
               </Card>
             )}

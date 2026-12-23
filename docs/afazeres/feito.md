@@ -21,6 +21,9 @@ Resumo do que saiu da lista. O detalhe técnico está no
 - **Pasto:** contar, ronda, chuva, meu dia, chamar o responsável, responder aviso e
   mandar o lugar.
 
+- **Também:** cio, desmame, sal ou ração, tarefas de hoje, foto no aviso e comunicado
+  no Início.
+
 O aplicativo desta lista ainda está fora do GitHub, no ramo `obra/apk`.
 
 ## Viagens
@@ -52,6 +55,8 @@ O aplicativo desta lista ainda está fora do GitHub, no ramo `obra/apk`.
 - Planilha `.xlsx`, resultado de vários exames de uma vez, comprovante da
   brucelose, prazos do PNIB, data de venda do lote, uso e descanso dos pastos, ronda
   e chuva.
+- Tarefas da equipe; cio e desmame em Reprodução; próximo pasto pelo descanso;
+  vendedor na planilha; pedidos de ajuda contados no menu.
 - Compra ligada ao vendedor; motoristas repetidos se juntam; "antes e depois" em
   fazenda, organização, papéis e calendário.
 

@@ -6,7 +6,7 @@ import type { Area, Level } from '../lib/areas';
 import { useAuth } from '../lib/auth';
 import { newCount } from '../lib/inbox';
 import { useInbox } from '../lib/inbox-data';
-import { useConflicts, useNotices } from '../lib/queries';
+import { useConflicts, useHelpWaiting, useNotices } from '../lib/queries';
 import { usePreferences } from '../lib/settings';
 import { plain } from '../lib/text';
 import { Avatar } from './kit';
@@ -54,6 +54,11 @@ export function WaitingCount({ paths }: { paths: string[] }) {
   const wantsNotices = paths.includes('/avisos');
   const wantsInbox = paths.includes('/notificacoes');
   const inbox = useInbox(wantsInbox).data;
+  // Só o menu da plataforma tem /suporte, e sozinho.
+  const wantsHelp = paths.includes('/suporte');
+  const waiting = useHelpWaiting(wantsHelp).data?.waiting ?? 0;
+  // Consulta desligada ainda entrega o que está guardado: só o item certo conta.
+  const help = wantsHelp ? waiting : 0;
   const muted = usePreferences().data?.mutedAlerts;
   const conflicts = useConflicts(wantsConflicts).data;
   const notices = useNotices('open', wantsNotices).data;
@@ -61,6 +66,7 @@ export function WaitingCount({ paths }: { paths: string[] }) {
   const open = wantsNotices ? notices?.length ?? 0 : 0;
   // O mesmo número do sino.
   const news = wantsInbox && inbox ? newCount(inbox.items, muted) : 0;
+  if (help > 0) return <span className="nav-count">{help}<span className="sr-only"> pedidos de ajuda esperando resposta</span></span>;
   if (news > 0) return <span className="nav-count">{news}<span className="sr-only"> avisos novos</span></span>;
   if (pending + open === 0) return null;
   const words = [open > 0 && 'avisos do campo', pending > 0 && 'pendências'].filter(Boolean).join(' e ');

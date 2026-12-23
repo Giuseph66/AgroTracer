@@ -32,8 +32,16 @@ e desliga:
 | Meu dia | Mostra o que a pessoa fez hoje, contado no próprio aparelho | nada |
 | Chamar o responsável | Liga ou abre o WhatsApp de quem tem telefone cadastrado | nada |
 
-O motorista continua sem atalho. Contar e ronda também dependem de o plano ter
-Pastos.
+E mais três, também no mesmo "Atalhos":
+
+| Atalho | O que faz | Grava |
+|---|---|---|
+| Vaca no cio | Escolhe a vaca, o sinal visto em figura (se quiser) e a hora: agora ou mais cedo | `HEAT_OBSERVED` |
+| Desmamar | Junta os bezerros, pergunta o pasto novo e, se quiser, o peso de cada um | `WEANING` e, quando houver, `PADDOCK_CHANGE` e `WEIGHING` |
+| Sal ou ração | Pasto, o que foi posto e quantos sacos | `SUPPLY_PLACED` |
+
+O motorista continua sem atalho. Contar, ronda e sal ou ração também dependem de o
+plano ter Pastos.
 
 ## 2. Decisões
 
@@ -60,8 +68,17 @@ Pastos.
   que o aparelho conhece; sem o dado, diz "não sei", nunca um lado padrão.
 - **DECISÃO — toque só com técnico ou veterinário** no app, mais restrito que a
   API e o site, que aceitam também operador e produtor.
-- **DECISÃO — cio não se anota.** O catálogo não tem evento de cio; cobertura
-  pede o touro cadastrado, e sem ele a anotação é no site.
+- **DECISÃO — cio é observação, não cobertura.** `HEAT_OBSERVED` não muda a
+  situação da fêmea. Cobertura continua pedindo o touro cadastrado; sem ele a
+  anotação é no site. "Mais cedo" pede só a hora: a que hoje ainda não chegou é a
+  de ontem.
+- **DECISÃO — desmame grava só a data.** O pasto novo e o peso usam os registros
+  de sempre, e o peso só aparece para quem pesa (Doc 7). Desmama-se uma vez.
+- **DECISÃO — quem se cobra o desmame.** Bezerro nascido na fazenda ou com mãe
+  ligada, com data de nascimento, entre a idade dos Ajustes (8 meses se ninguém
+  mudar) e 24 meses, sem desmame anotado. Comprado sem mãe chegou separado.
+- **DECISÃO — sal ou ração não é leitura de cocho.** Não entra na nota nem na
+  sugestão de trato.
 - **DECISÃO — nota de corpo inteira no app** (1 a 5); o meio ponto fica no site.
 
 Na pesagem, a carência aparece em vermelho e não bloqueia, e depois de gravar a
@@ -82,3 +99,24 @@ trabalha numa fazenda só. Agora seguem as fazendas marcadas
 
 Fontes: [manual do MVC, PNCEBT](https://www.gov.br/agricultura/pt-br/assuntos/sanidade-animal-e-vegetal/saude-animal/programas-de-saude-animal/pncebt/manual-do-mvc.pdf) ·
 [IN 33/2007, RB51](https://goias.gov.br/agrodefesa/wp-content/uploads/sites/49/2014/09/pncebt-in-33-de-24-08-2007-formularios-rb51-246.pdf)
+
+## 4. Tarefas da equipe
+
+Quem cuida da fazenda cria no site (**Dia a dia → Tarefas**); quem está no curral
+vê "Tarefas de hoje" em "Mais coisas" e marca como feito, com ou sem internet.
+
+- **DECISÃO — tarefa é pedido, não fato.** Não é evento, não tem hash e não prova
+  nada. Marcar como feito não cria vacina, pesagem nem outro registro.
+- **DECISÃO — quem faz o quê.** Criam, mudam e cancelam: produtor, técnico e
+  administração. Operador e veterinário veem e marcam as dele e as de qualquer um.
+  Auditoria só lê. Motorista, certificadora e frigorífico não têm. O suporte não
+  marca como feito.
+- **DECISÃO — área "Avisos do campo"** no papel próprio (`NOTICES`); nenhum plano
+  desliga.
+- **DECISÃO — o reenvio não duplica.** Marcar o que já está feito responde com
+  quem fez primeiro. Só a tarefa cancelada recusa (`ERR-TASK-002`). Outros códigos:
+  `ERR-TASK-001` (pessoa, pasto ou animal de outra fazenda) e `ERR-TASK-003`
+  (mudar ou cancelar o que já foi feito).
+- **DECISÃO — a hora é a do toque**, entre a criação da tarefa e a hora do envio.
+- **DECISÃO — atrasada** é a aberta com o dia vencido no fuso da fazenda; entra em
+  Avisos só para quem cria tarefa.

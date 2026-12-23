@@ -333,7 +333,6 @@ não entra dependência nova.
 - O aplicativo do celular não usa este canal; continua buscando ao abrir e ao enviar.
 - Proxy na frente da API precisa deixar a resposta passar sem juntar (`x-accel-buffering: no` já vai).
 
-
 ### Pendências no site (23/12/2026)
 
 Lista com busca, páginas e filtros (situação, problema, pessoa, aparelho,
@@ -424,7 +423,7 @@ receber, parto, morte e aviso ficam sempre. Migração 028.
   aparece uma vez por pessoa, depois de entrar (`features/terms/`); quem já
   aceitou em outro aparelho não vê (`GET /v1/me/terms`). O aceite sobe em
   `POST /v1/me/terms`; a API não recusa entrada por falta dele. O texto mora em
-  `web/src/lib/terms.ts` e `app/lib/core/terms.dart`; versão `2026-12-23.3`.
+  `web/src/lib/terms.ts` e `app/lib/core/terms.dart`; versão `2026-12-23.4`.
 - O app só fala quando tocam em "Ouvir". A leitura automática nasce desligada e
   se liga em Ajustes ou na introdução (chave `traceagro.voice.read_screens`).
 
@@ -489,8 +488,7 @@ API e o site já aceitam os registros.
   confirmada), Magro ou gordo (`BODY_SCORE`), Anotar cobertura (`BREEDING`) e
   Prenha ou vazia (`PREGNANCY_CHECK`, só técnico e veterinário).
 - A lista da brucelose junta os animais sem brinco numa linha com a quantidade.
-- Ficam fora: cio e desmame (sem evento no catálogo) e condenação no abate (o app
-  não tem tela de abate).
+- Fica fora: condenação no abate (o app não tem tela de abate).
 
 ### Para quem vende o sistema (23/12/2026, migração 036)
 
@@ -502,7 +500,6 @@ API e o site já aceitam os registros.
   `GET /devices` diz quem está com o aplicativo antigo (`outdated`).
 - O aplicativo informa a versão do `pubspec.yaml`; antes mandava `0.2.0` fixo. Um
   teste trava as duas iguais.
-- O aplicativo ainda não mostra os comunicados.
 
 ### Pasto e avisos do campo (23/12/2026, migração 037)
 
@@ -514,7 +511,6 @@ API e o site já aceitam os registros.
 - Atalhos novos: Contar o pasto, Ronda do pasto, Anotar chuva, Meu dia e Chamar o
   responsável ([Doc 23](23-ATALHOS-DO-CAMPO.md)).
 - Letras da marca vêm dentro do aplicativo; a entrada do motorista cabe em 360×616.
-- Pendente: foto no aviso e sal no cocho.
 
 ### Revisão do site (23/12/2026, migração 035)
 
@@ -529,6 +525,28 @@ API e o site já aceitam os registros.
 - "Quem mexeu" guarda antes e depois de fazenda, organização, papel próprio e regra
   do calendário, e a entrada com senha no site (`SITE_ENTERED`). Telefone, e-mail,
   documento, inscrições e posição aparecem só como "mudou".
+
+### Segunda leva (23/12/2026, migrações 041 a 044)
+
+A parte do aplicativo está no ramo `obra/apk`.
+
+- **Cio, desmame e cocho (041):** `HEAT_OBSERVED`, `WEANING` e `SUPPLY_PLACED`. O
+  desmame grava só a data, uma vez por animal; pasto e peso usam `PADDOCK_CHANGE` e
+  `WEIGHING`. Reprodução lista quem passou da idade (`alerts.weaningMonths`, 8 meses);
+  Ronda e chuva mostra o que foi posto no cocho. Desmame errado não se desfaz.
+- **Tarefas da equipe (042, `core.task`):** quem cuida cria em "Dia a dia"; o campo
+  marca como feito, também sem internet, depois de confirmar. Tarefa é pedido, não
+  fato: não é evento nem cria registro. Atrasada vira aviso para quem cria.
+- **Foto no aviso (043, `core.notice_photo`):** JPEG até 1,5 MB, uma por aviso, sem
+  metadados, fora do evento e em fila própria no aparelho. Vê quem abre o aviso.
+- **Comunicado no aplicativo:** cartão no Início; fechar vale no site e no app.
+- **Pedidos de ajuda (044):** o menu da plataforma conta, ao vivo, os que esperam
+  resposta.
+- Motorista, embarque e pasta impressa usam sempre a versão mais nova da guia.
+- Trazer planilha aceita Vendedor; só grava com um único parceiro ativo de mesmo nome.
+- Pastos sugere o vazio com mais dias de descanso registrado. A regra de brucelose do
+  calendário termina ao completar a idade máxima, como a lista do celular. Ronda e
+  chuva mostra as outras leituras do dia, sem somar.
 
 ## 3. Como rodar
 

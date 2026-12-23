@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { inHerd } from '../lib/animals';
-import { ApiError, send } from '../lib/api';
+import { ApiError, fileUrl, send } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useRecord } from '../lib/record';
 import { dateTime, number } from '../lib/format';
@@ -223,6 +223,7 @@ function Opened({ id, canResolve, onClose, onResolve }: {
                 </Link>
               )}
               {notice.note && <p className="field-notice-note">{notice.note}</p>}
+              {notice.hasPhoto && <Photo id={notice.id} />}
               {notice.place && <Place {...notice.place} />}
               <p className="soft small">
                 {notice.seenBy.length
@@ -279,6 +280,43 @@ function Opened({ id, canResolve, onClose, onResolve }: {
         )}
       </Loaded>
     </Dialog>
+  );
+}
+
+/** A foto de quem avisou. Toque nela abre grande. */
+function Photo({ id }: { id: string }) {
+  const [url, setUrl] = useState('');
+  const [problem, setProblem] = useState('');
+  const [big, setBig] = useState(false);
+  useEffect(() => {
+    let gone = false;
+    let made = '';
+    fileUrl(`/notices/${encodeURIComponent(id)}/photo`).then(
+      (value) => {
+        made = value;
+        if (gone) URL.revokeObjectURL(value);
+        else setUrl(value);
+      },
+      (error) => { if (!gone) setProblem(messageOf(error)); },
+    );
+    return () => {
+      gone = true;
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [id]);
+  if (problem) return <p className="soft">A foto não abriu. {problem}</p>;
+  if (!url) return <p className="soft">Abrindo a foto…</p>;
+  return (
+    <>
+      <button type="button" className="notice-photo" onClick={() => setBig(true)} aria-label="Ver a foto grande">
+        <img src={url} alt="Foto mandada por quem avisou" />
+      </button>
+      {big && (
+        <Dialog title="Foto do aviso" wide onClose={() => setBig(false)} footer={<Button onClick={() => setBig(false)}>Fechar foto</Button>}>
+          <img className="notice-photo-big" src={url} alt="Foto mandada por quem avisou" />
+        </Dialog>
+      )}
+    </>
   );
 }
 

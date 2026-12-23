@@ -1,6 +1,7 @@
 import { Badge } from '../ui/kit';
 import { date, inBrucellosisAge, monthsSince } from './format';
 import { label, STATUS } from './labels';
+import { GROWN_MONTHS } from './weaning';
 import type { Animal } from './types';
 
 /** Conta no rebanho: vivo, mesmo que em viagem ou quarentena. */
@@ -21,7 +22,7 @@ export const calfWithoutBrucellosis = (animal: Animal) => animal.sex === 'F' && 
  */
 export const PHASES = [
   { id: 'bezerro', upTo: 8, F: 'Bezerra', M: 'Bezerro', group: 'Bezerros e bezerras' },
-  { id: 'desmamado', upTo: 24, F: 'Desmamada', M: 'Desmamado', group: 'Desmamados e desmamadas' },
+  { id: 'desmamado', upTo: GROWN_MONTHS, F: 'Desmamada', M: 'Desmamado', group: 'Desmamados e desmamadas' },
   { id: 'jovem', upTo: 36, F: 'Novilha', M: 'Garrote', group: 'Novilhas e garrotes' },
   { id: 'adulto', upTo: Infinity, F: 'Vaca', M: 'Boi', group: 'Vacas e bois' },
 ] as const;

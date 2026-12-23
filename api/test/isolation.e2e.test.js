@@ -437,6 +437,14 @@ test('uma organização não lê nem resolve o aviso do campo de outra', async (
   const open = async (session) => (await call('/notices', { token: session.accessToken })).body.data;
   const { id } = (await open(a)).find((item) => item.note === 'só da fazenda A');
   assert.deepEqual(await open(b), []);
+  // A foto do aviso segue a mesma cerca: nem mandar, nem ver.
+  const photo = (session, method) => fetch(`${BASE}/v1/notices/${id}/photo`, {
+    method,
+    headers: { authorization: `Bearer ${session.accessToken}`, 'content-type': 'application/octet-stream' },
+    ...(method === 'POST' && { body: Buffer.from('ffd8ffe0', 'hex') }),
+  });
+  assert.equal((await photo(b, 'POST')).status, 404);
+  assert.equal((await photo(b, 'GET')).status, 404);
   const resolve = (session) => call(`/notices/${id}/resolve`, { token: session.accessToken, body: { note: 'feito' } });
   assert.equal((await resolve(b)).status, 404);
   assert.equal((await resolve(a)).status, 200);
@@ -734,6 +742,22 @@ test('a folha do frigorífico de uma organização não sai para outra', async (
     // Nem o destino: a folha é de quem vende.
     assert.equal((await call(`/reports/tables/packer?${query}`, { token: b.accessToken })).status, 404, query);
   }
+});
+
+test('tarefa de uma organização não aparece nem é mexida por outra', async () => {
+  const task = { title: `Sigilosa ${uuidv7()}`, dueOn: '2030-01-01' };
+  const created = await call('/tasks', { token: a.accessToken, body: task });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const { id } = created.body.data;
+  assert.ok(!JSON.stringify((await call('/tasks', { token: b.accessToken })).body).includes(task.title));
+  assert.ok(!JSON.stringify((await call('/tasks/mine', { token: b.accessToken })).body).includes(task.title));
+  for (const [path, method, body] of [[`/tasks/${id}/done`, 'POST', {}], [`/tasks/${id}/cancel`, 'POST'], [`/tasks/${id}`, 'PATCH', task]]) {
+    assert.equal((await call(path, { token: b.accessToken, method, body })).status, 404, path);
+  }
+  // O animal de A não entra numa tarefa de B.
+  const stolen = await call('/tasks', { token: b.accessToken, body: { ...task, animalId: await newAnimal(a) } });
+  assert.equal(stolen.body.code, 'ERR-TASK-001');
+  assert.equal((await call(`/tasks/${id}/cancel`, { token: a.accessToken, method: 'POST' })).status, 200);
 });
 
 test('o rodízio de pasto de uma organização não abre para outra', async () => {

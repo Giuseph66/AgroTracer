@@ -43,6 +43,7 @@ const CHECKS: Record<keyof Settings, Check> = {
   'alerts.withdrawalDays': whole('fim da carência', 1, 30),
   'alerts.silentDeviceDays': whole('aparelho sem sinal', 1, 60),
   'alerts.examDays': whole('exame esperando', 1, 90),
+  'alerts.weaningMonths': whole('idade do desmame', 3, 12),
   'herd.targetWeightKg': (value) => value === null ? null : whole('peso de venda', 100, 1500)(value),
   'shipment.requireGta': oneOf('GTA na saída', ['WARN', 'BLOCK']),
   'shipment.requireInvoice': oneOf('nota fiscal na saída', ['OFF', 'WARN', 'BLOCK']),

@@ -9,22 +9,10 @@ O que já existe, como atalho que se liga e desliga, está no
 
 ## No brete
 
-- [ ] **Desmame.** Marca os bezerros separados da mãe e o pasto novo. Pede registro novo no catálogo. (M)
 - [ ] **Remédio de hoje.** Mostra quais bois tomam remédio hoje e marca "dei". Precisa mudar a regra: tratamento é ato do veterinário. (M)
-
-## No pasto
-
-- [ ] **Cio.** Marca a vaca que está no cio. A cobertura já tem atalho; o cio pede registro novo no catálogo. (M)
-- [ ] **Sal e ração no cocho.** Escolhe o pasto e toca quantos sacos pôs. (M)
-
-## Avisos
-
-- [ ] **Foto no aviso do campo.** Texto, lugar e resposta já vão. (M)
-- [ ] **Comunicado do sistema no aplicativo.** Hoje a faixa só aparece no site. (P)
 
 ## Para quem não lê
 
-- [ ] **Tarefas de hoje.** Ouve cada tarefa, com figura, e toca "feito". Precisa das tarefas no site. (G)
 - [ ] **Recado de voz.** Segura o botão, fala e prende ao animal ou ao pasto. (M)
 - [ ] **Foto do animal.** Aparece na ficha e ajuda a reconhecer boi sem brinco. (M)
 
