@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/api_client.dart';
 
 /// Versão do termo de uso; muda junto com o texto, aqui e no site.
-const termsVersion = '2026-12-23.3';
+const termsVersion = '2026-12-23.4';
 
 /// Onde o aceite fica no aparelho, por pessoa: "versão|hora|enviado".
 String termsKey(String actorId) => 'traceagro.terms.$actorId';
@@ -95,6 +95,7 @@ const termsSections = <(String, List<String>)>[
     [
       'O que foi anotado sobre o gado, com o seu nome, o dia, a hora e o aparelho.',
       'Fotos, notas e documentos que forem anexados.',
+      'A foto que você manda num aviso, sem os dados de onde foi tirada. Ela não se apaga sozinha, e quem pode abrir o aviso vê.',
       'Registro não se apaga. Erro se conserta com outro registro, e o antigo continua guardado.',
     ],
   ),
@@ -144,7 +145,7 @@ const termsSections = <(String, List<String>)>[
   ),
   (
     'Privacidade: O que o aplicativo não usa',
-    ['Não usa o microfone, a câmera nem a sua lista de contatos.'],
+    ['Não usa o microfone nem a sua lista de contatos. A câmera só abre quando você toca em "Tirar foto" num aviso.'],
   ),
   (
     'Segurança: Como a entrada é protegida',
