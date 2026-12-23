@@ -58,6 +58,18 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
   tearDown(UiStyle.standard.apply);
 
+  test('sem pedir, o app fica calado; no "Ouvir", fala', () async {
+    final engine = RecordingVoice();
+    final voice = Voice(engine: engine);
+    await voice.init();
+    voice.announce('Digite o código.');
+    await voice.speak('Este código não serve.');
+    expect(engine.spoken, isEmpty);
+
+    await voice.speak('Digite o código.', asked: true);
+    expect(engine.spoken, ['Digite o código.']);
+  });
+
   test('separa por frase sem partir número nem abreviar', () {
     expect(phrasesOf('Bezerra. Brinco 4 1 2 7. Pesou 30,5 quilos. Certo?'), [
       'Bezerra.',

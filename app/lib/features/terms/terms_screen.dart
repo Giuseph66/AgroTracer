@@ -120,9 +120,19 @@ class _Welcome extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Image.asset(
-                            'assets/branding/simbolo.png',
-                            height: 72,
+                          // Verde sobre verde some: a placa amarela dá fundo.
+                          Center(
+                            child: Container(
+                              padding: const EdgeInsets.all(TaSpace.md),
+                              decoration: BoxDecoration(
+                                color: TaColors.tagYellow,
+                                borderRadius: BorderRadius.all(TaRadius.rLg),
+                              ),
+                              child: Image.asset(
+                                'assets/branding/simbolo.png',
+                                height: 64,
+                              ),
+                            ),
                           ),
                           const SizedBox(height: TaSpace.lg),
                           Text(
@@ -241,7 +251,9 @@ class TermsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Termos e privacidade')),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: TaSpace.xl),
+        padding: EdgeInsets.only(
+          bottom: TaSpace.xl + MediaQuery.viewPaddingOf(context).bottom,
+        ),
         children: [
           for (final MapEntry(key: group, value: parts) in groups.entries) ...[
             Padding(
