@@ -368,6 +368,7 @@ test('a tela de papéis não promete o que a API não faz', async () => {
     'Cadastrar caminhão e motorista': () => ['/registry/vehicles', { plate: 'XYZ1A23', kind: 'TRUCK' }],
     'Cadastrar parceiro': (role) => ['/registry/partners', { ...body(role), kind: 'FARM' }],
     'Cadastrar fazenda': (role) => ['/properties', { ...body(role), municipality: 'Jataí', uf: 'GO' }],
+    'Anotar combinado com parceiro': () => [`/registry/partners/${uuidv7()}/notes`, { kind: 'OTHER', happenedOn: '2026-01-01', note: 'conferência da tabela' }],
     'Resolver aviso': () => [`/notices/${uuidv7()}/resolve`, {}],
     'Cadastrar pessoa e dar papel': (role) => ['/admin/users', { ...body(role), roles: ['OPER'] }],
     'Bloquear celular': () => [`/devices/${uuidv7()}`, { status: 'BLOCKED' }, 'PATCH'],

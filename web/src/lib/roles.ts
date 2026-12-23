@@ -102,6 +102,7 @@ export const DEEDS: Deed[] = [
 
   { area: 'REGISTRY', text: 'Cadastrar parceiro', roles: REGISTRY },
   { area: 'REGISTRY', text: 'Cadastrar fazenda', roles: ['PROD', 'ADMO'] },
+  { area: 'REGISTRY', text: 'Anotar combinado com parceiro', roles: ['PROD', 'TECN', 'ADMO'] },
 
   { area: 'PEOPLE', text: 'Cadastrar pessoa e dar papel', roles: ['ADMO', 'ADMP'] },
   { area: 'PEOPLE', text: 'Bloquear celular', roles: ['ADMO', 'ADMP'] },
