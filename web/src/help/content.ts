@@ -769,7 +769,7 @@ export const QUESTIONS: Question[] = [
     ask: 'Já arrumei. Como tiro o aviso da lista?',
     words: 'resolver aviso marcar resolvido consertei baixar aviso fechar aviso',
     answer: 'Marque como resolvido. O aviso sai da lista e fica guardado com quem resolveu.',
-    steps: ['Abra Avisos do campo.', 'No aviso, toque em Resolvido.', 'Se quiser, conte o que foi feito.'],
+    steps: ['Abra Avisos do campo.', 'No aviso, toque em Resolvido.', 'Escreva o que foi feito. Quem avisou vai ler.'],
     go: '/avisos', need: { roles: ['PROD', 'TECN', 'VETE', 'ADMO'] },
     show: [{ on: ['guia:aviso-resolver', 'botao:Resolvido'], title: 'Resolvido', text: 'Toque aqui quando o problema acabar. Marcar não dá baixa em animal nem registra morte.' }],
     related: ['aviso-mandar', 'pendencia-resolver'],

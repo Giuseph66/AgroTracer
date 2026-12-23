@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, Droplet, Fence, Megaphone, Plus, SearchX, Skull, Tag, Thermometer, type LucideIcon } from 'lucide-react';
-import { useState } from 'react';
+import { Check, Droplet, Fence, Megaphone, MessageCircle, Phone, Plus, SearchX, Send, Skull, Tag, Thermometer, type LucideIcon } from 'lucide-react';
+import { useCallback, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { inHerd } from '../lib/animals';
@@ -9,10 +9,11 @@ import { useAuth } from '../lib/auth';
 import { useRecord } from '../lib/record';
 import { dateTime, number } from '../lib/format';
 import { label, NOTICE_KINDS } from '../lib/labels';
-import { byResolution, byUrgency, isUrgent, unknownSubject } from '../lib/notices';
-import { useAnimals, useNotices, usePaddocks } from '../lib/queries';
+import { byResolution, byUrgency, isUrgent, phoneNumber, unknownSubject, whatsappLink } from '../lib/notices';
+import { usePageSearch } from '../lib/page-search';
+import { useAnimals, useList, useNotices, usePaddocks } from '../lib/queries';
 import { inSupport } from '../lib/support';
-import type { Animal, FieldNotice } from '../lib/types';
+import type { Animal, FieldNotice, NoticeDetail } from '../lib/types';
 import { Badge, Button, Card, Dialog, EarTag, Empty, Field, Loaded, messageOf, Notice, PageHead, Tabs, useToast } from '../ui/kit';
 import './notices.css';
 
@@ -37,9 +38,15 @@ export function NoticesPage() {
   const tab: Status = params.get('aba') === 'resolvidos' ? 'resolved' : 'open';
   const wanted = params.get('tipo') ?? '';
   const kind = wanted in NOTICE_KINDS ? wanted : '';
+  const who = params.get('quem') ?? '';
+  const from = params.get('de') ?? '';
+  const to = params.get('ate') ?? '';
+  const opened = params.get('aviso');
   const open = useNotices('open');
-  const resolved = useNotices('resolved', tab === 'resolved');
-  const query = tab === 'open' ? open : resolved;
+  // Pessoa e dia são filtrados no servidor: a lista tem limite.
+  const search = new URLSearchParams({ status: tab, ...(who && { who }), ...(from && { from }), ...(to && { to }) });
+  const query = useList<FieldNotice[]>(['notices', tab, who, from, to], `/notices?${search}`);
+  const people = useList<{ id: string; name: string }[]>(['notices', 'people'], '/notices/people').data ?? [];
   const animals = useAnimals().data;
   const [resolving, setResolving] = useState<FieldNotice | null>(null);
   const [limit, setLimit] = useState(20);
@@ -54,6 +61,22 @@ export function NoticesPage() {
       return next;
     }, { replace: true });
   };
+  const clearFilters = () => setParams((current) => {
+    const next = new URLSearchParams();
+    const aba = current.get('aba');
+    if (aba) next.set('aba', aba);
+    return next;
+  }, { replace: true });
+
+  const ofKind = (query.data ?? [])
+    .filter((item) => !kind || item.kind === kind)
+    .sort(tab === 'open' ? byUrgency : byResolution);
+  const text = useCallback((item: FieldNotice) => [
+    label(NOTICE_KINDS, item.kind), item.note, item.reportedBy, item.paddockName,
+    item.visualTagNumber, item.resolvedBy, item.resolutionNote,
+  ].filter(Boolean).join(' '), []);
+  const found = usePageSearch(ofKind, text);
+  const filtered = !!(kind || who || from || to || found.query);
 
   return (
     <>
@@ -64,59 +87,69 @@ export function NoticesPage() {
         O que a turma avisou sobre esta fazenda.
       </PageHead>
       <div className="stack">
-        <div className="notices-bar">
-          <Tabs<Status>
-            value={tab}
-            onChange={(id) => setParam('aba', id === 'resolved' ? 'resolvidos' : '')}
-            tabs={[
-              { id: 'open', label: open.data?.length ? `Em aberto (${number(open.data.length)})` : 'Em aberto' },
-              { id: 'resolved', label: 'Resolvidos' },
-            ]}
-          />
-          <Field label="Tipo de aviso">
-            <select value={kind} onChange={(event) => setParam('tipo', event.target.value)}>
-              <option value="">Todos</option>
-              {Object.entries(NOTICE_KINDS).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-            </select>
-          </Field>
+        <Tabs<Status>
+          value={tab}
+          onChange={(id) => setParam('aba', id === 'resolved' ? 'resolvidos' : '')}
+          tabs={[
+            { id: 'open', label: open.data?.length ? `Em aberto (${number(open.data.length)})` : 'Em aberto' },
+            { id: 'resolved', label: 'Resolvidos' },
+          ]}
+        />
+        <div className="card">
+          <div className="filters notices-filters">
+            <Field label="Tipo de aviso">
+              <select value={kind} onChange={(event) => setParam('tipo', event.target.value)}>
+                <option value="">Todos</option>
+                {Object.entries(NOTICE_KINDS).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+              </select>
+            </Field>
+            <Field label="Quem avisou">
+              <select value={who} onChange={(event) => setParam('quem', event.target.value)}>
+                <option value="">Todos</option>
+                {people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+              </select>
+            </Field>
+            <Field label="Do dia">
+              <input type="date" value={from} max={to || undefined} onChange={(event) => setParam('de', event.target.value)} />
+            </Field>
+            <Field label="Até o dia">
+              <input type="date" value={to} min={from || undefined} onChange={(event) => setParam('ate', event.target.value)} />
+            </Field>
+          </div>
         </div>
         <Loaded key={tab} query={query}>
-          {(items) => {
-            if (items.length === 0) {
+          {() => {
+            if (found.rows.length === 0) {
               return (
                 <Card>
-                  {tab === 'open'
+                  {filtered ? (
+                    <Empty
+                      title="Nenhum aviso com este filtro"
+                      action={<Button onClick={() => { found.clear(); clearFilters(); }}>Limpar filtros</Button>}
+                    />
+                  ) : tab === 'open'
                     ? <Empty title="Nenhum aviso em aberto">Quando alguém avisar, aparece aqui.</Empty>
                     : <Empty title="Nenhum aviso resolvido ainda">Os avisos marcados como resolvidos ficam guardados aqui.</Empty>}
-                </Card>
-              );
-            }
-            const shown = items
-              .filter((item) => !kind || item.kind === kind)
-              .sort(tab === 'open' ? byUrgency : byResolution);
-            if (shown.length === 0) {
-              return (
-                <Card>
-                  <Empty title="Nenhum aviso desse tipo" action={<Button onClick={() => setParam('tipo', '')}>Ver todos</Button>} />
                 </Card>
               );
             }
             return (
               <>
                 <ul className="notices">
-                  {shown.slice(0, limit).map((item) => (
+                  {found.rows.slice(0, limit).map((item) => (
                     <Item
                       key={item.id}
                       item={item}
                       animal={animals?.find((animal) => animal.animalId === item.animalId)}
+                      onOpen={() => setParam('aviso', item.id)}
                       onResolve={tab === 'open' && canResolve ? () => setResolving(item) : undefined}
                     />
                   ))}
                 </ul>
-                {shown.length > limit && (
+                {found.rows.length > limit && (
                   <div className="row">
                     <Button onClick={() => setLimit(limit + 20)}>Mostrar mais</Button>
-                    <span className="soft">{number(limit)} de {number(shown.length)}</span>
+                    <span className="soft">{number(limit)} de {number(found.rows.length)}</span>
                   </div>
                 )}
               </>
@@ -125,12 +158,128 @@ export function NoticesPage() {
         </Loaded>
       </div>
       {adding && <NewNotice animals={(animals ?? []).filter(inHerd)} onClose={() => setAdding(false)} />}
+      {opened && !resolving && (
+        <Opened
+          key={opened}
+          id={opened}
+          canResolve={canResolve}
+          onClose={() => setParam('aviso', '')}
+          onResolve={setResolving}
+        />
+      )}
       {resolving && <Resolve item={resolving} onClose={() => setResolving(null)} />}
     </>
   );
 }
 
-function Item({ item, animal, onResolve }: { item: FieldNotice; animal: Animal | undefined; onResolve?: () => void }) {
+/** O aviso aberto: falar com quem mandou, conversar e resolver. */
+function Opened({ id, canResolve, onClose, onResolve }: {
+  id: string; canResolve: boolean; onClose: () => void; onResolve: (item: FieldNotice) => void;
+}) {
+  const { user } = useAuth();
+  const client = useQueryClient();
+  const query = useList<NoticeDetail>(['notices', 'one', id], `/notices/${encodeURIComponent(id)}`);
+  const [body, setBody] = useState('');
+  const reply = useMutation({
+    mutationFn: () => send('POST', `/notices/${id}/replies`, { body: body.trim() }),
+    onSuccess: () => {
+      setBody('');
+      void client.invalidateQueries({ queryKey: ['notices'] });
+    },
+  });
+  const item = query.data;
+  // Mesmos papéis que a API deixa responder.
+  const talks = !inSupport(user) && ['OPER', 'PROD', 'TECN', 'VETE', 'ADMO', 'ADMP'].some((role) => user.roles.includes(role));
+  const number_ = phoneNumber(item?.phone);
+
+  return (
+    <Dialog
+      title={item ? label(NOTICE_KINDS, item.kind) : 'Aviso'}
+      onClose={onClose}
+      onSubmit={() => { if (body.trim() && !reply.isPending) reply.mutate(); }}
+      footer={(
+        <>
+          <Button onClick={onClose}>Fechar</Button>
+          {item?.status === 'OPEN' && canResolve && <Button variant="primary" icon={Check} onClick={() => onResolve(item)}>Resolvido</Button>}
+        </>
+      )}
+    >
+      <Loaded query={query}>
+        {(notice) => (
+          <div className="form notice-open">
+            <div>
+              <p><strong>{notice.reportedBy}</strong> avisou em {dateTime(notice.occurredAt)}</p>
+              <p className="soft">
+                {[notice.propertyName, notice.paddockName && `Pasto ${notice.paddockName}`].filter(Boolean).join(' · ')}
+              </p>
+              {notice.animalId && (
+                <Link className="row" to={`/rebanho/${notice.animalId}`}>
+                  <EarTag number={notice.visualTagNumber} size={44} />
+                  <span>{notice.visualTagNumber ? `Brinco ${notice.visualTagNumber}` : 'Animal sem brinco'}</span>
+                </Link>
+              )}
+              {notice.note && <p className="field-notice-note">{notice.note}</p>}
+              <p className="soft small">
+                {notice.seenBy.length
+                  ? `Visto por ${notice.seenBy.map((one) => one.name).join(', ')}`
+                  : 'Ninguém além de quem avisou abriu ainda'}
+              </p>
+            </div>
+
+            {notice.mayCall && (number_ ? (
+              <div className="actions">
+                <a className="btn" href={`tel:+${number_}`}><Phone size={18} aria-hidden />Ligar</a>
+                <a
+                  className="btn" target="_blank" rel="noreferrer"
+                  href={whatsappLink(number_, `Oi, ${(notice.reportedBy ?? '').split(' ')[0]}. Vi seu aviso "${label(NOTICE_KINDS, notice.kind)}"${
+                    notice.paddockName ? ` no pasto ${notice.paddockName}` : ''}, de ${dateTime(notice.occurredAt)}.`)}
+                >
+                  <MessageCircle size={18} aria-hidden />Chamar no WhatsApp
+                </a>
+              </div>
+            ) : (
+              <p className="soft">
+                Sem telefone para ligar. Cadastre em <Link to="/pessoas">Pessoas</Link>, ou a própria pessoa em Meu perfil.
+              </p>
+            ))}
+
+            {notice.talk.length > 0 && (
+              <ul className="notice-talk" aria-label="Conversa">
+                {notice.talk.map((one) => (
+                  <li key={one.id} className={one.authorId === user.actorId ? 'mine' : ''}>
+                    <p>{one.body}</p>
+                    <small className="soft">{one.author}, {dateTime(one.createdAt)}</small>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {notice.status === 'RESOLVED' && (
+              <p><strong>Resolvido</strong> por {notice.resolvedBy} em {dateTime(notice.resolvedAt)}
+                {notice.resolutionNote && `: ${notice.resolutionNote}`}</p>
+            )}
+
+            {talks && (
+              <>
+                {reply.error && <Notice tone="warn">{messageOf(reply.error)}</Notice>}
+                <Field label="Responder" hint="Quem avisou vê no celular">
+                  <textarea value={body} maxLength={500} onChange={(event) => setBody(event.target.value)} />
+                </Field>
+                <div className="actions">
+                  <Button type="submit" icon={Send} busy={reply.isPending} disabled={!body.trim()}>Enviar resposta</Button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </Loaded>
+    </Dialog>
+  );
+}
+
+function Item({ item, animal, onOpen, onResolve }: {
+  item: FieldNotice; animal: Animal | undefined; onOpen: () => void; onResolve?: () => void;
+}) {
   const Figure = FIGURES[item.kind] ?? Megaphone;
   const urgent = item.status === 'OPEN' && isUrgent(item);
   const tag = item.visualTagNumber;
@@ -160,12 +309,13 @@ function Item({ item, animal, onResolve }: { item: FieldNotice; animal: Animal |
             {item.resolutionNote && <p className="field-notice-note small">{item.resolutionNote}</p>}
           </>
         )}
-        {item.status === 'OPEN' && (
-          <div className="actions">
-            <Shortcut item={item} animal={animal} />
-            {onResolve && <Button icon={Check} onClick={onResolve}>Resolvido</Button>}
-          </div>
-        )}
+        <div className="actions">
+          {item.status === 'OPEN' && <Shortcut item={item} animal={animal} />}
+          <Button icon={MessageCircle} onClick={onOpen}>
+            {item.replies ? `Abrir conversa (${item.replies})` : 'Abrir aviso'}
+          </Button>
+          {onResolve && <Button icon={Check} onClick={onResolve}>Resolvido</Button>}
+        </div>
       </div>
     </li>
   );
@@ -199,11 +349,12 @@ function Resolve({ item, onClose }: { item: FieldNotice; onClose: () => void }) 
   const client = useQueryClient();
   const toast = useToast();
   const [note, setNote] = useState('');
+  const [missing, setMissing] = useState(false);
   const refresh = () => {
     for (const key of ['notices', 'dashboard', 'audit']) void client.invalidateQueries({ queryKey: [key] });
   };
   const resolve = useMutation({
-    mutationFn: () => send('POST', `/notices/${item.id}/resolve`, note.trim() ? { note: note.trim() } : {}),
+    mutationFn: () => send('POST', `/notices/${item.id}/resolve`, { note: note.trim() }),
     onSuccess: () => {
       refresh();
       toast('Aviso resolvido');
@@ -225,7 +376,10 @@ function Resolve({ item, onClose }: { item: FieldNotice; onClose: () => void }) 
     <Dialog
       title="Marcar como resolvido"
       onClose={onClose}
-      onSubmit={() => { if (!resolve.isPending) resolve.mutate(); }}
+      onSubmit={() => {
+        setMissing(!note.trim());
+        if (note.trim() && !resolve.isPending) resolve.mutate();
+      }}
       footer={(
         <>
           <Button onClick={onClose}>Cancelar</Button>
@@ -234,11 +388,12 @@ function Resolve({ item, onClose }: { item: FieldNotice; onClose: () => void }) 
       )}
     >
       <div className="form">
-        {resolve.error && <Notice tone="warn">{messageOf(resolve.error)}</Notice>}
+        {resolve.error ? <Notice tone="warn">{messageOf(resolve.error)}</Notice>
+          : missing && !note.trim() && <Notice tone="warn">Escreva o que foi feito.</Notice>}
         <p className="break">
           <strong>{label(NOTICE_KINDS, item.kind)}</strong>{subject && `, ${subject}`}
         </p>
-        <Field label="O que foi feito" hint="Se quiser">
+        <Field label="O que foi feito" hint="Quem avisou vai ler">
           <textarea value={note} maxLength={300} onChange={(event) => setNote(event.target.value)} />
         </Field>
       </div>
