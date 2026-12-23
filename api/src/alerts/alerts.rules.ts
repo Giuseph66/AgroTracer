@@ -281,6 +281,21 @@ const rulesFor = (settings: Settings): Rule[] => [
     }),
   },
   {
+    key: 'blocked-phone', roles: DEVICES, to: '/aparelhos', tone: 'urgent',
+    title: ['celular bloqueado tentou entrar', 'celulares bloqueados tentaram entrar'],
+    detail: 'Veja quem tentou e, se for o caso, fale com a pessoa ou libere o celular.',
+    wide: true,
+    sql: things(`JOIN core.device d ON d.organization_id = p.org AND d.kind = 'MOBILE'
+      AND d.status <> 'ACTIVE' AND ${deviceInFarms('p.farms', 'p.actor')}
+      CROSS JOIN LATERAL (SELECT max(a.at) AS at FROM core.audit_log a
+        WHERE a.device_id = d.id AND a.action = 'DEVICE_REFUSED'
+          AND a.at >= d.revoked_at AND a.at > now() - interval '7 days') t
+      WHERE t.at IS NOT NULL`, {
+      item: `d.id || ':' || ${local('t.at')}`, day: local('t.at'),
+      label: `COALESCE(d.label, d.model, 'Celular')`,
+    }),
+  },
+  {
     key: 'documents', roles: FARM, to: '/documentos', tone: 'warn',
     title: ['documento vencido ou vencendo', 'documentos vencidos ou vencendo'],
     detail: `Vence em até ${days(settings['alerts.documentDays'])}.`,

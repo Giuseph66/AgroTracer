@@ -35,6 +35,12 @@ class UpdateDeviceDto {
   @IsOptional()
   @IsIn(['ACTIVE', 'BLOCKED'])
   status?: 'ACTIVE' | 'BLOCKED';
+
+  /** Recado que o telefone bloqueado mostra: com quem falar. Vazio apaga. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  blockNote?: string;
 }
 
 class ManyDevicesDto {
@@ -54,6 +60,11 @@ const DEVICE = `
          d.last_sequence::int AS "lastSequence",
          d.enrolled_at AS "enrolledAt", d.last_seen_at AS "lastSeenAt",
          u.name AS "userName", u.id AS "userId",
+         d.revoked_at AS "blockedAt", d.block_note AS "blockNote",
+         (SELECT b.name FROM core.app_user b WHERE b.id = d.blocked_by) AS "blockedBy",
+         (SELECT count(*)::int FROM core.audit_log a
+           WHERE a.device_id = d.id AND a.action = 'DEVICE_REFUSED'
+             AND a.at >= d.revoked_at) AS attempts,
          (SELECT e.app_version FROM core.event e
            WHERE e.device_id = d.id ORDER BY e.occurred_at DESC LIMIT 1) AS "appVersion"
     FROM core.device d
@@ -128,9 +139,16 @@ export class DevicesController {
           AND last_seen_at >= now() - make_interval(days => $3)
         ORDER BY last_seen_at DESC LIMIT 20`, [...args, ADDRESS_KEEP_DAYS])).rows : null;
 
+    const attempts = await this.pool.query(
+      `SELECT u.name, a.at, CASE WHEN $3 THEN host(a.ip) END AS ip
+         FROM core.audit_log a LEFT JOIN core.app_user u ON u.id = a.actor_id
+        WHERE a.device_id = $1 AND a.organization_id = $2 AND a.action = 'DEVICE_REFUSED'
+        ORDER BY a.at DESC LIMIT 20`, [...args, administers]);
+
     return {
       data: {
         ...device,
+        refusedEntries: attempts.rows,
         ...counts.rows[0],
         users: users.rows,
         entries: recent.rows,
@@ -166,7 +184,7 @@ export class DevicesController {
     @Body() body: UpdateDeviceDto,
     @Req() request: { user: AuthPrincipal },
   ) {
-    if (body.label === undefined && body.status === undefined) {
+    if (body.label === undefined && body.status === undefined && body.blockNote === undefined) {
       throw new BadRequestException('nada para alterar');
     }
     return { data: await this.change(id, body, request.user) };
@@ -174,20 +192,33 @@ export class DevicesController {
 
   private async change(id: string, body: UpdateDeviceDto, user: AuthPrincipal) {
     const { rows: [before] } = await this.pool.query(
-      `SELECT label, status FROM core.device WHERE id = $1 AND organization_id = $2 AND kind = 'MOBILE'`,
+      `SELECT label, status, block_note AS "blockNote" FROM core.device WHERE id = $1 AND organization_id = $2 AND kind = 'MOBILE'`,
       [id, user.organizationId]);
     const { rows } = await this.pool.query(
       `UPDATE core.device
           SET label = COALESCE($3, label), status = COALESCE($4, status),
               revoked_at = CASE WHEN $4 = 'BLOCKED' THEN now()
-                                WHEN $4 = 'ACTIVE' THEN NULL ELSE revoked_at END
+                                WHEN $4 = 'ACTIVE' THEN NULL ELSE revoked_at END,
+              blocked_by = CASE WHEN $4 = 'BLOCKED' THEN $5::uuid
+                                WHEN $4 = 'ACTIVE' THEN NULL ELSE blocked_by END,
+              block_note = CASE WHEN $6::text IS NULL THEN block_note ELSE NULLIF($6, '') END
         WHERE id = $1 AND organization_id = $2 AND kind = 'MOBILE'
-        RETURNING id, label, status`,
-      [id, user.organizationId, body.label?.trim() ?? null, body.status ?? null],
+        RETURNING id, label, status, block_note AS "blockNote"`,
+      [id, user.organizationId, body.label?.trim() ?? null, body.status ?? null,
+        user.actorId, body.blockNote?.trim() ?? null],
     );
     if (!rows[0]) throw new NotFoundException('aparelho não encontrado');
+    // Bloquear vale para o telefone: as outras instalações dele vão junto.
+    if (body.status) {
+      await this.pool.query(
+        `UPDATE core.device o SET status = d.status, revoked_at = d.revoked_at,
+                blocked_by = d.blocked_by, block_note = d.block_note
+           FROM core.device d
+          WHERE d.id = $1 AND o.id <> d.id AND o.organization_id = d.organization_id
+            AND o.hardware_id = d.hardware_id`, [id]);
+    }
     await audit(this.pool, user, 'DEVICE_UPDATED', 'DEVICE', id,
-      { ...body, ...changes(before, rows[0], ['label', 'status']) });
+      { ...body, ...changes(before, rows[0], ['label', 'status', 'blockNote']) });
     return rows[0];
   }
 
