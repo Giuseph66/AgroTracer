@@ -193,7 +193,7 @@ function PersonSheet({ person, crew, manages, barred, onCut, onChange }: {
         <div>
           <h2>{person.name}</h2>
           <p className="sheet-roles">{person.roleNames.map((name) => <Badge key={name} tone="tag">{name}</Badge>)}</p>
-          <p className="soft small">{farms}</p>
+          {!driverOnly && <p className="soft small">{farms}</p>}
         </div>
       </header>
       {person.status !== 'ACTIVE' && <Notice tone="warn">Acesso suspenso: hoje não entra. Abaixo, o que teria se voltasse.</Notice>}
