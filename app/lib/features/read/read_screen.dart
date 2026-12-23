@@ -124,7 +124,7 @@ class _ReadScreenState extends State<ReadScreen> {
             'Trocar brinco',
             () => open(ReidentificationScreen(animal: animal)),
           ),
-        if (allowed('paddocks'))
+        if (moveAccess.allows(auth))
           _action(
             'move',
             TaIcons.fence,

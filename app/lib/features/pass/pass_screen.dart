@@ -51,8 +51,16 @@ UiAccess _homeAccess(String id) =>
 UiAccess passAccess(PassService service) => switch (service) {
   PassService.weigh => _homeAccess('weighing'),
   PassService.vaccinate => _homeAccess('vaccination'),
-  PassService.move || PassService.official => moveAccess,
+  PassService.move => moveAccess,
+  PassService.official => _officialAccess,
 };
+
+/// Número oficial é do básico do rebanho: nenhum plano tira.
+const _officialAccess = UiAccess(
+  permissions: {'field.operate'},
+  roles: {'OPER', 'PROD', 'TECN'},
+  legacyRoles: {'OPER', 'PROD', 'TECN'},
+);
 
 /// Com letra enorme em tela pequena, a frase no rodapé não deixa a pergunta
 /// nem o teclado caberem: fica só no corpo, que rola.

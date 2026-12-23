@@ -38,7 +38,9 @@ class _NewAnimalScreenState extends State<NewAnimalScreen> {
     _saved = true;
     final services = Services.of(context);
     final animalId = const Uuid().v7();
-    final rfid = widget.rfid?.replaceAll(' ', '');
+    final rfid = services.auth.offers('CHIP')
+        ? widget.rfid?.replaceAll(' ', '')
+        : null;
     services.outbox.enqueue(
       kind: EventKind.registerAnimal,
       subjectId: animalId,
@@ -156,6 +158,14 @@ class _NewAnimalScreenState extends State<NewAnimalScreen> {
                   ),
                 ],
               ),
+              if (widget.rfid != null &&
+                  !Services.of(context).auth.offers('CHIP')) ...[
+                const SizedBox(height: TaSpace.md),
+                const Text(
+                  'O plano da fazenda não tem chip. Só o número será gravado.',
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ],
           ),
         ),

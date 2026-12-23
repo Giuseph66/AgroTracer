@@ -20,12 +20,14 @@ const vaccineAndOfficialAccess = UiAccess(
   permissions: {'health.apply'},
   roles: _fieldTeam,
   legacyRoles: {'PROD', 'TECN'},
+  creates: 'HEALTH',
 );
 
 const brucellosisAccess = UiAccess(
   permissions: {'field.operate', 'health.apply'},
   roles: _withVet,
   legacyRoles: _withVet,
+  creates: 'HEALTH',
 );
 
 const severalServicesAccess = UiAccess(

@@ -26,6 +26,7 @@ const loadingAccess = UiAccess(
   roles: _farmRoles,
   legacyRoles: _farmRoles,
   area: 'SHIPMENTS',
+  creates: 'SHIPMENTS',
 );
 
 /// Resposta a cada animal que se apresenta na porta do caminhão.

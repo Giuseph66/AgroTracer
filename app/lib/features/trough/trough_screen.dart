@@ -26,6 +26,7 @@ const troughAccess = UiAccess(
   roles: _troughRoles,
   legacyRoles: _troughRoles,
   area: 'TROUGH',
+  creates: 'TROUGH',
 );
 
 /// O que a nota manda fazer com o trato, em palavras.

@@ -32,6 +32,7 @@ Future<AuthSession> signedInSession(
   List<String> roles, {
   List<String>? permissions,
   Map<String, String>? areas,
+  Map<String, String>? plan,
   String actorId = 'actor-1',
 }) async {
   final session = AuthSession(
@@ -49,6 +50,7 @@ Future<AuthSession> signedInSession(
             'name': 'João',
             'roles': roles,
             'areas': ?areas,
+            if (plan != null) 'plan': {'states': plan},
             'permissions':
                 permissions ??
                 {for (final r in roles) ...?rolePermissions[r]}.toList(),

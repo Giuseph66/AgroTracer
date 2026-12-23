@@ -150,6 +150,7 @@ final homeActionCatalog = <UiAction>[
       permissions: {'health.apply'},
       roles: {'OPER', 'PROD', 'TECN', 'VETE'},
       legacyRoles: {'PROD', 'TECN', 'VETE'},
+      creates: 'HEALTH',
     ),
     screen: (_, _) => const VaccinationScreen(),
     homeOrder: const {_management: 4, _field: 3, _operator: 3, _technical: 0},
@@ -179,12 +180,15 @@ final homeActionCatalog = <UiAction>[
       permissions: {'field.operate'},
       roles: _fieldCreators,
       legacyRoles: _fieldCreators,
+      needs: 'PADDOCKS',
     ),
     // Gestão e Técnico consultam o mapa; no curral a tarefa é mudar o gado.
+    // Plano só com consulta: mapa para todos.
     screen: (context, profile) =>
-        UiProfileScope.styleOf(context).isGuided ||
-            profile == _operator ||
-            profile == _field
+        Services.of(context).auth.offers('PADDOCKS') &&
+            (UiProfileScope.styleOf(context).isGuided ||
+                profile == _operator ||
+                profile == _field)
         ? const MoveScreen()
         : const AreasScreen(),
     homeOrder: const {_management: 6, _field: 5, _operator: 5, _technical: 4},

@@ -24,6 +24,7 @@ const moveAccess = UiAccess(
   permissions: {'field.operate'},
   roles: _fieldRoles,
   legacyRoles: _fieldRoles,
+  creates: 'PADDOCKS',
 );
 
 /// Acima disso os brincos viram "e mais N": o número gigante conta o resto.
@@ -61,7 +62,11 @@ class _MoveScreenState extends State<MoveScreen> {
   Widget build(BuildContext context) {
     final services = Services.of(context);
     if (!moveAccess.allows(services.auth)) {
-      return const _Blocked('Seu acesso não muda animais de pasto.');
+      return _Blocked(
+        services.auth.offers('PADDOCKS')
+            ? 'Seu acesso não muda animais de pasto.'
+            : 'O plano da fazenda não muda animais de pasto.',
+      );
     }
     return ListenableBuilder(
       listenable: services.herd,

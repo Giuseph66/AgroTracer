@@ -30,11 +30,13 @@ const _vaccinateAccess = UiAccess(
   permissions: {'health.apply'},
   roles: {'OPER', 'PROD', 'TECN', 'VETE'},
   legacyRoles: {'PROD', 'TECN', 'VETE'},
+  creates: 'HEALTH',
 );
 const _moveAccess = UiAccess(
   permissions: {'field.operate'},
   roles: {'OPER', 'PROD', 'TECN'},
   legacyRoles: {'OPER', 'PROD', 'TECN'},
+  creates: 'PADDOCKS',
 );
 
 /// Ficha do animal: brinco, como ele está, o que dá para fazer e a história.

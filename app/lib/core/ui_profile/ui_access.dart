@@ -13,6 +13,8 @@ class UiAccess {
     this.roles = const {},
     this.legacyRoles = const {},
     this.area,
+    this.creates,
+    this.needs,
   });
 
   /// Qualquer sessão aberta.
@@ -33,10 +35,19 @@ class UiAccess {
   /// Área em que a ação grava: papel próprio só com leitura nela não vê a ação.
   final String? area;
 
+  /// Parte do plano em que a ação cria registro: sem "usa", ela não aparece.
+  /// Nunca em ação que fecha o que está aberto (receber, morte, parto).
+  final String? creates;
+
+  /// Parte do plano que a ação mostra: some só quando "não aparece".
+  final String? needs;
+
   bool allows(AuthSession auth) {
     if (!auth.isAuthenticated) return false;
     if (roles.isNotEmpty && !auth.hasAnyRole(roles)) return false;
     if (area != null && !auth.canWrite(area!)) return false;
+    if (creates != null && !auth.offers(creates!)) return false;
+    if (needs != null && !auth.shows(needs!)) return false;
     if (permissions.isEmpty) return true;
     if (auth.permissions.isEmpty) return auth.hasAnyRole(legacyRoles);
     return auth.canAny(permissions);

@@ -99,6 +99,11 @@ class AuthSession extends ChangeNotifier {
   /// manda; sem a área vale o que o papel de base dá.
   Map<String, String> areas = const {};
 
+  /// O que o plano do cliente não deixa usar (Doc 26): `VIEW` ou `HIDE` por
+  /// parte. Vem à parte de [areas]: o plano só tira o que CRIA registro, nunca
+  /// o que fecha o que está aberto.
+  Map<String, String> planStates = const {};
+
   /// Modo da interface que quem administra fixou para a pessoa; nulo = ela
   /// escolhe. Só organiza a tela.
   String? uiMode;
@@ -139,6 +144,8 @@ class AuthSession extends ChangeNotifier {
   String? get token => accessToken;
   bool can(String permission) => permissions.contains(permission);
   bool canWrite(String area) => (areas[area] ?? 'WRITE') == 'WRITE';
+  bool offers(String part) => !planStates.containsKey(part);
+  bool shows(String part) => planStates[part] != 'HIDE';
   bool canAny(Iterable<String> wanted) => wanted.any(permissions.contains);
   bool hasAnyRole(Iterable<String> wanted) => wanted.any(roles.contains);
 
@@ -262,16 +269,18 @@ class AuthSession extends ChangeNotifier {
     }
   }
 
-  /// O administrador mudou o modo com o aplicativo aberto: vale sem sair e
-  /// entrar. API antiga não manda o campo, e aí nada muda.
+  /// O administrador mudou o modo ou o plano com o aplicativo aberto: vale sem
+  /// sair e entrar. API antiga não manda o campo, e aí nada muda.
   void followPrincipal(http.Response response) {
     try {
       final data = (jsonDecode(response.body) as Map)['data'];
       if (data is! Map || !data.containsKey('uiMode')) return;
       if (accessToken == null || data['actorId'] != identity.actorId) return;
       final mode = data['uiMode'] as String?;
-      if (mode == uiMode) return;
+      final plan = data.containsKey('plan') ? _planStates(data) : planStates;
+      if (mode == uiMode && mapEquals(plan, planStates)) return;
       uiMode = mode;
+      planStates = plan;
       unawaited(_persist());
       notifyListeners();
     } catch (_) {
@@ -587,6 +596,7 @@ class AuthSession extends ChangeNotifier {
     roles = const [];
     permissions = const [];
     areas = const {};
+    planStates = const {};
     uiMode = null;
     farms = const [];
     suspended = false;
@@ -616,6 +626,7 @@ class AuthSession extends ChangeNotifier {
         'roles': roles,
         'permissions': permissions,
         'areas': areas,
+        'plan': {'states': planStates},
         'uiMode': uiMode,
         'suspended': suspended,
         'mustChangePassword': mustChangePassword,
@@ -634,7 +645,13 @@ class AuthSession extends ChangeNotifier {
       if (raw['areas'] case final Map saved)
         for (final e in saved.entries) '${e.key}': '${e.value}',
     };
+    planStates = _planStates(raw);
   }
+
+  static Map<String, String> _planStates(Map raw) => {
+    if (raw['plan'] case {'states': final Map states})
+      for (final e in states.entries) '${e.key}': '${e.value}',
+  };
 
   EventIdentity _identityFrom(Map raw) => EventIdentity(
     organizationId: raw['organizationId'] as String,
@@ -664,6 +681,14 @@ class AuthSession extends ChangeNotifier {
         'ERR-ORG-SUSPENDED' => const _AuthFeedback(
           AuthFeedbackKind.suspended,
           'O acesso da fazenda está parado. Fale com quem cuida da fazenda.',
+        ),
+        'ERR-PLAN-PHONES' => const _AuthFeedback(
+          AuthFeedbackKind.service,
+          'A fazenda já usa todos os celulares do plano. Fale com quem cuida da fazenda.',
+        ),
+        final code? when code.startsWith('ERR-PLAN-') => const _AuthFeedback(
+          AuthFeedbackKind.service,
+          'O plano da fazenda não deixa entrar. Fale com quem cuida da fazenda.',
         ),
         _ => null,
       };

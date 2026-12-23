@@ -201,6 +201,8 @@ class _ReidentificationScreenState extends State<ReidentificationScreen> {
                 columnsFor: (_) => 2,
                 children: [
                   for (final item in _What.values)
+                    // Chip novo é do plano; trocar o brinco é sempre.
+                    if (item != _What.chip || services.auth.offers('CHIP'))
                     GuidedPicture(
                       key: ValueKey('swap-what-${item.name}'),
                       icon: item.icon,
