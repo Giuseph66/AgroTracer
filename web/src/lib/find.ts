@@ -124,7 +124,11 @@ export function findHits(query: string, from: Sources, each = 3): Found[] {
         label: words(row.destinationName ?? 'sem destino', row.gtaNumber && `GTA ${row.gtaNumber}`, row.vehiclePlate),
         ...(row.status === 'DRAFT'
           ? { path: `/embarques?pasta=${encodeURIComponent(row.shipmentId)}` }
-          : { path: '/embarques', busca: typed }),
+          // Cai na aba dele, procurando pelo que o separa dos outros.
+          : {
+            path: `/embarques?aba=${row.status === 'DISPATCHED' ? 'viagem' : 'encerrados'}`,
+            busca: row.gtaNumber ?? row.vehiclePlate ?? typed,
+          }),
       })),
     ...pick(from.people, (row) => words(row.name, row.phone), (row) => ({
       key: `pessoa-${row.id}`, kind: 'Pessoa', label: row.name, path: '/pessoas', busca: row.name,

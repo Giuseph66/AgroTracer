@@ -89,4 +89,8 @@ test('a busca do alto acha pasto, lote, embarque, pessoa e parceiro', () => {
   assert.deepEqual(findHits('jose', from).map((hit) => [hit.path, hit.busca]), [['/pessoas', 'José Antônio']]);
   assert.deepEqual(findHits('jatai', from).map((hit) => hit.path), ['/parceiros/c1']);
   assert.deepEqual(findHits('  ', from), []);
+  const sent = { shipmentId: 's3', status: 'DISPATCHED', dispatchedAt: '2026-12-20T12:00:00Z', originName: 'Santa Rita', destinationName: 'Boa Vista', gtaNumber: '900118', vehiclePlate: null, driverName: null };
+  const went = (status: string) => findHits('boa vista', { shipments: [{ ...sent, status }] }).map((hit) => [hit.path, hit.busca]);
+  assert.deepEqual(went('DISPATCHED'), [['/embarques?aba=viagem', '900118']]);
+  assert.deepEqual(went('RECEIVED'), [['/embarques?aba=encerrados', '900118']]);
 });

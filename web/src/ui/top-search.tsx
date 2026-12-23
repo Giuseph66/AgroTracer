@@ -107,7 +107,7 @@ export function TopSearch({ pages }: { pages: Page[] }) {
         ref={input}
         type="search"
         aria-label={lists ? 'Procurar nesta tela ou na fazenda' : 'Procurar na fazenda'}
-        placeholder={lists ? 'Procurar nesta tela ou um brinco' : 'Procurar brinco, pasto, nome…'}
+        placeholder={lists ? 'Procurar nesta tela ou um brinco' : pages.some((item) => item.path === '/pastos') ? 'Procurar brinco, pasto, nome…' : 'Procurar na fazenda'}
         title="Atalho: Ctrl K"
         autoComplete="off"
         value={query}
