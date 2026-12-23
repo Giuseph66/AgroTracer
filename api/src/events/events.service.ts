@@ -72,6 +72,9 @@ const EVENT_ROLES: Partial<Record<EventType, string[]>> = {
   CORRECTED: FIELD_ROLES,
   FIELD_NOTICE: HERD_ROLES,
   TROUGH_READING: HERD_ROLES,
+  PADDOCK_COUNT: HERD_ROLES,
+  PADDOCK_ROUND: HERD_ROLES,
+  RAIN_READING: HERD_ROLES,
 };
 
 /** Fatos que não são de um animal só; todos os outros exigem `animalId`. */
@@ -86,6 +89,9 @@ const WITHOUT_ANIMAL = new Set<EventType>([
   EventType.DOCUMENT_ATTACHED,
   EventType.FIELD_NOTICE,
   EventType.TROUGH_READING,
+  EventType.PADDOCK_COUNT,
+  EventType.PADDOCK_ROUND,
+  EventType.RAIN_READING,
 ]);
 
 /** Eventos aceitos mesmo com o ciclo do animal encerrado (R14). */

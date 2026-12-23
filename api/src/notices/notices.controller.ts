@@ -1,8 +1,10 @@
 import {
-  Body, Controller, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req,
+  Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req,
 } from '@nestjs/common';
 import { Transform } from 'class-transformer';
-import { IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
+import {
+  IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min,
+} from 'class-validator';
 import { Pool } from 'pg';
 
 import { AuthPrincipal } from '../auth/auth.types';
@@ -43,10 +45,29 @@ class ReplyDto {
   @IsNotEmpty({ message: 'escreva a resposta' })
   @MaxLength(500, { message: 'a resposta vai até 500 letras' })
   body: string;
+
+  /** Gerado no aparelho: mandar de novo, depois de ficar sem internet, não duplica. */
+  @IsOptional()
+  @IsUUID()
+  id?: string;
+}
+
+class PlaceDto {
+  @IsNumber() @Min(-90) @Max(90)
+  lat: number;
+
+  @IsNumber() @Min(-180) @Max(180)
+  lon: number;
+
+  @IsOptional() @IsNumber() @Min(0) @Max(100_000)
+  accuracyM?: number;
 }
 
 /** Quem pode ligar para quem avisou e responder: quem trabalha e cuida da fazenda. */
 const TALKERS = ['OPER', 'PROD', 'TECN', 'VETE', 'ADMO', 'ADMP'];
+
+/** Equipe que trabalha na fazenda: quem manda e quem vê o lugar de um aviso. */
+const PLACE_READERS = ['OPER', 'PROD', 'TECN', 'VETE', 'ADMO', 'ADMP'];
 
 const COLUMNS = `n.event_id AS id, n.kind, n.note, n.occurred_at AS "occurredAt",
   who.id AS "reportedById", who.name AS "reportedBy", n.animal_id AS "animalId",
@@ -141,17 +162,22 @@ export class NoticesController {
         'INSERT INTO core.notice_view (notice_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
         [id, user.actorId]);
     }
-    const [talk, seen] = await Promise.all([
+    // Lugar é dado P3: só a equipe da fazenda, nunca o suporte nem quem é de fora.
+    const reads = !user.support && PLACE_READERS.some((role) => user.roles.includes(role));
+    const [talk, seen, place] = await Promise.all([
       this.pool.query(`${TALK} WHERE x.notice_id = $1 ORDER BY x.created_at`, [id]),
       this.pool.query(
         `SELECT a.name, v.seen_at AS "seenAt" FROM core.notice_view v
            JOIN core.app_user a ON a.id = v.user_id
           WHERE v.notice_id = $1 AND v.user_id <> $2 ORDER BY v.seen_at`, [id, notice.reportedById]),
+      this.pool.query(
+        'SELECT lat, lon, accuracy_m AS "accuracyM" FROM core.notice_place WHERE notice_id = $1 AND $2',
+        [id, reads]),
     ]);
     const { phone, ...data } = notice;
     // Telefone só aqui, um aviso por vez, e só para quem cuida da fazenda (§3.6).
     const talks = TALKERS.some((role) => user.roles.includes(role)) && notice.reportedById !== user.actorId;
-    return { data: { ...data, phone: talks ? phone : null, mayCall: talks, talk: talk.rows, seenBy: seen.rows } };
+    return { data: { ...data, phone: talks ? phone : null, mayCall: talks, talk: talk.rows, seenBy: seen.rows, place: place.rows[0] ?? null } };
   }
 
   @Post(':id/replies')
@@ -164,9 +190,37 @@ export class NoticesController {
     requireRole(user, TALKERS);
     await this.reachable(id, user);
     const { rows } = await this.pool.query(
-      `INSERT INTO core.notice_reply (notice_id, author_id, body) VALUES ($1, $2, $3) RETURNING id`,
-      [id, user.actorId, body.body]);
-    return { data: rows[0] };
+      `INSERT INTO core.notice_reply (id, notice_id, author_id, body)
+       VALUES (COALESCE($4::uuid, gen_random_uuid()), $1, $2, $3)
+       ON CONFLICT (id) DO NOTHING RETURNING id`,
+      [id, user.actorId, body.body, body.id ?? null]);
+    if (rows[0]) return { data: rows[0] };
+    // Reenvio da mesma resposta: devolve a que já está; outra coisa é erro.
+    const same = await this.pool.query(
+      'SELECT id FROM core.notice_reply WHERE id = $1 AND notice_id = $2 AND author_id = $3 AND body = $4',
+      [body.id, id, user.actorId, body.body]);
+    if (!same.rows[0]) throw new ConflictException('esta resposta já foi usada');
+    return { data: same.rows[0] };
+  }
+
+  /** O lugar, mandado por quem avisou. Uma vez só; reenviar não muda nada. */
+  @Post(':id/place')
+  @HttpCode(200)
+  async place(
+    @Param('id', new ParseUUIDPipe()) id: string, @Body() body: PlaceDto, @Req() request: Scoped,
+  ) {
+    const { user } = request;
+    refuseSupport(user, 'mandar o lugar no lugar de alguém da fazenda');
+    requireRole(user, PLACE_READERS);
+    const notice = await this.reachable(id, user);
+    if (notice.reportedById !== user.actorId) {
+      throw new ForbiddenException({ code: 'ERR-AUTH-403', message: 'só quem avisou manda o lugar' });
+    }
+    await this.pool.query(
+      `INSERT INTO core.notice_place (notice_id, lat, lon, accuracy_m, created_by)
+       VALUES ($1, $2, $3, $4, $5) ON CONFLICT (notice_id) DO NOTHING`,
+      [id, body.lat, body.lon, body.accuracyM ?? null, user.actorId]);
+    return { data: { id } };
   }
 
   @Post(':id/resolve')

@@ -87,6 +87,9 @@ export const EVENT_AREA: Record<EventType, Area> = {
   CUT_LOT_CREATED: 'SLAUGHTER',
   DOCUMENT_ATTACHED: 'DOCUMENTS',
   FIELD_NOTICE: 'NOTICES',
+  PADDOCK_COUNT: 'HERD',
+  PADDOCK_ROUND: 'HERD',
+  RAIN_READING: 'HERD',
 };
 
 /** Permissão do catálogo que some quando nenhuma destas áreas é alcançada no nível. */
@@ -164,6 +167,9 @@ const ROUTES: Record<string, Rule> = {
   'slaughter': 'SLAUGHTER',
   'notices': 'NOTICES',
   'sync/conflicts': 'NOTICES',
+  // Contagem, ronda e chuva; o telefone de quem responde qualquer um da equipe vê.
+  'field': 'HERD',
+  'field/contacts': 'FREE',
   'documents': 'DOCUMENTS',
   'reports': 'REPORTS',
   'anchors': 'REPORTS',
