@@ -377,6 +377,8 @@ export const AUDIT: Record<string, string> = {
   RELEASE_MARKED: 'marcou a versão atual do aplicativo',
   ANNOUNCEMENT_PUBLISHED: 'publicou o comunicado',
   ANNOUNCEMENT_WITHDRAWN: 'tirou do ar o comunicado',
+  HELP_OPENED: 'pediu ajuda sobre',
+  HELP_CLOSED: 'encerrou o pedido de ajuda',
   LOGO_CHANGED: 'trocou o logotipo',
   LOGO_REMOVED: 'tirou o logotipo',
   CLIENT_UPDATED: 'alterou o cadastro do cliente',

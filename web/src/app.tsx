@@ -76,6 +76,9 @@ const ClientPage = page(() => import('./pages/clients'), 'ClientPage');
 const PlansPage = page(() => import('./pages/plans'), 'PlansPage');
 const FarmRequestsPage = page(() => import('./pages/plans'), 'FarmRequestsPage');
 const SupportPage = page(() => import('./pages/support'), 'SupportPage');
+const HelpRequestsPage = page(() => import('./pages/help-requests'), 'HelpRequestsPage');
+const HelpRequestPage = page(() => import('./pages/help-requests'), 'HelpRequestPage');
+const PlatformHelpRequestPage = page(() => import('./pages/help-requests'), 'PlatformHelpRequestPage');
 const AnnouncementsPage = page(() => import('./pages/announcements'), 'AnnouncementsPage');
 
 const HERD = 'Rebanho';
@@ -130,7 +133,7 @@ const PLATFORM_PAGES: Page[] = [
   { path: '/clientes', label: 'Clientes', icon: Building2, group: '', roles: ['ADMP'], area: 'ORGANIZATION', screen: ClientsPage },
   { path: '/planos', label: 'Planos', icon: Layers, group: '', roles: ['ADMP'], area: 'ORGANIZATION', screen: PlansPage },
   { path: '/pedidos', label: 'Pedidos de fazenda', short: 'Pedidos', icon: Barn, group: '', roles: ['ADMP'], area: 'ORGANIZATION', screen: FarmRequestsPage },
-  { path: '/suporte', label: 'Acessos do suporte', short: 'Suporte', icon: History, group: '', roles: ['ADMP'], area: 'ORGANIZATION', screen: SupportPage },
+  { path: '/suporte', label: 'Suporte', icon: History, group: '', roles: ['ADMP'], area: 'ORGANIZATION', screen: SupportPage },
   { path: '/comunicados', label: 'Comunicados', icon: Megaphone, group: '', roles: ['ADMP'], area: 'ORGANIZATION', screen: AnnouncementsPage },
   { path: '/pessoas', label: 'Equipe', icon: Users, group: '', roles: ['ADMO', 'ADMP'], area: 'PEOPLE', screen: PeoplePage },
   { path: '/auditoria', label: 'Quem mexeu', short: 'Mudanças', icon: UserRoundCog, group: '', roles: ['PROD', 'AUDI', 'ADMO', 'ADMP'], area: 'ORGANIZATION', screen: AuditPage },
@@ -265,6 +268,9 @@ function Shell() {
               <Route path="/organizacao" element={<Navigate to="/ajustes/organizacao" replace />} />
               <Route path="/ajustes/:tab?" element={<SettingsPage pages={pages} />} />
               <Route path="/ajuda" element={<HelpPage />} />
+              {!platform && !driver && <Route path="/ajuda/pedidos" element={<HelpRequestsPage />} />}
+              {!platform && !driver && <Route path="/ajuda/pedidos/:requestId" element={<HelpRequestPage />} />}
+              {has('/suporte') && <Route path="/suporte/pedidos/:requestId" element={<PlatformHelpRequestPage />} />}
               {has('/parceiros') && <Route path="/parceiros/:partnerId" element={<PageArea value="REGISTRY"><PartnerPage /></PageArea>} />}
               <Route path="/privacidade" element={<PrivacyPage />} />
               {has('/rebanho') && <Route path="/rebanho/:animalId" element={<PageArea value="HERD"><AnimalPage /></PageArea>} />}

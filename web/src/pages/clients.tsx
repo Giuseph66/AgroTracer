@@ -445,7 +445,7 @@ function Detail({ client }: { client: ClientDetail }) {
         </Card>
       </div>
       {open === 'edit' && <ClientForm client={client} onClose={close} />}
-      {open === 'support' && <SupportDialog client={client} onClose={close} />}
+      {open === 'support' && <SupportDialog clientId={client.id} clientName={nameOf(client)} onClose={close} />}
       {open === 'status' && <StatusDialog client={client} onClose={close} />}
       {resetting && (
         <ResetDialog
@@ -492,12 +492,20 @@ function ResetDialog({ clientId, person, onClose, onDone }: {
   );
 }
 
-function SupportDialog({ client, onClose }: { client: Client; onClose: () => void }) {
+export function SupportDialog({ clientId, clientName, request, onClose }: {
+  clientId: string;
+  clientName: string;
+  /** Pedido de ajuda que motivou o acesso: fica ligado a ele. */
+  request?: { id: string; subject: string };
+  onClose: () => void;
+}) {
   const { enterSupport } = useAuth();
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState(request ? `Pedido de ajuda: ${request.subject}`.slice(0, 300) : '');
   const [minutes, setMinutes] = useState('60');
   const start = useMutation({
-    mutationFn: () => send<{ data: { id: string } }>('POST', `/platform/clients/${client.id}/support`, { reason: reason.trim(), minutes: Number(minutes) }),
+    mutationFn: () => send<{ data: { id: string } }>('POST', `/platform/clients/${clientId}/support`, {
+      reason: reason.trim(), minutes: Number(minutes), helpRequestId: request?.id,
+    }),
     onSuccess: ({ data }) => enterSupport(data.id),
   });
   return (
@@ -512,7 +520,7 @@ function SupportDialog({ client, onClose }: { client: Client; onClose: () => voi
     >
       <div className="form">
         {start.error && <Notice tone="warn">{messageOf(start.error)}</Notice>}
-        <p>Você vai ver a conta de <strong>{nameOf(client)}</strong>. O cliente vê seu nome, o motivo e o horário.</p>
+        <p>Você vai ver a conta de <strong>{clientName}</strong>. O cliente vê seu nome, o motivo e o horário.</p>
         <Field label="Motivo">
           <textarea required minLength={5} maxLength={300} value={reason} onChange={(event) => setReason(event.target.value)} />
         </Field>

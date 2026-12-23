@@ -72,6 +72,10 @@ const SECTIONS: [string, string][] = [
   ['combinados', `SELECT id, partner_id, property_id, kind, happened_on, note, amount, due_on, correction_of,
        created_by, created_at, closed_by, closed_at, closing_note
      FROM core.partner_note WHERE organization_id = $org ORDER BY created_at, id`],
+  ['pedidosDeAjuda', `SELECT h.id, h.subject, h.opened_by, h.opened_at, h.closed_at,
+       (SELECT json_agg(json_build_object('from_platform', m.from_platform, 'at', m.at, 'body', m.body) ORDER BY m.seq)
+          FROM core.help_message m WHERE m.request_id = h.id) AS mensagens
+     FROM core.help_request h WHERE h.organization_id = $org ORDER BY h.opened_at`],
   ['embarques', `SELECT s.id, s.origin_property_id, o.name AS origin_name, s.destination_property_id,
        d.name AS destination_name, s.destination_partner_id, s.carrier_partner_id, s.vehicle_id,
        s.driver_id, s.vehicle_plate, s.purpose, s.status, s.gta_number, s.gta_uf, s.expected_arrival,

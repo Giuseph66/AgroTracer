@@ -52,6 +52,8 @@ const ACTIONS: Record<string, string> = {
   RELEASE_MARKED: 'Versão do aplicativo',
   ANNOUNCEMENT_PUBLISHED: 'Comunicado publicado',
   ANNOUNCEMENT_WITHDRAWN: 'Comunicado tirado do ar',
+  HELP_OPENED: 'Pedido de ajuda',
+  HELP_CLOSED: 'Pedido de ajuda encerrado',
   LOGO_CHANGED: 'Logotipo',
   LOGO_REMOVED: 'Logotipo tirado',
   CLIENT_UPDATED: 'Mudança em cliente',

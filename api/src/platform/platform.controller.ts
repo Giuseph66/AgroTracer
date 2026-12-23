@@ -5,7 +5,7 @@ import {
 import { Transform, Type } from 'class-transformer';
 import {
   IsDefined, IsEmail, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min,
-  MinLength, ValidateIf, ValidateNested,
+  MinLength, IsUUID, ValidateIf, ValidateNested,
 } from 'class-validator';
 import { randomInt } from 'node:crypto';
 import { Pool, PoolClient } from 'pg';
@@ -138,6 +138,9 @@ class StartSupportDto {
 
   @IsOptional() @IsInt() @Min(15) @Max(240)
   minutes?: number;
+
+  @IsOptional() @IsUUID(undefined, { message: 'pedido inválido' })
+  helpRequestId?: string;
 }
 
 const COLUMNS = {
@@ -198,6 +201,7 @@ const SESSIONS = `
   SELECT s.id, s.organization_id AS "organizationId",
          COALESCE(o.trade_name, o.legal_name) AS "organizationName",
          a.name AS "adminName", s.reason, s.started_at AS "startedAt",
+         s.help_request_id AS "helpRequestId",
          s.expires_at AS "expiresAt", s.ended_at AS "endedAt",
          (s.ended_at IS NULL AND s.expires_at > now()) AS open
     FROM core.support_session s
@@ -356,15 +360,22 @@ export class PlatformController {
           message: 'este cliente fechou o acesso do suporte; peça para ele abrir em Organização',
         });
       }
+      // O pedido só liga o acesso ao motivo: não abre porta que o cliente fechou.
+      if (body.helpRequestId) {
+        const { rowCount } = await client.query(
+          `SELECT 1 FROM core.help_request
+            WHERE id = $1 AND organization_id = $2 AND closed_at IS NULL`, [body.helpRequestId, id]);
+        if (!rowCount) throw new NotFoundException('pedido não encontrado ou já encerrado neste cliente');
+      }
       // Uma conta por vez: evita mexer no cliente errado.
       await client.query(
         `UPDATE core.support_session SET ended_at = now()
           WHERE admin_id = $1 AND ended_at IS NULL`, [request.user.actorId]);
       const sessionId = uuidv7();
       await client.query(
-        `INSERT INTO core.support_session (id, admin_id, organization_id, reason, expires_at)
-         VALUES ($1, $2, $3, $4, now() + make_interval(mins => $5))`,
-        [sessionId, request.user.actorId, id, body.reason, body.minutes ?? 60]);
+        `INSERT INTO core.support_session (id, admin_id, organization_id, reason, expires_at, help_request_id)
+         VALUES ($1, $2, $3, $4, now() + make_interval(mins => $5), $6)`,
+        [sessionId, request.user.actorId, id, body.reason, body.minutes ?? 60, body.helpRequestId ?? null]);
       await this.log(client, request.user, id, 'SUPPORT_STARTED',
         { name: target.legalName, reason: body.reason, support: sessionId });
       const { rows } = await client.query(`${SESSIONS} WHERE s.id = $1`, [sessionId]);

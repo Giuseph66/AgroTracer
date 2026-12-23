@@ -115,6 +115,8 @@ const ROUTES: Record<string, Rule> = {
   'me': 'FREE',
   // Vale para qualquer pessoa da conta, inclusive o motorista.
   'announcements': 'FREE',
+  // Falar com o suporte não depende de área: confere sozinha quem vê o quê.
+  'help-requests': 'FREE',
   // É de quem cuida da plataforma, que não tem papel próprio.
   'platform': 'FREE',
   // Cada registro é conferido pelo tipo, na data em que aconteceu.

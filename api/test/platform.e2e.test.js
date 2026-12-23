@@ -596,3 +596,49 @@ test('comunicado: a plataforma escreve, cada pessoa fecha a sua, o suporte não 
   ok(await call(`/platform/announcements/${id}/withdraw`, { token: platform.token, method: 'POST' }));
   assert.equal((await mine(x.token)).length, 0);
 });
+
+test('pedido de ajuda: o cliente abre, a plataforma responde e o suporte fica ligado', async () => {
+  const fresh = await newClient('pedido');
+  const other = await newClient('pedido2');
+  const peon = ok(await call('/admin/users', {
+    token: fresh.token, body: { name: 'Pedro', roles: ['OPER'], email: `pedro-${stamp}@cliente.example`, password: 'senha-do-pedro-1' },
+  }), 201);
+  const peonToken = await login(peon.email, 'senha-do-pedro-1');
+
+  const opened = ok(await call('/help-requests', { token: fresh.token, body: { subject: 'Peso não sobe', body: 'O celular não envia.' } }), 201);
+  assert.equal(opened.messages.length, 1);
+  // Quem não administra vê só os próprios; outra conta não vê nada.
+  assert.deepEqual(ok(await call('/help-requests', { token: peonToken })), []);
+  assert.equal((await call(`/help-requests/${opened.id}`, { token: peonToken })).status, 404);
+  for (const [path, body] of [['', undefined], ['/messages', { body: 'x' }], ['/close', {}]]) {
+    assert.equal((await call(`/help-requests/${opened.id}${path}`, { token: other.token, body })).status, 404, path);
+  }
+  assert.equal((await call('/help-requests', { token: platform.token, body: { subject: 'abc', body: 'x' } })).status, 403);
+  assert.equal((await call('/platform/help-requests', { token: fresh.token })).status, 403);
+
+  const answered = ok(await call(`/platform/help-requests/${opened.id}/messages`, { token: platform.token, body: { body: 'Vou olhar.' } }), 201);
+  assert.equal(answered.answered, true);
+
+  // O pedido de um cliente não serve para entrar em outro.
+  const wrong = await call(`/platform/clients/${other.id}/support`, { token: platform.token, body: { reason: 'pedido trocado', helpRequestId: opened.id } });
+  assert.equal(wrong.status, 404);
+  // Nem abre porta que o cliente fechou.
+  ok(await call('/organization/support', { token: fresh.token, method: 'PATCH', body: { allowed: false } }));
+  const shut = await call(`/platform/clients/${fresh.id}/support`, { token: platform.token, body: { reason: 'olhar o peso', helpRequestId: opened.id } });
+  assert.equal(shut.body.code, 'ERR-SUPPORT-CLOSED');
+  ok(await call('/organization/support', { token: fresh.token, method: 'PATCH', body: { allowed: true } }));
+
+  const session = ok(await call(`/platform/clients/${fresh.id}/support`, { token: platform.token, body: { reason: 'olhar o peso', helpRequestId: opened.id } }), 201);
+  assert.equal(session.helpRequestId, opened.id);
+  const inside = { token: platform.token, support: session.id };
+  assert.equal((await call(`/help-requests/${opened.id}`, inside)).status, 200);
+  for (const [path, body] of [['', { subject: 'abc', body: 'x' }], [`/${opened.id}/messages`, { body: 'x' }], [`/${opened.id}/close`, {}]]) {
+    assert.equal((await call(`/help-requests${path}`, { ...inside, body })).status, 403, path);
+  }
+
+  const closed = ok(await call(`/help-requests/${opened.id}/close`, { token: fresh.token, method: 'POST' }));
+  assert.ok(closed.closedAt);
+  assert.equal(closed.support[0].open, false);
+  assert.equal((await call(`/help-requests/${opened.id}`, inside)).body.code, 'ERR-SUPPORT-ENDED');
+  assert.equal((await call(`/platform/help-requests/${opened.id}/messages`, { token: platform.token, body: { body: 'ainda?' } })).status, 409);
+});
