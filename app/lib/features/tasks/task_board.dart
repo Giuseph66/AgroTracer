@@ -121,6 +121,9 @@ class TaskBoard extends ChangeNotifier {
       _marked.clear();
       _stale = false;
     }
+    // O que ainda está na fila já conta como feito, também depois de reabrir:
+    // a lista pode chegar antes de a marca subir.
+    _marked.addAll(_queued.map((item) => item.noticeId));
     _loading = true;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
