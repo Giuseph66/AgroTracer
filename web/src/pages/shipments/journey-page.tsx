@@ -96,9 +96,9 @@ function Opened({ journey, readAt, offline }: { journey: Journey; readAt: number
               )}
             </span>
           </p>
-          {journey.watch && state.kind === 'old' && !offline && !journey.trouble && (
+          {journey.watch && state.kind === 'old' && !offline && (
             <div className="trip-quiet">
-              <p>Pode ser falta de internet, GPS desligado ou o aplicativo fechado no celular. O caminho guardado sobe quando voltar.</p>
+              {!journey.trouble && <p>Pode ser falta de internet, GPS desligado ou o aplicativo fechado no celular. O caminho guardado sobe quando voltar.</p>}
               {shipment.driverPhone && !drives && (
                 <a className="btn" href={`tel:${shipment.driverPhone.replace(/[^\d+]/g, '')}`}><Phone size={18} aria-hidden />Ligar para o motorista</a>
               )}
