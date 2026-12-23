@@ -154,6 +154,7 @@ function Content({ animal, animals }: { animal: Animal; animals: Animal[] }) {
                 Vacina contra brucelose: <strong>{animal.brucellosisVaccinatedAt ? date(animal.brucellosisVaccinatedAt) : 'Sem registro'}</strong>
               </p>
             )}
+            {animal.weanedAt && <p>Desmame: <strong>{date(animal.weanedAt)}</strong></p>}
             {(animal.diet || animal.bodyScore !== null) && (
               <p className="break">
                 {[

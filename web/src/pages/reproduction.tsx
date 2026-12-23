@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Baby, Heart, HeartPulse, Syringe } from 'lucide-react';
+import { Baby, Flame, Heart, HeartPulse, Milk, Syringe } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -7,19 +7,24 @@ import { inHerd, onFarm } from '../lib/animals';
 import { ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { words } from '../lib/find';
-import { age, date, NONE, number, occurredAt, plural, today } from '../lib/format';
+import { age, date, dateTime, NONE, number, occurredAt, plural, today } from '../lib/format';
 import { usePageSearch } from '../lib/page-search';
-import { BREEDS, label, PREGNANCY_RESULTS } from '../lib/labels';
+import { BREEDS, HEAT_SIGNS, label, PREGNANCY_RESULTS } from '../lib/labels';
 import { useAnimals, useList, usePaddocks } from '../lib/queries';
+import { useTerm } from '../lib/settings';
 import { recordFact, useRecord, type Fact } from '../lib/record';
 import type { Animal } from '../lib/types';
 import { uuidv7 } from '../lib/uuid';
+import { mayWean, toWean } from '../lib/weaning';
 import { AnimalPicker } from '../ui/animal-picker';
 import { Badge, Button, Card, Choice, Dialog, EarTag, Empty, Field, Loaded, messageOf, Notice, PageHead, useToast, type Tone } from '../ui/kit';
+import { PickerField } from '../ui/picker';
 import { DataTable } from '../ui/table';
 
 
 type Situation = 'PREGNANT' | 'SERVED' | 'OPEN' | 'CALVED' | 'NONE';
+
+type Heat = { eventId: string; occurredAt: string; sign: string | null; recordedBy: string };
 
 type Female = {
   animalId: string;
@@ -31,6 +36,7 @@ type Female = {
   expectedCalving: string | null;
   suggestedCalving: string | null;
   serviceDay: string | null;
+  heats: Heat[];
   history: { eventId: string; type: string; day: string; result: string | null; expectedCalving: string | null; sire: string | null }[];
 };
 
@@ -44,7 +50,7 @@ const SITUATIONS: Record<Situation, { name: string; tone: Tone }> = {
 const ORDER = Object.keys(SITUATIONS) as Situation[];
 const GESTATION_DAYS = 283;
 
-type Kind = 'BREEDING' | 'INSEMINATION' | 'PREGNANCY_CHECK' | 'CALVING';
+type Kind = 'HEAT_OBSERVED' | 'BREEDING' | 'INSEMINATION' | 'PREGNANCY_CHECK' | 'CALVING';
 type Open = { kind: Kind; animalId?: string } | { kind: 'history'; female: Female };
 
 function useActions() {
@@ -56,6 +62,7 @@ function useActions() {
     { kind: 'INSEMINATION', text: 'Registrar inseminação', icon: Syringe, show: canRecord('INSEMINATION') },
     { kind: 'PREGNANCY_CHECK', text: 'Registrar toque', icon: HeartPulse, show: canRecord('PREGNANCY_CHECK') },
     { kind: 'CALVING', text: 'Registrar parto', icon: Baby, show: calving },
+    { kind: 'HEAT_OBSERVED', text: 'Registrar cio', icon: Flame, show: canRecord('HEAT_OBSERVED') },
   ] as const).filter((action) => action.show);
 }
 
@@ -76,13 +83,18 @@ export function ReproductionPage() {
       >
         Como está cada fêmea da fazenda, pelo que já foi anotado.
       </PageHead>
-      <Card flush>
-        <Loaded query={query}>
-          {(females) => females.length === 0
-            ? <Empty title="Nenhuma fêmea no rebanho" action={<Link className="btn" to="/rebanho">Ver animais</Link>}>Cadastre as fêmeas para acompanhar a reprodução.</Empty>
-            : <Females females={females} onOpen={(female) => setOpen({ kind: 'history', female })} />}
-        </Loaded>
-      </Card>
+      <div className="stack">
+        <Card flush>
+          <Loaded query={query}>
+            {(females) => females.length === 0
+              ? <Empty title="Nenhuma fêmea no rebanho" action={<Link className="btn" to="/rebanho">Ver animais</Link>}>Cadastre as fêmeas para acompanhar a reprodução.</Empty>
+              : <Females females={females} onOpen={(female) => setOpen({ kind: 'history', female })} />}
+          </Loaded>
+        </Card>
+        {query.data && <RecentHeats females={query.data} />}
+        <Weaning />
+      </div>
+      {open?.kind === 'HEAT_OBSERVED' && <HeatDialog animalId={open.animalId} onClose={close} />}
       {open?.kind === 'history' && <History female={open.female} onClose={close} onRegister={(kind) => setOpen({ kind, animalId: open.female.animalId })} />}
       {(open?.kind === 'BREEDING' || open?.kind === 'INSEMINATION') && <ServiceDialog kind={open.kind} animalId={open.animalId} onClose={close} />}
       {open?.kind === 'PREGNANCY_CHECK' && <CheckDialog animalId={open.animalId} females={query.data ?? []} onClose={close} />}
@@ -168,6 +180,173 @@ function Females({ females, onOpen }: { females: Female[]; onOpen: (female: Fema
   );
 }
 
+/** Os cios anotados nas fêmeas da fazenda, do mais novo para o mais antigo. */
+function RecentHeats({ females }: { females: Female[] }) {
+  const rows = females.flatMap((female) => female.heats.map((heat) => ({ ...heat, tag: female.visualTagNumber })))
+    .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt));
+  const sign = (value: string | null) => (value ? label(HEAT_SIGNS, value) : NONE);
+  return (
+    <Card title="Cios anotados" flush>
+      {rows.length === 0
+        ? <Empty title="Nenhum cio anotado">Anote aqui ou no celular a vaca vista no cio.</Empty>
+        : (
+          <DataTable
+            rows={rows}
+            rowKey={(row) => row.eventId}
+            noun={['cio', 'cios']}
+            columns={[
+              { id: 'tag', label: 'Brinco', sort: (row) => row.tag, search: (row) => row.tag ?? '', render: (row) => <EarTag number={row.tag} size={40} /> },
+              { id: 'when', label: 'Quando', sort: (row) => row.occurredAt, render: (row) => dateTime(row.occurredAt) },
+              { id: 'sign', label: 'Sinal visto', sort: (row) => sign(row.sign), render: (row) => sign(row.sign) },
+              { id: 'who', label: 'Quem', sort: (row) => row.recordedBy, render: (row) => row.recordedBy },
+            ]}
+          />
+        )}
+    </Card>
+  );
+}
+
+/** Bezerros que já passaram da idade escolhida pela fazenda e não têm desmame anotado. */
+function Weaning() {
+  const { canRecord } = useAuth();
+  const animals = useAnimals();
+  const months = useTerm('alerts.weaningMonths', 8);
+  const [weaning, setWeaning] = useState(false);
+  return (
+    <Card
+      title="Passaram da idade do desmame"
+      action={canRecord('WEANING') ? <Button small icon={Milk} onClick={() => setWeaning(true)}>Registrar desmame</Button> : undefined}
+      flush
+    >
+      <Loaded query={animals}>
+        {(herd) => {
+          const { due, undated } = toWean(herd, months);
+          return (
+            <>
+              <p className="card-body soft">
+                Bezerros daqui com {months} meses ou mais e sem desmame anotado.
+                {undated > 0 && ` ${plural(undated, 'animal está sem data de nascimento e fica', 'animais estão sem data de nascimento e ficam')} fora da conta.`}
+              </p>
+              {due.length === 0
+                ? <Empty title="Nenhum bezerro atrasado" />
+                : (
+                  <DataTable
+                    rows={due}
+                    rowKey={(animal) => animal.animalId}
+                    noun={['bezerro', 'bezerros']}
+                    columns={[
+                      { id: 'tag', label: 'Brinco', sort: (animal) => animal.visualTagNumber, search: (animal) => animal.visualTagNumber ?? '', render: (animal) => <Link to={`/rebanho/${animal.animalId}`}><EarTag number={animal.visualTagNumber} size={40} /></Link> },
+                      { id: 'sex', label: 'Sexo', render: (animal) => (animal.sex === 'F' ? 'Fêmea' : 'Macho') },
+                      { id: 'age', label: 'Idade', sort: (animal) => animal.birthDate, render: (animal) => age(animal.birthDate) },
+                    ]}
+                  />
+                )}
+            </>
+          );
+        }}
+      </Loaded>
+      {weaning && animals.data && <WeaningDialog animals={animals.data} due={toWean(animals.data, months).due} onClose={() => setWeaning(false)} />}
+    </Card>
+  );
+}
+
+function WeaningDialog({ animals, due, onClose }: { animals: Animal[]; due: Animal[]; onClose: () => void }) {
+  const toast = useToast();
+  const paddocks = usePaddocks();
+  const record = useRecord();
+  // Vêm marcados os atrasados; a pessoa tira quem ainda está com a mãe.
+  const [selected, setSelected] = useState(() => new Set<string>());
+  const [day, setDay] = useState(today);
+  const [problem, setProblem] = useState('');
+  // Só quem ainda pode ser bezerro: adulto na lista só atrapalharia a escolha.
+  const calves = animals.filter((animal) => onFarm(animal) && mayWean(animal));
+
+  const submit = () => {
+    if (record.isPending) return;
+    const chosen = calves.filter((animal) => selected.has(animal.animalId));
+    setProblem(chosen.length ? '' : 'Escolha ao menos um bezerro.');
+    if (!chosen.length) return;
+    const when = occurredAt(day);
+    record.mutate(chosen.map((animal) => ({ eventType: 'WEANING', animalId: animal.animalId, occurredAt: when, payload: {} })), {
+      onSuccess: ({ total, refused }) => {
+        if (refused.length === 0) {
+          toast(`Desmame anotado em ${plural(total, 'animal', 'animais')}`);
+          onClose();
+          return;
+        }
+        setSelected(new Set(refused.map((item) => item.fact.animalId!)));
+        setProblem(`${number(total - refused.length)} de ${number(total)} anotados. ${refused[0]!.message} Só os recusados continuam marcados.`);
+      },
+    });
+  };
+
+  return (
+    <Dialog title="Registrar desmame" wide onClose={onClose} onSubmit={submit} footer={footer('Registrar desmame', record.isPending, onClose)}>
+      <div className="form">
+        {record.error ? <Notice tone="warn">{messageOf(record.error)}</Notice> : problem && <Notice tone="warn">{problem}</Notice>}
+        <DayField title="Dia do desmame" value={day} onChange={setDay} />
+        {due.length > 0 && (
+          <div className="row"><Button small onClick={() => setSelected(new Set(due.map((animal) => animal.animalId)))}>Marcar os atrasados</Button></div>
+        )}
+        <div onKeyDown={(event) => { if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault(); }}>
+          {calves.length === 0
+            ? <Empty title="Nenhum animal sem desmame na fazenda" />
+            : <AnimalPicker animals={calves} paddocks={paddocks.data ?? []} selected={selected} onChange={setSelected} />}
+        </div>
+        <p className="soft small">Pasto novo e peso se anotam como sempre, em Pastos e na ficha do animal.</p>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Agora, no formato do campo de data e hora. */
+const localNow = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+
+function HeatDialog({ animalId, onClose }: { animalId?: string; onClose: () => void }) {
+  const toast = useToast();
+  const animals = useAnimals();
+  const record = useRecord(() => {
+    toast('Cio anotado');
+    onClose();
+  });
+  const [cow, setCow] = useState(animalId ?? '');
+  const [when, setWhen] = useState(localNow);
+  const [sign, setSign] = useState('');
+  const [problem, setProblem] = useState('');
+
+  const submit = () => {
+    if (record.isPending) return;
+    const wrong = !cow ? 'Escolha a fêmea.' : !when || when > localNow() ? 'Escolha o dia e a hora, até agora.' : '';
+    setProblem(wrong);
+    if (wrong) return;
+    record.mutate({
+      eventType: 'HEAT_OBSERVED',
+      animalId: cow,
+      occurredAt: new Date(when).toISOString(),
+      payload: sign ? { sign } : {},
+    });
+  };
+
+  return (
+    <Dialog title="Registrar cio" onClose={onClose} onSubmit={submit} footer={footer('Registrar cio', record.isPending, onClose)}>
+      <div className="form">
+        {record.error ? <Notice tone="warn">{messageOf(record.error)}</Notice> : problem && <Notice tone="warn">{problem}</Notice>}
+        <PickerField
+          label="Fêmea" value={cow} onChange={setCow}
+          options={[{ value: '', label: 'Escolha a fêmea' }, ...cows(animals.data ?? []).map((animal) => ({ value: animal.animalId, label: nameOf(animal) }))]}
+        />
+        <Field label="Dia e hora em que viu">
+          <input type="datetime-local" required max={localNow()} value={when} onChange={(event) => setWhen(event.target.value)} />
+        </Field>
+        <PickerField
+          label="Sinal visto (opcional)" value={sign} onChange={setSign}
+          options={[{ value: '', label: 'Não informar' }, ...Object.entries(HEAT_SIGNS).map(([value, text]) => ({ value, label: text }))]}
+        />
+      </div>
+    </Dialog>
+  );
+}
+
 const NAMES: Record<string, string> = { BREEDING: 'Cobertura', INSEMINATION: 'Inseminação', PREGNANCY_CHECK: 'Toque', CALVING: 'Parto' };
 
 function entry(row: Female['history'][number]): string {
@@ -185,6 +364,16 @@ function History({ female, onClose, onRegister }: { female: Female; onClose: () 
         {actions.length > 0 && (
           <div className="row">
             {actions.map((action) => <Button key={action.kind} small icon={action.icon} onClick={() => onRegister(action.kind)}>{action.text}</Button>)}
+          </div>
+        )}
+        {female.heats.length > 0 && (
+          <div>
+            <h3>Cio</h3>
+            {female.heats.map((heat) => (
+              <div key={heat.eventId} style={{ padding: '9px 0', borderTop: '1px solid var(--line)' }}>
+                <strong>{dateTime(heat.occurredAt)}</strong> <span className="soft">{heat.sign ? label(HEAT_SIGNS, heat.sign) : ''}</span>
+              </div>
+            ))}
           </div>
         )}
         {female.history.length === 0

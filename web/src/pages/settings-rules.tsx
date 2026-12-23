@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Baby, CalendarClock, Equal, FileText, FlaskConical, Hand, Minus, Plus, RotateCcw, ScrollText, Smartphone, Trash2, type LucideIcon } from 'lucide-react';
+import { ArrowDown, ArrowUp, Baby, CalendarClock, Equal, FileText, FlaskConical, Hand, Milk, Minus, Plus, RotateCcw, ScrollText, Smartphone, Trash2, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { number, plural } from '../lib/format';
@@ -100,6 +100,19 @@ export function AlertsPart({ values, canEdit, onChange }: Props) {
       <Card title="Rebanho" flush>
         <ul className="sentences">
           {(['alerts.noWeightDays', 'alerts.calvingDays', 'alerts.withdrawalDays'] as const).map(line)}
+          <li>
+            <i><Milk size={22} aria-hidden /></i>
+            <p>
+              Cobrar o desmame do bezerro a partir de{' '}
+              <span className="nowrap">
+                {canEdit
+                  ? <Amount label="Idade do desmame, em meses" value={values['alerts.weaningMonths']} min={3} max={12} onChange={(next) => next !== null && onChange({ 'alerts.weaningMonths': next })} />
+                  : <b className="amount-read">{values['alerts.weaningMonths']}</b>}
+                {' '}meses
+              </span>
+              <small>A lista fica em Reprodução.</small>
+            </p>
+          </li>
           <li>
             <i><Cow size={24} aria-hidden /></i>
             <p>

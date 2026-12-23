@@ -113,7 +113,7 @@ const FIELDS: Record<string, string> = {
   withdrawalMilkDays: 'carência de leite', target: 'doença que previne',
   'alerts.documentDays': 'prazo de documento', 'alerts.gtaDays': 'prazo da GTA', 'alerts.noWeightDays': 'tempo sem pesagem',
   'alerts.calvingDays': 'prazo de parto', 'alerts.withdrawalDays': 'fim da carência', 'alerts.silentDeviceDays': 'celular sem sinal',
-  'alerts.examDays': 'espera de exame', 'herd.targetWeightKg': 'peso de venda', 'shipment.requireGta': 'GTA na saída',
+  'alerts.examDays': 'espera de exame', 'alerts.weaningMonths': 'idade do desmame', 'herd.targetWeightKg': 'peso de venda', 'shipment.requireGta': 'GTA na saída',
   'shipment.requireInvoice': 'nota fiscal na saída', 'shipment.requireLoaded': 'conferência do carregamento',
   'tracking.enabled': 'rastreio', 'tracking.intervalSeconds': 'tempo do rastreio', 'trough.scale': 'escala do cocho',
 };

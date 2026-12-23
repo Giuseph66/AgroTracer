@@ -54,6 +54,9 @@ export type Animal = {
   herdLot: string | null;
   paddockId: string | null;
   damId: string | null;
+  birthType?: string;
+  /** Dia do desmame anotado. */
+  weanedAt?: string | null;
   lastWeightKg: Numeric;
   lastWeightAt: string | null;
   gmdKgDay: Numeric;
@@ -362,7 +365,8 @@ export type RainDay = Recorded & {
   /** Outras leituras do mesmo dia, da mais nova para a mais antiga. Não somam. */
   earlier: { mm: number; recordedBy: string; recordedAt: string }[];
 };
-export type FieldRounds = { counts: PaddockCount[]; rounds: PaddockRound[]; rain: RainDay[] };
+export type SupplyPlaced = AtPaddock & { product: 'SALT' | 'FEED' | 'OTHER'; sacks: number };
+export type FieldRounds = { counts: PaddockCount[]; rounds: PaddockRound[]; rain: RainDay[]; supplies: SupplyPlaced[] };
 
 export type NoticeDetail = FieldNotice & {
   place: { lat: number; lon: number; accuracyM: number | null } | null;

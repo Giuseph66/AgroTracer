@@ -67,6 +67,7 @@ export const DEEDS: Deed[] = [
   { area: 'HERD', text: 'Pesar', roles: ['OPER', 'TECN'], events: ['WEIGHING'] },
   { area: 'HERD', text: 'Mudar de lote e pasto', roles: FIELD, events: ['LOT_CHANGE', 'PADDOCK_CHANGE'] },
   { area: 'HERD', text: 'Desenhar pasto', roles: FIELD },
+  { area: 'HERD', text: 'Desmamar', roles: HERD, events: ['WEANING'] },
   { area: 'HERD', text: 'Dar nota de corpo', roles: HERD, events: ['BODY_SCORE'] },
   { area: 'HERD', text: 'Trocar brinco', roles: RECORDS, events: ['REIDENTIFICATION'] },
   { area: 'HERD', text: 'Corrigir peso e cadastro', roles: RECORDS, events: ['CORRECTED', 'CORRECT_REGISTRATION'] },
@@ -81,10 +82,11 @@ export const DEEDS: Deed[] = [
   { area: 'HEALTH', text: 'Criar regra do calendário', roles: ['VETE', 'PROD', 'TECN'] },
 
   { area: 'REPRODUCTION', text: 'Anotar cobertura e inseminação', roles: HERD, events: ['BREEDING', 'INSEMINATION'] },
+  { area: 'REPRODUCTION', text: 'Anotar cio', roles: HERD, events: ['HEAT_OBSERVED'] },
   { area: 'REPRODUCTION', text: 'Anotar toque', roles: HERD, events: ['PREGNANCY_CHECK'] },
   { area: 'REPRODUCTION', text: 'Anotar parto', roles: HERD, events: ['CALVING', 'OFFSPRING_LINK'] },
 
-  { area: 'HERD', text: 'Contar o pasto, fazer a ronda e anotar a chuva', roles: HERD, events: ['PADDOCK_COUNT', 'PADDOCK_ROUND', 'RAIN_READING'] },
+  { area: 'HERD', text: 'Contar o pasto, fazer a ronda, pôr sal ou ração e anotar a chuva', roles: HERD, events: ['PADDOCK_COUNT', 'PADDOCK_ROUND', 'SUPPLY_PLACED', 'RAIN_READING'] },
 
   { area: 'TROUGH', text: 'Ler o cocho', roles: HERD, events: ['TROUGH_READING'] },
   { area: 'TROUGH', text: 'Mudar o trato', roles: HERD, events: ['DIET_CHANGE'] },
