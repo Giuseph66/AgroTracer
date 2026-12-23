@@ -212,6 +212,15 @@ Guia de escrita em `web/PAGES.md`. Estrutura em `web/src/`:
 | `pages/organization.tsx` | Dados do cliente, quem do suporte já entrou, chaves de integração, cópia dos dados |
 | `lib/auth.tsx`, `lib/api.ts`, `lib/support.ts` | Sessão, cabeçalho de suporte e o que a tela não oferece durante o suporte |
 
+### 2.3.2 Marca (vetores)
+
+As logos novas estão em SVG, iguais em `app/assets/branding/logos/` e
+`web/public/logos/`: `soberano.svg` (principal), `soberano-boi.svg` (escudo) e
+uma por cadeia (`soberano-bovinos`, `-suinos`, `-aves`, `-peixes`, `-ovinos`,
+`-caprinos`, `-bubalinos`, `-abelhas`). Todas as molduras são hexágonos
+regulares. **As telas, o favicon e o ícone do app ainda usam a marca anterior**;
+o app não declara a pasta no `pubspec.yaml` nem tem leitor de SVG.
+
 ### 2.4 Paridade de hash (crítico)
 
 `api/test/vectors.json` é gerado por `api/test/generate-vectors.js` a partir da
