@@ -102,6 +102,9 @@ export async function get<T>(path: string): Promise<T> {
   return (await request(path)).json() as Promise<T>;
 }
 
+/** Resposta que não termina (tempo real): o token vai no cabeçalho, como nas outras. */
+export const stream = (path: string, signal: AbortSignal) => request(path, { signal });
+
 /** `leaving`: o pedido termina mesmo com a página fechando. */
 export async function send<T>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown, leaving = false): Promise<T> {
   const response = await request(path, {

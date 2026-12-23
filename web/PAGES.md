@@ -22,3 +22,9 @@
   ganha `search`); lista feita à mão usa `usePageSearch` de `src/lib/page-search.tsx`. Não crie outro campo de texto na página
   se ele procuraria a mesma coisa; em `filters` ficam os filtros de escolha e de data.
 - Quantidade por página é da `DataTable` (15 a 500, a pessoa escolhe). Só passe `pageSize` quando o tamanho for fixo de verdade.
+- Tempo real: o servidor manda só "mudou isto" (assunto e id) e o site busca de novo pela API de sempre. As listas comuns
+  já se atualizam sozinhas (`STALE` em `src/lib/live.tsx`): viagens refaz `['shipments']`, `['track']` e `['tracking-live']`.
+  Tela com consulta própria liga assim: `useLive('viagem', [['minha-chave']])` ou `useLive('posicao', (id) => …)`.
+  Assuntos: `avisos`, `viagem`, `posicao`, `pendencias`, `aparelhos`, `alertas`, `meu`. Não precisa de `refetchInterval`:
+  com o canal caído o próprio provedor consulta a cada 30 s. Tabela nova que muda tela ganha gatilho com `core.live`
+  (migração 029) e, se for assunto novo, uma linha em `canKnow` (`api/src/live/live.rules.ts`).

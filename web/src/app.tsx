@@ -11,6 +11,7 @@ import { seesPage, type Area } from './lib/areas';
 import { AuthGate, PageArea, useAuth } from './lib/auth';
 import { time } from './lib/format';
 import { PageSearchProvider } from './lib/page-search';
+import { LiveProvider } from './lib/live';
 import { useProperties } from './lib/queries';
 import { LoginPage } from './pages/login';
 import './lib/leave';
@@ -215,6 +216,7 @@ function Shell() {
   if (!ready) return <Empty title="Abrindo a fazenda…" />;
 
   return (
+    <LiveProvider>
     <HelpProvider pages={pages}>
     <PageSearchProvider>
     <div className="shell">
@@ -274,6 +276,7 @@ function Shell() {
     </div>
     </PageSearchProvider>
     </HelpProvider>
+    </LiveProvider>
   );
 }
 
